@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kng-hd-pixel-v12';
+const CACHE_NAME = 'kng-hd-pixel-v13';
 const ASSETS = [
   './',
   './index.html',

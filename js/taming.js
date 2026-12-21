@@ -48,24 +48,73 @@ window.KNG = window.KNG || {};
     return { ok: true };
   };
 
-  T.createPetRecord = function(spec, lv, element, effBonus) {
+  T.createPetRecord = function(spec, lv, element, effBonus, opts) {
+    opts = opts || {};
     const eff = effBonus !== undefined ? effBonus : 1.0;
     const mult = 1 + (lv - 1) * 0.045 + (element ? 0.35 : 0) + (eff - 0.7) * 0.3;
-    const maxHp = Math.round(spec.hp * mult);
+    const mutMult = opts.mutated ? 1.08 : 1.0;
+    const maxHp = opts.inheritedStats && opts.inheritedStats.hp
+      ? Math.round(opts.inheritedStats.hp * (opts.mutated ? 1.08 : 0.96 + Math.random() * 0.08))
+      : Math.round(spec.hp * mult * mutMult);
+    const atk = opts.inheritedStats && opts.inheritedStats.atk
+      ? Math.round(opts.inheritedStats.atk * (opts.mutated ? 1.08 : 0.96 + Math.random() * 0.08))
+      : Math.round(spec.atk * mult * mutMult);
+    const spd = opts.inheritedStats && opts.inheritedStats.spd
+      ? Math.round(opts.inheritedStats.spd * (opts.mutated ? 1.05 : 1.0))
+      : spec.spd;
+    const gender = opts.gender || (window.KNG.rollGender ? window.KNG.rollGender(spec) : 'male');
     return {
       uid: 'pet_' + Date.now() + '_' + Math.floor(Math.random() * 9999),
       creatureId: spec.id,
       name: (element ? window.KNG.ELEMENTS[element].name + ' ' : '') + spec.name,
-      habitat: spec.habitat, mecha: !!spec.mecha, element: element || null,
+      habitat: spec.habitat, mecha: !!spec.mecha, element: element || null, gender,
       lv: lv || 1, exp: 0, maxExp: Math.round(60 * Math.pow(1.07, (lv || 1) - 1)),
       statPts: 0, stats: { hp: 0, atk: 0, def: 0, spd: 0, sta: 0 },
-      hp: maxHp, maxHp, atk: Math.round(spec.atk * mult), spd: spec.spd,
-      saddle: false, hatched: false, imprinted: false, eff: Math.round(eff * 100),
-      // New Tamed Behavior & Stances
+      hp: maxHp, maxHp, atk, spd, food: 100, maxFood: 100,
+      saddle: false, hatched: false, imprinted: false, mutated: !!opts.mutated, eff: Math.round(eff * 100),
+      // Tamed Behavior & Stances
       moveMode: 'follow', followDist: 'med', combatStance: 'neutral',
       anchorX: 0, anchorY: 0, gatherCd: 4, breedCd: 20,
       x: 0, y: 0
     };
+  };
+
+  T.canBreedPair = function(petA, petB) {
+    if (!petA || !petB || petA === petB || petA.creatureId !== petB.creatureId) return false;
+    const gA = petA.gender || 'male', gB = petB.gender || 'female';
+    if (gA === 'none' || gB === 'none') return false;
+    if (gA === 'hermaphrodite' && gB === 'hermaphrodite') return true;
+    return (gA === 'male' && gB === 'female') || (gA === 'female' && gB === 'male');
+  };
+
+  T.createBredEgg = function(petA, petB, hatchMs) {
+    const baseLv = Math.round(((petA.lv || 1) + (petB.lv || 1)) / 2);
+    const mutated = Math.random() < 0.12;
+    const eggLevel = baseLv + (mutated ? 2 : 0);
+    const inheritedStats = {
+      hp: Math.max(petA.maxHp || 50, petB.maxHp || 50),
+      atk: Math.max(petA.atk || 5, petB.atk || 5),
+      spd: Math.max(petA.spd || 80, petB.spd || 80)
+    };
+    return {
+      creatureId: petA.creatureId,
+      eggLevel,
+      mutated,
+      inheritedStats,
+      element: petA.element || petB.element || null,
+      endsAt: Date.now() + (hatchMs || 12000)
+    };
+  };
+
+  T.hasMateBoost = function(actor, pool) {
+    if (!actor || (actor.gender !== 'male' && actor.gender !== 'female')) return false;
+    const opp = actor.gender === 'male' ? 'female' : 'male';
+    for (let i = 0; i < (pool || []).length; i++) {
+      const o = pool[i];
+      if (!o || o === actor || o.dead || o.creatureId !== actor.creatureId || o.gender !== opp) continue;
+      if (Math.hypot((o.x || 0) - (actor.x || 0), (o.y || 0) - (actor.y || 0)) <= 300) return true;
+    }
+    return false;
   };
 
   T.grantPetExp = function(pet, amount, toastFn) {
@@ -126,7 +175,7 @@ window.KNG = window.KNG || {};
     api.floater(entity.x, entity.y - 28, `+${progAdd}% (${isPref ? 'Ưa thích!' : 'Thường'})`, '#8cff9d');
     if (entity.tameProg >= 100) {
       entity.dead = true; api.closeModal();
-      api.addTamedPet(entity.spec, entity.lv, entity.element, `Thuần hóa (${entity.tameEff || 100}% HQ)`, (entity.tameEff || 100) / 100);
+      api.addTamedPet(entity.spec, entity.lv, entity.element, `Thuần hóa (${entity.tameEff || 100}% HQ)`, (entity.tameEff || 100) / 100, false, { gender: entity.gender });
     }
   };
 
@@ -137,13 +186,13 @@ window.KNG = window.KNG || {};
     if (entity.isBaby) {
       if ((state.inv.capsule || 0) <= 0) { api.toast('Cần Viên Nang Thu Thú để bắt con non!', 'bad'); return true; }
       state.inv.capsule -= 1; entity.dead = true;
-      api.addTamedPet(spec, entity.lv, entity.element, 'Bắt con non', 1.0); return true;
+      api.addTamedPet(spec, entity.lv, entity.element, 'Bắt con non', 1.0, false, { gender: entity.gender }); return true;
     }
     if (entity.sleeping) { api.openDinoInv(entity); return true; }
     if (entity.hackable && entity.mecha) {
       if ((state.inv.hacker_tool || 0) <= 0) { api.toast('Cần Bộ Giải Mã Thú Cơ Khí để hack!', 'bad'); return true; }
       state.inv.hacker_tool -= 1; entity.dead = true;
-      api.addTamedPet(spec, entity.lv, entity.element, 'Giải mã EMP', 1.0); return true;
+      api.addTamedPet(spec, entity.lv, entity.element, 'Giải mã EMP', 1.0, false, { gender: entity.gender }); return true;
     }
     return false;
   };

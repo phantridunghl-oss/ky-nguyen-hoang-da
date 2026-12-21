@@ -9,6 +9,7 @@ window.KNG = window.KNG || {};
     status: 'offline',
     netOnline: (typeof navigator !== 'undefined' ? navigator.onLine : true),
     syncTimer: 0,
+    trade: null,
     party: { maxSize: 4, members: [] }, // [{ id, name, lv, heroId, isLeader }]
     tribe: null // { id, name, tag, members:[{name, role}], sharedStorage:{}, sharedPets:true, sharedDoors:true, log:[] }
   };
@@ -159,6 +160,14 @@ window.KNG = window.KNG || {};
             state.tribe.log = data.tribe.log.slice(-40);
           }
         }
+      } else if (data.type && data.type.startsWith('trade_')) {
+        if (data.targetPeer && MP.peer && data.targetPeer !== MP.peer.id) {
+          if (MP.isHost && MP.conns[data.targetPeer] && MP.conns[data.targetPeer].open) {
+            MP.conns[data.targetPeer].send(data);
+          }
+          return;
+        }
+        if (window.KNG.onTradeEvent) window.KNG.onTradeEvent(data.type.slice(6), conn.peer, data);
       }
     });
     conn.on('close', () => {
@@ -166,6 +175,16 @@ window.KNG = window.KNG || {};
       delete state.peers[conn.peer];
     });
   }
+
+  MP.sendToPeer = function(peerId, msg) {
+    const c = MP.conns[peerId];
+    if (c && c.open) { c.send(msg); return true; }
+    if (!MP.isHost && Object.keys(MP.conns).length > 0) {
+      MP.broadcast(Object.assign({ targetPeer: peerId }, msg));
+      return true;
+    }
+    return false;
+  };
 
   MP.sendChat = function(name, text, channel, isGM, tribeId) {
     MP.broadcast({ type: 'chat', name, text, channel: channel || 'world', isGM: !!isGM, tribeId: tribeId || null });
@@ -243,6 +262,8 @@ window.KNG = window.KNG || {};
         name: p.name, heroId: p.heroId, zoneId: state.zoneId,
         x: Math.round(p.x), y: Math.round(p.y),
         lv: p.lv, hp: Math.round(p.hp), maxHp: p.maxHp,
+        weaponId: p.weaponId, armorId: p.armorId,
+        tribeName: state.tribe ? '[' + state.tribe.tag + '] ' + state.tribe.name : '',
         isGM: !!(window.KNG.Auth && window.KNG.Auth.current && window.KNG.Auth.current.isGM)
       }
     });

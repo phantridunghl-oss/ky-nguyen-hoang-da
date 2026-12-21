@@ -450,10 +450,28 @@ window.KNG = window.KNG || {};
   function drawNameplate(ctx, x, y, lv, name, hp, maxHp, opts) {
     opts = opts || {};
     const barW = opts.wide ? 70 : 52, ratio = Math.max(0, Math.min(1, hp / Math.max(1, maxHp)));
+    const gObj = opts.gender && window.KNG.GENDERS && window.KNG.GENDERS[opts.gender];
     ctx.save(); ctx.font = 'bold 10px Consolas, monospace'; ctx.textAlign = 'center';
-    const label = `${opts.prefix ? opts.prefix + ' ' : ''}[Lv.${lv}] ${name}`;
-    ctx.fillStyle = '#000'; ctx.fillText(label, x + 1, y - 11);
-    ctx.fillStyle = opts.nameColor || '#fff'; ctx.fillText(label, x, y - 12);
+    const baseLabel = `${opts.prefix ? opts.prefix + ' ' : ''}[Lv.${lv}] `;
+    const tailLabel = `${name}${opts.mateBoost ? ' 💗' : ''}`;
+    if (gObj) {
+      const w1 = ctx.measureText(baseLabel).width;
+      const wg = ctx.measureText(gObj.symbol + ' ').width;
+      const w2 = ctx.measureText(tailLabel).width;
+      const startX = x - (w1 + wg + w2) / 2;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#000'; ctx.fillText(baseLabel, startX + 1, y - 11);
+      ctx.fillStyle = opts.nameColor || '#fff'; ctx.fillText(baseLabel, startX, y - 12);
+      ctx.fillStyle = '#000'; ctx.fillText(gObj.symbol, startX + w1 + 1, y - 11);
+      ctx.fillStyle = gObj.color; ctx.fillText(gObj.symbol, startX + w1, y - 12);
+      ctx.fillStyle = '#000'; ctx.fillText(tailLabel, startX + w1 + wg + 1, y - 11);
+      ctx.fillStyle = opts.nameColor || '#fff'; ctx.fillText(tailLabel, startX + w1 + wg, y - 12);
+      ctx.textAlign = 'center';
+    } else {
+      const label = baseLabel + tailLabel;
+      ctx.fillStyle = '#000'; ctx.fillText(label, x + 1, y - 11);
+      ctx.fillStyle = opts.nameColor || '#fff'; ctx.fillText(label, x, y - 12);
+    }
     ctx.fillStyle = '#0d1017'; ctx.fillRect(x - barW / 2 - 1, y - 8, barW + 2, 6);
     ctx.fillStyle = opts.barColor || (ratio > 0.5 ? '#3dd167' : ratio > 0.25 ? '#f5b942' : '#eb4034');
     ctx.fillRect(x - barW / 2, y - 7, barW * ratio, 4);
@@ -751,8 +769,12 @@ window.KNG = window.KNG || {};
       ctx.fillRect(0, 0, vw, vh);
     }
 
+    const zoom = state.camZoom || 1.0;
+    const effVw = vw / zoom, effVh = vh / zoom;
     ctx.save();
-    ctx.translate(Math.round(-camLeft), Math.round(-camTop));
+    ctx.translate(Math.round(vw / 2), Math.round(vh / 2));
+    if (zoom !== 1.0) ctx.scale(zoom, zoom);
+    ctx.translate(Math.round(-camX), Math.round(-camY));
 
     // 400px Seamless Overdraw Padding extending outside all 4 bounds of the map
     const PAD = 400;
@@ -767,10 +789,10 @@ window.KNG = window.KNG || {};
     }
 
     // Draw ONLY visible slice of organic pre-baked fractal-noise terrain canvas!
-    const sx = Math.max(0, Math.floor((camX - vw / 2) / zone.width * terrain.canvas.width));
-    const sy = Math.max(0, Math.floor((camY - vh / 2) / zone.height * terrain.canvas.height));
-    const ex = Math.min(terrain.canvas.width, Math.ceil((camX + vw / 2) / zone.width * terrain.canvas.width));
-    const ey = Math.min(terrain.canvas.height, Math.ceil((camY + vh / 2) / zone.height * terrain.canvas.height));
+    const sx = Math.max(0, Math.floor((camX - effVw / 2) / zone.width * terrain.canvas.width));
+    const sy = Math.max(0, Math.floor((camY - effVh / 2) / zone.height * terrain.canvas.height));
+    const ex = Math.min(terrain.canvas.width, Math.ceil((camX + effVw / 2) / zone.width * terrain.canvas.width));
+    const ey = Math.min(terrain.canvas.height, Math.ceil((camY + effVh / 2) / zone.height * terrain.canvas.height));
     if (ex > sx && ey > sy) {
       const dx = sx / terrain.canvas.width * zone.width, dy = sy / terrain.canvas.height * zone.height;
       const dw = (ex - sx) / terrain.canvas.width * zone.width, dh = (ey - sy) / terrain.canvas.height * zone.height;
@@ -908,8 +930,8 @@ window.KNG = window.KNG || {};
           }
           ctx.save(); ctx.translate(e.x, e.y - sz * 0.42 + bob); if (e.faceX < 0) ctx.scale(-1, 1);
           ctx.drawImage(R.bakeCreature(e.spec), -sz / 2, -sz / 2, sz, sz); ctx.restore();
-          const stText = e.trapped > 0 ? '⛩ BỊ BẪY' : e.sleeping ? '💤 NGỦ (E)' : e.hackable ? '⚡ EMP (E)' : e.isBaby ? '🍼 [Non]' : (e.element ? window.KNG.ELEMENTS[e.element].icon : '');
-          drawNameplate(ctx, e.x, e.y - sz * 0.8 + bob, e.lv, e.name, e.hp, e.maxHp, { wide: e.isBoss, nameColor: e.isBoss ? '#ff8a5b' : e.mecha ? '#78f4ff' : '#fff', torpor: e.torpor, maxTorpor: e.maxTorpor || 100, emp: e.emp, statusText: stText });
+          const stText = e.trapped > 0 ? '⛩ BỊ BẪY' : e.sleeping ? '💤 NGỦ (E)' : e.hackable ? '⚡ EMP (E)' : e.fleeTimer > 0 ? '🏃 Chạy!' : e.isBaby ? '🍼 [Non]' : (e.element ? window.KNG.ELEMENTS[e.element].icon : '');
+          drawNameplate(ctx, e.x, e.y - sz * 0.8 + bob, e.lv, e.name, e.hp, e.maxHp, { wide: e.isBoss, gender: e.gender, mateBoost: e.mateBoost, nameColor: e.isBoss ? '#ff8a5b' : e.mecha ? '#78f4ff' : '#fff', torpor: e.torpor, maxTorpor: e.maxTorpor || 100, emp: e.emp, statusText: stText });
         }
       });
     });
@@ -924,7 +946,7 @@ window.KNG = window.KNG || {};
           drawShadow(ctx, pet.x, pet.y + 12, 16, 7);
           ctx.drawImage(R.bakeCreature(sp), pet.x - 24, pet.y - 38, 48, 48);
           const icons = window.KNG.Taming ? window.KNG.Taming.getBehaviorIcons(pet) : '';
-          drawNameplate(ctx, pet.x, pet.y - 38, pet.lv, (pet.imprinted ? '★ ' : '') + pet.name, pet.hp, pet.maxHp, { prefix: icons, nameColor: '#7cffb2', barColor: '#42e88a' });
+          drawNameplate(ctx, pet.x, pet.y - 38, pet.lv, (pet.imprinted ? '★ ' : '') + pet.name, pet.hp, pet.maxHp, { prefix: icons, gender: pet.gender, mateBoost: pet.mateBoost, nameColor: '#7cffb2', barColor: '#42e88a' });
         }
       });
     }
@@ -984,6 +1006,32 @@ window.KNG = window.KNG || {};
     drawList.forEach(item => item.fn());
     if (state.qAiming && state.qAiming.active) drawQAimingOverlay(ctx, state, hero, t, true);
 
+    // Spyglass locked target ring in world space
+    const spy = state.spyglass;
+    let spyScreenTarget = null;
+    if (spy && spy.active && spy.target && spy.target.ref) {
+      const ref = spy.target.ref;
+      const rx = ref.x, ry = ref.y - 10;
+      const rad = 30 + Math.sin(t * 7) * 3;
+      ctx.save();
+      ctx.strokeStyle = '#2ae8ff'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(rx, ry, rad, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#ffe14a'; ctx.lineWidth = 2;
+      const h = rad + 6;
+      ctx.beginPath();
+      ctx.moveTo(rx - h, ry - h + 9); ctx.lineTo(rx - h, ry - h); ctx.lineTo(rx - h + 9, ry - h);
+      ctx.moveTo(rx + h - 9, ry - h); ctx.lineTo(rx + h, ry - h); ctx.lineTo(rx + h, ry - h + 9);
+      ctx.moveTo(rx - h, ry + h - 9); ctx.lineTo(rx - h, ry + h); ctx.lineTo(rx - h + 9, ry + h);
+      ctx.moveTo(rx + h - 9, ry + h); ctx.lineTo(rx + h, ry + h); ctx.lineTo(rx + h, ry + h - 9);
+      ctx.stroke();
+      ctx.restore();
+      spyScreenTarget = {
+        x: vw / 2 + (rx - camX) * zoom,
+        y: vh / 2 + (ry - camY) * zoom,
+        distM: Math.round(Math.hypot(ref.x - p.x, ref.y - p.y) / 18)
+      };
+    }
+
     (state.projectiles || []).forEach(pr => { ctx.fillStyle = pr.color || '#ffe866'; ctx.beginPath(); ctx.arc(pr.x, pr.y, pr.radius || 5, 0, Math.PI * 2); ctx.fill(); });
     (state.fx || []).forEach(fx => {
       ctx.save(); ctx.globalAlpha = Math.max(0, fx.life / fx.maxLife); ctx.strokeStyle = fx.color; ctx.lineWidth = fx.lineW || 4;
@@ -1028,6 +1076,35 @@ window.KNG = window.KNG || {};
       if (nb.south && window.KNG.ZONES[nb.south]) drawHint(zone.height - p.y, '▼ ' + window.KNG.ZONES[nb.south].name, vw / 2, vh - 26, 'center');
       if (nb.west && window.KNG.ZONES[nb.west]) drawHint(p.x, '◀ ' + window.KNG.ZONES[nb.west].name, 22, vh / 2, 'left');
       if (nb.east && window.KNG.ZONES[nb.east]) drawHint(zone.width - p.x, window.KNG.ZONES[nb.east].name + ' ▶', vw - 22, vh / 2, 'right');
+    }
+
+    // HD Pixel Binocular Scope Overlay (Screen Space)
+    if (spy && spy.active) {
+      ctx.save();
+      // Subtle 4-corner lens vignette
+      const vg = ctx.createRadialGradient(vw / 2, vh / 2, Math.min(vw, vh) * 0.34, vw / 2, vh / 2, Math.max(vw, vh) * 0.62);
+      vg.addColorStop(0, 'rgba(0,0,0,0)');
+      vg.addColorStop(0.75, 'rgba(4,12,20,0.34)');
+      vg.addColorStop(1, 'rgba(4,10,18,0.82)');
+      ctx.fillStyle = vg; ctx.fillRect(0, 0, vw, vh);
+      // Thin cyan scope ring + center reticle
+      ctx.strokeStyle = 'rgba(42,232,255,0.52)'; ctx.lineWidth = 2;
+      const sr = Math.min(vw, vh) * 0.39;
+      ctx.beginPath(); ctx.arc(vw / 2, vh / 2, sr, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(vw / 2 - 22, vh / 2); ctx.lineTo(vw / 2 + 22, vh / 2);
+      ctx.moveTo(vw / 2, vh / 2 - 22); ctx.lineTo(vw / 2, vh / 2 + 22);
+      ctx.stroke();
+      // Scanline + distance readout to locked target
+      if (spyScreenTarget) {
+        ctx.strokeStyle = 'rgba(42,232,255,0.65)'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]);
+        ctx.beginPath(); ctx.moveTo(vw / 2, vh / 2); ctx.lineTo(spyScreenTarget.x, spyScreenTarget.y); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.font = 'bold 11px Consolas, monospace'; ctx.textAlign = 'center';
+        ctx.fillStyle = '#0b0d12'; ctx.fillText(`Khoảng cách: ${spyScreenTarget.distM}m`, spyScreenTarget.x + 1, spyScreenTarget.y + 46);
+        ctx.fillStyle = '#7ef2ff'; ctx.fillText(`Khoảng cách: ${spyScreenTarget.distM}m`, spyScreenTarget.x, spyScreenTarget.y + 45);
+      }
+      ctx.restore();
     }
   };
 

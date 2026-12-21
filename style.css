@@ -146,16 +146,35 @@ html, body {
 
 #spyglass-hud {
   position: fixed;
-  top: 56px;
+  top: 54px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 30;
-  padding: 6px 12px;
+  z-index: 42;
+  padding: 7px 12px;
   font-size: 11px;
-  border-color: var(--cyan);
-  pointer-events: none;
-  text-align: center;
+  border: 2px solid var(--cyan);
+  background: rgba(12, 20, 32, 0.94);
+  pointer-events: auto;
+  text-align: left;
+  width: min(370px, 56vw);
+  box-shadow: 0 0 18px rgba(42, 232, 255, 0.35), 0 4px 12px rgba(0,0,0,0.65);
 }
+.spy-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 4px; border-bottom: 1px solid rgba(42,232,255,0.3); padding-bottom: 3px; }
+.spy-body { font-size: 10.5px; line-height: 1.38; color: #eef6ff; }
+.spy-bar { height: 7px; background: #0a0f18; border: 1px solid #3c4d66; border-radius: 3px; overflow: hidden; margin: 2px 0; }
+.spy-bar > i { display: block; height: 100%; }
+.spy-nav { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-top: 5px; }
+.spy-pills { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; max-height: 44px; overflow-y: auto; }
+.spy-pill { font-size: 9px; padding: 1px 5px; border-radius: 3px; border: 1px solid #4c6482; background: #182334; color: #d8ecff; cursor: pointer; }
+.spy-pill.active { border-color: var(--gold); background: #4a3714; color: #ffe88a; }
+
+/* ========== P2P SECURE 2-STEP TRADING ========== */
+.trade-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px; }
+.trade-col { background: rgba(12, 17, 26, 0.9); border: 2px solid #4c5a75; border-radius: 6px; padding: 8px; }
+.trade-col.locked { border-color: var(--green); box-shadow: 0 0 10px rgba(66,201,107,0.35); }
+.trade-slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 6px; }
+.trade-slot { min-height: 52px; padding: 4px; border: 1px dashed #5d6f8f; border-radius: 4px; background: rgba(20,28,42,0.85); font-size: 9.5px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; cursor: pointer; }
+.trade-slot.filled { border-style: solid; border-color: var(--gold); background: rgba(58,44,18,0.55); }
 
 /* ========== PET RADIAL COMMAND WHEEL (HOLD E) ========== */
 #radial-wheel {

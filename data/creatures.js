@@ -73,3 +73,34 @@ window.KNG.BOSSES = {
 
 window.KNG.CREATURE_MAP = {};
 window.KNG.CREATURES.forEach(c => { window.KNG.CREATURE_MAP[c.id] = c; });
+
+// 4 Biological Gender Groups
+window.KNG.GENDERS = {
+  male: { id: 'male', symbol: '♂', name: 'Đực', color: '#4fc3f7' },
+  female: { id: 'female', symbol: '♀', name: 'Cái', color: '#f48fb1' },
+  hermaphrodite: { id: 'hermaphrodite', symbol: '⚥', name: 'Lưỡng tính', color: '#ce93d8' },
+  none: { id: 'none', symbol: '⚙', name: 'Vô tính', color: '#b0bec5' }
+};
+
+const HERMAPHRODITE_IDS = new Set(['giant_frog', 'swamp_spider', 'emperor_scorp', 'coelacanth', 'tusoteuthis']);
+const GENDERLESS_IDS = new Set(['lava_beetle', 'recon_drone']);
+
+window.KNG.rollGender = function(spec) {
+  if (!spec) return 'none';
+  if (spec.mecha || GENDERLESS_IDS.has(spec.id) || (spec.id && spec.id.startsWith('boss_'))) return 'none';
+  if (HERMAPHRODITE_IDS.has(spec.id)) return 'hermaphrodite';
+  return Math.random() < 0.5 ? 'male' : 'female';
+};
+
+// Hit-Reaction AI Temperament
+const APEX_IDS = new Set(['trex', 'spinosaurus', 'fire_drake', 'ice_wyvern']);
+const PASSIVE_FLEE_IDS = new Set(['dodo', 'parasaur', 'elk', 'coelacanth', 'pteranodon', 'quetzal', 'lava_beetle']);
+const DEFENSIVE_HERD_IDS = new Set(['triceratops', 'stego', 'ankylosaurus', 'woolly_rhino', 'mammoth', 'giant_turtle', 'pachy', 'giant_beaver']);
+
+window.KNG.getTemperament = function(spec) {
+  if (!spec) return 'predator_smart';
+  if (spec.mecha || APEX_IDS.has(spec.id) || (spec.id && spec.id.startsWith('boss_'))) return 'apex_relentless';
+  if (PASSIVE_FLEE_IDS.has(spec.id)) return 'passive_flee';
+  if (DEFENSIVE_HERD_IDS.has(spec.id)) return 'defensive_herd';
+  return 'predator_smart';
+};
