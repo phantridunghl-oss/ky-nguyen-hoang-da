@@ -4,14 +4,16 @@ window.KNG = window.KNG || {};
   const T = {};
 
   T.canTame = function(playerLv, spec) {
-    if (playerLv < spec.tameLv) {
-      return { ok: false, reason: `Cần đạt Lv.${spec.tameLv} để thuần hóa ${spec.name}! (Hiện tại Lv.${playerLv})` };
+    const req = spec.requiredLevel || spec.tameLv || 1;
+    if (playerLv < req) {
+      return { ok: false, reason: `Cần đạt Lv.${req} để thuần hóa ${spec.name}! (Hiện tại Lv.${playerLv})` };
     }
     return { ok: true };
   };
 
-  T.createPetRecord = function(spec, lv, element) {
-    const mult = 1 + (lv - 1) * 0.12 + (element ? 0.25 : 0);
+  T.createPetRecord = function(spec, lv, element, effBonus) {
+    const eff = effBonus !== undefined ? effBonus : 1.0;
+    const mult = 1 + (lv - 1) * 0.12 + (element ? 0.35 : 0) + (eff - 0.7) * 0.3;
     const maxHp = Math.round(spec.hp * mult);
     return {
       uid: 'pet_' + Date.now() + '_' + Math.floor(Math.random() * 9999),
@@ -22,30 +24,32 @@ window.KNG = window.KNG || {};
       element: element || null,
       lv: lv || 1,
       exp: 0,
-      maxExp: Math.round(60 * Math.pow(1.16, (lv || 1) - 1)),
+      maxExp: Math.round(60 * Math.pow(1.15, (lv || 1) - 1)),
       statPts: 0,
       stats: { hp: 0, atk: 0, def: 0, spd: 0, sta: 0 },
       hp: maxHp,
-      maxHp: maxHp,
+      maxHp,
       atk: Math.round(spec.atk * mult),
       spd: spec.spd,
       saddle: false,
+      hatched: false,
+      imprinted: false,
+      eff: Math.round(eff * 100),
       x: 0, y: 0
     };
   };
 
+  // +2 Potential Stat Points per pet level-up
   T.grantPetExp = function(pet, amount, toastFn) {
     if (!pet) return;
     pet.exp += amount;
     while (pet.exp >= pet.maxExp && pet.lv < 100) {
       pet.exp -= pet.maxExp;
       pet.lv += 1;
-      pet.statPts += 3; // +3 stat points per level!
-      pet.maxExp = Math.round(60 * Math.pow(1.16, pet.lv - 1));
-      pet.maxHp += 18;
-      pet.hp = pet.maxHp;
-      pet.atk += 4;
-      if (toastFn) toastFn(`🐾 ${pet.name} lên Lv.${pet.lv}! (+3 điểm chỉ số)`, 'good');
+      pet.statPts += 2;
+      pet.maxExp = Math.round(60 * Math.pow(1.15, pet.lv - 1));
+      pet.maxHp += 16; pet.hp = pet.maxHp; pet.atk += 4;
+      if (toastFn) toastFn(`🐾 ${pet.name} lên Lv.${pet.lv}! (+2 Điểm Tiềm Năng)`, 'good');
     }
   };
 
@@ -53,9 +57,20 @@ window.KNG = window.KNG || {};
     if (!pet || pet.statPts <= 0) return false;
     pet.statPts -= 1;
     pet.stats[stat] = (pet.stats[stat] || 0) + 1;
-    if (stat === 'hp') { pet.maxHp += 24; pet.hp += 24; }
-    if (stat === 'atk') { pet.atk += 5; }
-    if (stat === 'spd') { pet.spd += 6; }
+    if (stat === 'hp') { pet.maxHp += 26; pet.hp += 26; }
+    if (stat === 'atk') pet.atk += 5;
+    if (stat === 'spd') pet.spd += 7;
+    return true;
+  };
+
+  // Imprint bonus: +20% permanent stats for hatched pets!
+  T.imprintPet = function(pet) {
+    if (!pet || pet.imprinted) return false;
+    pet.imprinted = true;
+    pet.maxHp = Math.round(pet.maxHp * 1.2);
+    pet.hp = pet.maxHp;
+    pet.atk = Math.round(pet.atk * 1.2);
+    pet.spd = Math.round(pet.spd * 1.12);
     return true;
   };
 
@@ -63,51 +78,70 @@ window.KNG = window.KNG || {};
     const need = pet.habitat === 'air' ? 'saddle_air' : pet.habitat === 'water' ? 'saddle_water' : 'saddle_land';
     if (pet.saddle) return { ok: false, msg: 'Thú đã có yên cưỡi!' };
     if ((state.inv[need] || 0) <= 0) {
-      return { ok: false, msg: `Cần ${window.KNG.ITEMS[need].name} (chế tạo ở Bàn Chế Tạo)!` };
+      return { ok: false, msg: `Cần ${window.KNG.ITEMS[need].name} (chế tạo tại Bàn Chế Tạo)!` };
     }
     state.inv[need] -= 1;
     pet.saddle = true;
     return { ok: true, msg: `Đã gắn ${window.KNG.ITEMS[need].name} cho ${pet.name}!` };
   };
 
-  // Attempt 1 of 4 taming methods directly on a wild creature
+  // Feed sleeping creature inside Dino Inventory UI
+  T.feedSleeping = function(entity, foodId, state, api) {
+    const it = window.KNG.ITEMS[foodId];
+    if (!it || (state.inv[foodId] || 0) <= 0) return;
+    state.inv[foodId] -= 1;
+    if (foodId === 'narcotic') {
+      entity.torpor = Math.min(100, (entity.torpor || 0) + it.torporFill);
+      api.toast('🧪 Đã bơm Thuốc Gây Mê (+65 Torpor)!', 'info');
+      return;
+    }
+    const isPref = entity.spec.preferredFood === foodId;
+    const auraBonus = state.tameAuraTimer > 0 ? 1.25 : 1.0;
+    const statBonus = 1 + (state.player.stats.tame || 0) * 0.04;
+    const progAdd = Math.round((it.tamePower || 25) * (isPref ? 1.45 : 0.8) * auraBonus * statBonus);
+    if (!isPref) {
+      entity.tameEff = Math.max(25, (entity.tameEff || 100) - Math.round((1 - (it.effKeep || 0.75)) * 28));
+    }
+    entity.tameProg = Math.min(100, (entity.tameProg || 0) + progAdd);
+    api.floater(entity.x, entity.y - 28, `+${progAdd}% (${isPref ? 'Ưa thích!' : 'Thường'})`, '#8cff9d');
+    if (entity.tameProg >= 100) {
+      entity.dead = true;
+      api.closeModal();
+      api.addTamedPet(entity.spec, entity.lv, entity.element, `Thuần hóa (${entity.tameEff || 100}% hiệu quả)`, (entity.tameEff || 100) / 100);
+    }
+  };
+
   T.interactWild = function(entity, state, api) {
     const spec = entity.spec;
     const chk = T.canTame(state.player.lv, spec);
     if (!chk.ok) { api.toast(chk.reason, 'bad'); return true; }
 
-    // Method 1: Capture Baby with Capsule
-    if (entity.isBaby && spec.method === 'baby') {
+    // 1. Baby Capture (E)
+    if (entity.isBaby) {
       if ((state.inv.capsule || 0) <= 0) { api.toast('Cần Viên Nang Thu Thú để bắt con non!', 'bad'); return true; }
       state.inv.capsule -= 1;
       entity.dead = true;
-      api.addTamedPet(spec, entity.lv, entity.element, 'Bắt con non');
+      api.addTamedPet(spec, entity.lv, entity.element, 'Bắt con non', 1.0);
       return true;
     }
 
-    // Method 2: Tranquilized -> Feed Meat/Berry until 100%
+    // 2. Sleeping Dino -> Open ARK Dino Inventory Modal!
     if (entity.sleeping) {
-      const food = (state.inv.meat || 0) > 0 ? 'meat' : (state.inv.berry || 0) > 0 ? 'berry' : null;
-      if (!food) { api.toast('Cần Thịt Tươi hoặc Quả Dại để cho thú ăn!', 'bad'); return true; }
-      state.inv[food] -= 1;
-      entity.tameProg = (entity.tameProg || 0) + (food === 'meat' ? 50 : 35);
-      api.floater(entity.x, entity.y - 24, `Thuần hóa ${Math.min(100, entity.tameProg)}%`, '#8cff9d');
-      if (entity.tameProg >= 100) {
-        entity.dead = true;
-        api.addTamedPet(spec, entity.lv, entity.element, 'Gây mê & Cho ăn');
-      }
+      api.openDinoInv(entity);
       return true;
     }
 
-    // Method 4: EMP-disabled Mecha Beast -> Hack with Tech Scrap / Energy Core
+    // 4. EMP-disabled Mecha Beast -> Hacker Tool
     if (entity.hackable && entity.mecha) {
-      if ((state.inv.tech_scrap || 0) < 3) { api.toast('Cần 3 Phế Liệu Thép để hack Thú Cơ Khí!', 'bad'); return true; }
-      state.inv.tech_scrap -= 3;
+      if ((state.inv.hacker_tool || 0) <= 0) {
+        api.toast('Cần Bộ Giải Mã Thú Cơ Khí (Hacker Tool) để hack!', 'bad');
+        return true;
+      }
+      state.inv.hacker_tool -= 1;
       entity.dead = true;
-      api.addTamedPet(spec, entity.lv, entity.element, 'Hack EMP');
+      api.addTamedPet(spec, entity.lv, entity.element, 'Giải mã EMP', 1.0);
       return true;
     }
-
     return false;
   };
 
