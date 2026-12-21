@@ -316,6 +316,16 @@ window.KNG = window.KNG || {};
       ctx.strokeStyle = '#2ae8ff'; ctx.lineWidth = 2.5; ctx.stroke();
       ctx.fillStyle = `rgba(42,232,255,${0.4 + 0.3 * Math.sin(t * 6)})`;
       ctx.beginPath(); ctx.ellipse(x, y - 4, 14, 8, 0, 0, Math.PI * 2); ctx.fill();
+    } else if (st.type === 'enhancer') {
+      drawShadow(ctx, x, y + 14, 34, 12);
+      px(ctx, x - 26, y - 18, 52, 28, '#3b335c');
+      px(ctx, x - 22, y - 22, 44, 8, '#f5b942');
+      ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 2; ctx.strokeRect(x - 26, y - 18, 52, 28);
+      // Floating crystal prism
+      const bob = Math.sin(t * 5) * 3;
+      ctx.fillStyle = '#2ae8ff';
+      ctx.beginPath(); ctx.moveTo(x, y - 44 + bob); ctx.lineTo(x - 10, y - 30 + bob); ctx.lineTo(x, y - 18 + bob); ctx.lineTo(x + 10, y - 30 + bob); ctx.closePath();
+      ctx.fill(); ctx.strokeStyle = '#fff8c2'; ctx.lineWidth = 1.5; ctx.stroke();
     }
     if (st.label) {
       const lvTxt = st.campId && campLevels && campLevels[st.campId] ? ` [Lv.${campLevels[st.campId]}]` : '';

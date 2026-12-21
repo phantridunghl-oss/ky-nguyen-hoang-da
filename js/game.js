@@ -17,6 +17,7 @@ window.KNG = window.KNG || {};
   let fpsCount = 0, fpsTimer = 0, curFps = 60;
   let keys = {}, joy = { active: false, dx: 0, dy: 0 };
   let attackHold = false, autoAttackCd = 0, activeTechTab = 'weapons';
+  let activeEnhTab = 'upgrade', selectedEnhKey = 'w:fists';
   let adminUnlocked = false, currentModal = null;
 
   function defaultSave() {
@@ -40,6 +41,7 @@ window.KNG = window.KNG || {};
       ownedArmors: [],
       weaponRarities: { fists: 'common' },
       armorRarities: {},
+      enhancements: {}, // key: 'w:<id>' | 'a:<id>' | 's:<id>' -> { lv: 0..15, substats: [] }
       inv: {}, // Empty-handed start! Punch trees/rocks to gather Wood, Fiber & Stone
       petStance: 'follow', // follow | stay | aggressive | passive
       bedSpawn: null, // { zoneId, x, y }
@@ -81,6 +83,7 @@ window.KNG = window.KNG || {};
       merged.inv = Object.assign({}, base.inv, parsed.inv || {});
       merged.campLevels = Object.assign(base.campLevels, parsed.campLevels || {});
       merged.vaultStorage = Object.assign({}, parsed.vaultStorage || {});
+      merged.enhancements = Object.assign({}, parsed.enhancements || {});
       merged.settings = Object.assign(base.settings, parsed.settings || {});
       merged.unlockedTech = Array.isArray(parsed.unlockedTech) ? parsed.unlockedTech : ['w_stone_tools', 'a_cloth', 'tm_blowpipe', 'tl_campfire'];
       if (parsed.tutorialStep === undefined) merged.tutorialStep = 0;
@@ -102,6 +105,7 @@ window.KNG = window.KNG || {};
         incubating: state.incubating, tribe: state.tribe || null,
         campLevels: state.campLevels || { tent: 1, forge: 1, workbench: 1, incubator: 1, vault: 1 },
         vaultStorage: state.vaultStorage || {},
+        enhancements: state.enhancements || {},
         builds: state.builds, openedChests: state.openedChests,
         bestiary: state.bestiary, redeemedCodes: state.redeemedCodes, attendance: state.attendance,
         dailyQuests: state.dailyQuests, settings: state.settings
@@ -119,17 +123,33 @@ window.KNG = window.KNG || {};
     const idx = r > 0.96 ? 4 : r > 0.86 ? 3 : r > 0.65 ? 2 : r > 0.35 ? 1 : 0;
     return arr[Math.max(minIdx || 0, idx)];
   }
+  function getEnh(key) {
+    if (!state.enhancements) state.enhancements = {};
+    if (!state.enhancements[key]) state.enhancements[key] = { lv: 0, substats: [] };
+    return state.enhancements[key];
+  }
+  function hasSub(key, subId) {
+    return ((state.enhancements && state.enhancements[key] && state.enhancements[key].substats) || []).includes(subId);
+  }
+  function getActiveSaddleKey() {
+    if (!state.mounted || !state.activePet) return null;
+    const h = state.activePet.habitat;
+    return h === 'air' ? 's:saddle_air' : h === 'water' ? 's:saddle_water' : 's:saddle_land';
+  }
   function recalcStats() {
     const p = state.player;
     const hero = window.KNG.HEROES.find(h => h.id === p.heroId) || window.KNG.HEROES[0];
     const armor = window.KNG.ARMORS.find(a => a.id === p.armorId);
     const armMult = armor ? getRarityObj((state.armorRarities || {})[armor.id]).mult : 1;
+    const armEnh = armor ? (1 + getEnh('a:' + armor.id).lv * 0.1) : 1;
+    const sadKey = getActiveSaddleKey();
+    const sadLv = sadKey ? getEnh(sadKey).lv : 0;
     const oldMax = p.maxHp || 150;
-    p.maxHp = 120 + (p.lv - 1) * 18 + hero.baseBonus.hp + (p.stats.hp || 0) * 28 + (armor ? Math.round(armor.hp * armMult) : 0);
+    p.maxHp = 120 + (p.lv - 1) * 18 + hero.baseBonus.hp + (p.stats.hp || 0) * 28 + (armor ? Math.round(armor.hp * armMult * armEnh) : 0) + sadLv * 18;
     p.maxSta = 100 + (p.lv - 1) * 3 + hero.baseBonus.sta + (p.stats.sta || 0) * 14;
     p.maxFood = 100;
     p.atk = 10 + (p.lv - 1) * 3 + hero.baseBonus.atk + (p.stats.atk || 0) * 5;
-    p.def = 2 + Math.floor((p.lv - 1) * 0.8) + (armor ? Math.round(armor.def * armMult) : 0);
+    p.def = 2 + Math.floor((p.lv - 1) * 0.8) + (armor ? Math.round(armor.def * armMult * armEnh) : 0) + sadLv * 2;
     p.spd = 205 + hero.baseBonus.spd * 7 + (p.stats.spd || 0) * 9 + (armor && armor.spd ? armor.spd : 0);
     if (p.maxHp > oldMax) p.hp += (p.maxHp - oldMax);
     p.hp = Math.min(p.hp, p.maxHp); p.sta = Math.min(p.sta, p.maxSta);
@@ -380,7 +400,9 @@ window.KNG = window.KNG || {};
         const isWood = !['rock', 'alloy'].includes(pr.kind);
         const trikeBoost = (mountSpec && mountSpec.gatherBonus === 'wood_berry' && isWood) ? 3 : 1;
         const ankyloBoost = (mountSpec && mountSpec.gatherBonus === 'stone_alloy' && !isWood) ? 3 : 1;
-        const mult = Math.max(trikeBoost, ankyloBoost);
+        const toolLv = getEnh('w:' + state.player.weaponId).lv;
+        const toolMult = 1 + toolLv * 0.1;
+        const mult = Math.max(1, Math.round(Math.max(trikeBoost, ankyloBoost) * toolMult));
         pr.hp -= dmg;
         if (pr.kind === 'alloy') { addItem('alloy', 1 * mult); addItem('optic_wire', Math.random() < 0.4 ? 1 : 0); addItem('chip', Math.random() < 0.35 ? 1 : 0); floater(pr.x, pr.y - 24, `+${mult} Hợp kim`, '#78f4ff'); }
         else if (pr.kind === 'sulfur') { addItem('sulfur', 2 * mult); addItem('lava_stone', 1 * mult); addItem('obsidian', Math.random() < 0.35 ? 1 : 0); floater(pr.x, pr.y - 24, `+${2 * mult} Lưu huỳnh`, '#ffe866'); }
@@ -412,28 +434,34 @@ window.KNG = window.KNG || {};
     const w = getWeapon();
     if (w.ammo && (state.inv[w.ammo] || 0) <= 0) { toast(`Hết ${window.KNG.ITEMS[w.ammo].name}!`, 'bad'); p.atkCd = 0.35; return; }
     if (w.ammo) state.inv[w.ammo] -= 1;
-    p.atkCd = w.cd; p.sta = Math.max(0, p.sta - 2);
-    const ang = p.aimAngle, rar = getRarityObj((state.weaponRarities || {})[w.id]), baseDmg = p.atk + Math.round(w.dmg * rar.mult);
+    const wk = 'w:' + w.id, wEnh = getEnh(wk), wEnhMult = 1 + wEnh.lv * 0.1;
+    const cdMult = hasSub(wk, 'fire_rate') ? 0.85 : 1.0;
+    p.atkCd = w.cd * cdMult; p.sta = Math.max(0, p.sta - 2);
+    const ang = p.aimAngle, rar = getRarityObj((state.weaponRarities || {})[w.id]);
+    const baseDmg = p.atk + Math.round(w.dmg * rar.mult * wEnhMult);
+    const bonusTorpor = (w.torpor ? Math.round(w.torpor * wEnhMult) : 0) + (hasSub(wk, 'torpor_plus') ? 22 : 0);
+    const subElem = hasSub(wk, 'elem_burn') ? 'fire' : hasSub(wk, 'elem_freeze') ? 'ice' : hasSub(wk, 'elem_shock') ? 'lightning' : hasSub(wk, 'elem_venom') ? 'poison' : w.elem;
+    const critMult = hasSub(wk, 'crit_dmg') ? 1.28 : 1.0;
 
     if (w.mode === 'melee') {
       state.fx.push({ x: p.x + Math.cos(ang) * 28, y: p.y + Math.sin(ang) * 28, r: w.range, color: w.color, life: 0.22, maxLife: 0.22 });
       let hitEnemy = false;
       state.entities.forEach(e => {
         if (!e.dead && Math.hypot(e.x - p.x, e.y - p.y) <= w.range + 22 * (e.scale || 1)) {
-          hitEnemy = true; damageEntity(e, baseDmg, { elem: w.elem, color: w.color });
+          hitEnemy = true; damageEntity(e, baseDmg * (Math.random() < 0.2 ? critMult : 1), { elem: subElem, torpor: bonusTorpor || undefined, color: w.color });
         }
       });
       if (!hitEnemy) harvestNearby(88, 22);
     } else if (w.mode === 'spread') {
       for (let i = 0; i < (w.pellets || 5); i++) {
         const a = ang + (i - 2) * 0.14;
-        state.projectiles.push({ x: p.x, y: p.y - 10, vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed, life: w.range / w.speed, dmg: baseDmg * 0.72, color: w.color, radius: 4 });
+        state.projectiles.push({ x: p.x, y: p.y - 10, vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed, life: w.range / w.speed, dmg: baseDmg * 0.72, elem: subElem, torpor: bonusTorpor || undefined, color: w.color, radius: 4 });
       }
     } else {
       state.projectiles.push({
         x: p.x, y: p.y - 10, vx: Math.cos(ang) * w.speed, vy: Math.sin(ang) * w.speed,
         life: w.range / w.speed, dmg: baseDmg, color: w.color, radius: w.mode === 'harpoon' ? 6 : 5,
-        elem: w.elem, torpor: w.torpor, emp: w.emp, crit: w.crit && Math.random() < w.crit, harpoon: w.mode === 'harpoon'
+        elem: subElem, torpor: bonusTorpor || undefined, emp: w.emp, crit: w.crit && Math.random() < w.crit, harpoon: w.mode === 'harpoon'
       });
     }
   }
@@ -782,7 +810,9 @@ window.KNG = window.KNG || {};
     }
 
     const len = Math.hypot(ix, iy); if (len > 1) { ix /= len; iy /= len; }
-    const spd = p.spd * (state.mounted ? (state.flying ? 1.68 : 1.42) : 1) * (p.speedBuff > 0 ? 1.4 : 1) * (sprinting ? 1.55 : 1);
+    const sadKey = getActiveSaddleKey();
+    const mountSpdSub = (sadKey && hasSub(sadKey, 'mount_spd')) ? 1.18 : 1.0;
+    const spd = p.spd * (state.mounted ? (state.flying ? 1.68 : 1.42) * mountSpdSub : 1) * (p.speedBuff > 0 ? 1.4 : 1) * (sprinting ? 1.55 : 1);
     p.vx = ix * spd; p.vy = iy * spd;
     if (sprinting && len > 0.2 && Math.random() < 0.28) {
       state.fx.push({ x: p.x, y: p.y + 12, r: 9, color: 'rgba(235,220,185,0.65)', lineW: 2, life: 0.24, maxLife: 0.24 });
@@ -1163,14 +1193,101 @@ window.KNG = window.KNG || {};
         }
         progressQuest('craft', 1); saveGame(true); openModal('craft');
       });
+    } else if (type === 'enhance') {
+      title.textContent = '✨ Bàn Nâng Cấp Chỉ Số (Cường Hóa +1→+15 • Tinh Luyện • Tiềm Năng)';
+      const tabs = `<div class="tech-tabs">
+        <button class="pixel-btn ${activeEnhTab==='upgrade'?'gold':''}" data-et="upgrade">⚒ Cường Hóa (+1→+15)</button>
+        <button class="pixel-btn ${activeEnhTab==='reroll'?'gold':''}" data-et="reroll">💎 Tinh Luyện Dòng Phụ</button>
+        <button class="pixel-btn ${activeEnhTab==='train'?'gold':''}" data-et="train">🔥 Rèn Tiềm Năng</button>
+      </div>`;
+      const equipList = [
+        ...state.ownedWeapons.map(id => { const w = window.KNG.WEAPONS.find(x => x.id === id); return w ? { key: 'w:' + id, name: w.name, icon: w.icon, kind: 'Vũ khí/Công cụ' } : null; }),
+        ...state.ownedArmors.map(id => { const a = window.KNG.ARMORS.find(x => x.id === id); return a ? { key: 'a:' + id, name: a.name, icon: a.icon, kind: 'Giáp' } : null; }),
+        ...['saddle_land','saddle_water','saddle_air','saddle_quantum'].map(id => ({ key: 's:' + id, name: window.KNG.ITEMS[id].name, icon: window.KNG.ITEMS[id].icon, kind: 'Yên cưỡi' }))
+      ].filter(Boolean);
+      if (!equipList.some(x => x.key === selectedEnhKey)) selectedEnhKey = equipList[0].key;
+      const cur = equipList.find(x => x.key === selectedEnhKey);
+      const enh = getEnh(cur.key);
+
+      let content = '';
+      if (activeEnhTab === 'upgrade') {
+        const rate = enh.lv < 5 ? 100 : enh.lv < 10 ? 75 : 50;
+        const cost = { iron_ingot: 1 + Math.floor(enh.lv / 2), crystal: enh.lv >= 4 ? Math.ceil((enh.lv - 3) / 2) : 0, alloy: enh.lv >= 7 ? Math.ceil((enh.lv - 6) / 2) : 0, energy_core: enh.lv >= 11 ? 1 : 0 };
+        const ce = Object.entries(cost).filter(([, v]) => v > 0);
+        const cStr = ce.map(([k, v]) => `${(window.KNG.ITEMS[k]||{}).icon||'📦'}${v}(${state.inv[k]||0})`).join(' ');
+        const can = enh.lv < 15 && ce.every(([k, v]) => (state.inv[k]||0) >= v);
+        content = `<div class="form-row"><select id="enh-sel">${equipList.map(x => `<option value="${x.key}" ${x.key===selectedEnhKey?'selected':''}>${x.icon} ${x.name} (+${getEnh(x.key).lv})</option>`).join('')}</select></div>
+          <div class="card ${enh.lv>=10?'enh-glow':'active'}">
+            <div class="card-title">${cur.icon} ${cur.name} <span class="badge gold">+${enh.lv}/15</span></div>
+            <div class="card-sub">${cur.kind} • Chỉ số chính: <b>+${enh.lv * 10}%</b> • Tỉ lệ thành công: <b>${rate}%</b></div>
+            <p class="card-sub">🛡️ An toàn tuyệt đối: Thất bại chỉ tốn nguyên liệu, <b>không vỡ/không tụt cấp trang bị</b>!</p>
+            ${enh.lv >= 15 ? '<span class="badge green">ĐẠT CẤP TỐI ĐA +15!</span>' : `<div style="font-size:11px;margin:4px 0">Chi phí: ${cStr}</div><button class="pixel-btn ${can?'gold':''}" id="enh-go" ${can?'':'disabled'}>✨ Cường Hóa lên +${enh.lv + 1}</button>`}
+          </div>`;
+      } else if (activeEnhTab === 'reroll') {
+        const subHtml = (enh.substats || []).length
+          ? enh.substats.map(sid => { const so = window.KNG.ENHANCE_SUBSTATS.find(x => x.id === sid); return so ? `<span class="substat-tag">${so.label}</span>` : ''; }).join('')
+          : '<small>Chưa có dòng chỉ số phụ.</small>';
+        content = `<div class="form-row"><select id="enh-sel">${equipList.map(x => `<option value="${x.key}" ${x.key===selectedEnhKey?'selected':''}>${x.icon} ${x.name} (+${getEnh(x.key).lv})</option>`).join('')}</select></div>
+          <div class="card ${enh.lv>=10?'enh-glow':''}">
+            <div class="card-title">${cur.icon} ${cur.name} — Dòng Phụ Hiện Tại</div>
+            <div style="margin:6px 0">${subHtml}</div>
+            <div class="form-row">
+              <button class="pixel-btn cyan" id="rr-elem" ${(state.inv.element_crystal||0)<2?'disabled':''}>💎 Tinh Luyện Nguyên Tố (2 Tinh Thể NT)</button>
+              <button class="pixel-btn" id="rr-gran" ${(state.inv.granite||0)<4?'disabled':''}>🧱 Tẩy Luyện Đá (4 Đá Hoa Cương)</button>
+              <button class="pixel-btn gold" id="rr-bp" ${(state.inv.black_pearl||0)<1?'disabled':''}>⚫ Siêu Khảm (1 Ngọc Trai Đen — 2–3 dòng)</button>
+            </div>
+          </div>`;
+      } else {
+        const seals = window.KNG.ANCIENT_SEALS.filter(s => (state.inv[s.id]||0) > 0);
+        content = `<div class="card active"><div class="card-title">Đổi Nguyên Liệu Boss / Ấn Ký Dư → +5 Điểm Tiềm Năng Thưởng</div>
+          <div class="card-sub">Điểm dư Nhân vật: <b>${state.player.statPts}</b> ${state.activePet ? `• Thú đang gọi (${state.activePet.name}): <b>${state.activePet.statPts}</b>` : '• (Chưa gọi thú)'}</div>
+          <div class="form-row" style="margin-top:8px">
+            <button class="pixel-btn gold" data-trn="player:boss_tribute" ${(state.inv.boss_tribute||0)<1?'disabled':''}>🏺 1 Cổ Vật → +5 Điểm Tướng</button>
+            <button class="pixel-btn cyan" data-trn="player:energy_core" ${(state.inv.energy_core||0)<2?'disabled':''}>🔋 2 Lõi Quang Tử → +5 Điểm Tướng</button>
+            <button class="pixel-btn green" data-trn="pet:boss_tribute" ${!state.activePet||(state.inv.boss_tribute||0)<1?'disabled':''}>🏺 1 Cổ Vật → +5 Điểm Thú</button>
+            ${seals.map(s => `<button class="pixel-btn" data-trn="player:${s.id}">${s.icon} 1 ${s.name} → +5 Điểm Tướng</button>`).join('')}
+          </div></div>`;
+      }
+      body.innerHTML = tabs + content;
+      body.querySelectorAll('[data-et]').forEach(b => b.onclick = () => { activeEnhTab = b.dataset.et; openModal('enhance'); });
+      const sel = body.querySelector('#enh-sel'); if (sel) sel.onchange = () => { selectedEnhKey = sel.value; openModal('enhance'); };
+      const ego = body.querySelector('#enh-go');
+      if (ego) ego.onclick = () => {
+        const rate = enh.lv < 5 ? 100 : enh.lv < 10 ? 75 : 50;
+        const cost = { iron_ingot: 1 + Math.floor(enh.lv / 2), crystal: enh.lv >= 4 ? Math.ceil((enh.lv - 3) / 2) : 0, alloy: enh.lv >= 7 ? Math.ceil((enh.lv - 6) / 2) : 0, energy_core: enh.lv >= 11 ? 1 : 0 };
+        Object.entries(cost).forEach(([k, v]) => { if (v > 0) state.inv[k] -= v; });
+        if (Math.random() * 100 < rate) { enh.lv += 1; recalcStats(); toast(`✨ Cường hóa THÀNH CÔNG: ${cur.name} +${enh.lv}!`, 'good'); }
+        else toast(`Thất bại (${rate}%) — Chỉ tốn nguyên liệu, trang bị nguyên vẹn!`, 'info');
+        saveGame(true); openModal('enhance');
+      };
+      const doReroll = (costObj, minCnt, maxCnt) => {
+        Object.entries(costObj).forEach(([k, v]) => { state.inv[k] -= v; });
+        const pool = [...window.KNG.ENHANCE_SUBSTATS];
+        const cnt = minCnt + Math.floor(Math.random() * (maxCnt - minCnt + 1));
+        const picked = [];
+        for (let i = 0; i < cnt && pool.length; i++) picked.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0].id);
+        enh.substats = picked; toast(`💎 Đã khảm ${picked.length} dòng chỉ số phụ!`, 'good'); saveGame(true); openModal('enhance');
+      };
+      const r1 = body.querySelector('#rr-elem'); if (r1) r1.onclick = () => doReroll({ element_crystal: 2 }, 1, 3);
+      const r2 = body.querySelector('#rr-gran'); if (r2) r2.onclick = () => doReroll({ granite: 4 }, 1, 2);
+      const r3 = body.querySelector('#rr-bp'); if (r3) r3.onclick = () => doReroll({ black_pearl: 1 }, 2, 3);
+      body.querySelectorAll('[data-trn]').forEach(b => b.onclick = () => {
+        const [tgt, mat] = b.dataset.trn.split(':');
+        const qty = mat === 'energy_core' ? 2 : 1;
+        if ((state.inv[mat]||0) < qty) return;
+        state.inv[mat] -= qty;
+        if (tgt === 'pet' && state.activePet) { state.activePet.statPts += 5; toast(`🔥 ${state.activePet.name} nhận +5 Điểm Tiềm Năng!`, 'good'); }
+        else { state.player.statPts += 5; toast('🔥 Nhân vật nhận +5 Điểm Tiềm Năng thưởng!', 'good'); }
+        saveGame(true); openModal('enhance');
+      });
     } else if (type === 'bag') {
       title.textContent = `🎒 Túi Đồ — ${state.player.gold}G`;
       const wpns = state.ownedWeapons.map(id => window.KNG.WEAPONS.find(w => w.id === id)).filter(Boolean);
       const arms = state.ownedArmors.map(id => window.KNG.ARMORS.find(a => a.id === id)).filter(Boolean);
       body.innerHTML = `<h4>Vũ Khí</h4><div class="grid-cards">` +
-        wpns.map(w => { const rObj = getRarityObj((state.weaponRarities||{})[w.id]); return `<div class="card rar-${rObj.id} ${state.player.weaponId===w.id?'equipped':''}"><div class="card-title">${w.icon} ${w.name}</div><div class="card-sub" style="color:${rObj.color}">[${rObj.name}] ${w.era} | DMG ${Math.round(w.dmg*rObj.mult)}</div><button class="pixel-btn" data-eqw="${w.id}">${state.player.weaponId===w.id?'Đang cầm':'Trang bị'}</button></div>`; }).join('') +
+        wpns.map(w => { const rObj = getRarityObj((state.weaponRarities||{})[w.id]); const en = getEnh('w:'+w.id); return `<div class="card rar-${rObj.id} ${en.lv>=10?'enh-glow':''} ${state.player.weaponId===w.id?'equipped':''}"><div class="card-title">${w.icon} ${w.name} ${en.lv>0?`<span class="badge gold">+${en.lv}</span>`:''}</div><div class="card-sub" style="color:${rObj.color}">[${rObj.name}] ${w.era} | DMG ${Math.round(w.dmg*rObj.mult*(1+en.lv*0.1))}</div><div>${(en.substats||[]).map(s=>`<span class="substat-tag">${(window.KNG.ENHANCE_SUBSTATS.find(x=>x.id===s)||{}).label||s}</span>`).join('')}</div><button class="pixel-btn" data-eqw="${w.id}">${state.player.weaponId===w.id?'Đang cầm':'Trang bị'}</button></div>`; }).join('') +
         `</div><h4 style="margin-top:8px">Giáp</h4><div class="grid-cards">` +
-        (arms.length ? arms.map(a => { const rObj = getRarityObj((state.armorRarities||{})[a.id]); return `<div class="card rar-${rObj.id} ${state.player.armorId===a.id?'equipped':''}"><div class="card-title">${a.icon} ${a.name}</div><div class="card-sub" style="color:${rObj.color}">[${rObj.name}] DEF+${Math.round(a.def*rObj.mult)} HP+${Math.round(a.hp*rObj.mult)}</div><button class="pixel-btn" data-eqa="${a.id}">${state.player.armorId===a.id?'Đang mặc':'Mặc'}</button></div>`; }).join('') : '<small>Chưa có giáp.</small>') +
+        (arms.length ? arms.map(a => { const rObj = getRarityObj((state.armorRarities||{})[a.id]); const en = getEnh('a:'+a.id); return `<div class="card rar-${rObj.id} ${en.lv>=10?'enh-glow':''} ${state.player.armorId===a.id?'equipped':''}"><div class="card-title">${a.icon} ${a.name} ${en.lv>0?`<span class="badge gold">+${en.lv}</span>`:''}</div><div class="card-sub" style="color:${rObj.color}">[${rObj.name}] DEF+${Math.round(a.def*rObj.mult*(1+en.lv*0.1))} HP+${Math.round(a.hp*rObj.mult*(1+en.lv*0.1))}</div><div>${(en.substats||[]).map(s=>`<span class="substat-tag">${(window.KNG.ENHANCE_SUBSTATS.find(x=>x.id===s)||{}).label||s}</span>`).join('')}</div><button class="pixel-btn" data-eqa="${a.id}">${state.player.armorId===a.id?'Đang mặc':'Mặc'}</button></div>`; }).join('') : '<small>Chưa có giáp.</small>') +
         `</div><h4 style="margin-top:8px">Vật Phẩm & Ấn Ký</h4><div class="grid-cards">` +
         Object.entries(state.inv).filter(([,q])=>q>0).map(([id,q]) => {
           const it = window.KNG.ITEMS[id] || { name: id, icon: '📦' };

@@ -320,6 +320,16 @@ body.force-touch #joystick-zone { display: flex !important; }
 .rar-rare { border-color: #45b8ff !important; }
 .rar-epic { border-color: #c46bff !important; }
 .rar-legendary { border-color: #ffae2b !important; box-shadow: 0 0 10px rgba(255,174,43,0.45); }
+.enh-glow {
+  border-color: #ffe266 !important;
+  box-shadow: 0 0 12px rgba(255,226,102,0.85), inset 0 0 8px rgba(42,232,255,0.45);
+  animation: enhPulse 1.6s ease-in-out infinite alternate;
+}
+@keyframes enhPulse {
+  from { box-shadow: 0 0 8px rgba(255,226,102,0.75), inset 0 0 5px rgba(42,232,255,0.35); }
+  to { box-shadow: 0 0 18px rgba(42,232,255,0.95), inset 0 0 10px rgba(255,226,102,0.65); }
+}
+.substat-tag { display: inline-block; font-size: 9px; padding: 1px 4px; margin: 1px 2px 0 0; border-radius: 3px; background: rgba(42,232,255,0.16); border: 1px solid rgba(42,232,255,0.45); color: #bff7ff; }
 .cd-overlay { position: absolute; bottom: 0; left: 0; right: 0; height: 0%; background: rgba(0,0,0,0.65); pointer-events: none; }
 
 /* QUICK DEPLOY HOTBAR BUTTONS */

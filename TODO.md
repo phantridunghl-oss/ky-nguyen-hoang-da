@@ -7,6 +7,7 @@ Top-down 2.5D HD Pixel Art Survival, Building, Taming & Mecha RPG — triển kh
 - [x] Khởi đầu **Tay Trắng** (`fists` đấm cây/đá chế Rìu/Cuốc Đá), **Chạy Nhanh (`Shift` +55% tốc độ + bụi + tốn STA)**, **Hồi Sinh 5s Giữ 100% Đồ** tại Giường Ngủ hoặc Doanh Trại.
 - [x] Doanh Trại Thợ Săn (Đài Chuyển Chức, **Trạm Dịch Chuyển**) + **12 Khu vực độc lập `3600x3600`** (*Rừng Rậm Nguyên Sinh, Thung Lũng Hồ Nước Ngọt, Đầm Lầy Độc Chướng, Thảo Nguyên Đá Đỏ, Dãy Núi Đá Hiểm Trở, Bờ Biển Cát Vàng, Quần Đảo Nhiệt Đới, Vùng Biển Sâu Thẳm, Đỉnh Tuyết Vĩnh Cửu, Vùng Núi Lửa Tro Tàn, Tàn Tích Kỷ Nguyên Thép, Quần Đảo Bay Thiên Không*) + **6 Hang Động Ngầm**.
 - [x] Đồ họa 32x32 HD Pixel viền đen 1px, dithering 4 sắc độ, 4 tầng địa hình `-1/0/+1/+2`, cá bơi hồ nước ngọt, sóng vỗ bờ biển, cây dừa biển, quặng lưu huỳnh/hợp kim, biển mây thị sai 2 lớp.
+- [x] **Bàn Nâng Cấp Chỉ Số (`✨` tại Doanh Trại):** Cường hóa trang bị `+1 → +15` (`+10%/cấp`, viền sáng `+10+`, thất bại không vỡ/mất đồ), Tinh luyện & khảm 1–3 dòng phụ (Tinh Thể NT / Đá Hoa Cương / Ngọc Trai Đen), Rèn luyện Tiềm Năng Tướng & Thú (+5 điểm từ Cổ Vật / Ấn Ký dư / Lõi Quang Tử).
 - [x] **Doanh Trại Nâng Cấp (`Lv.1 → Lv.10`)** thay cho xây nhà ô lưới (`B`): Lều Chỉ Huy, Lò Rèn Cổ, Bàn Chế Tạo, Lồng Ấp Trứng (`18s → 3s`), Rương Tổng (`20 → 200` sức chứa) + 2 vật phẩm đặt nhanh ngoài Hotbar (**Lửa Trại** & **Cổng Bẫy Khủng Long**).
 - [x] **Hòm Tiếp Tế Quang Tử (Supply Drop)** cột sáng rơi định kỳ 5 phút + Rương 3 cấp rơi 6 Ấn Ký Cổ Đại & Cổ Vật Boss + 12 Giftcodes chính xác + **Còi lệnh thú (`V`)**.
 

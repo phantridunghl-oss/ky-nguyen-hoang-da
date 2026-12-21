@@ -39,7 +39,8 @@ window.KNG.ZONES = {
       { type: 'incubator', x: 750, y: 440, label: 'Lồng Ấp Trứng', interact: 'campfire', campId: 'incubator' },
       { type: 'campfire', x: 750, y: 580, label: 'Lửa Trại Chính', interact: 'campfire' },
       { type: 'hero_pedestal', x: 590, y: 530, label: 'Đài Chuyển Chức Tướng', interact: 'heroes' },
-      { type: 'teleporter', x: 910, y: 530, label: 'Trạm Dịch Chuyển (12 Khu)', interact: 'teleporter' }
+      { type: 'teleporter', x: 910, y: 530, label: 'Trạm Dịch Chuyển (12 Khu)', interact: 'teleporter' },
+      { type: 'enhancer', x: 750, y: 740, label: 'Bàn Nâng Cấp Chỉ Số', interact: 'enhance' }
     ],
     rivers: [{ x: 60, y: 920, w: 380, h: 130 }, { x: 1060, y: 920, w: 380, h: 130 }],
     bridges: [], waterfalls: [{ x: 320, y: 350, w: 56, h: 72 }],

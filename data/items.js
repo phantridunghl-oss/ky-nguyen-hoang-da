@@ -269,6 +269,18 @@ window.KNG.RECIPES = [
   { out: 'awakening_elixir', qty: 1, techNode: 'tl_mindwipe', cost: { element_crystal: 4, black_pearl: 1 } }
 ];
 
+// 8 Substat Reroll / Elemental Infuse options for Equipment & Saddles
+window.KNG.ENHANCE_SUBSTATS = [
+  { id: 'fire_rate', label: '+15% Tốc độ bắn/đánh', kind: 'speed' },
+  { id: 'crit_dmg', label: '+28% Sát thương chí mạng', kind: 'crit' },
+  { id: 'torpor_plus', label: '+22 Điểm gây mê Torpor', kind: 'torpor' },
+  { id: 'mount_spd', label: '+18% Tốc độ chạy thú cưỡi', kind: 'mount' },
+  { id: 'elem_burn', label: '🔥 Đòn đánh kèm Cháy (Hỏa)', elem: 'fire' },
+  { id: 'elem_freeze', label: '❄️ Đòn đánh kèm Đóng Băng', elem: 'ice' },
+  { id: 'elem_shock', label: '⚡ Đòn đánh kèm Giật Sét', elem: 'lightning' },
+  { id: 'elem_venom', label: '☣️ Đòn đánh kèm Nhiễm Độc', elem: 'poison' }
+];
+
 window.KNG.ATTENDANCE_REWARDS = [
   { day: 1, label: 'Ngày 1', items: { capsule: 3, cooked_meat: 6 }, gold: 100 },
   { day: 2, label: 'Ngày 2', items: { wood: 25, stone: 25, iron_ore: 8 }, gold: 150 },
