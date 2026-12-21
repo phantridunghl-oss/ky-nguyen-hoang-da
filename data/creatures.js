@@ -115,3 +115,28 @@ window.KNG.getTemperament = function(spec) {
   if (DEFENSIVE_HERD_IDS.has(spec.id)) return 'defensive_herd';
   return 'predator_smart';
 };
+
+// Species-Specific Attack Range, Arc, Knockback & Roar Profiles
+const RANGED_IDS = new Set(['dilo', 'swamp_spider', 'fire_drake', 'ice_wyvern', 'recon_drone', 'cyber_ptera', 'electric_ray', 'aether_rex', 'boss_chronos_prime']);
+const GIANT_APEX_IDS = new Set(['trex', 'spinosaurus', 'mammoth', 'allosaurus', 'carno', 'megalodon', 'plesiosaur', 'tusoteuthis', 'mecha_spino', 'mecha_megalodon']);
+const CLEAVE_IDS = new Set(['triceratops', 'stego', 'ankylosaurus', 'woolly_rhino', 'elk', 'giant_turtle', 'aether_trike', 'mecha_stego']);
+
+window.KNG.getAttackProfile = function(spec) {
+  if (!spec) return { range: 58, arc: Math.PI / 3, cd: 0.9, style: 'bite', knockback: 18, canRoar: false, projColor: '#ffe169' };
+  const id = spec.id || '';
+  if (id.startsWith('boss_')) {
+    const isRangedBoss = id === 'boss_chronos_prime';
+    return { range: isRangedBoss ? 420 : 188, arc: Math.PI * 1.25, cd: 1.25, style: isRangedBoss ? 'ranged' : 'aoe', knockback: 68, canRoar: true, projColor: spec.accent || '#ff6b4a' };
+  }
+  if (RANGED_IDS.has(id)) {
+    const pCol = id === 'dilo' || id === 'swamp_spider' ? '#8aff42' : id === 'fire_drake' ? '#ff6a26' : id === 'ice_wyvern' ? '#5be8ff' : id === 'electric_ray' ? '#ffe545' : '#00f7ff';
+    return { range: (spec.sizeTier || 2) >= 3 ? 410 : 300, arc: Math.PI / 4, cd: 1.55, style: 'ranged', knockback: 22, canRoar: id === 'fire_drake' || id === 'ice_wyvern' || id === 'aether_rex', projColor: pCol };
+  }
+  if (GIANT_APEX_IDS.has(id)) {
+    return { range: spec.shape === 'rex' ? 178 : 156, arc: Math.PI * 1.15, cd: 1.35, style: 'aoe', knockback: 56, canRoar: true, projColor: spec.accent || '#ff9436' };
+  }
+  if (CLEAVE_IDS.has(id)) {
+    return { range: id === 'triceratops' || id === 'ankylosaurus' ? 112 : 98, arc: Math.PI * 0.89, cd: 1.15, style: 'cleave', knockback: 78, canRoar: (spec.sizeTier || 2) >= 2, projColor: spec.accent || '#f5dfb8' };
+  }
+  return { range: id === 'compy' || id === 'dodo' ? 50 : 62, arc: Math.PI / 3, cd: 0.8, style: 'bite', knockback: 18, canRoar: id === 'sabertooth' || id === 'raptor' || id === 'cave_bear', projColor: spec.accent || '#ffe169' };
+};
