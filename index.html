@@ -4,6 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#141a24">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Ký Ức Thép">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+  <link rel="apple-touch-icon" sizes="192x192" href="assets/icon-192.png">
   <title>Kỷ Nguyên Hoang Dã: Ký Ức Thép — ARK 2.5D HD Pixel RPG</title>
   <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="style.css">
@@ -262,6 +268,10 @@
       <div class="title-btns">
         <button id="btn-start-guest" class="pixel-btn big">⚡ CHƠI NHANH (KHÁCH / OFFLINE)</button>
         <button id="btn-start-multi" class="pixel-btn cyan big">🌐 CHƠI NHIỀU NGƯỜI (P2P)</button>
+      </div>
+      <div id="pwa-install-wrap" class="pwa-install-wrap">
+        <button id="btn-install-pwa" class="pixel-btn green big hidden">📲 Tải Game Về Máy (Chơi Offline)</button>
+        <div id="ios-install-hint" class="ios-install-hint hidden">🍎 <b>iPhone / iPad (Safari):</b> nhấn biểu tượng <b>Chia sẻ (⬆️)</b> → chọn <b>"Thêm vào MH chính"</b> để cài App chơi Offline!</div>
       </div>
       <div class="title-hints">
         WASD: Đi • Shift: Chạy nhanh • Trái/Z: Đánh &amp; Đấm cây • Q: Kỹ năng • E: Tương tác • R: Cưỡi • F: Bay • G: Quắp • V: Còi thú • H: Cẩm nang • L: Bộ Lạc • T: Học thức • F9: GM

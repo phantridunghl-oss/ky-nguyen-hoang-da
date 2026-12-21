@@ -34,5 +34,6 @@ Top-down 2.5D HD Pixel Art Survival, Building, Taming & Mecha RPG — triển kh
 - [x] **AI Sinh Thái**: Con non tuyệt đối không tấn công (luôn chạy); thú ăn thịt săn thú ăn cỏ & ăn xác hồi HP; thú Cơ Khí giao chiến thú hoang; thú ăn thịt nhỏ (`sizeTier === 1`) đi lẻ **không dám đánh** mục tiêu lớn (`sizeTier >= 2`) trừ khi bầy **≥ 3 con cùng loài** hoặc mục tiêu **< 35% HP**.
 
 ## Milestone 4 & 5 — Thuần Hóa ARK, Thế Giới Chung Online (`KNG-WORLD-01`), Party/Tribe, Auto-Offline & GitHub Pages
-- [x] 4 cách thuần hóa, Imprint +20%, Yên cưỡi khai thác, Quắp thú (`G`), 4 Siêu Boss, Tổ Đội (4 người), Bộ Lạc (`L`), tự vào **Thế Giới Chung Online (`KNG-WORLD-01`)** & tự động chuyển ONLINE/OFFLINE (`sw.js` v4).
+- [x] 4 cách thuần hóa, Imprint +20%, Yên cưỡi khai thác, Quắp thú (`G`), 4 Siêu Boss, Tổ Đội (4 người), Bộ Lạc (`L`), tự vào **Thế Giới Chung Online (`KNG-WORLD-01`)** & tự động chuyển ONLINE/OFFLINE.
+- [x] **Cài Đặt App Về Máy (Installable PWA)**: `manifest.json` fullscreen + landscape + icon Pixel Art tự sinh (`assets/icon-192.png`, `assets/icon-512.png`), nút **"📲 Tải Game Về Máy (Chơi Offline)"** (`beforeinstallprompt`) tại màn Đăng nhập & Cài đặt (kèm hướng dẫn iOS Safari), `sw.js` (`v10`) cache đầy đủ HTML/CSS/JS/Data và toàn bộ 20 file ảnh `assets/`.
 - [x] Kiểm tra `node --check`, xác thực dữ liệu, commit & push GitHub Pages.

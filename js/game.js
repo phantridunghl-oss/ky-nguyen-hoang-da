@@ -19,6 +19,53 @@ window.KNG = window.KNG || {};
   let attackHold = false, autoAttackCd = 0, activeTechTab = 'weapons';
   let activeEnhTab = 'upgrade', selectedEnhKey = 'w:fists';
   let adminUnlocked = false, currentModal = null;
+  let deferredInstallPrompt = null;
+  let pwaInstalled = !!(window.matchMedia && (window.matchMedia('(display-mode: fullscreen)').matches || window.matchMedia('(display-mode: standalone)').matches)) || window.navigator.standalone === true;
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+
+  function updatePwaInstallUI() {
+    const btn = document.getElementById('btn-install-pwa');
+    const iosHint = document.getElementById('ios-install-hint');
+    if (btn) btn.classList.toggle('hidden', pwaInstalled || !deferredInstallPrompt);
+    if (iosHint) iosHint.classList.toggle('hidden', pwaInstalled || !isIOS || !!deferredInstallPrompt);
+  }
+
+  async function triggerPwaInstall() {
+    if (pwaInstalled) { toast('✅ Game đã được cài trên máy của bạn!', 'good'); return; }
+    if (deferredInstallPrompt) {
+      deferredInstallPrompt.prompt();
+      try {
+        const res = await deferredInstallPrompt.userChoice;
+        if (res && res.outcome === 'accepted') {
+          pwaInstalled = true;
+          toast('🎉 Đang cài đặt App Kỷ Nguyên Hoang Dã về máy!', 'good');
+        } else {
+          toast('Bạn có thể cài App sau trong mục Cài đặt ⚙.', 'info');
+        }
+      } catch (e) {}
+      deferredInstallPrompt = null;
+      updatePwaInstallUI();
+      if (currentModal === 'settings') openModal('settings');
+      return;
+    }
+    if (isIOS) {
+      toast('🍎 Trên Safari: bấm Chia sẻ (⬆️) → "Thêm vào MH chính" để cài App!', 'info');
+    } else {
+      toast('Mở menu trình duyệt (⋮) → chọn "Cài đặt ứng dụng" / "Thêm vào màn hình chính"!', 'info');
+    }
+  }
+
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    updatePwaInstallUI();
+  });
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    pwaInstalled = true;
+    updatePwaInstallUI();
+    toast('🎉 Đã cài đặt App Kỷ Nguyên Hoang Dã về máy!', 'good');
+  });
 
   function defaultSave() {
     return {
@@ -1709,6 +1756,13 @@ window.KNG = window.KNG || {};
         <div class="stat-row"><span>Chất lượng đồ họa</span><button class="pixel-btn" id="sq">${qLabel[state.settings.quality]}</button></div>
         <div class="stat-row"><span>Tiết kiệm pin 30 FPS</span><button class="pixel-btn ${state.settings.fps30?'active':''}" id="sf">${state.settings.fps30?'BẬT':'TẮT'}</button></div>
         <div class="stat-row"><span>Hiện Joystick cảm ứng trên PC</span><button class="pixel-btn" id="sj">Bật/Tắt</button></div>
+        <div class="card ${pwaInstalled?'active':''}" style="margin:8px 0">
+          <div class="card-title">📲 Cài Đặt App Về Máy (Chơi Offline)</div>
+          ${pwaInstalled
+            ? '<div class="card-sub" style="color:var(--green)">✅ Đã cài App trên máy — sẵn sàng mở chơi Offline toàn màn hình!</div>'
+            : `<button class="pixel-btn green" id="btn-settings-install" style="margin-top:4px">📲 Tải Game Về Máy (Chơi Offline)</button>
+               <div class="card-sub" style="margin-top:4px">🍎 <b>iOS Safari:</b> bấm <b>Chia sẻ (⬆️)</b> → chọn <b>"Thêm vào MH chính"</b>.</div>`}
+        </div>
         <div class="form-row" style="margin-top:8px"><button class="pixel-btn green" id="ss">💾 Lưu Ngay</button><button class="pixel-btn cyan" id="se">📤 Xuất .json</button><label class="pixel-btn">📥 Nhập .json <input id="si" type="file" accept=".json" style="display:none"></label></div>`;
       const ug = body.querySelector('#up-go');
       if (ug) ug.onclick = () => {
@@ -1720,6 +1774,7 @@ window.KNG = window.KNG || {};
       body.querySelector('#sq').onclick = () => { const ord = ['low','medium','high']; state.settings.quality = ord[(ord.indexOf(state.settings.quality)+1)%3]; saveGame(true); openModal('settings'); };
       body.querySelector('#sf').onclick = () => { state.settings.fps30 = !state.settings.fps30; saveGame(true); openModal('settings'); };
       body.querySelector('#sj').onclick = () => { document.body.classList.toggle('force-touch'); };
+      const btnInst = body.querySelector('#btn-settings-install'); if (btnInst) btnInst.onclick = triggerPwaInstall;
       body.querySelector('#ss').onclick = () => saveGame(false);
       body.querySelector('#se').onclick = () => { saveGame(true); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([localStorage.getItem(SAVE_KEY)||'{}'],{type:'application/json'})); a.download = 'ky-nguyen-hoang-da-save.json'; a.click(); };
       body.querySelector('#si').onchange = (e) => {
@@ -2020,6 +2075,9 @@ window.KNG = window.KNG || {};
       document.getElementById('login-user').value = prev.username;
       authMsg.textContent = `Gợi ý: Phiên gần nhất (${prev.username}).`;
     }
+    const btnInstallPwa = document.getElementById('btn-install-pwa');
+    if (btnInstallPwa) btnInstallPwa.onclick = triggerPwaInstall;
+    updatePwaInstallUI();
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
 

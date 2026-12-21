@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kng-hd-pixel-v9';
+const CACHE_NAME = 'kng-hd-pixel-v10';
 const ASSETS = [
   './',
   './index.html',
@@ -12,12 +12,38 @@ const ASSETS = [
   './js/render.js',
   './js/taming.js',
   './js/multiplayer.js',
-  './js/game.js'
+  './js/game.js',
+  './assets/icon-192.png',
+  './assets/icon-512.png',
+  './assets/character_ninja_blue_sprite.png',
+  './assets/character_pig_pig.png',
+  './assets/character_samurai_blue_sprite.png',
+  './assets/character_samurai_green_samurai_green.png',
+  './assets/character_Shadow.png',
+  './assets/destroyable_crate.png',
+  './assets/destroyable_grass.png',
+  './assets/destroyable_pot.png',
+  './assets/weapon_axe_in_hand.png',
+  './assets/weapon_axe_sprite.png',
+  './assets/weapon_big_sword_in_hand.png',
+  './assets/weapon_big_sword_sprite.png',
+  './assets/weapon_bone_in_hand.png',
+  './assets/weapon_bone_sprite.png',
+  './assets/weapon_book_in_hand.png',
+  './assets/weapon_book_sprite.png',
+  './assets/weapon_club_in_hand.png',
+  './assets/weapon_club_sprite.png'
 ];
 
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS).catch(() => {}))
+    caches.open(CACHE_NAME).then(async cache => {
+      try {
+        await cache.addAll(ASSETS);
+      } catch (e) {
+        await Promise.all(ASSETS.map(url => cache.add(url).catch(() => {})));
+      }
+    })
   );
   self.skipWaiting();
 });
@@ -32,8 +58,46 @@ self.addEventListener('activate', event => {
 });
 
 self.addEventListener('fetch', event => {
-  if (event.request.method !== 'GET') return;
+  const req = event.request;
+  if (req.method !== 'GET') return;
+
+  const url = new URL(req.url);
+  // Cross-origin (e.g. PeerJS CDN): network-only with silent offline fallback
+  if (url.origin !== self.location.origin) {
+    event.respondWith(
+      fetch(req).catch(() => new Response('', { status: 503, statusText: 'Offline' }))
+    );
+    return;
+  }
+
+  // Navigation requests (launching PWA icon offline): cache-first with index.html fallback
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      caches.match(req).then(cached => cached || caches.match('./index.html')).then(found => {
+        if (found) return found;
+        return fetch(req).then(res => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then(c => c.put('./index.html', copy)).catch(() => {});
+          }
+          return res;
+        }).catch(() => caches.match('./index.html'));
+      })
+    );
+    return;
+  }
+
+  // Same-origin static assets: cache-first, populate cache on miss when online
   event.respondWith(
-    caches.match(event.request).then(cached => cached || fetch(event.request).catch(() => cached))
+    caches.match(req).then(cached => {
+      if (cached) return cached;
+      return fetch(req).then(res => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then(c => c.put(req, copy)).catch(() => {});
+        }
+        return res;
+      }).catch(() => cached);
+    })
   );
 });
