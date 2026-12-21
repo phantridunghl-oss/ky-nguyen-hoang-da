@@ -31,4 +31,4 @@ Top-down 2.5D HD Pixel Art MMORPG (Survival, Building, Taming & Mecha) — tri�
 - [x] Chế độ Chơi Đơn (Offline/Online) & Chơi Nhiều Người qua Mã Phòng (PeerJS).
 - [x] Bảng Xếp Hạng & Sự Kiện Thế Giới.
 - [x] Offline PWA (`manifest.json` + `sw.js`).
-- [ ] `.nojekyll`, push lên `https://github.com/phantridunghl-oss/ky-nguyen-hoang-da.git`, bật GitHub Pages.
+- [x] `.nojekyll`, push lên `https://github.com/phantridunghl-oss/ky-nguyen-hoang-da.git`, bật GitHub Pages.
