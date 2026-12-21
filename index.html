@@ -26,6 +26,16 @@
     <div id="fade-zone-sub">Đang chuyển vùng...</div>
   </div>
 
+  <!-- 5s Keep-Inventory Respawn Countdown Overlay -->
+  <div id="respawn-overlay" class="hidden">
+    <div class="respawn-card pixel-box">
+      <div style="font-size:38px">💫</div>
+      <h2 class="pixel-text" style="color:var(--red);margin:4px 0">BẠN ĐÃ GỤC NGÃ</h2>
+      <p style="margin:4px 0">Hồi sinh sau <b id="respawn-sec" style="font-size:22px;color:var(--gold)">5</b> giây...</p>
+      <p class="card-sub">Giữ nguyên 100% túi đồ, trang bị và vật phẩm trên người!</p>
+    </div>
+  </div>
+
   <!-- Toast notifications -->
   <div id="toast-container"></div>
 
@@ -101,6 +111,7 @@
         <button class="hud-icon-btn" data-modal="craft" title="Chế tạo (K)">⚒</button>
         <button class="hud-icon-btn" data-modal="tech" title="Cây Học Thức ARK (T)">🧠</button>
         <button class="hud-icon-btn" data-modal="bestiary" title="Sổ tay thú (M)">📖</button>
+        <button class="hud-icon-btn" data-modal="whistle" title="Còi lệnh thú (V)">📣</button>
         <button class="hud-icon-btn" data-modal="quests" title="Nhiệm vụ ngày & Điểm danh (J)">📅</button>
         <button class="hud-icon-btn" data-modal="tribe" title="Tổ Đội & Bộ Lạc (L)">🏰</button>
         <button class="hud-icon-btn" data-modal="giftcode" title="Giftcode">🎁</button>
@@ -187,6 +198,10 @@
           <span class="arc-icon">🤖</span>
           <span class="arc-key">Auto</span>
         </button>
+        <button id="btn-sprint" class="arc-btn arc-sprint" title="Chạy nhanh +55% (Shift)">
+          <span class="arc-icon">🏃</span>
+          <span class="arc-key">Shift</span>
+        </button>
         <button id="btn-attack" class="arc-btn arc-main" title="Đánh / Bắn / Khai thác (Chuột trái / Z)">
           <span class="arc-icon">⚔</span>
           <span class="arc-key">ĐÁNH</span>
@@ -248,7 +263,7 @@
         <button id="btn-start-multi" class="pixel-btn cyan big">🌐 CHƠI NHIỀU NGƯỜI (P2P)</button>
       </div>
       <div class="title-hints">
-        WASD: Đi • Trái/Z: Đánh &amp; Khai thác • Q: Kỹ năng • E: Tương tác • R: Cưỡi • F: Bay • G: Quắp • L: Bộ Lạc &amp; Tổ Đội • T: Học thức • B: Xây • C: Chỉ số • J: Nhiệm vụ • F9: GM Panel
+        WASD: Đi • Shift: Chạy nhanh • Trái/Z: Đánh &amp; Đấm cây • Q: Kỹ năng • E: Tương tác • R: Cưỡi • F: Bay • G: Quắp • V: Còi thú • L: Bộ Lạc • B: Xây • C: Chỉ số • T: Học thức • F9: GM
       </div>
     </div>
   </div>

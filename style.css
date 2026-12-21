@@ -311,6 +311,15 @@ body.force-touch #joystick-zone { display: flex !important; }
 .arc-e { width: 46px; height: 46px; right: 128px; bottom: 2px; border-color: #7effaa; }
 .arc-auto { width: 42px; height: 42px; right: 122px; bottom: 56px; border-color: #d99cff; }
 .arc-auto.active { background: linear-gradient(180deg, #7f38c2, #461c6e); border-color: #f3d1ff; }
+.arc-sprint { width: 42px; height: 42px; right: 122px; bottom: 106px; border-color: #ffe28a; }
+.arc-sprint.active { background: linear-gradient(180deg, #d18a1f, #7a4b0b); border-color: #fff2b8; }
+#respawn-overlay { position: fixed; inset: 0; z-index: 120; background: rgba(10, 6, 12, 0.82); display: flex; align-items: center; justify-content: center; text-align: center; }
+.respawn-card { padding: 22px 28px; border: 3px solid var(--red); max-width: 340px; }
+.rar-common { border-color: #b8bec9 !important; }
+.rar-uncommon { border-color: #5be068 !important; }
+.rar-rare { border-color: #45b8ff !important; }
+.rar-epic { border-color: #c46bff !important; }
+.rar-legendary { border-color: #ffae2b !important; box-shadow: 0 0 10px rgba(255,174,43,0.45); }
 .cd-overlay { position: absolute; bottom: 0; left: 0; right: 0; height: 0%; background: rgba(0,0,0,0.65); pointer-events: none; }
 
 /* BUILD BAR */
