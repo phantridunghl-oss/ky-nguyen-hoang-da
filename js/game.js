@@ -1616,7 +1616,30 @@ window.KNG = window.KNG || {};
     const ov = document.getElementById('modal-overlay'), title = document.getElementById('modal-title'), body = document.getElementById('modal-content');
     ov.classList.remove('hidden');
 
-    if (type === 'stats') {
+    if (type === 'menu') {
+      title.textContent = '☰ Menu Tính Năng Mở Rộng';
+      const items = [
+        ['bestiary', '📖', 'Sổ Tay & Bản Đồ (M)'],
+        ['quests', '📅', 'Nhiệm Vụ Ngày (J)'],
+        ['tribe', '🏰', 'Bộ Lạc & Tổ Đội (L)'],
+        ['giftcode', '🎁', 'Giftcode'],
+        ['rank', '🏆', 'Bảng Xếp Hạng'],
+        ['camp', '⛺', 'Doanh Trại'],
+        ['enhance', '✨', 'Cường Hóa (+15)'],
+        ['guide', '❓', 'Cẩm Nang (H)'],
+        ['whistle', '📣', 'Còi Lệnh Thú (V)'],
+        ['stats', '📊', 'Chỉ Số (C)'],
+        ['multi', '🌐', 'Phòng P2P'],
+        ['_save', '💾', 'Lưu Ngay']
+      ];
+      body.innerHTML = `<div class="menu-grid">` + items.map(([k, ic, lb]) =>
+        `<button class="menu-tile" data-mgo="${k}"><span class="mt-ic">${ic}</span><span>${lb}</span></button>`
+      ).join('') + `</div>`;
+      body.querySelectorAll('[data-mgo]').forEach(b => b.onclick = () => {
+        if (b.dataset.mgo === '_save') { saveGame(false); closeModal(); }
+        else openModal(b.dataset.mgo);
+      });
+    } else if (type === 'stats') {
       const p = state.player;
       title.textContent = `📊 Chỉ Số Tiềm Năng — ${p.name} [Lv.${p.lv}]`;
       const defs = [['hp','Sinh Lực','+28 HP'],['sta','Thể Lực','+14 STA'],['atk','Sát Thương','+5 ATK'],['tame','Thuần Hóa','+4% Tốc độ thuần hóa'],['spd','Tốc Độ','+9 SPD']];
@@ -2640,7 +2663,8 @@ window.KNG = window.KNG || {};
     document.getElementById('btn-start-guest').onclick = () => {
       const r = window.KNG.Auth.loginGuest(); startGame(false, r.account);
     };
-    document.getElementById('btn-start-multi').onclick = () => {
+    const btnStartMulti = document.getElementById('btn-start-multi');
+    if (btnStartMulti) btnStartMulti.onclick = () => {
       const cur = window.KNG.Auth.current || window.KNG.Auth.getSavedSession() || window.KNG.Auth.loginGuest().account;
       startGame(true, cur);
     };

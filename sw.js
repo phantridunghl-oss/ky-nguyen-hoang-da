@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kng-hd-pixel-v14';
+const CACHE_NAME = 'kng-hd-pixel-v15';
 const ASSETS = [
   './',
   './index.html',
@@ -32,7 +32,14 @@ const ASSETS = [
   './assets/weapon_book_in_hand.png',
   './assets/weapon_book_sprite.png',
   './assets/weapon_club_in_hand.png',
-  './assets/weapon_club_sprite.png'
+  './assets/weapon_club_sprite.png',
+  './assets/world/TilesetElement.png',
+  './assets/world/TilesetFloor.png',
+  './assets/world/TilesetFloorDetail.png',
+  './assets/world/TilesetHouse.png',
+  './assets/world/TilesetNature.png',
+  './assets/world/TilesetWallSimple.png',
+  './assets/world/TilesetWater.png'
 ];
 
 self.addEventListener('install', event => {

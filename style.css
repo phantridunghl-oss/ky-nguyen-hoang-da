@@ -365,7 +365,17 @@ html, body {
 }
 #minimap-canvas { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
 #minimap-zone-tag { position: absolute; bottom: 2px; left: 3px; font-size: 8px; font-weight: 800; background: rgba(0,0,0,0.65); color: var(--gold); padding: 0 3px; border-radius: 2px; }
-.hud-icon-row { display: grid; grid-template-columns: repeat(5, 29px); gap: 3px; background: rgba(16,20,30,0.78); border: 2px solid var(--gold-dim); border-radius: 6px; padding: 4px; }
+.hud-icon-row { display: grid; grid-template-columns: repeat(3, 30px); gap: 3px; background: rgba(16,20,30,0.82); border: 2px solid var(--gold-dim); border-radius: 6px; padding: 4px; }
+.hud-menu-btn { border-color: var(--gold) !important; background: linear-gradient(180deg, #5e441c, #30210b) !important; }
+.menu-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.menu-tile {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  padding: 10px 6px; background: linear-gradient(180deg, #2b354d, #181f2e);
+  border: 2px solid #6c7d9e; border-radius: 6px; color: #fff5d6; cursor: pointer;
+  font-size: 11px; font-weight: 700; text-align: center;
+}
+.menu-tile:hover, .menu-tile:active { border-color: var(--gold); filter: brightness(1.18); }
+.menu-tile span.mt-ic { font-size: 22px; line-height: 1; }
 .hud-icon-btn { width: 30px; height: 30px; padding: 0; display: flex; align-items: center; justify-content: center; font-size: 14px; background: linear-gradient(180deg, #35415c, #1d2436); border: 1px solid #96a4c2; border-radius: 5px; color: #fff; cursor: pointer; }
 .hud-icon-btn:hover { border-color: var(--gold); filter: brightness(1.2); }
 .hud-icon-btn.active { background: #267044; border-color: #7cffad; }
