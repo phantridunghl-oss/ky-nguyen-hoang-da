@@ -59,10 +59,29 @@ window.KNG = window.KNG || {};
     const cellW = zone.width / cols, cellH = zone.height / rows;
     const elevGrid = new Int8Array(cols * rows);
     const biomeGrid = new Uint8Array(cols * rows); // 0=ground, 1=water/void, 2=sand/shore, 3=path
+    const borderPx = window.KNG.getBorderMargin ? window.KNG.getBorderMargin(zone) : 350;
+    const edgePortals = (zone.portals || []).filter(pt =>
+      !pt.cave && Math.min(pt.x, zone.width - pt.x, pt.y, zone.height - pt.y) <= borderPx + 220
+    );
+    const isInPortalPass = (wxPx, wyPx) => {
+      for (const pt of edgePortals) {
+        if (Math.hypot(wxPx - pt.x, wyPx - pt.y) < 115) return true;
+        const dL = pt.x, dR = zone.width - pt.x, dT = pt.y, dB = zone.height - pt.y;
+        const m = Math.min(dL, dR, dT, dB);
+        if (m === dL && wxPx <= pt.x && Math.abs(wyPx - pt.y) < 90) return true;
+        if (m === dR && wxPx >= pt.x && Math.abs(wyPx - pt.y) < 90) return true;
+        if (m === dT && wyPx <= pt.y && Math.abs(wxPx - pt.x) < 90) return true;
+        if (m === dB && wyPx >= pt.y && Math.abs(wxPx - pt.x) < 90) return true;
+      }
+      return false;
+    };
 
     for (let gy = 0; gy < rows; gy++) {
       for (let gx = 0; gx < cols; gx++) {
         const u = gx / cols, v = gy / rows;
+        const wxPx = (gx + 0.5) * cellW, wyPx = (gy + 0.5) * cellH;
+        const edgeDist = Math.min(wxPx, zone.width - wxPx, wyPx, zone.height - wyPx);
+        const organicBorder = borderPx + (fbmNoise(u * 9, v * 9, seed + 41) - 0.5) * 95;
         // Domain Warping for silky organic contours
         const wx = u + (fbmNoise(u * 4.2, v * 4.2, seed + 3) - 0.5) * 0.22;
         const wy = v + (fbmNoise(u * 4.2 + 8, v * 4.2 - 5, seed + 9) - 0.5) * 0.22;
@@ -119,6 +138,26 @@ window.KNG = window.KNG || {};
           const pathH = Math.abs(v - (0.5 + Math.sin(u * 5.2) * 0.04)) < 0.016;
           const pathV = Math.abs(u - (0.5 + Math.cos(v * 5.0) * 0.04)) < 0.016;
           if (pathH || pathV) b = 3;
+        }
+
+        // Seamless Natural Outer Border (350px rim; mountain pass carved around edge portals)
+        if (isInPortalPass(wxPx, wyPx)) {
+          b = zone.isOcean ? (st === 'beach' && wyPx < borderPx + 140 ? 3 : 1) : 3;
+          e = zone.isOcean && b === 1 ? -1 : 0;
+        } else if (edgeDist < organicBorder) {
+          if (zone.isSky) {
+            b = 1; e = -1;
+          } else if (zone.isOcean) {
+            if (st === 'beach' && wyPx < organicBorder) {
+              b = 0; e = 2;
+            } else {
+              b = 1; e = -1;
+            }
+          } else if (zone.isCave) {
+            b = 0; e = 2;
+          } else {
+            b = 0; e = edgeDist < borderPx * 0.62 ? 2 : 1;
+          }
         }
         elevGrid[gy * cols + gx] = e;
         biomeGrid[gy * cols + gx] = b;
@@ -177,7 +216,8 @@ window.KNG = window.KNG || {};
               rgb = h < 10 ? cPath : tint(cPath, 0.9);
             } else {
               rgb = h < 6 ? cBg : h < 11 ? cAlt : h < 14 ? cDiA : cDiB;
-              if (e === 1) rgb = tint(rgb, 1.07);
+              if (zone.isCave && e >= 2) rgb = tint(rgb, 0.54);
+              else if (e === 1) rgb = tint(rgb, 1.07);
               else if (e === 2) rgb = tint(rgb, 1.15);
               else if (e === -1) rgb = tint(rgb, 0.88);
               if (eCliff && py >= scale - 2) rgb = tint(rgb, 0.56);
@@ -621,13 +661,23 @@ window.KNG = window.KNG || {};
   R.render = function(ctx, state, vw, vh) {
     const zone = window.KNG.ZONES[state.zoneId]; if (!zone) return;
     const terrain = state.terrain || R.buildZoneTerrain(zone);
-    const t = state.time, camX = state.camX, camY = state.camY, q = state.settings.quality || 'high';
-    ctx.imageSmoothingEnabled = false;
-    ctx.fillStyle = zone.isSky ? '#2458a8' : '#0b0e14';
-    ctx.fillRect(0, 0, vw, vh);
+    const t = state.time, q = state.settings.quality || 'high';
+    // Exact Camera Clamping (center map when viewport exceeds small zone like Caves)
+    const camLeft = zone.width <= vw ? (zone.width - vw) / 2 : Math.max(0, Math.min(state.camX - vw / 2, zone.width - vw));
+    const camTop = zone.height <= vh ? (zone.height - vh) / 2 : Math.max(0, Math.min(state.camY - vh / 2, zone.height - vh));
+    const camX = camLeft + vw / 2;
+    const camY = camTop + vh / 2;
+    state.camX = camX;
+    state.camY = camY;
 
-    // 2-Layer Parallax Cloud Sea in Sky Islands
+    ctx.imageSmoothingEnabled = false;
+    // Full-canvas biome backdrop (ZERO black void outdoors!)
     if (zone.isSky) {
+      const skyG = ctx.createLinearGradient(0, 0, 0, vh);
+      skyG.addColorStop(0, '#2b6fd6'); skyG.addColorStop(1, '#5da9f5');
+      ctx.fillStyle = skyG;
+      ctx.fillRect(0, 0, vw, vh);
+      // 2-Layer Parallax Cloud Sea in Sky Islands
       const layer = (spd, alpha, sc, yo, col) => {
         ctx.fillStyle = col; ctx.globalAlpha = alpha;
         const st = 280 * sc, ox = ((-camX * spd - t * 18 * spd) % st + st) % st, oy = ((-camY * spd) % st + st) % st;
@@ -636,11 +686,39 @@ window.KNG = window.KNG || {};
         }
         ctx.globalAlpha = 1;
       };
-      layer(0.18, 0.24, 1.35, 40, '#d9ecff'); layer(0.38, 0.34, 0.9, 110, '#ffffff');
+      layer(0.18, 0.28, 1.35, 40, '#d9ecff'); layer(0.38, 0.38, 0.9, 110, '#ffffff');
+    } else if (zone.isOcean) {
+      ctx.fillStyle = zone.waterColor || '#0d4b73';
+      ctx.fillRect(0, 0, vw, vh);
+      ctx.strokeStyle = 'rgba(188,245,255,0.22)'; ctx.lineWidth = 2;
+      const wStep = 48, ox = ((-camX * 0.6 + t * 20) % 120 + 120) % 120, oy = ((-camY * 0.6) % wStep + wStep) % wStep;
+      for (let y = -wStep + oy; y < vh + wStep; y += wStep) {
+        for (let x = -120 + ox; x < vw + 120; x += 120) {
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 28, y - 5, x + 56, y); ctx.stroke();
+        }
+      }
+    } else if (zone.isCave) {
+      // Seamless tiled cavern stone wall backdrop around small cave maps
+      ctx.fillStyle = zone.ditherB || zone.bgAlt || '#1f1c18';
+      ctx.fillRect(0, 0, vw, vh);
+      const bs = 48, ox = ((-camX) % bs + bs) % bs, oy = ((-camY) % bs + bs) % bs;
+      for (let y = -bs + oy; y < vh + bs; y += bs) {
+        for (let x = -bs + ox; x < vw + bs; x += bs) {
+          ctx.fillStyle = zone.bgAlt || '#29251f';
+          ctx.fillRect(x + 2, y + 2, bs - 4, bs - 4);
+          ctx.strokeStyle = 'rgba(0,0,0,0.38)'; ctx.lineWidth = 2;
+          ctx.strokeRect(x + 1, y + 1, bs - 2, bs - 2);
+          ctx.fillStyle = 'rgba(255,255,255,0.04)';
+          ctx.fillRect(x + 4, y + 4, bs - 10, 4);
+        }
+      }
+    } else {
+      ctx.fillStyle = zone.ditherB || zone.bgAlt || '#2f5e2a';
+      ctx.fillRect(0, 0, vw, vh);
     }
 
     ctx.save();
-    ctx.translate(Math.round(vw / 2 - camX), Math.round(vh / 2 - camY));
+    ctx.translate(Math.round(-camLeft), Math.round(-camTop));
 
     // Draw ONLY visible slice of organic pre-baked fractal-noise terrain canvas!
     const sx = Math.max(0, Math.floor((camX - vw / 2) / zone.width * terrain.canvas.width));

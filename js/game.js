@@ -284,8 +284,24 @@ window.KNG = window.KNG || {};
   const isInWater = (z, x, y) => state.terrain ? state.terrain.isWater(x, y) : false;
   const isOnSkyVoid = (z, x, y) => state.terrain ? state.terrain.isSkyVoid(x, y) : false;
   const getElevationAt = (z, x, y) => state.terrain ? state.terrain.getElev(x, y) : 0;
+  const getMargin = (z) => window.KNG.getBorderMargin ? window.KNG.getBorderMargin(z) : 350;
+  const clampToPlayable = (z, x, y) => {
+    const m = getMargin(z);
+    return {
+      x: Math.max(m, Math.min(z.width - m, x)),
+      y: Math.max(m, Math.min(z.height - m, y))
+    };
+  };
+  const clampCamera = (z) => {
+    if (!z || !state) return;
+    const vw = canvas.width, vh = canvas.height;
+    const camLeft = z.width <= vw ? (z.width - vw) / 2 : Math.max(0, Math.min(state.camX - vw / 2, z.width - vw));
+    const camTop = z.height <= vh ? (z.height - vh) / 2 : Math.max(0, Math.min(state.camY - vh / 2, z.height - vh));
+    state.camX = camLeft + vw / 2;
+    state.camY = camTop + vh / 2;
+  };
 
-  // Organic Ecosystem Clustering (dense noise-grouped groves, open flower meadows, coastal palms!)
+  // Organic Ecosystem Clustering (dense noise-grouped groves, open flower meadows, coastal palms + lush border forest!)
   function buildPropsForZone(zone) {
     const props = [], flowers = [];
     const terrain = state.terrain || window.KNG.Render.buildZoneTerrain(zone);
@@ -293,27 +309,60 @@ window.KNG = window.KNG || {};
     let seed = sb * 137;
     const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
     const flora = zone.flora && zone.flora.length ? zone.flora : ['rock'];
+    const m = getMargin(zone);
+    const minX = m + 40, maxX = zone.width - m - 40, minY = m + 40, maxY = zone.height - m - 40;
     const numClusters = zone.isCave ? 6 : zone.id === 'camp' ? 8 : 26;
     for (let c = 0; c < numClusters; c++) {
-      const cx = 220 + rand() * (zone.width - 440), cy = 220 + rand() * (zone.height - 440);
+      const cx = minX + rand() * Math.max(100, maxX - minX);
+      const cy = minY + rand() * Math.max(100, maxY - minY);
       if (terrain.isWater(cx, cy) || terrain.isSkyVoid(cx, cy)) continue;
       if (zone.id === 'camp' && Math.hypot(cx - 1100, cy - 1100) < 420) continue;
       if ((zone.portals || []).some(pt => Math.hypot(pt.x - cx, pt.y - cy) < 180)) continue;
       const isRockCluster = rand() < 0.24 || zone.isCave;
       const baseKind = isRockCluster ? (zone.id === 'steel_ruins' ? 'alloy' : zone.id === 'volcano_ash' ? 'sulfur' : 'rock') : (terrain.isSand(cx, cy) && zone.isOcean ? 'palm' : flora[Math.floor(rand() * flora.length)]);
       const members = isRockCluster ? 3 + Math.floor(rand() * 3) : 4 + Math.floor(rand() * 4);
-      for (let m = 0; m < members; m++) {
+      for (let m2 = 0; m2 < members; m2++) {
         const a = rand() * Math.PI * 2, r = 34 + rand() * 140;
-        const x = Math.max(80, Math.min(zone.width - 80, cx + Math.cos(a) * r));
-        const y = Math.max(80, Math.min(zone.height - 80, cy + Math.sin(a) * r));
+        const x = Math.max(minX, Math.min(maxX, cx + Math.cos(a) * r));
+        const y = Math.max(minY, Math.min(maxY, cy + Math.sin(a) * r));
         if (terrain.isWater(x, y) || terrain.isSkyVoid(x, y)) continue;
         props.push({ x, y, kind: baseKind, hp: 60, maxHp: 60 });
+      }
+    }
+    // Dense impassable natural outer border ring (trees/boulders) on land zones, skipping portal passes!
+    if (!zone.isCave && !zone.isSky && !zone.isOcean) {
+      const step = zone.id === 'camp' ? 92 : 108;
+      const inPass = (x, y) => (zone.portals || []).some(pt => {
+        if (pt.cave) return false;
+        if (Math.hypot(pt.x - x, pt.y - y) < 140) return true;
+        const dL = pt.x, dR = zone.width - pt.x, dT = pt.y, dB = zone.height - pt.y;
+        const md = Math.min(dL, dR, dT, dB);
+        if (md === dL && x <= pt.x && Math.abs(y - pt.y) < 110) return true;
+        if (md === dR && x >= pt.x && Math.abs(y - pt.y) < 110) return true;
+        if (md === dT && y <= pt.y && Math.abs(x - pt.x) < 110) return true;
+        if (md === dB && y >= pt.y && Math.abs(x - pt.x) < 110) return true;
+        return false;
+      });
+      const borderKind = () => {
+        if (rand() < 0.25) return zone.id === 'steel_ruins' ? 'alloy' : zone.id === 'volcano_ash' ? 'sulfur' : 'rock';
+        return flora[Math.floor(rand() * flora.length)];
+      };
+      for (let bx = 48; bx < zone.width - 48; bx += step) {
+        for (let by = 48; by < zone.height - 48; by += step) {
+          const edgeD = Math.min(bx, zone.width - bx, by, zone.height - by);
+          if (edgeD >= m - 16) continue;
+          const x = bx + (rand() - 0.5) * 44;
+          const y = by + (rand() - 0.5) * 44;
+          if (inPass(x, y) || terrain.isWater(x, y)) continue;
+          props.push({ x, y, kind: borderKind(), hp: 999999, maxHp: 999999, border: true });
+        }
       }
     }
     if (!zone.isCave) {
       const fc = ['#ff85b3', '#ffe169', '#8cd3ff', '#fff', '#ff9d5c'];
       for (let i = 0; i < 120; i++) {
-        const x = 100 + rand() * (zone.width - 200), y = 100 + rand() * (zone.height - 200);
+        const x = minX + rand() * Math.max(100, maxX - minX);
+        const y = minY + rand() * Math.max(100, maxY - minY);
         if (!terrain.isWater(x, y) && !terrain.isSkyVoid(x, y)) flowers.push({ x, y, c: fc[Math.floor(rand() * fc.length)] });
       }
     }
@@ -327,10 +376,11 @@ window.KNG = window.KNG || {};
     const ev = window.KNG.MP.getActiveEvent();
     const elemChance = (ev && ev.id === 'elem_storm') ? 0.5 : 0.22;
     const total = zone.isCave ? 9 : 20;
+    const sm = getMargin(zone) + 60;
     for (let i = 0; i < total; i++) {
       const cid = zone.creatures[i % zone.creatures.length];
       const spec = window.KNG.CREATURE_MAP[cid]; if (!spec) continue;
-      let x = 180 + Math.random() * (zone.width - 360), y = 180 + Math.random() * (zone.height - 360);
+      let x = sm + Math.random() * Math.max(100, zone.width - sm * 2), y = sm + Math.random() * Math.max(100, zone.height - sm * 2);
       if (spec.habitat === 'water' && zone.rivers && zone.rivers.length) {
         const rv = zone.rivers[Math.floor(Math.random() * zone.rivers.length)];
         x = rv.x + 40 + Math.random() * Math.max(40, rv.w - 80);
@@ -378,9 +428,11 @@ window.KNG = window.KNG || {};
     setTimeout(() => {
       state.zoneId = zoneId;
       state.terrain = window.KNG.Render.buildZoneTerrain(zone);
-      state.player.x = tx !== undefined ? tx : (zone.spawnX || zone.width / 2);
-      state.player.y = ty !== undefined ? ty : (zone.spawnY || zone.height / 2);
+      const spPos = clampToPlayable(zone, tx !== undefined ? tx : (zone.spawnX || zone.width / 2), ty !== undefined ? ty : (zone.spawnY || zone.height / 2));
+      state.player.x = spPos.x;
+      state.player.y = spPos.y;
       state.camX = state.player.x; state.camY = state.player.y;
+      clampCamera(zone);
       state.props = buildPropsForZone(zone);
       const sp = spawnEntitiesForZone(zone);
       state.entities = sp.ents; state.eggs = sp.eggs;
@@ -444,7 +496,7 @@ window.KNG = window.KNG || {};
     const p = state.player;
     const mountSpec = state.mounted && state.activePet ? window.KNG.CREATURE_MAP[state.activePet.creatureId] : null;
     for (const pr of state.props) {
-      if (pr.hp <= 0) continue;
+      if (pr.hp <= 0 || pr.border) continue;
       if (Math.hypot(pr.x - p.x, pr.y - p.y) < reach) {
         const isWood = !['rock', 'alloy'].includes(pr.kind);
         const trikeBoost = (mountSpec && mountSpec.gatherBonus === 'wood_berry' && isWood) ? 3 : 1;
@@ -593,9 +645,10 @@ window.KNG = window.KNG || {};
   }
 
   function performDash() {
-    const p = state.player; if (p.dashCd > 0 || p.sta < 18) return;
+    const p = state.player, zone = window.KNG.ZONES[state.zoneId]; if (p.dashCd > 0 || p.sta < 18 || !zone) return;
     p.sta -= 18; p.dashCd = 0.85;
-    p.x += Math.cos(p.aimAngle) * 95; p.y += Math.sin(p.aimAngle) * 95;
+    const np = clampToPlayable(zone, p.x + Math.cos(p.aimAngle) * 95, p.y + Math.sin(p.aimAngle) * 95);
+    p.x = np.x; p.y = np.y;
     state.fx.push({ x: p.x, y: p.y, r: 28, color: '#aef7ff', life: 0.25, maxLife: 0.25 });
   }
 
@@ -615,9 +668,10 @@ window.KNG = window.KNG || {};
 
   function useGrapplingHook() {
     if ((state.inv.grappling_hook || 0) <= 0) { toast('Cần Dây Móc Leo Vách (Grappling Hook)!', 'bad'); return; }
-    const p = state.player;
-    state.fx.push({ line: true, x: p.x, y: p.y, tx: p.x + Math.cos(p.aimAngle) * 200, ty: p.y + Math.sin(p.aimAngle) * 200, color: '#ffe680', lineW: 3, life: 0.28, maxLife: 0.28 });
-    p.x += Math.cos(p.aimAngle) * 200; p.y += Math.sin(p.aimAngle) * 200;
+    const p = state.player, zone = window.KNG.ZONES[state.zoneId]; if (!zone) return;
+    const np = clampToPlayable(zone, p.x + Math.cos(p.aimAngle) * 200, p.y + Math.sin(p.aimAngle) * 200);
+    state.fx.push({ line: true, x: p.x, y: p.y, tx: np.x, ty: np.y, color: '#ffe680', lineW: 3, life: 0.28, maxLife: 0.28 });
+    p.x = np.x; p.y = np.y;
     toast('🪝 Đã phóng dây móc vượt địa hình!', 'info');
   }
 
@@ -688,7 +742,8 @@ window.KNG = window.KNG || {};
   function spawnSupplyDrop() {
     const z = window.KNG.ZONES[state.zoneId]; if (!z || z.isCave || z.id === 'camp') return;
     const rar = rollRarity(2); // Rare, Epic or Legendary!
-    const x = 400 + Math.random() * (z.width - 800), y = 400 + Math.random() * (z.height - 800);
+    const sm = getMargin(z) + 60;
+    const x = sm + Math.random() * Math.max(100, z.width - sm * 2), y = sm + Math.random() * Math.max(100, z.height - sm * 2);
     state.supplyDrop = { zoneId: z.id, x, y, color: rar.color, rarityId: rar.id, rarityName: rar.name, opened: false };
     toast(`🛸 Hòm Tiếp Tế Quang Tử [${rar.name}] vừa đáp xuống ${z.name}!`, 'info');
     logChat(`[Tiếp tế] Hòm Quang Tử [${rar.name}] xuất hiện tại (${Math.round(x)}, ${Math.round(y)})!`, 'sys');
@@ -925,8 +980,8 @@ window.KNG = window.KNG || {};
     if (Math.abs(ix) > 0.1) p.faceX = ix > 0 ? 1 : -1;
     if (len > 0.15 && !state.autoHunt && !(state.qAiming && state.qAiming.active)) p.aimAngle = Math.atan2(iy, ix);
 
-    const nx = Math.max(32, Math.min(zone.width - 32, p.x + p.vx * dt));
-    const ny = Math.max(32, Math.min(zone.height - 32, p.y + p.vy * dt));
+    const np = clampToPlayable(zone, p.x + p.vx * dt, p.y + p.vy * dt);
+    const nx = np.x, ny = np.y;
     const blockedLava = !state.flying && zone.isLava && isInWater(zone, nx, ny);
     if (!blockedLava && !(!state.flying && isOnSkyVoid(zone, nx, ny))) {
       p.x = nx; p.y = ny;
@@ -934,6 +989,7 @@ window.KNG = window.KNG || {};
 
     state.camX += (p.x - state.camX) * Math.min(1, dt * 8);
     state.camY += (p.y - state.camY) * Math.min(1, dt * 8);
+    clampCamera(zone);
     if (attackHold) performAttack();
 
     // Pet Companion AI: 3 Move Modes (follow/stay/wander) + 4 Combat Stances + Gather + Camp Breeding!
@@ -1184,7 +1240,11 @@ window.KNG = window.KNG || {};
     });
   }
 
-  function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    if (state && window.KNG.ZONES[state.zoneId]) clampCamera(window.KNG.ZONES[state.zoneId]);
+  }
 
   function loop(ts) {
     if (!running) return;

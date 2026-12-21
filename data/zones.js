@@ -2,6 +2,10 @@ window.KNG = window.KNG || {};
 
 window.KNG.ZONE_SIZE = 5000;
 window.KNG.TILE_SIZE = 64;
+window.KNG.BORDER_MARGIN = 350;
+window.KNG.getBorderMargin = function(zone) {
+  return !zone ? 350 : zone.isCave ? 120 : zone.id === 'camp' ? 200 : 350;
+};
 
 window.KNG.ANCIENT_SEALS = [
   { id: 'seal_moc', name: 'Ấn Mộc Linh', icon: '🌿', color: '#5be068' },
@@ -27,7 +31,7 @@ window.KNG.ZONES = {
     pathColor: '#c9a36f', waterColor: '#2596be', flora: ['pine', 'sakura', 'autumn', 'willow'],
     safeZone: true, recommendedLv: 1, spawnX: 1100, spawnY: 1100,
     structures: [
-      { type: 'stone_gate', x: 1100, y: 2040, label: 'Cổng Nam — Bờ Biển' },
+      { type: 'stone_gate', x: 1100, y: 1970, label: 'Cổng Nam — Bờ Biển' },
       { type: 'tent', x: 820, y: 940, label: 'Lều Chỉ Huy', interact: 'camp', campId: 'tent' },
       { type: 'vault', x: 1380, y: 920, label: 'Rương Tổng', interact: 'vault', campId: 'vault' },
       { type: 'workbench', x: 820, y: 1260, label: 'Bàn Chế Tạo', interact: 'craft', campId: 'workbench' },
@@ -39,10 +43,10 @@ window.KNG.ZONES = {
       { type: 'enhancer', x: 1100, y: 1300, label: 'Bàn Nâng Cấp Chỉ Số', interact: 'enhance' }
     ],
     portals: [
-      { x: 1100, y: 160, target: 'forest', tx: 2500, ty: 4700, label: 'Bắc: Rừng Rậm Nguyên Sinh' },
-      { x: 2040, y: 1100, target: 'fresh_valley', tx: 280, ty: 2500, label: 'Đông: Thung Lũng Hồ' },
-      { x: 160, y: 1100, target: 'redwood_steppe', tx: 4700, ty: 2500, label: 'Tây: Thảo Nguyên Đá Đỏ' },
-      { x: 1100, y: 2040, target: 'beach', tx: 2500, ty: 300, label: 'Nam: Bờ Biển Cát Vàng' }
+      { x: 1100, y: 230, target: 'forest', tx: 2500, ty: 4540, label: 'Bắc: Rừng Rậm Nguyên Sinh' },
+      { x: 1970, y: 1100, target: 'fresh_valley', tx: 460, ty: 2500, label: 'Đông: Thung Lũng Hồ' },
+      { x: 230, y: 1100, target: 'redwood_steppe', tx: 4540, ty: 2500, label: 'Tây: Thảo Nguyên Đá Đỏ' },
+      { x: 1100, y: 1970, target: 'beach', tx: 2500, ty: 460, label: 'Nam: Bờ Biển Cát Vàng' }
     ],
     creatures: []
   },
@@ -52,10 +56,10 @@ window.KNG.ZONES = {
     bg: '#4b9442', bgAlt: '#3f8237', ditherA: '#5ba851', ditherB: '#336b2c', pathColor: '#c9a36f', waterColor: '#24a5cc',
     flora: ['pine', 'sakura', 'autumn', 'bamboo'], recommendedLv: 1, wildLvMin: 5, wildLvMax: 80,
     portals: [
-      { x: 2500, y: 4820, target: 'camp', tx: 1100, ty: 260, label: 'Nam: Doanh Trại' },
-      { x: 4820, y: 2500, target: 'swamp', tx: 300, ty: 2500, label: 'Đông: Đầm Lầy Độc' },
-      { x: 2500, y: 180, target: 'rocky_mountains', tx: 2500, ty: 4700, label: 'Bắc: Dãy Núi Đá' },
-      { x: 180, y: 2500, target: 'redwood_steppe', tx: 4700, ty: 1500, label: 'Tây: Thảo Nguyên Đá Đỏ' },
+      { x: 2500, y: 4620, target: 'camp', tx: 1100, ty: 310, label: 'Nam: Doanh Trại' },
+      { x: 4620, y: 2500, target: 'swamp', tx: 460, ty: 2500, label: 'Đông: Đầm Lầy Độc' },
+      { x: 2500, y: 380, target: 'rocky_mountains', tx: 2500, ty: 4540, label: 'Bắc: Dãy Núi Đá' },
+      { x: 380, y: 2500, target: 'redwood_steppe', tx: 4540, ty: 1500, label: 'Tây: Thảo Nguyên Đá Đỏ' },
       { x: 3560, y: 1700, target: 'cave_moss', tx: 600, ty: 900, label: 'Hang Rêu Cổ', cave: true }
     ],
     creatures: ['dodo', 'compy', 'dilo', 'parasaur', 'pachy', 'triceratops', 'raptor', 'elk', 'pteranodon']
@@ -66,9 +70,9 @@ window.KNG.ZONES = {
     bg: '#4fa357', bgAlt: '#438f4a', ditherA: '#62b86a', ditherB: '#36783d', pathColor: '#d1b57d', waterColor: '#25b5d9',
     flora: ['willow', 'bamboo', 'sakura', 'pine'], recommendedLv: 6, wildLvMin: 5, wildLvMax: 80,
     portals: [
-      { x: 180, y: 2500, target: 'camp', tx: 1920, ty: 1100, label: 'Tây: Doanh Trại' },
-      { x: 2500, y: 180, target: 'swamp', tx: 2500, ty: 4700, label: 'Bắc: Đầm Lầy Độc' },
-      { x: 2500, y: 4820, target: 'beach', tx: 4200, ty: 1100, label: 'Nam: Bờ Biển Cát Vàng' }
+      { x: 380, y: 2500, target: 'camp', tx: 1890, ty: 1100, label: 'Tây: Doanh Trại' },
+      { x: 2500, y: 380, target: 'swamp', tx: 2500, ty: 4540, label: 'Bắc: Đầm Lầy Độc' },
+      { x: 2500, y: 4620, target: 'beach', tx: 4200, ty: 1100, label: 'Nam: Bờ Biển Cát Vàng' }
     ],
     creatures: ['coelacanth', 'giant_beaver', 'giant_frog', 'giant_turtle', 'parasaur', 'stego', 'deinonychus', 'argentavis']
   },
@@ -78,9 +82,9 @@ window.KNG.ZONES = {
     bg: '#3f7d49', bgAlt: '#33693c', ditherA: '#4e9157', ditherB: '#285430', pathColor: '#8d8258', waterColor: '#1f8a8e',
     flora: ['willow', 'bamboo', 'pine'], elementBias: 'poison', recommendedLv: 14, wildLvMin: 60, wildLvMax: 180,
     portals: [
-      { x: 180, y: 2500, target: 'forest', tx: 4700, ty: 2500, label: 'Tây: Rừng Rậm' },
-      { x: 2500, y: 4820, target: 'fresh_valley', tx: 2500, ty: 300, label: 'Nam: Thung Lũng Hồ' },
-      { x: 2500, y: 180, target: 'snow_peaks', tx: 4100, ty: 3800, label: 'Bắc: Đỉnh Tuyết' },
+      { x: 380, y: 2500, target: 'forest', tx: 4540, ty: 2500, label: 'Tây: Rừng Rậm' },
+      { x: 2500, y: 4620, target: 'fresh_valley', tx: 2500, ty: 460, label: 'Nam: Thung Lũng Hồ' },
+      { x: 2500, y: 380, target: 'snow_peaks', tx: 4100, ty: 3800, label: 'Bắc: Đỉnh Tuyết' },
       { x: 3700, y: 2200, target: 'cave_poison', tx: 600, ty: 900, label: 'Hang Độc Chướng', cave: true }
     ],
     creatures: ['giant_frog', 'swamp_spider', 'sarco', 'spinosaurus', 'emperor_scorp', 'terror_bird', 'electric_ray']
@@ -91,10 +95,10 @@ window.KNG.ZONES = {
     bg: '#b86c39', bgAlt: '#9e592d', ditherA: '#cf7f46', ditherB: '#854923', pathColor: '#d9a870', waterColor: '#2596b8',
     flora: ['autumn', 'sakura', 'pine'], elementBias: 'fire', recommendedLv: 20, wildLvMin: 60, wildLvMax: 180,
     portals: [
-      { x: 4820, y: 2500, target: 'camp', tx: 280, ty: 1100, label: 'Đông: Doanh Trại' },
-      { x: 4700, y: 1200, target: 'forest', tx: 300, ty: 2500, label: 'Đông Bắc: Rừng Rậm' },
-      { x: 180, y: 2500, target: 'volcano_ash', tx: 4700, ty: 2500, label: 'Tây: Núi Lửa Tro Tàn' },
-      { x: 180, y: 3900, target: 'steel_ruins', tx: 4700, ty: 1400, label: 'Tây Nam: Tàn Tích Thép' }
+      { x: 4620, y: 2500, target: 'camp', tx: 310, ty: 1100, label: 'Đông: Doanh Trại' },
+      { x: 4620, y: 1200, target: 'forest', tx: 460, ty: 2500, label: 'Đông Bắc: Rừng Rậm' },
+      { x: 380, y: 2500, target: 'volcano_ash', tx: 4540, ty: 2500, label: 'Tây: Núi Lửa Tro Tàn' },
+      { x: 380, y: 3900, target: 'steel_ruins', tx: 4540, ty: 1400, label: 'Tây Nam: Tàn Tích Thép' }
     ],
     creatures: ['sabertooth', 'carno', 'allosaurus', 'ankylosaurus', 'trex', 'triceratops', 'terror_bird', 'emperor_scorp']
   },
@@ -104,9 +108,9 @@ window.KNG.ZONES = {
     bg: '#7d838c', bgAlt: '#6c727a', ditherA: '#9298a1', ditherB: '#595e66', pathColor: '#b5afa2', waterColor: '#2c8db0',
     flora: ['pine', 'autumn'], elementBias: 'lightning', recommendedLv: 28, wildLvMin: 60, wildLvMax: 180,
     portals: [
-      { x: 2500, y: 4820, target: 'forest', tx: 2500, ty: 300, label: 'Nam: Rừng Rậm' },
-      { x: 4820, y: 1800, target: 'snow_peaks', tx: 300, ty: 2500, label: 'Đông: Đỉnh Tuyết Vĩnh Cửu' },
-      { x: 180, y: 1800, target: 'sky_islands', tx: 2500, ty: 4400, label: 'Cổng Bay: Quần Đảo Bay', sky: true },
+      { x: 2500, y: 4620, target: 'forest', tx: 2500, ty: 460, label: 'Nam: Rừng Rậm' },
+      { x: 4620, y: 1800, target: 'snow_peaks', tx: 460, ty: 2500, label: 'Đông: Đỉnh Tuyết Vĩnh Cửu' },
+      { x: 380, y: 1800, target: 'sky_islands', tx: 2500, ty: 4400, label: 'Cổng Bay: Quần Đảo Bay', sky: true },
       { x: 3500, y: 3200, target: 'cave_mountain', tx: 600, ty: 900, label: 'Hang Khoáng Sản', cave: true }
     ],
     creatures: ['ankylosaurus', 'stego', 'allosaurus', 'cave_bear', 'woolly_rhino', 'argentavis', 'quetzal', 'sabertooth']
@@ -117,10 +121,10 @@ window.KNG.ZONES = {
     bg: '#e6cf95', bgAlt: '#d6be82', ditherA: '#f2dea8', ditherB: '#c4ab70', pathColor: '#f5e8c4', waterColor: '#1d9bc2',
     flora: ['palm', 'bamboo'], recommendedLv: 10, wildLvMin: 5, wildLvMax: 80,
     portals: [
-      { x: 2500, y: 180, target: 'camp', tx: 1100, ty: 1920, label: 'Bắc: Doanh Trại' },
-      { x: 4500, y: 900, target: 'fresh_valley', tx: 2500, ty: 4700, label: 'Đông Bắc: Thung Lũng Hồ' },
-      { x: 4820, y: 3100, target: 'tropical_islands', tx: 300, ty: 2500, label: 'Đông Nam: Quần Đảo Nhiệt Đới' },
-      { x: 2500, y: 4820, target: 'deep_ocean', tx: 2500, ty: 320, label: 'Nam: Vùng Biển Sâu Thẳm' }
+      { x: 2500, y: 380, target: 'camp', tx: 1100, ty: 1890, label: 'Bắc: Doanh Trại' },
+      { x: 4500, y: 900, target: 'fresh_valley', tx: 2500, ty: 4540, label: 'Đông Bắc: Thung Lũng Hồ' },
+      { x: 4620, y: 3100, target: 'tropical_islands', tx: 460, ty: 2500, label: 'Đông Nam: Quần Đảo Nhiệt Đới' },
+      { x: 2500, y: 4620, target: 'deep_ocean', tx: 2500, ty: 460, label: 'Nam: Vùng Biển Sâu Thẳm' }
     ],
     creatures: ['dodo', 'coelacanth', 'giant_turtle', 'giant_beaver', 'pteranodon', 'parasaur', 'sarco']
   },
@@ -130,8 +134,8 @@ window.KNG.ZONES = {
     bg: '#1c8db8', bgAlt: '#177da3', ditherA: '#28a3cf', ditherB: '#136b8c', pathColor: '#ebd498', waterColor: '#126e94',
     flora: ['palm', 'sakura'], elementBias: 'lightning', recommendedLv: 22, wildLvMin: 60, wildLvMax: 180,
     portals: [
-      { x: 180, y: 2500, target: 'beach', tx: 4680, ty: 3100, label: 'Tây: Bờ Biển Cát Vàng' },
-      { x: 180, y: 4100, target: 'deep_ocean', tx: 4680, ty: 2500, label: 'Nam: Biển Sâu Thẳm' },
+      { x: 380, y: 2500, target: 'beach', tx: 4540, ty: 3100, label: 'Tây: Bờ Biển Cát Vàng' },
+      { x: 380, y: 4100, target: 'deep_ocean', tx: 4540, ty: 2500, label: 'Nam: Biển Sâu Thẳm' },
       { x: 3700, y: 1800, target: 'cave_coral', tx: 600, ty: 900, label: 'Hang San Hô', cave: true }
     ],
     creatures: ['electric_ray', 'megalodon', 'giant_turtle', 'deinonychus', 'argentavis', 'pteranodon', 'spinosaurus']
@@ -142,9 +146,9 @@ window.KNG.ZONES = {
     bg: '#10496b', bgAlt: '#0c3a57', ditherA: '#175a82', ditherB: '#082c42', pathColor: '#257091', waterColor: '#09344f',
     flora: ['rock'], elementBias: 'ice', recommendedLv: 38, wildLvMin: 180, wildLvMax: 300,
     portals: [
-      { x: 2500, y: 180, target: 'beach', tx: 2500, ty: 4680, label: 'Bắc: Bờ Biển Cát Vàng' },
-      { x: 4820, y: 2500, target: 'tropical_islands', tx: 320, ty: 4100, label: 'Đông: Quần Đảo Nhiệt Đới' },
-      { x: 180, y: 2500, target: 'steel_ruins', tx: 4680, ty: 4100, label: 'Tây: Tàn Tích Thép' }
+      { x: 2500, y: 380, target: 'beach', tx: 2500, ty: 4540, label: 'Bắc: Bờ Biển Cát Vàng' },
+      { x: 4620, y: 2500, target: 'tropical_islands', tx: 460, ty: 4100, label: 'Đông: Quần Đảo Nhiệt Đới' },
+      { x: 380, y: 2500, target: 'steel_ruins', tx: 4540, ty: 4100, label: 'Tây: Tàn Tích Thép' }
     ],
     creatures: ['megalodon', 'plesiosaur', 'tusoteuthis', 'electric_ray', 'sarco', 'mecha_megalodon', 'mecha_spino']
   },
@@ -154,8 +158,8 @@ window.KNG.ZONES = {
     bg: '#bdd9ed', bgAlt: '#a8cbe3', ditherA: '#d9ecf7', ditherB: '#90b6d1', pathColor: '#e8f4fc', waterColor: '#2f82b8',
     flora: ['pine', 'sakura'], elementBias: 'ice', recommendedLv: 36, wildLvMin: 180, wildLvMax: 300,
     portals: [
-      { x: 180, y: 2500, target: 'rocky_mountains', tx: 4680, ty: 1800, label: 'Tây: Dãy Núi Đá' },
-      { x: 3900, y: 4700, target: 'swamp', tx: 2500, ty: 300, label: 'Nam: Đầm Lầy Độc' },
+      { x: 380, y: 2500, target: 'rocky_mountains', tx: 4540, ty: 1800, label: 'Tây: Dãy Núi Đá' },
+      { x: 3900, y: 4620, target: 'swamp', tx: 2500, ty: 460, label: 'Nam: Đầm Lầy Độc' },
       { x: 3600, y: 1500, target: 'cave_ice', tx: 600, ty: 900, label: 'Hang Băng Tâm', cave: true }
     ],
     creatures: ['mammoth', 'woolly_rhino', 'cave_bear', 'sabertooth', 'elk', 'ice_wyvern', 'argentavis']
@@ -166,8 +170,8 @@ window.KNG.ZONES = {
     bg: '#4d3733', bgAlt: '#3e2b28', ditherA: '#634742', ditherB: '#2e1f1d', pathColor: '#73544b', waterColor: '#e04f16', isLava: true,
     flora: ['sulfur', 'autumn'], elementBias: 'fire', recommendedLv: 46, wildLvMin: 180, wildLvMax: 300,
     portals: [
-      { x: 4820, y: 2500, target: 'redwood_steppe', tx: 300, ty: 2500, label: 'Đông: Thảo Nguyên Đá Đỏ' },
-      { x: 2500, y: 4820, target: 'steel_ruins', tx: 2500, ty: 300, label: 'Nam: Tàn Tích Thép' }
+      { x: 4620, y: 2500, target: 'redwood_steppe', tx: 460, ty: 2500, label: 'Đông: Thảo Nguyên Đá Đỏ' },
+      { x: 2500, y: 4620, target: 'steel_ruins', tx: 2500, ty: 460, label: 'Nam: Tàn Tích Thép' }
     ],
     creatures: ['lava_beetle', 'carno', 'allosaurus', 'trex', 'ankylosaurus', 'fire_drake', 'spinosaurus']
   },
@@ -177,9 +181,9 @@ window.KNG.ZONES = {
     bg: '#4b5769', bgAlt: '#3f4959', ditherA: '#5f6f85', ditherB: '#323a47', pathColor: '#7a8ba3', waterColor: '#1d6f8a',
     flora: ['alloy', 'autumn'], elementBias: 'lightning', recommendedLv: 58, wildLvMin: 180, wildLvMax: 300,
     portals: [
-      { x: 2500, y: 180, target: 'volcano_ash', tx: 2500, ty: 4680, label: 'Bắc: Núi Lửa Tro Tàn' },
-      { x: 4820, y: 1400, target: 'redwood_steppe', tx: 300, ty: 3900, label: 'Đông Bắc: Thảo Nguyên' },
-      { x: 4820, y: 4100, target: 'deep_ocean', tx: 300, ty: 2500, label: 'Đông Nam: Biển Sâu' },
+      { x: 2500, y: 380, target: 'volcano_ash', tx: 2500, ty: 4540, label: 'Bắc: Núi Lửa Tro Tàn' },
+      { x: 4620, y: 1400, target: 'redwood_steppe', tx: 460, ty: 3900, label: 'Đông Bắc: Thảo Nguyên' },
+      { x: 4620, y: 4100, target: 'deep_ocean', tx: 460, ty: 2500, label: 'Đông Nam: Biển Sâu' },
       { x: 3700, y: 2200, target: 'cave_core', tx: 600, ty: 900, label: 'Hầm Lõi Thép', cave: true }
     ],
     creatures: ['chrono_raptor', 'aether_trike', 'mecha_stego', 'cyber_ptera', 'mecha_spino', 'aether_rex', 'recon_drone']
@@ -190,7 +194,7 @@ window.KNG.ZONES = {
     bg: '#4b8fe2', bgAlt: '#3b7acc', ditherA: '#64a5f2', ditherB: '#2d68bd', pathColor: '#f2e4c4', waterColor: '#8ec8ff',
     flora: ['sakura', 'willow'], elementBias: 'lightning', recommendedLv: 50, wildLvMin: 180, wildLvMax: 300,
     portals: [
-      { x: 2500, y: 4520, target: 'rocky_mountains', tx: 320, ty: 1800, label: 'Xuống Dãy Núi Đá' },
+      { x: 2500, y: 4520, target: 'rocky_mountains', tx: 460, ty: 1800, label: 'Xuống Dãy Núi Đá' },
       { x: 2500, y: 2500, target: 'camp', tx: 1100, ty: 1100, label: 'Về Doanh Trại' }
     ],
     creatures: ['pteranodon', 'argentavis', 'quetzal', 'fire_drake', 'ice_wyvern', 'cyber_ptera', 'recon_drone']
