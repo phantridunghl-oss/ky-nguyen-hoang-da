@@ -71,6 +71,7 @@ window.KNG.ITEMS = {
   smoke_bomb: { name: 'Bom Khói', icon: '💨', type: 'util', desc: 'Tạo màn khói khiến quái mất mục tiêu 5 giây.' },
   stun_grenade: { name: 'Lựu Đạn Choáng', icon: '💣', type: 'util', desc: 'Làm choáng mọi quái xung quanh trong 4 giây.' },
   spyglass: { name: 'Ống Nhòm (Spyglass)', icon: '🔭', type: 'tool' },
+  flippers: { name: 'Chân Vịt Da Cá (Bơi 100%)', icon: '🤿', type: 'gear', desc: 'Xóa phạt làm chậm 55% khi bơi dưới nước.' },
   grappling_hook: { name: 'Dây Móc Leo Núi', icon: '🪝', type: 'tool' },
   hacker_tool: { name: 'Bộ Giải Mã Thú Cơ Khí', icon: '📟', type: 'tool' },
 
@@ -134,8 +135,9 @@ window.KNG.ARMORS = [
   { id: 'armor_hide', name: 'Giáp Da Thú', icon: '🦺', def: 7, hp: 40, spd: 6, color: '#a87042' },
   { id: 'armor_fur', name: 'Giáp Lông Thú', icon: '🧥', def: 13, hp: 80, spd: 4, color: '#d9c5a0' },
   { id: 'armor_chitin', name: 'Giáp Vỏ Cứng', icon: '🛡️', def: 24, hp: 145, spd: 2, color: '#7ca39c' },
+  { id: 'diving_suit', name: 'Bộ Đồ Lặn Hải Triều', icon: '🤿', def: 28, hp: 165, spd: 4, swimMult: 1.25, waterStaMult: 0.3, diveLight: true, color: '#29b6e6' },
   { id: 'armor_steel', name: 'Giáp Thép', icon: '🦾', def: 36, hp: 210, spd: 0, color: '#9bb2c9' },
-  { id: 'armor_quantum', name: 'Giáp Phản Lực Quang Tử', icon: '💠', def: 52, hp: 310, spd: 18, color: '#35f0ff' }
+  { id: 'armor_quantum', name: 'Giáp Phản Lực Quang Tử', icon: '💠', def: 52, hp: 310, spd: 18, swimMult: 1.35, waterStaMult: 0.2, diveLight: true, color: '#35f0ff' }
 ];
 
 // 4-Tab Node-by-Node Tech Tree (with Era labels & sequential prerequisites)
@@ -168,7 +170,8 @@ window.KNG.TECH_NODES = [
   { id: 'a_hide', tab: 'armor', era: 'Đồ Đá', name: 'Giáp Da Thú', icon: '🦺', reqLv: 8, req: 'a_cloth', cost: 1 },
   { id: 'a_fur', tab: 'armor', era: 'Kim Khí', name: 'Giáp Lông Thú', icon: '🧥', reqLv: 24, req: 'a_hide', cost: 2 },
   { id: 'a_chitin', tab: 'armor', era: 'Kim Khí', name: 'Giáp Vỏ Cứng', icon: '🛡️', reqLv: 40, req: 'a_fur', cost: 2 },
-  { id: 'a_steel', tab: 'armor', era: 'Hỏa Lực', name: 'Giáp Thép', icon: '🦾', reqLv: 72, req: 'a_chitin', cost: 3 },
+  { id: 'a_diving', tab: 'armor', era: 'Kim Khí', name: 'Bộ Đồ Lặn Hải Triều', icon: '🤿', reqLv: 55, req: 'a_chitin', cost: 2 },
+  { id: 'a_steel', tab: 'armor', era: 'Hỏa Lực', name: 'Giáp Thép', icon: '🦾', reqLv: 72, req: 'a_diving', cost: 3 },
   { id: 'a_quantum', tab: 'armor', era: 'Quang Tử', name: 'Giáp Phản Lực Quang Tử', icon: '💠', reqLv: 135, req: 'a_steel', cost: 5 },
 
   // TAB 3: THUẦN THÚ & YÊN CƯỠI
@@ -187,7 +190,8 @@ window.KNG.TECH_NODES = [
   { id: 'tl_campfire', tab: 'tools', era: 'Đồ Đá', name: 'Lửa Trại & Nấu Ăn', icon: '🔥', reqLv: 1, req: null, cost: 0 },
   { id: 'tl_dino_gate', tab: 'tools', era: 'Kim Khí', name: 'Cổng Bẫy Khủng Long', icon: '⛩', reqLv: 18, req: 'tl_campfire', cost: 1 },
   { id: 'tl_spyglass', tab: 'tools', era: 'Kim Khí', name: 'Ống Nhòm (Spyglass)', icon: '🔭', reqLv: 25, req: 'tl_dino_gate', cost: 1 },
-  { id: 'tl_hook', tab: 'tools', era: 'Kim Khí', name: 'Dây Móc Leo Núi', icon: '🪝', reqLv: 42, req: 'tl_spyglass', cost: 2 },
+  { id: 'tl_flippers', tab: 'tools', era: 'Kim Khí', name: 'Chân Vịt Da Cá', icon: '🤿', reqLv: 25, req: 'tl_spyglass', cost: 1 },
+  { id: 'tl_hook', tab: 'tools', era: 'Kim Khí', name: 'Dây Móc Leo Núi', icon: '🪝', reqLv: 42, req: 'tl_flippers', cost: 2 },
   { id: 'tl_grenades', tab: 'tools', era: 'Hỏa Lực', name: 'Bom Khói, Choáng & Pháo Sáng', icon: '💣', reqLv: 65, req: 'tl_hook', cost: 2 },
   { id: 'tl_boosters', tab: 'tools', era: 'Hỏa Lực', name: 'Thuốc Tăng Tốc Thuần & EXP Thú', icon: '💚', reqLv: 90, req: 'tl_grenades', cost: 3 },
   { id: 'tl_mindwipe', tab: 'tools', era: 'Quang Tử', name: 'Thuốc Tẩy Điểm & Thức Tỉnh', icon: '🔄', reqLv: 132, req: 'tl_boosters', cost: 4 }
@@ -236,6 +240,7 @@ window.KNG.RECIPES = [
   { outArmor: 'armor_hide', techNode: 'a_hide', cost: { hide: 6, fiber: 4 } },
   { outArmor: 'armor_fur', techNode: 'a_fur', cost: { fur: 8, hide: 4 } },
   { outArmor: 'armor_chitin', techNode: 'a_chitin', cost: { chitin: 10, iron_ingot: 4 } },
+  { outArmor: 'diving_suit', techNode: 'a_diving', cost: { hide: 8, chitin: 6, pearl: 2, iron_ingot: 4 } },
   { outArmor: 'armor_steel', techNode: 'a_steel', cost: { iron_ingot: 10, alloy: 3 } },
   { outArmor: 'armor_quantum', techNode: 'a_quantum', cost: { alloy: 12, black_pearl: 2, energy_core: 3 } },
   // Taming & Saddles
@@ -259,6 +264,7 @@ window.KNG.RECIPES = [
   { outPet: 'aether_rex', techNode: 'tm_saddle_q', cost: { alloy: 18, chip: 8, energy_core: 4 } },
   // Tools & Utility
   { out: 'spyglass', qty: 1, techNode: 'tl_spyglass', cost: { wood: 3, crystal: 1 } },
+  { out: 'flippers', qty: 1, techNode: 'tl_flippers', cost: { hide: 6, shell: 3, fiber: 4 } },
   { out: 'grappling_hook', qty: 1, techNode: 'tl_hook', cost: { iron_ingot: 3, fiber: 4 } },
   { out: 'smoke_bomb', qty: 2, techNode: 'tl_grenades', cost: { sulfur: 1, wood: 2 } },
   { out: 'stun_grenade', qty: 2, techNode: 'tl_grenades', cost: { sulfur: 2, iron_ore: 2 } },

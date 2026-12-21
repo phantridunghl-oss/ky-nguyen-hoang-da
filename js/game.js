@@ -234,40 +234,40 @@ window.KNG = window.KNG || {};
     saveGame(true);
   }
 
-  const isInRect = (x, y, r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
-  const isOnBridge = (z, x, y) => (z.bridges || []).some(b => isInRect(x, y, b));
-  const isInWater = (z, x, y) => !isOnBridge(z, x, y) && (z.rivers || []).some(r => isInRect(x, y, r));
-  const isOnSkyVoid = (z, x, y) => z.isSky && !isOnBridge(z, x, y) && !(z.islands || []).some(i => isInRect(x, y, i));
+  const isInWater = (z, x, y) => state.terrain ? state.terrain.isWater(x, y) : false;
+  const isOnSkyVoid = (z, x, y) => state.terrain ? state.terrain.isSkyVoid(x, y) : false;
+  const getElevationAt = (z, x, y) => state.terrain ? state.terrain.getElev(x, y) : 0;
 
-  function getElevationAt(z, x, y) {
-    let ev = 0;
-    (z.elevations || []).forEach(r => { if (isInRect(x, y, r)) ev = r.elev; });
-    if (z.isSky) (z.islands || []).forEach(i => { if (isInRect(x, y, i)) ev = i.elev || 1; });
-    return ev;
-  }
-
+  // Organic Ecosystem Clustering (dense noise-grouped groves, open flower meadows, coastal palms!)
   function buildPropsForZone(zone) {
     const props = [], flowers = [];
+    const terrain = state.terrain || window.KNG.Render.buildZoneTerrain(zone);
     const sb = zone.id.split('').reduce((a, c) => a + c.charCodeAt(0), 0);
     let seed = sb * 137;
     const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-    const count = zone.isCave ? 20 : zone.id === 'camp' ? 22 : 76;
     const flora = zone.flora && zone.flora.length ? zone.flora : ['rock'];
-    for (let i = 0; i < count; i++) {
-      const x = 90 + rand() * (zone.width - 180), y = 90 + rand() * (zone.height - 180);
-      if (isInWater(zone, x, y) || isOnSkyVoid(zone, x, y)) continue;
-      if (zone.id === 'camp' && x > 320 && x < 1100 && y > 340 && y < 860) continue;
-      if ((zone.portals || []).some(pt => Math.hypot(pt.x - x, pt.y - y) < 110)) continue;
-      let kind = (rand() < 0.2 || zone.isCave) ? 'rock' : flora[Math.floor(rand() * flora.length)];
-      if (zone.id === 'steel_ruins' && rand() < 0.35) kind = 'alloy';
-      if (zone.id === 'volcano_ash' && rand() < 0.35) kind = 'sulfur';
-      props.push({ x, y, kind, hp: 60, maxHp: 60 });
+    const numClusters = zone.isCave ? 6 : zone.id === 'camp' ? 8 : 26;
+    for (let c = 0; c < numClusters; c++) {
+      const cx = 220 + rand() * (zone.width - 440), cy = 220 + rand() * (zone.height - 440);
+      if (terrain.isWater(cx, cy) || terrain.isSkyVoid(cx, cy)) continue;
+      if (zone.id === 'camp' && Math.hypot(cx - 1100, cy - 1100) < 420) continue;
+      if ((zone.portals || []).some(pt => Math.hypot(pt.x - cx, pt.y - cy) < 180)) continue;
+      const isRockCluster = rand() < 0.24 || zone.isCave;
+      const baseKind = isRockCluster ? (zone.id === 'steel_ruins' ? 'alloy' : zone.id === 'volcano_ash' ? 'sulfur' : 'rock') : (terrain.isSand(cx, cy) && zone.isOcean ? 'palm' : flora[Math.floor(rand() * flora.length)]);
+      const members = isRockCluster ? 3 + Math.floor(rand() * 3) : 4 + Math.floor(rand() * 4);
+      for (let m = 0; m < members; m++) {
+        const a = rand() * Math.PI * 2, r = 34 + rand() * 140;
+        const x = Math.max(80, Math.min(zone.width - 80, cx + Math.cos(a) * r));
+        const y = Math.max(80, Math.min(zone.height - 80, cy + Math.sin(a) * r));
+        if (terrain.isWater(x, y) || terrain.isSkyVoid(x, y)) continue;
+        props.push({ x, y, kind: baseKind, hp: 60, maxHp: 60 });
+      }
     }
     if (!zone.isCave) {
       const fc = ['#ff85b3', '#ffe169', '#8cd3ff', '#fff', '#ff9d5c'];
-      for (let i = 0; i < 65; i++) {
-        const x = 60 + rand() * (zone.width - 120), y = 60 + rand() * (zone.height - 120);
-        if (!isInWater(zone, x, y) && !isOnSkyVoid(zone, x, y)) flowers.push({ x, y, c: fc[Math.floor(rand() * fc.length)] });
+      for (let i = 0; i < 120; i++) {
+        const x = 100 + rand() * (zone.width - 200), y = 100 + rand() * (zone.height - 200);
+        if (!terrain.isWater(x, y) && !terrain.isSkyVoid(x, y)) flowers.push({ x, y, c: fc[Math.floor(rand() * fc.length)] });
       }
     }
     zone.flowers = flowers;
@@ -330,6 +330,7 @@ window.KNG = window.KNG || {};
     ov.classList.add('active');
     setTimeout(() => {
       state.zoneId = zoneId;
+      state.terrain = window.KNG.Render.buildZoneTerrain(zone);
       state.player.x = tx !== undefined ? tx : (zone.spawnX || zone.width / 2);
       state.player.y = ty !== undefined ? ty : (zone.spawnY || zone.height / 2);
       state.camX = state.player.x; state.camY = state.player.y;
@@ -349,6 +350,7 @@ window.KNG = window.KNG || {};
   function damageEntity(ent, rawDmg, opts) {
     opts = opts || {};
     if (ent.dead) return;
+    state.lastHitEntity = ent;
     // Drop Taming Effectiveness if attacked while sleeping!
     if (ent.sleeping) ent.tameEff = Math.max(20, (ent.tameEff || 100) - 18);
     let dmg = Math.max(1, Math.round(rawDmg));
@@ -762,9 +764,17 @@ window.KNG = window.KNG || {};
     const sprinting = !!(keys['ShiftLeft'] || keys['ShiftRight'] || state.sprintHold) && p.sta > 4;
     document.getElementById('btn-sprint').classList.toggle('active', sprinting);
 
+    const inWaterNow = !state.flying && !zone.isLava && !zone.isSky && isInWater(zone, p.x, p.y);
+    const armObj = window.KNG.ARMORS.find(a => a.id === p.armorId);
+    const hasFlippers = (state.inv.flippers || 0) > 0;
+    const isWaterMount = state.mounted && state.activePet && state.activePet.habitat === 'water';
+    state.swimming = inWaterNow && !isWaterMount;
+    const swimMult = !inWaterNow ? 1.0 : isWaterMount ? 1.35 : (armObj && armObj.swimMult ? armObj.swimMult : hasFlippers ? 1.0 : 0.45);
+    const waterStaDrain = state.swimming ? (armObj && armObj.waterStaMult ? 10 * armObj.waterStaMult : hasFlippers ? 5 : 11) : 0;
+
     // Streamlined Survival: only Stamina & Food (no thirst, no temperature, no spoilage!)
-    if (!sprinting) p.sta = Math.min(p.maxSta, p.sta + 15 * dt);
-    else p.sta = Math.max(0, p.sta - 14 * dt);
+    if (!sprinting && !state.swimming) p.sta = Math.min(p.maxSta, p.sta + 15 * dt);
+    else p.sta = Math.max(0, p.sta - ((sprinting ? 14 : 0) + waterStaDrain) * dt);
     p.food = Math.max(0, p.food - 0.14 * dt);
     if (p.food <= 0) p.hp = Math.max(1, p.hp - 1.5 * dt);
 
@@ -812,7 +822,7 @@ window.KNG = window.KNG || {};
     const len = Math.hypot(ix, iy); if (len > 1) { ix /= len; iy /= len; }
     const sadKey = getActiveSaddleKey();
     const mountSpdSub = (sadKey && hasSub(sadKey, 'mount_spd')) ? 1.18 : 1.0;
-    const spd = p.spd * (state.mounted ? (state.flying ? 1.68 : 1.42) * mountSpdSub : 1) * (p.speedBuff > 0 ? 1.4 : 1) * (sprinting ? 1.55 : 1);
+    const spd = p.spd * swimMult * (state.mounted ? (state.flying ? 1.68 : 1.42) * mountSpdSub : 1) * (p.speedBuff > 0 ? 1.4 : 1) * (sprinting ? 1.55 : 1);
     p.vx = ix * spd; p.vy = iy * spd;
     if (sprinting && len > 0.2 && Math.random() < 0.28) {
       state.fx.push({ x: p.x, y: p.y + 12, r: 9, color: 'rgba(235,220,185,0.65)', lineW: 2, life: 0.24, maxLife: 0.24 });
@@ -822,8 +832,8 @@ window.KNG = window.KNG || {};
 
     const nx = Math.max(32, Math.min(zone.width - 32, p.x + p.vx * dt));
     const ny = Math.max(32, Math.min(zone.height - 32, p.y + p.vy * dt));
-    const canSwim = state.mounted && state.activePet && state.activePet.habitat === 'water';
-    if (!(!state.flying && !canSwim && isInWater(zone, nx, ny)) && !(!state.flying && isOnSkyVoid(zone, nx, ny))) {
+    const blockedLava = !state.flying && zone.isLava && isInWater(zone, nx, ny);
+    if (!blockedLava && !(!state.flying && isOnSkyVoid(zone, nx, ny))) {
       p.x = nx; p.y = ny;
     }
 
@@ -831,20 +841,62 @@ window.KNG = window.KNG || {};
     state.camY += (p.y - state.camY) * Math.min(1, dt * 8);
     if (attackHold) performAttack();
 
-    // Pet companion AI (respects Whistle Stance!)
+    // Pet Companion AI: 3 Move Modes (follow/stay/wander) + 4 Combat Stances + Gather + Camp Breeding!
     if (state.activePet && !state.mounted) {
-      const pet = state.activePet, stance = state.petStance || 'follow';
-      if (stance !== 'stay') {
-        const dx = p.x - 42 - pet.x, dy = p.y + 18 - pet.y, d = Math.hypot(dx, dy);
-        if (d > 24) { pet.x += (dx / d) * pet.spd * dt; pet.y += (dy / d) * pet.spd * dt; }
+      const pet = state.activePet;
+      const moveMode = pet.moveMode || 'follow';
+      const stance = pet.combatStance || 'neutral';
+      const fDistObj = window.KNG.Taming.FOLLOW_DISTS.find(x => x.id === (pet.followDist || 'med')) || { px: 96 };
+      if (moveMode === 'follow') {
+        const dx = p.x - pet.x, dy = p.y - pet.y, d = Math.hypot(dx, dy);
+        if (d > fDistObj.px) { pet.x += (dx / d) * pet.spd * dt; pet.y += (dy / d) * pet.spd * dt; }
+      } else if (moveMode === 'stay') {
+        const ax = pet.anchorX || pet.x, ay = pet.anchorY || pet.y;
+        const dx = ax - pet.x, dy = ay - pet.y, d = Math.hypot(dx, dy);
+        if (d > 14) { pet.x += (dx / d) * pet.spd * 0.8 * dt; pet.y += (dy / d) * pet.spd * 0.8 * dt; }
+      } else if (moveMode === 'wander') {
+        const ax = pet.anchorX || p.x, ay = pet.anchorY || p.y;
+        pet.wT = (pet.wT || 0) - dt;
+        if (pet.wT <= 0) {
+          pet.wT = 1.6 + Math.random() * 2;
+          const ang = Math.random() * Math.PI * 2, r = Math.random() * 260;
+          pet.tx = ax + Math.cos(ang) * r; pet.ty = ay + Math.sin(ang) * r;
+        }
+        if (pet.tx !== undefined) {
+          const dx = pet.tx - pet.x, dy = pet.ty - pet.y, d = Math.hypot(dx, dy);
+          if (d > 12) { pet.x += (dx / d) * pet.spd * 0.45 * dt; pet.y += (dy / d) * pet.spd * 0.45 * dt; }
+        }
+        // Wander auto-harvest for Trike/Ankylo/Beaver!
+        const sp = window.KNG.CREATURE_MAP[pet.creatureId];
+        if (sp && sp.gatherBonus) {
+          pet.gatherCd = (pet.gatherCd || 5) - dt;
+          if (pet.gatherCd <= 0) {
+            pet.gatherCd = 6;
+            const res = sp.gatherBonus === 'stone_alloy' ? 'stone' : 'wood';
+            addItem(res, 2); floater(pet.x, pet.y - 32, `+2 ${window.KNG.ITEMS[res].name}`, '#b5f59d');
+          }
+        }
+        // Camp Breeding when 2 same-species pets wander nearby!
+        if (state.zoneId === 'camp') {
+          pet.breedCd = (pet.breedCd || 30) - dt;
+          if (pet.breedCd <= 0 && state.pets.filter(o => o !== pet && o.creatureId === pet.creatureId && o.moveMode === 'wander').length > 0) {
+            pet.breedCd = 60;
+            state.incubating.push({ creatureId: pet.creatureId, endsAt: Date.now() + 12000 });
+            toast(`🥚 Hai thú ${pet.name} đã ghép đôi lai tạo ra 1 trứng tại Lồng Ấp!`, 'good');
+          }
+        }
       }
       autoAttackCd -= dt;
       if (stance !== 'passive' && autoAttackCd <= 0) {
-        const reach = stance === 'aggressive' ? 240 : 145;
-        const tgt = state.entities.find(e => !e.dead && !e.sleeping && Math.hypot(e.x - pet.x, e.y - pet.y) < reach);
-        if (tgt) { autoAttackCd = 1.05; damageEntity(tgt, pet.atk * (state.tameAuraTimer > 0 ? 2 : 1), { color: '#7cffb2' }); }
+        const reach = stance === 'aggressive' ? 280 : 160;
+        let tgt = null;
+        if (stance === 'attack_target' && state.lastHitEntity && !state.lastHitEntity.dead) tgt = state.lastHitEntity;
+        else if (stance === 'aggressive') tgt = state.entities.find(e => !e.dead && !e.sleeping && Math.hypot(e.x - pet.x, e.y - pet.y) < reach);
+        else if (stance === 'neutral' && state.playerHurtTimer > 0) tgt = state.entities.find(e => !e.dead && !e.sleeping && Math.hypot(e.x - pet.x, e.y - pet.y) < reach);
+        if (tgt) { autoAttackCd = 1.0; damageEntity(tgt, pet.atk * (state.tameAuraTimer > 0 ? 2 : 1), { color: '#7cffb2' }); }
       }
     }
+    if (state.playerHurtTimer > 0) state.playerHurtTimer = Math.max(0, state.playerHurtTimer - dt);
 
     // Ecosystem & Size Intimidation AI
     state.entities.forEach(e => {
@@ -914,7 +966,7 @@ window.KNG = window.KNG || {};
           e.atkCd = e.isBoss ? 1.15 : 1.35;
           let dmg = Math.max(2, e.atk - Math.floor(p.def * 0.5));
           if (p.shield > 0) { const ab = Math.min(p.shield, dmg); p.shield -= ab; dmg -= ab; }
-          p.hp -= dmg; floater(p.x, p.y - 36, '-' + dmg, '#ff5e5e');
+          p.hp -= dmg; state.playerHurtTimer = 6; floater(p.x, p.y - 36, '-' + dmg, '#ff5e5e');
         }
         if (p.hp <= 0) triggerDeathRespawn();
       } else {
@@ -1113,12 +1165,16 @@ window.KNG = window.KNG || {};
       });
       body.querySelector('#go-up-vault').onclick = () => openModal('camp');
     } else if (type === 'whistle') {
-      title.textContent = '📣 Còi Lệnh Thú Nuôi (V)';
-      const st = state.petStance || 'follow';
-      const opts = [['follow','Theo sát & Tự vệ'],['stay','Đứng yên giữ vị trí'],['aggressive','Chủ động tấn công'],['passive','Thụ động (không đánh)']];
-      body.innerHTML = `<p>Lệnh hiện tại: <b style="color:var(--gold)">${st.toUpperCase()}</b></p><div class="grid-cards">` +
-        opts.map(([id, lbl]) => `<button class="pixel-btn ${st===id?'gold':''}" data-ws="${id}">${lbl}</button>`).join('') + `</div>`;
-      body.querySelectorAll('[data-ws]').forEach(b => b.onclick = () => { state.petStance = b.dataset.ws; toast(`📣 Đã thổi còi: ${b.textContent}`, 'info'); openModal('whistle'); });
+      title.textContent = '📣 Còi Hiệu Lệnh Cả Đàn Thú (V)';
+      body.innerHTML = `<h4>Chế Độ Di Chuyển (cả đàn)</h4><div class="form-row">` +
+        window.KNG.Taming.MOVE_MODES.map(m => `<button class="pixel-btn gold" data-fmm="${m.id}">${m.icon} ${m.label}</button>`).join('') +
+        `</div><h4>Khoảng Cách Đi Theo</h4><div class="form-row">` +
+        window.KNG.Taming.FOLLOW_DISTS.map(f => `<button class="pixel-btn" data-ffd="${f.id}">${f.label}</button>`).join('') +
+        `</div><h4>Thái Độ Chiến Đấu (cả đàn)</h4><div class="form-row">` +
+        window.KNG.Taming.COMBAT_STANCES.map(c => `<button class="pixel-btn cyan" data-fcs="${c.id}">${c.icon} ${c.label}</button>`).join('') + `</div>`;
+      body.querySelectorAll('[data-fmm]').forEach(b => b.onclick = () => { window.KNG.Taming.setFlockBehavior(state.pets, { moveMode: b.dataset.fmm }, state.player.x, state.player.y); toast(`📣 Cả đàn: ${b.textContent}`, 'good'); saveGame(true); });
+      body.querySelectorAll('[data-ffd]').forEach(b => b.onclick = () => { window.KNG.Taming.setFlockBehavior(state.pets, { followDist: b.dataset.ffd }); toast(`📣 Khoảng cách: ${b.textContent}`, 'info'); saveGame(true); });
+      body.querySelectorAll('[data-fcs]').forEach(b => b.onclick = () => { window.KNG.Taming.setFlockBehavior(state.pets, { combatStance: b.dataset.fcs }); toast(`📣 Chiến đấu: ${b.textContent}`, 'good'); saveGame(true); });
     } else if (type === 'dino_inv') {
       const ent = extra;
       const pref = window.KNG.ITEMS[ent.spec.preferredFood];
@@ -1318,14 +1374,20 @@ window.KNG = window.KNG || {};
         }
       });
     } else if (type === 'pets') {
-      title.textContent = `🐾 Thú Thuần Hóa (${state.pets.length})`;
+      title.textContent = `🐾 Quản Lý Thú Thuần Hóa & Hành Vi (${state.pets.length})`;
       if (!state.pets.length) { body.innerHTML = '<p>Chưa có thú nuôi! Dùng 4 cách: Bắt con non (E), Bắn gây mê + Túi đồ thú (E), Trộm trứng + Ấp + Gắn kết Imprint, EMP + Bộ Giải Mã!</p>'; return; }
       body.innerHTML = `<div class="grid-cards">` + state.pets.map(pet => {
         const act = state.activePet && state.activePet.uid === pet.uid;
+        const mm = pet.moveMode || 'follow', cs = pet.combatStance || 'neutral', fd = pet.followDist || 'med';
         return `<div class="card ${act?'active':''}">
-          <div class="card-title">${pet.imprinted?'★ ':''}[Lv.${pet.lv}] ${pet.name}</div>
+          <div class="card-title">${window.KNG.Taming.getBehaviorIcons(pet)} ${pet.imprinted?'★ ':''}[Lv.${pet.lv}] ${pet.name}</div>
           <div class="card-sub"><span class="badge ${pet.habitat}">${pet.habitat.toUpperCase()}</span> ${pet.saddle?'✅ Yên':'Chưa Yên'} • Điểm: <b>${pet.statPts}</b></div>
-          <div style="font-size:10px">HP ${pet.hp}/${pet.maxHp} • ATK ${pet.atk} • HQ ${pet.eff}%</div>
+          <div style="font-size:10px">HP ${pet.hp}/${pet.maxHp} • ATK ${pet.atk}</div>
+          <div class="form-row">
+            <select data-pmm="${pet.uid}">${window.KNG.Taming.MOVE_MODES.map(x=>`<option value="${x.id}" ${mm===x.id?'selected':''}>${x.icon} ${x.label}</option>`).join('')}</select>
+            <select data-pfd="${pet.uid}">${window.KNG.Taming.FOLLOW_DISTS.map(x=>`<option value="${x.id}" ${fd===x.id?'selected':''}>KC: ${x.label}</option>`).join('')}</select>
+            <select data-pcs="${pet.uid}">${window.KNG.Taming.COMBAT_STANCES.map(x=>`<option value="${x.id}" ${cs===x.id?'selected':''}>${x.icon} ${x.label}</option>`).join('')}</select>
+          </div>
           <div class="form-row">
             <button class="pixel-btn ${act?'green':''}" data-ap="${pet.uid}">${act?'Đang gọi':'Gọi'}</button>
             ${!pet.saddle?`<button class="pixel-btn gold" data-sp="${pet.uid}">Gắn Yên</button>`:''}
@@ -1334,18 +1396,23 @@ window.KNG = window.KNG || {};
           ${pet.statPts>0?`<div class="form-row"><button class="pixel-btn" data-ps="${pet.uid}:hp">+HP</button><button class="pixel-btn" data-ps="${pet.uid}:atk">+ATK</button><button class="pixel-btn" data-ps="${pet.uid}:spd">+SPD</button></div>`:''}
         </div>`;
       }).join('') + `</div>`;
+      body.querySelectorAll('[data-pmm]').forEach(s => s.onchange = () => { const pt = state.pets.find(x=>x.uid===s.dataset.pmm); pt.moveMode = s.value; if(s.value==='stay'||s.value==='wander'){ pt.anchorX=pt.x||state.player.x; pt.anchorY=pt.y||state.player.y; } saveGame(true); openModal('pets'); });
+      body.querySelectorAll('[data-pfd]').forEach(s => s.onchange = () => { state.pets.find(x=>x.uid===s.dataset.pfd).followDist = s.value; saveGame(true); });
+      body.querySelectorAll('[data-pcs]').forEach(s => s.onchange = () => { state.pets.find(x=>x.uid===s.dataset.pcs).combatStance = s.value; saveGame(true); openModal('pets'); });
       body.querySelectorAll('[data-ap]').forEach(b => b.onclick = () => { state.activePet = state.pets.find(x => x.uid === b.dataset.ap); state.mounted = false; state.flying = false; openModal('pets'); });
       body.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { const r = window.KNG.Taming.equipSaddle(state.pets.find(x => x.uid === b.dataset.sp), state); toast(r.msg, r.ok?'good':'bad'); openModal('pets'); });
       body.querySelectorAll('[data-im]').forEach(b => b.onclick = () => { window.KNG.Taming.imprintPet(state.pets.find(x => x.uid === b.dataset.im)); toast('★ Đã Gắn Kết (Imprint) +20% chỉ số vĩnh viễn!', 'good'); openModal('pets'); });
       body.querySelectorAll('[data-ps]').forEach(b => b.onclick = () => { const [u, s] = b.dataset.ps.split(':'); window.KNG.Taming.allocatePetStat(state.pets.find(x => x.uid === u), s); openModal('pets'); });
     } else if (type === 'bestiary') {
-      title.textContent = `📖 Sổ Tay Sinh Vật (${window.KNG.CREATURES.length} loài)`;
-      body.innerHTML = `<div class="grid-cards">` + window.KNG.CREATURES.map(c => {
+      title.textContent = `🗺 Bản Đồ Thế Giới (13 Khu + 6 Hang) & 📖 Sổ Tay (${window.KNG.CREATURES.length} loài)`;
+      body.innerHTML = `<div style="text-align:center;margin-bottom:10px"><canvas id="worldmap-canvas" width="520" height="270" style="max-width:100%;border:2px solid var(--gold);border-radius:6px;background:#0d2236"></canvas>
+        <div class="card-sub">🟡 Vị trí hiện tại • 🟢 Đất liền • 🔵 Biển/Đảo • ☁️ Đảo Bay • 🟣 Hang động ngầm</div></div><div class="grid-cards">` + window.KNG.CREATURES.map(c => {
         const b = state.bestiary[c.id] || { seen: 0, killed: 0, tamed: 0, elements: [] };
         return `<div class="card ${b.seen?'':'locked'}"><div class="card-title">${c.icon} ${c.name}</div>
           <div class="card-sub"><span class="badge ${c.habitat}">${c.habitat.toUpperCase()}</span> ${c.mecha?'<span class="badge mecha">MECHA</span>':''} • Lv.${c.requiredLevel} (${c.method})</div>
           <div style="font-size:10px">Gặp:${b.seen} Hạ:${b.killed} Thuần:${b.tamed}<br>NT: ${b.elements.length?b.elements.map(e=>window.KNG.ELEMENTS[e].icon).join(' '):'—'}</div></div>`;
       }).join('') + `</div>`;
+      setTimeout(() => window.KNG.Render.renderWorldMap(document.getElementById('worldmap-canvas'), state), 30);
     } else if (type === 'quests') {
       const today = new Date().toISOString().slice(0, 10), canAtt = state.attendance.lastClaim !== today;
       title.textContent = '📅 Điểm Danh 7 Ngày & 3 Nhiệm Vụ Ngày';
