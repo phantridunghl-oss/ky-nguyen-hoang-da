@@ -7,8 +7,14 @@ window.KNG = window.KNG || {};
     isHost: false,
     conns: {},
     status: 'offline',
-    syncTimer: 0
+    netOnline: (typeof navigator !== 'undefined' ? navigator.onLine : true),
+    syncTimer: 0,
+    party: { maxSize: 4, members: [] }, // [{ id, name, lv, heroId, isLeader }]
+    tribe: null // { id, name, tag, members:[{name, role}], sharedStorage:{}, sharedPets:true, sharedDoors:true, log:[] }
   };
+
+  const ROLES = ['Thành Viên', 'Trưởng Lão', 'Tộc Trưởng'];
+  MP.ROLES = ROLES;
 
   function genCode() {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -17,16 +23,37 @@ window.KNG = window.KNG || {};
     return s;
   }
 
+  MP.initNetworkWatchers = function(state, onNetChange, onToast) {
+    if (typeof window === 'undefined' || !window.addEventListener) return;
+    const syncBadge = () => {
+      MP.netOnline = navigator.onLine;
+      if (onNetChange) onNetChange(MP.netOnline);
+    };
+    window.addEventListener('online', () => {
+      syncBadge();
+      if (onToast) onToast('🟢 Đã có mạng trở lại (ONLINE)! Có thể vào phòng P2P.', 'good');
+    });
+    window.addEventListener('offline', () => {
+      MP.netOnline = false;
+      MP.disconnect(state, true);
+      if (onNetChange) onNetChange(false);
+      if (onToast) onToast('🟠 Mất kết nối! Tự động chuyển sang OFFLINE, giữ nguyên toàn bộ tài sản.', 'info');
+    });
+    syncBadge();
+  };
+
+  MP.broadcast = function(msg) {
+    Object.values(MP.conns).forEach(c => { if (c.open) c.send(msg); });
+  };
+
   MP.createRoom = function(state, onChat, onToast) {
-    if (typeof Peer === 'undefined') {
-      onToast('Không tải được PeerJS (đang offline). Chơi đơn vẫn hoạt động!', 'bad');
+    if (!MP.netOnline || typeof Peer === 'undefined') {
+      onToast('Đang Offline hoặc chưa tải PeerJS. Trò chơi vẫn chạy mượt ở chế độ Offline!', 'info');
       return null;
     }
     MP.disconnect(state);
     const code = genCode();
-    MP.roomCode = code;
-    MP.isHost = true;
-    MP.status = 'connecting';
+    MP.roomCode = code; MP.isHost = true; MP.status = 'connecting';
     const peer = new Peer('KNG-' + code);
     MP.peer = peer;
     peer.on('open', () => {
@@ -37,7 +64,7 @@ window.KNG = window.KNG || {};
     peer.on('connection', conn => setupConn(conn, state, onChat, onToast));
     peer.on('error', err => {
       MP.status = 'offline';
-      onToast('Lỗi PeerJS: ' + (err.type || err.message), 'bad');
+      onToast('Lỗi PeerJS: ' + (err.type || err.message) + ' — tự chuyển Offline.', 'info');
     });
     return code;
   };
@@ -45,14 +72,12 @@ window.KNG = window.KNG || {};
   MP.joinRoom = function(code, state, onChat, onToast) {
     code = (code || '').trim().toUpperCase();
     if (!code) { onToast('Vui lòng nhập Mã Phòng!', 'bad'); return; }
-    if (typeof Peer === 'undefined') {
-      onToast('Không tải được PeerJS (đang offline).', 'bad');
+    if (!MP.netOnline || typeof Peer === 'undefined') {
+      onToast('Đang Offline — không thể vào phòng Online.', 'info');
       return;
     }
     MP.disconnect(state);
-    MP.roomCode = code;
-    MP.isHost = false;
-    MP.status = 'connecting';
+    MP.roomCode = code; MP.isHost = false; MP.status = 'connecting';
     const peer = new Peer();
     MP.peer = peer;
     peer.on('open', () => {
@@ -70,19 +95,37 @@ window.KNG = window.KNG || {};
       MP.conns[conn.peer] = conn;
       if (!MP.isHost) MP.status = 'client';
       onToast('Đã kết nối với người chơi P2P!', 'good');
-      onChat('[P2P] Kết nối thành công!', 'peer');
+      onChat('[P2P] Kết nối đồng đội thành công!', 'peer');
+      if (state.tribe) conn.send({ type: 'tribe_sync', tribe: state.tribe });
     });
     conn.on('data', data => {
       if (!data || !data.type) return;
       if (data.type === 'pos') {
-        state.peers[conn.peer] = data.payload;
-        if (MP.isHost) {
-          Object.values(MP.conns).forEach(c => { if (c.peer !== conn.peer && c.open) c.send(data); });
-        }
+        state.peers[conn.peer] = Object.assign({ id: conn.peer }, data.payload);
+        if (MP.isHost) Object.values(MP.conns).forEach(c => { if (c.peer !== conn.peer && c.open) c.send(data); });
       } else if (data.type === 'chat') {
-        onChat(`${data.name}: ${data.text}`, 'peer');
-        if (MP.isHost) {
-          Object.values(MP.conns).forEach(c => { if (c.peer !== conn.peer && c.open) c.send(data); });
+        const ch = data.channel || 'world';
+        if (ch === 'tribe' && state.tribe && data.tribeId !== state.tribe.id) return;
+        const prefix = ch === 'tribe' ? '[Bộ Lạc] ' : '';
+        onChat(`${prefix}${data.isGM ? '[GM] ' : ''}${data.name}: ${data.text}`, ch === 'tribe' ? 'sys' : 'peer');
+        if (MP.isHost) Object.values(MP.conns).forEach(c => { if (c.peer !== conn.peer && c.open) c.send(data); });
+      } else if (data.type === 'party_invite') {
+        if (MP.party.members.length < MP.party.maxSize) {
+          if (!MP.party.members.some(m => m.name === data.fromName)) {
+            MP.party.members.push({ id: conn.peer, name: data.fromName, lv: data.lv || 1, heroId: data.heroId || 'hunter' });
+            onToast(`🤝 ${data.fromName} đã gia nhập Tổ Đội (${MP.party.members.length}/4)!`, 'good');
+          }
+        }
+      } else if (data.type === 'party_exp') {
+        if (data.zoneId === state.zoneId && MP.isInParty(data.fromName) && window.KNG.onPartyExp) {
+          window.KNG.onPartyExp(data.amount, data.fromName);
+        }
+      } else if (data.type === 'tribe_sync') {
+        if (state.tribe && data.tribe && state.tribe.id === data.tribe.id) {
+          state.tribe.storage = Object.assign(state.tribe.storage || {}, data.tribe.storage || {});
+          if (Array.isArray(data.tribe.log)) {
+            state.tribe.log = data.tribe.log.slice(-40);
+          }
         }
       }
     });
@@ -92,9 +135,68 @@ window.KNG = window.KNG || {};
     });
   }
 
-  MP.sendChat = function(name, text) {
-    const msg = { type: 'chat', name, text };
-    Object.values(MP.conns).forEach(c => { if (c.open) c.send(msg); });
+  MP.sendChat = function(name, text, channel, isGM, tribeId) {
+    MP.broadcast({ type: 'chat', name, text, channel: channel || 'world', isGM: !!isGM, tribeId: tribeId || null });
+  };
+
+  // ===== PARTY (Tổ Đội — max 4) =====
+  MP.isInParty = function(name) {
+    return MP.party.members.some(m => m.name === name);
+  };
+
+  MP.inviteToParty = function(peerId, peerObj, state) {
+    if (MP.party.members.length >= MP.party.maxSize) return { ok: false, msg: 'Tổ đội đã đủ 4 người!' };
+    if (MP.party.members.some(m => m.name === peerObj.name)) return { ok: false, msg: 'Người này đã ở trong Tổ Đội!' };
+    MP.party.members.push({ id: peerId, name: peerObj.name, lv: peerObj.lv || 1, heroId: peerObj.heroId || 'hunter' });
+    const c = MP.conns[peerId];
+    if (c && c.open) c.send({ type: 'party_invite', fromName: state.player.name, lv: state.player.lv, heroId: state.player.heroId });
+    return { ok: true, msg: `Đã thêm ${peerObj.name} vào Tổ Đội!` };
+  };
+
+  MP.leaveParty = function() {
+    MP.party.members = [];
+  };
+
+  MP.shareExp = function(amount, zoneId, fromName) {
+    if (MP.party.members.length === 0) return;
+    MP.broadcast({ type: 'party_exp', amount: Math.max(5, Math.round(amount * 0.4)), zoneId, fromName });
+  };
+
+  // ===== TRIBE (Bộ Lạc — Key L) =====
+  MP.createTribe = function(state, name, tag) {
+    const clean = (name || '').trim();
+    if (clean.length < 2) return { ok: false, msg: 'Tên Bộ Lạc tối thiểu 2 ký tự.' };
+    const t = {
+      id: 'tribe_' + Date.now(),
+      name: clean,
+      tag: ((tag || clean.slice(0, 3)).toUpperCase()).slice(0, 4),
+      members: [{ name: state.player.name, role: 'Tộc Trưởng', joinedAt: Date.now() }],
+      storage: { wood: 10, stone: 10 },
+      sharedDoors: true,
+      sharedPets: true,
+      log: []
+    };
+    state.tribe = t;
+    MP.addTribeLog(state, `${state.player.name} đã sáng lập Bộ Lạc [${t.tag}] ${t.name}!`);
+    MP.broadcast({ type: 'tribe_sync', tribe: t });
+    return { ok: true, msg: `Đã lập Bộ Lạc [${t.tag}] ${t.name}!` };
+  };
+
+  MP.addTribeLog = function(state, text) {
+    if (!state.tribe) return;
+    const ts = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+    state.tribe.log = state.tribe.log || [];
+    state.tribe.log.push(`[${ts}] ${text}`);
+    if (state.tribe.log.length > 50) state.tribe.log.shift();
+    MP.broadcast({ type: 'tribe_sync', tribe: state.tribe });
+  };
+
+  MP.cycleMemberRole = function(state, memberName) {
+    if (!state.tribe) return;
+    const m = state.tribe.members.find(x => x.name === memberName);
+    if (!m) return;
+    m.role = ROLES[(ROLES.indexOf(m.role) + 1) % ROLES.length];
+    MP.addTribeLog(state, `Cập nhật chức vụ ${m.name} → ${m.role}.`);
   };
 
   MP.tick = function(dt, state) {
@@ -103,31 +205,31 @@ window.KNG = window.KNG || {};
     if (MP.syncTimer < 0.09) return;
     MP.syncTimer = 0;
     const p = state.player;
-    const msg = {
+    MP.broadcast({
       type: 'pos',
       payload: {
         name: p.name, heroId: p.heroId, zoneId: state.zoneId,
         x: Math.round(p.x), y: Math.round(p.y),
-        lv: p.lv, hp: Math.round(p.hp), maxHp: p.maxHp
+        lv: p.lv, hp: Math.round(p.hp), maxHp: p.maxHp,
+        isGM: !!(window.KNG.Auth && window.KNG.Auth.current && window.KNG.Auth.current.isGM)
       }
-    };
-    Object.values(MP.conns).forEach(c => { if (c.open) c.send(msg); });
+    });
   };
 
-  MP.disconnect = function(state) {
+  MP.disconnect = function(state, keepOfflineNotice) {
     Object.values(MP.conns).forEach(c => { try { c.close(); } catch (e) {} });
     MP.conns = {};
     if (MP.peer) { try { MP.peer.destroy(); } catch (e) {} MP.peer = null; }
     MP.status = 'offline';
-    MP.roomCode = null;
+    if (!keepOfflineNotice) MP.roomCode = null;
     if (state) state.peers = {};
   };
 
-  // World Events rotation
+  // Seasonal World Events
   MP.EVENTS = [
     { id: 'x2_exp', name: 'X2 Kinh Nghiệm Hoang Dã', desc: 'Tăng gấp đôi EXP nhận được khi săn quái.' },
-    { id: 'elem_storm', name: 'Bão Nguyên Tố', desc: 'Tỉ lệ xuất hiện sinh vật Nhiễm Nguyên Tố tăng vọt.' },
-    { id: 'mecha_march', name: 'Binh Đoàn Cơ Khí', desc: 'Rơi thêm Phế Liệu Thép & Hợp Kim từ mọi quái.' }
+    { id: 'elem_storm', name: 'Bão Nguyên Tố', desc: 'Tỉ lệ xuất hiện sinh vật Nhiễm Nguyên Tố (x1.5) tăng vọt.' },
+    { id: 'mecha_march', name: 'Binh Đoàn Cơ Khí', desc: 'Rơi thêm Linh Kiện Thép & Hợp Kim từ mọi quái.' }
   ];
 
   MP.getActiveEvent = function() {

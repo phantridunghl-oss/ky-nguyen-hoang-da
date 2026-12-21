@@ -648,7 +648,7 @@ window.KNG = window.KNG || {};
           ctx.drawImage(R.bakeHero(hero), -24, -26, 48, 48);
         }
         ctx.restore();
-        drawNameplate(ctx, p.x, p.y - 42 + flyOff + (state.mounted ? -14 : 0), p.lv, p.name, p.hp, p.maxHp, { nameColor: '#ffe875', barColor: '#42e88a' });
+        drawNameplate(ctx, p.x, p.y - 42 + flyOff + (state.mounted ? -14 : 0), p.lv, (state.isGM ? '[GM] ' : '') + p.name, p.hp, p.maxHp, { nameColor: state.isGM ? '#ff8e8e' : '#ffe875', barColor: '#42e88a' });
       }
     });
 
@@ -696,7 +696,12 @@ window.KNG = window.KNG || {};
     ctx.fillStyle = '#ffe44a'; (zone.portals || []).forEach(p => ctx.fillRect(p.x * sx - 2, p.y * sy - 2, 5, 5));
     ctx.fillStyle = '#ff9d2e'; (state.chests || []).forEach(c => { if (c.zoneId === state.zoneId && !c.opened) ctx.fillRect(c.x * sx - 1, c.y * sy - 1, 3, 3); });
     ctx.fillStyle = '#ff4a4a'; (state.entities || []).forEach(e => { if (!e.dead) ctx.fillRect(e.x * sx - 1, e.y * sy - 1, e.isBoss ? 5 : 2, e.isBoss ? 5 : 2); });
-    ctx.fillStyle = '#2ae8ff'; Object.values(state.peers || {}).forEach(pr => { if (pr.zoneId === state.zoneId) ctx.fillRect(pr.x * sx - 2, pr.y * sy - 2, 4, 4); });
+    Object.values(state.peers || {}).forEach(pr => {
+      if (pr.zoneId !== state.zoneId) return;
+      const isMate = window.KNG.MP && window.KNG.MP.isInParty(pr.name);
+      ctx.fillStyle = isMate ? '#5be068' : '#2ae8ff';
+      ctx.fillRect(pr.x * sx - (isMate ? 3 : 2), pr.y * sy - (isMate ? 3 : 2), isMate ? 6 : 4, isMate ? 6 : 4);
+    });
     ctx.fillStyle = '#fff'; ctx.fillRect(state.player.x * sx - 2, state.player.y * sy - 2, 5, 5);
   };
 

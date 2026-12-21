@@ -49,7 +49,7 @@
         </div>
         <div class="hero-bars">
           <div class="hero-name-row">
-            <span id="hud-hero-name" class="pixel-text">Thợ Săn</span>
+            <span><span id="hud-gm-badge" class="gm-badge hidden">[GM]</span><span id="hud-hero-name" class="pixel-text">Thợ Săn</span></span>
             <span id="hud-hero-realm" class="realm-tag">Tân Binh</span>
           </div>
           <div class="bar-wrap hp"><div id="bar-hp" class="bar-fill"></div><span id="txt-hp">150/150</span></div>
@@ -61,8 +61,8 @@
 
       <div id="quest-tracker" class="pixel-box compact-panel">
         <div class="tracker-header" id="btn-toggle-tracker">
-          <span>📜 Theo Dõi Nhiệm Vụ</span>
-          <span id="tracker-arrow">▾</span>
+          <span>📜 Nhiệm Vụ</span>
+          <span><span id="hud-net-status" class="net-pill online">ONLINE</span> <span id="tracker-arrow">▾</span></span>
         </div>
         <div id="tracker-body"></div>
       </div>
@@ -102,6 +102,7 @@
         <button class="hud-icon-btn" data-modal="tech" title="Cây Học Thức ARK (T)">🧠</button>
         <button class="hud-icon-btn" data-modal="bestiary" title="Sổ tay thú (M)">📖</button>
         <button class="hud-icon-btn" data-modal="quests" title="Nhiệm vụ ngày & Điểm danh (J)">📅</button>
+        <button class="hud-icon-btn" data-modal="tribe" title="Tổ Đội & Bộ Lạc (L)">🏰</button>
         <button class="hud-icon-btn" data-modal="giftcode" title="Giftcode">🎁</button>
         <button class="hud-icon-btn" data-modal="rank" title="Bảng xếp hạng & Sự kiện">🏆</button>
         <button class="hud-icon-btn" data-modal="settings" title="Cài đặt">⚙</button>
@@ -122,6 +123,10 @@
         <div class="chat-body">
           <div id="chat-log"></div>
           <div class="chat-input-row">
+            <select id="chat-channel" title="Kênh chat">
+              <option value="world">TG</option>
+              <option value="tribe">BL</option>
+            </select>
             <input id="chat-input" type="text" placeholder="Nhắn tin..." maxlength="120">
             <button id="btn-chat-send" class="pixel-btn">Gửi</button>
           </div>
@@ -208,17 +213,42 @@
       <h1 class="pixel-text">KỶ NGUYÊN HOANG DÃ</h1>
       <h2 class="pixel-text">KÝ ỨC THÉP</h2>
       <p class="title-sub">Top-down 2.5D HD Pixel Art • Sinh Tồn Tinh Gọn • Xây Dựng • Thuần Hóa ARK • Cơ Khí</p>
-      <div class="title-name-row">
-        <label>Tên Thợ Săn:</label>
-        <input id="title-player-name" type="text" maxlength="18" placeholder="Thợ Săn..." value="Thợ Săn">
+      <div class="title-auth-tabs">
+        <button class="pixel-btn active" data-authtab="login">Đăng Nhập</button>
+        <button class="pixel-btn" data-authtab="register">Đăng Ký</button>
+        <button class="pixel-btn" data-authtab="reset">Quên Mật Khẩu?</button>
       </div>
+      <div id="auth-panel-login" class="auth-panel">
+        <div class="auth-grid">
+          <input id="login-user" type="text" placeholder="Tên tài khoản (VD: admin)">
+          <input id="login-pass" type="password" placeholder="Mật khẩu">
+        </div>
+        <button id="btn-do-login" class="pixel-btn gold big" style="width:100%">🔑 ĐĂNG NHẬP &amp; VÀO GAME</button>
+      </div>
+      <div id="auth-panel-register" class="auth-panel hidden">
+        <div class="auth-grid">
+          <input id="reg-user" type="text" placeholder="Tên tài khoản (từ 3 ký tự)">
+          <input id="reg-pass" type="password" placeholder="Mật khẩu (từ 4 ký tự)">
+          <input id="reg-email" type="email" placeholder="Email liên kết khôi phục" style="grid-column:span 2">
+        </div>
+        <button id="btn-do-register" class="pixel-btn cyan big" style="width:100%">📝 ĐĂNG KÝ &amp; NHẬN MÃ KHÔI PHỤC 6 SỐ</button>
+      </div>
+      <div id="auth-panel-reset" class="auth-panel hidden">
+        <div class="auth-grid">
+          <input id="rst-email" type="email" placeholder="Email đã liên kết" style="grid-column:span 2">
+          <input id="rst-pin" type="text" maxlength="6" placeholder="Mã PIN 6 số">
+          <input id="rst-newpass" type="password" placeholder="Mật khẩu mới">
+        </div>
+        <button id="btn-do-reset" class="pixel-btn green big" style="width:100%">♻ ĐẶT LẠI MẬT KHẨU (EMAIL / PIN)</button>
+      </div>
+      <div id="auth-msg" class="auth-msg"></div>
       <div class="title-hero-strip" id="title-hero-strip"></div>
       <div class="title-btns">
-        <button id="btn-start-solo" class="pixel-btn gold big">▶ CHƠI ĐƠN (OFFLINE / ONLINE)</button>
+        <button id="btn-start-guest" class="pixel-btn big">⚡ CHƠI NHANH (KHÁCH / OFFLINE)</button>
         <button id="btn-start-multi" class="pixel-btn cyan big">🌐 CHƠI NHIỀU NGƯỜI (P2P)</button>
       </div>
       <div class="title-hints">
-        WASD: Đi • Trái/Z: Đánh &amp; Khai thác • Q: Kỹ năng • Space: Lướt • E: Tương tác • R: Cưỡi • F: Bay • G: Quắp thú • V: Ống nhòm • H: Dây móc • X: Bom khói • B: Xây • C: Chỉ số • T: Học thức • J: Nhiệm vụ • F9: Admin
+        WASD: Đi • Trái/Z: Đánh &amp; Khai thác • Q: Kỹ năng • E: Tương tác • R: Cưỡi • F: Bay • G: Quắp • L: Bộ Lạc &amp; Tổ Đội • T: Học thức • B: Xây • C: Chỉ số • J: Nhiệm vụ • F9: GM Panel
       </div>
     </div>
   </div>
@@ -229,6 +259,7 @@
   <script src="data/heroes.js"></script>
   <script src="data/items.js"></script>
   <script src="data/creatures.js"></script>
+  <script src="js/auth.js"></script>
   <script src="js/render.js"></script>
   <script src="js/taming.js"></script>
   <script src="js/multiplayer.js"></script>

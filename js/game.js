@@ -1,7 +1,7 @@
 window.KNG = window.KNG || {};
 
 (function() {
-  const SAVE_KEY = 'kng_ky_uc_thep_save';
+  let SAVE_KEY = 'kng_save_guest';
   const SAVE_VERSION = 1;
   const MAX_PLAYER_LEVEL = 100;
 
@@ -37,7 +37,7 @@ window.KNG = window.KNG || {};
         wood: 20, stone: 16, hide: 8, bone: 6, berry: 10, meat: 6, cooked_meat: 4,
         ammo: 20, tranq_dart: 16, capsule: 4, narcotic: 3, spyglass: 1, grappling_hook: 2, smoke_bomb: 2
       },
-      pets: [], activePetUid: null, incubating: [],
+      pets: [], activePetUid: null, incubating: [], tribe: null,
       builds: {}, openedChests: {}, bestiary: {}, redeemedCodes: [],
       attendance: { day: 0, lastClaim: '' }, dailyQuests: null,
       settings: { quality: 'high', fps30: false }
@@ -85,7 +85,7 @@ window.KNG = window.KNG || {};
         version: SAVE_VERSION, player: state.player, zoneId: state.zoneId,
         unlockedTech: state.unlockedTech, ownedWeapons: state.ownedWeapons, ownedArmors: state.ownedArmors,
         inv: state.inv, pets: state.pets, activePetUid: state.activePet ? state.activePet.uid : null,
-        incubating: state.incubating, builds: state.builds, openedChests: state.openedChests,
+        incubating: state.incubating, tribe: state.tribe || null, builds: state.builds, openedChests: state.openedChests,
         bestiary: state.bestiary, redeemedCodes: state.redeemedCodes, attendance: state.attendance,
         dailyQuests: state.dailyQuests, settings: state.settings
       }));
@@ -143,6 +143,9 @@ window.KNG = window.KNG || {};
       logChat(`[Thế giới] ${p.name} đạt cấp độ Lv.${p.lv}!`, 'sys');
     }
     if (state.activePet) window.KNG.Taming.grantPetExp(state.activePet, Math.round(total * 0.7), toast);
+    if (window.KNG.MP && window.KNG.MP.party.members.length > 0 && !window.KNG._sharingExp) {
+      window.KNG.MP.shareExp(total, state.zoneId, p.name);
+    }
   }
 
   function progressQuest(id, amt) {
@@ -549,6 +552,13 @@ window.KNG = window.KNG || {};
     const p = state.player;
     const hero = window.KNG.HEROES.find(h => h.id === p.heroId) || window.KNG.HEROES[0];
     document.getElementById('hud-hero-name').textContent = p.name;
+    document.getElementById('hud-gm-badge').classList.toggle('hidden', !state.isGM);
+    const netEl = document.getElementById('hud-net-status');
+    if (netEl) {
+      const online = window.KNG.MP.netOnline;
+      netEl.textContent = online ? 'ONLINE' : 'OFFLINE';
+      netEl.className = 'net-pill ' + (online ? 'online' : 'offline');
+    }
     document.getElementById('hud-lv').textContent = 'Lv.' + p.lv;
     document.getElementById('hud-hero-realm').textContent = window.KNG.getRealmName(p.lv);
     document.getElementById('bar-hp').style.width = Math.max(0, (p.hp / p.maxHp) * 100) + '%';
@@ -987,13 +997,79 @@ window.KNG = window.KNG || {};
         ${g.ultimateBossId?`<button class="pixel-btn danger" id="sg-2" ${hasUlt?'':'disabled'}>Hợp Nhất 6 Ấn: ${window.KNG.BOSSES[g.ultimateBossId].name}</button>`:''}</div>`;
       body.querySelector('#sg-1').onclick = () => { g.seals.forEach(s=>state.inv[s]--); if(g.requireTribute) state.inv.boss_tribute--; closeModal(); summonBoss(g.bossId); };
       const u = body.querySelector('#sg-2'); if (u) u.onclick = () => { g.ultimateSeals.forEach(s=>state.inv[s]--); state.inv.boss_tribute--; closeModal(); summonBoss(g.ultimateBossId); };
+    } else if (type === 'tribe') {
+      const mp = window.KNG.MP;
+      title.textContent = '🏰 Tổ Đội (Party) & Bộ Lạc (Tribe — [L])';
+      const peersArr = Object.entries(state.peers || {});
+      let html = `<h4>🤝 Tổ Đội (${mp.party.members.length}/4) — Chia sẻ EXP &amp; Tắt sát thương đồng đội</h4>`;
+      html += mp.party.members.length
+        ? `<div class="form-row">${mp.party.members.map(m => `<span class="badge gold">${m.name} [Lv.${m.lv}]</span>`).join(' ')}<button class="pixel-btn danger" id="pt-leave">Rời Tổ Đội</button></div>`
+        : '<p class="card-sub">Chưa có đồng đội. Mời người chơi trong phòng P2P:</p>';
+      if (peersArr.length) {
+        html += `<div class="form-row">${peersArr.map(([pid, pr]) => `<button class="pixel-btn cyan" data-invp="${pid}">+ Mời ${pr.name}</button>`).join('')}</div>`;
+      }
+      html += `<hr style="border-color:#3c4861;margin:10px 0"><h4>🏰 Bộ Lạc (Tribe)</h4>`;
+      if (!state.tribe) {
+        html += `<div class="form-row"><input id="tr-name" placeholder="Tên Bộ Lạc"><input id="tr-tag" placeholder="Tag (4 ký tự)" maxlength="4"><button class="pixel-btn gold" id="tr-create">Tạo Bộ Lạc</button></div>`;
+      } else {
+        const t = state.tribe;
+        html += `<p><b>[${t.tag}] ${t.name}</b> • Dùng chung nhà, cửa tự động &amp; thú thuần hóa.</p>
+          <div class="stat-row"><span>Thành viên: ${t.members.map(m => `<b>${m.name}</b> (${m.role})`).join(', ')}</span>
+          <button class="pixel-btn" id="tr-role">Đổi chức vụ</button></div>
+          <h4>🧰 Rương Dùng Chung Bộ Lạc</h4>
+          <div class="form-row">${Object.entries(t.storage || {}).map(([k, v]) => `<span class="badge">${(window.KNG.ITEMS[k]||{}).icon||'📦'} ${(window.KNG.ITEMS[k]||{}).name||k}: ${v}</span>`).join(' ')}
+          <button class="pixel-btn green" id="tr-dep-wood">Góp 5 Gỗ</button><button class="pixel-btn green" id="tr-dep-stone">Góp 5 Đá</button></div>
+          <h4>📜 Nhật Ký Bộ Lạc (Tribe Log)</h4>
+          <div style="max-height:110px;overflow-y:auto;background:#0d121a;padding:6px;border:1px solid #3c4861;border-radius:4px;font-size:10px">
+            ${(t.log || []).slice().reverse().map(l => `<div>${l}</div>`).join('')}
+          </div>`;
+      }
+      body.innerHTML = html;
+      const lp = body.querySelector('#pt-leave'); if (lp) lp.onclick = () => { mp.leaveParty(); openModal('tribe'); };
+      body.querySelectorAll('[data-invp]').forEach(b => b.onclick = () => {
+        const pid = b.dataset.invp, r = mp.inviteToParty(pid, state.peers[pid], state);
+        toast(r.msg, r.ok ? 'good' : 'bad'); openModal('tribe');
+      });
+      const tc = body.querySelector('#tr-create');
+      if (tc) tc.onclick = () => {
+        const r = mp.createTribe(state, body.querySelector('#tr-name').value, body.querySelector('#tr-tag').value);
+        toast(r.msg, r.ok ? 'good' : 'bad'); saveGame(true); openModal('tribe');
+      };
+      const trRole = body.querySelector('#tr-role');
+      if (trRole) trRole.onclick = () => { mp.cycleMemberRole(state, state.player.name); saveGame(true); openModal('tribe'); };
+      const dw = body.querySelector('#tr-dep-wood');
+      if (dw) dw.onclick = () => {
+        if ((state.inv.wood || 0) >= 5) { state.inv.wood -= 5; state.tribe.storage.wood = (state.tribe.storage.wood || 0) + 5; mp.addTribeLog(state, `${state.player.name} góp 5 Gỗ vào rương chung.`); saveGame(true); openModal('tribe'); }
+        else toast('Không đủ 5 Gỗ!', 'bad');
+      };
+      const ds = body.querySelector('#tr-dep-stone');
+      if (ds) ds.onclick = () => {
+        if ((state.inv.stone || 0) >= 5) { state.inv.stone -= 5; state.tribe.storage.stone = (state.tribe.storage.stone || 0) + 5; mp.addTribeLog(state, `${state.player.name} góp 5 Đá vào rương chung.`); saveGame(true); openModal('tribe'); }
+        else toast('Không đủ 5 Đá!', 'bad');
+      };
     } else if (type === 'settings') {
-      title.textContent = '⚙ Cài Đặt, Đồ Họa & Save';
+      const acc = window.KNG.Auth.current || { username: 'guest', isGuest: true };
+      title.textContent = '⚙ Cài Đặt, Tài Khoản, Đồ Họa & Save';
       const qLabel = { low: 'Thấp', medium: 'Trung', high: 'Cao (HD)' };
-      body.innerHTML = `<div class="stat-row"><span>Chất lượng đồ họa</span><button class="pixel-btn" id="sq">${qLabel[state.settings.quality]}</button></div>
+      body.innerHTML = `<div class="card active" style="margin-bottom:8px">
+          <div class="card-title">👤 Tài Khoản: ${acc.isGM ? '[GM] ' : ''}${acc.username} ${acc.isGuest ? '(Khách Offline)' : ''}</div>
+          <div class="card-sub">${acc.email ? `Email: ${acc.email} • Mã khôi phục 6 số: <b>${acc.recoveryPin}</b>` : 'Chưa liên kết Email — có thể nâng cấp giữ nguyên dữ liệu Save.'}</div>
+          ${acc.isGuest ? `<div class="form-row" style="margin-top:6px">
+            <input id="up-u" placeholder="Tên TK mới"><input id="up-p" type="password" placeholder="Mật khẩu"><input id="up-e" type="email" placeholder="Email">
+            <button class="pixel-btn gold" id="up-go">Liên kết &amp; Nâng cấp</button></div>` : ''}
+          <button class="pixel-btn danger" id="btn-logout" style="margin-top:4px">Đăng xuất</button>
+        </div>
+        <div class="stat-row"><span>Chất lượng đồ họa</span><button class="pixel-btn" id="sq">${qLabel[state.settings.quality]}</button></div>
         <div class="stat-row"><span>Tiết kiệm pin 30 FPS</span><button class="pixel-btn ${state.settings.fps30?'active':''}" id="sf">${state.settings.fps30?'BẬT':'TẮT'}</button></div>
         <div class="stat-row"><span>Hiện Joystick cảm ứng trên PC</span><button class="pixel-btn" id="sj">Bật/Tắt</button></div>
         <div class="form-row" style="margin-top:8px"><button class="pixel-btn green" id="ss">💾 Lưu Ngay</button><button class="pixel-btn cyan" id="se">📤 Xuất .json</button><label class="pixel-btn">📥 Nhập .json <input id="si" type="file" accept=".json" style="display:none"></label></div>`;
+      const ug = body.querySelector('#up-go');
+      if (ug) ug.onclick = () => {
+        const res = window.KNG.Auth.upgradeGuest(body.querySelector('#up-u').value, body.querySelector('#up-p').value, body.querySelector('#up-e').value);
+        toast(res.msg, res.ok ? 'good' : 'bad');
+        if (res.ok) { SAVE_KEY = window.KNG.Auth.getSaveKey(res.account.username); state.player.name = res.account.username; saveGame(true); openModal('settings'); }
+      };
+      body.querySelector('#btn-logout').onclick = () => { saveGame(true); window.KNG.Auth.logout(); location.reload(); };
       body.querySelector('#sq').onclick = () => { const ord = ['low','medium','high']; state.settings.quality = ord[(ord.indexOf(state.settings.quality)+1)%3]; saveGame(true); openModal('settings'); };
       body.querySelector('#sf').onclick = () => { state.settings.fps30 = !state.settings.fps30; saveGame(true); openModal('settings'); };
       body.querySelector('#sj').onclick = () => { document.body.classList.toggle('force-touch'); };
@@ -1074,6 +1150,7 @@ window.KNG = window.KNG || {};
       else if (e.code === 'KeyM') openModal('bestiary');
       else if (e.code === 'KeyP') openModal('pets');
       else if (e.code === 'KeyJ') openModal('quests');
+      else if (e.code === 'KeyL') openModal('tribe');
       else if (e.code === 'F9') { e.preventDefault(); openModal('admin'); }
       else if (e.code === 'Escape') closeModal();
     });
@@ -1126,7 +1203,11 @@ window.KNG = window.KNG || {};
     document.getElementById('btn-toggle-chat').onclick = () => document.getElementById('chat-panel').classList.toggle('collapsed');
     document.getElementById('btn-chat-send').onclick = () => {
       const inp = document.getElementById('chat-input'), txt = inp.value.trim(); if (!txt) return;
-      logChat(`${state.player.name}: ${txt}`, ''); window.KNG.MP.sendChat(state.player.name, txt); inp.value = '';
+      const ch = (document.getElementById('chat-channel') || {}).value || 'world';
+      const pre = ch === 'tribe' ? '[Bộ Lạc] ' : '';
+      logChat(`${pre}${state.isGM ? '[GM] ' : ''}${state.player.name}: ${txt}`, ch === 'tribe' ? 'sys' : '');
+      window.KNG.MP.sendChat(state.player.name, txt, ch, state.isGM, state.tribe ? state.tribe.id : null);
+      inp.value = '';
     };
     const jz = document.getElementById('joystick-zone'), knob = document.getElementById('joystick-knob');
     const jMove = (cx, cy) => {
@@ -1139,13 +1220,33 @@ window.KNG = window.KNG || {};
     jz.addEventListener('touchend', () => { joy.active = false; joy.dx = 0; joy.dy = 0; knob.style.transform = 'translate(0,0)'; });
   }
 
-  function startGame(openMulti) {
-    const nm = document.getElementById('title-player-name').value.trim(); if (nm) state.player.name = nm;
+  function startGame(openMulti, account) {
+    if (account) {
+      SAVE_KEY = window.KNG.Auth.getSaveKey(account.username);
+      const saved = loadSave(); ensureDailyQuests(saved);
+      const chosenHero = state.player.heroId;
+      state = Object.assign(saved, {
+        time: 0, camX: saved.player.x, camY: saved.player.y,
+        props: [], entities: [], eggs: [], chests: [], projectiles: [], fx: [], floaters: [], turrets: [],
+        peers: {}, activeBoss: null, grabbedEntity: null, smokeTimer: 0, tameAuraTimer: 0,
+        activePet: saved.pets.find(x => x.uid === saved.activePetUid) || saved.pets[0] || null,
+        mounted: false, flying: false, autoHunt: false, buildMode: false, portalCooldown: 0,
+        isGM: !!account.isGM
+      });
+      if (!saved.player.name || saved.player.name === 'Thợ Săn') state.player.name = account.isGuest ? 'Khách' : account.username;
+      if (chosenHero && window.KNG.HEROES.some(h => h.id === chosenHero)) state.player.heroId = chosenHero;
+      if (account.isGM) adminUnlocked = true;
+    }
     document.getElementById('title-screen').classList.add('hidden');
     recalcStats(); updateTrackerUI();
+    window.KNG.onPartyExp = (amt, from) => {
+      window.KNG._sharingExp = true; grantExp(amt); window.KNG._sharingExp = false;
+      floater(state.player.x, state.player.y - 42, `+${amt} EXP (Tổ đội ${from})`, '#7ef2ff');
+    };
+    window.KNG.MP.initNetworkWatchers(state, () => updateHUD(), toast);
     enterZone(state.zoneId || 'camp', state.player.x, state.player.y);
     running = true; lastTs = 0; requestAnimationFrame(loop);
-    logChat('[Hệ thống] Chào mừng đến với Kỷ Nguyên Hoang Dã: Ký Ức Thép!', 'sys');
+    logChat(`[Hệ thống] Chào mừng ${state.isGM ? '[GM] ' : ''}${state.player.name}!`, 'sys');
     if (openMulti) setTimeout(() => openModal('multi'), 350);
     setInterval(() => saveGame(true), 25000);
   }
@@ -1157,24 +1258,52 @@ window.KNG = window.KNG || {};
       time: 0, camX: saved.player.x, camY: saved.player.y,
       props: [], entities: [], eggs: [], chests: [], projectiles: [], fx: [], floaters: [], turrets: [],
       peers: {}, activeBoss: null, grabbedEntity: null, smokeTimer: 0, tameAuraTimer: 0,
-      activePet: saved.pets.find(x => x.uid === saved.activePetUid) || saved.pets[0] || null,
-      mounted: false, flying: false, autoHunt: false, buildMode: false, portalCooldown: 0
+      activePet: null, mounted: false, flying: false, autoHunt: false, buildMode: false, portalCooldown: 0, isGM: false
     });
     resize(); bindInputs();
     const strip = document.getElementById('title-hero-strip');
     const drawStrip = () => {
       strip.innerHTML = window.KNG.HEROES.map(h => `<div class="title-hero-opt ${state.player.heroId===h.id?'active':''}" data-th="${h.id}"><div style="font-size:18px">${h.icon}</div><strong>${h.name}</strong><span>${h.title}</span></div>`).join('');
-      strip.querySelectorAll('[data-th]').forEach(el => el.onclick = () => {
-        state.player.heroId = el.dataset.th;
-        const h = window.KNG.HEROES.find(x => x.id === state.player.heroId);
-        if (h && !state.ownedWeapons.includes(h.starterWeapon)) state.ownedWeapons.push(h.starterWeapon);
-        drawStrip();
-      });
+      strip.querySelectorAll('[data-th]').forEach(el => el.onclick = () => { state.player.heroId = el.dataset.th; drawStrip(); });
     };
     drawStrip();
-    document.getElementById('title-player-name').value = state.player.name;
-    document.getElementById('btn-start-solo').onclick = () => startGame(false);
-    document.getElementById('btn-start-multi').onclick = () => startGame(true);
+
+    // Auth Tabs wiring
+    const authMsg = document.getElementById('auth-msg');
+    document.querySelectorAll('[data-authtab]').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('[data-authtab]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        ['login','register','reset'].forEach(t => document.getElementById('auth-panel-' + t).classList.toggle('hidden', t !== btn.dataset.authtab));
+        authMsg.textContent = '';
+      };
+    });
+    document.getElementById('btn-do-login').onclick = () => {
+      const r = window.KNG.Auth.login(document.getElementById('login-user').value, document.getElementById('login-pass').value);
+      authMsg.textContent = r.msg;
+      if (r.ok) startGame(false, r.account);
+    };
+    document.getElementById('btn-do-register').onclick = () => {
+      const r = window.KNG.Auth.register(document.getElementById('reg-user').value, document.getElementById('reg-pass').value, document.getElementById('reg-email').value);
+      authMsg.textContent = r.msg;
+      if (r.ok) { alert(`ĐĂNG KÝ THÀNH CÔNG!\n\nHãy lưu lại MÃ KHÔI PHỤC 6 SỐ của bạn:\n👉 ${r.pin}\n(Dùng cùng Email để đặt lại mật khẩu khi Offline)`); startGame(false, r.account); }
+    };
+    document.getElementById('btn-do-reset').onclick = async () => {
+      const r = await window.KNG.Auth.resetPassword(document.getElementById('rst-email').value, document.getElementById('rst-pin').value, document.getElementById('rst-newpass').value);
+      authMsg.textContent = r.msg;
+    };
+    document.getElementById('btn-start-guest').onclick = () => {
+      const r = window.KNG.Auth.loginGuest(); startGame(false, r.account);
+    };
+    document.getElementById('btn-start-multi').onclick = () => {
+      const cur = window.KNG.Auth.current || window.KNG.Auth.getSavedSession() || window.KNG.Auth.loginGuest().account;
+      startGame(true, cur);
+    };
+    const prev = window.KNG.Auth.getSavedSession();
+    if (prev && !prev.isGuest) {
+      document.getElementById('login-user').value = prev.username;
+      authMsg.textContent = `Gợi ý: Phiên gần nhất (${prev.username}).`;
+    }
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
 
