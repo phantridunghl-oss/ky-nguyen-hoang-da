@@ -3,7 +3,10 @@ window.KNG = window.KNG || {};
 (function() {
   let SAVE_KEY = 'kng_save_guest';
   const SAVE_VERSION = 1;
-  const MAX_PLAYER_LEVEL = 100;
+  const MAX_PLAYER_LEVEL = 200;
+  const MAX_WILD_LEVEL = 300;
+  window.KNG.MAX_PLAYER_LEVEL = MAX_PLAYER_LEVEL;
+  window.KNG.MAX_WILD_LEVEL = MAX_WILD_LEVEL;
 
   const canvas = document.getElementById('game-canvas');
   const ctx = canvas.getContext('2d');
@@ -152,7 +155,7 @@ window.KNG = window.KNG || {};
       p.exp -= p.maxExp; p.lv += 1;
       p.statPts += 3; // +3 Potential Points per level
       p.techPts += 1; // +1 Tech Point per level for ARK Tech Tree
-      p.maxExp = Math.round(100 * Math.pow(1.14, Math.min(p.lv, 110) - 1));
+      p.maxExp = Math.round(100 * Math.pow(1.065, Math.min(p.lv, 220) - 1));
       recalcStats(); p.hp = p.maxHp; p.sta = p.maxSta;
       toast(`🎉 Lv.${p.lv}! (+3 Điểm Tiềm Năng, +1 Điểm Học Thức)`, 'good');
       logChat(`[Thế giới] ${p.name} đạt cấp độ Lv.${p.lv}!`, 'sys');
@@ -247,22 +250,26 @@ window.KNG = window.KNG || {};
       } else if (spec.habitat === 'land' && (isInWater(zone, x, y) || isOnSkyVoid(zone, x, y))) {
         x = zone.width / 2 + (Math.random() - 0.5) * 320; y = zone.height / 2 + (Math.random() - 0.5) * 320;
       }
-      const lv = Math.round(spec.lvMin + Math.random() * (spec.lvMax - spec.lvMin));
+      const wMin = zone.wildLvMin || 5;
+      const wMax = Math.min(MAX_WILD_LEVEL, zone.wildLvMax || 80);
+      let lv = Math.round(wMin + Math.random() * (wMax - wMin));
       const isBaby = spec.method === 'baby' && Math.random() < 0.42;
       let element = null;
       if (Math.random() < elemChance) {
         const ek = Object.keys(window.KNG.ELEMENTS);
         element = (zone.elementBias && Math.random() < 0.65) ? zone.elementBias : ek[Math.floor(Math.random() * ek.length)];
+        // Rare Elemental Variants in extreme zones can reach Lv.300 - Lv.360!
+        if (wMax >= 300 || Math.random() < 0.25) lv = Math.round(300 + Math.random() * 60);
       }
-      // Elemental Variants are 1.5x stronger!
       const elemMult = element ? 1.5 : 1.0;
-      const baseMult = (1 + (lv - 1) * 0.1) * elemMult * (isBaby ? 0.65 : 1.0);
+      const baseMult = (1 + (lv - 1) * 0.045) * elemMult * (isBaby ? 0.65 : 1.0);
       const maxHp = Math.max(30, Math.round(spec.hp * baseMult));
+      const maxTorpor = 100 + Math.round(lv * 1.2);
       ents.push({
         id: 'ent_' + i + '_' + Date.now(), spec, creatureId: spec.id,
         name: (element ? window.KNG.ELEMENTS[element].name + ' ' : '') + spec.name,
         habitat: spec.habitat, mecha: !!spec.mecha, element, isBaby,
-        lv, hp: maxHp, maxHp, atk: Math.round(spec.atk * baseMult), spd: spec.spd,
+        lv, hp: maxHp, maxHp, maxTorpor, atk: Math.round(spec.atk * baseMult), spd: spec.spd,
         x, y, faceX: 1, seed: Math.random() * 6, scale: isBaby ? 0.72 : 1.0,
         torpor: 0, emp: 0, sleeping: false, hackable: false, tameProg: 0, tameEff: 100,
         poisonTimer: 0, slowTimer: 0, trapped: 0, atkCd: 0, wanderT: Math.random() * 2, wx: 0, wy: 0, dead: false
@@ -310,8 +317,9 @@ window.KNG = window.KNG || {};
     floater(ent.x, ent.y - 30, (opts.crit ? 'CRIT ' : '') + '-' + dmg, opts.color || (opts.crit ? '#ffe14a' : '#fff'));
 
     if (opts.torpor && !ent.mecha) {
-      ent.torpor = Math.min(100, (ent.torpor || 0) + opts.torpor);
-      if (ent.torpor >= 100 && !ent.sleeping) { ent.sleeping = true; floater(ent.x, ent.y - 46, '💤 ĐÃ NGỦ (E: Túi thú)!', '#d48aff'); }
+      const mT = ent.maxTorpor || 100;
+      ent.torpor = Math.min(mT, (ent.torpor || 0) + opts.torpor);
+      if (ent.torpor >= mT && !ent.sleeping) { ent.sleeping = true; floater(ent.x, ent.y - 46, '💤 ĐÃ NGỦ (E: Túi thú)!', '#d48aff'); }
     }
     if (opts.emp && ent.mecha) {
       ent.emp = Math.min(100, (ent.emp || 0) + opts.emp);
@@ -442,7 +450,7 @@ window.KNG = window.KNG || {};
     if (!best) { box.classList.add('hidden'); toast('Không thấy sinh vật trong tầm ống nhòm.', 'info'); return; }
     const pref = window.KNG.ITEMS[best.spec.preferredFood];
     box.classList.remove('hidden');
-    box.innerHTML = `🔭 <b>[Lv.${best.lv}] ${best.name}</b> • HP ${Math.round(best.hp)}/${best.maxHp} • Torpor ${Math.round(best.torpor || 0)}%<br>` +
+    box.innerHTML = `🔭 <b>[Lv.${best.lv}] ${best.name}</b> • HP ${Math.round(best.hp)}/${best.maxHp} • Torpor ${Math.round(best.torpor || 0)}/${best.maxTorpor || 100}<br>` +
       `Thuần: <b>Lv.${best.spec.requiredLevel}</b> (${best.spec.method}) • Ưa thích: <b>${pref ? pref.icon + ' ' + pref.name : best.spec.preferredFood}</b>`;
     setTimeout(() => box.classList.add('hidden'), 4500);
   }
@@ -958,7 +966,7 @@ window.KNG = window.KNG || {};
       const ent = extra;
       const pref = window.KNG.ITEMS[ent.spec.preferredFood];
       title.textContent = `💤 Túi Đồ Thuần Hóa — [Lv.${ent.lv}] ${ent.name}`;
-      body.innerHTML = `<p>Tiến độ: <b style="color:var(--green)">${ent.tameProg || 0}%</b> • Hiệu quả thuần hóa: <b style="color:var(--gold)">${ent.tameEff || 100}%</b> • Torpor: <b style="color:var(--purple)">${Math.round(ent.torpor)}%</b></p>
+      body.innerHTML = `<p>Tiến độ: <b style="color:var(--green)">${ent.tameProg || 0}%</b> • Hiệu quả thuần hóa: <b style="color:var(--gold)">${ent.tameEff || 100}%</b> • Torpor: <b style="color:var(--purple)">${Math.round(ent.torpor)}/${ent.maxTorpor || 100}</b></p>
         <p class="card-sub">Thức ăn ưa thích: <b>${pref ? pref.icon + ' ' + pref.name : ent.spec.preferredFood}</b> (Tránh để thú bị đánh khi đang ngủ!)</p>
         <div class="form-row">
           ${['berry','cooked_meat','prime_meat','kibble','narcotic'].map(fid => {
@@ -1395,6 +1403,7 @@ window.KNG = window.KNG || {};
     running = true; lastTs = 0; requestAnimationFrame(loop);
     logChat(`[Hệ thống] Chào mừng ${state.isGM ? '[GM] ' : ''}${state.player.name}!`, 'sys');
     if (openMulti) setTimeout(() => openModal('multi'), 350);
+    else if (window.KNG.MP.netOnline) setTimeout(() => window.KNG.MP.autoJoinPublicWorld(state, logChat, toast), 800);
     setInterval(() => saveGame(true), 25000);
   }
 

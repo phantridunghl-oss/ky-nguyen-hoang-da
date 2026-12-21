@@ -319,8 +319,9 @@ window.KNG = window.KNG || {};
     ctx.fillStyle = opts.barColor || (ratio > 0.5 ? '#3dd167' : ratio > 0.25 ? '#f5b942' : '#eb4034');
     ctx.fillRect(x - barW / 2, y - 7, barW * ratio, 4);
     if (opts.torpor > 0) {
+      const mT = opts.maxTorpor || 100;
       ctx.fillStyle = '#0d1017'; ctx.fillRect(x - barW / 2, y - 1, barW, 3);
-      ctx.fillStyle = '#b96eff'; ctx.fillRect(x - barW / 2, y - 1, barW * Math.min(1, opts.torpor / 100), 3);
+      ctx.fillStyle = '#b96eff'; ctx.fillRect(x - barW / 2, y - 1, barW * Math.min(1, opts.torpor / mT), 3);
     }
     if (opts.emp > 0) {
       ctx.fillStyle = '#0d1017'; ctx.fillRect(x - barW / 2, y - 1, barW, 3);
@@ -608,7 +609,7 @@ window.KNG = window.KNG || {};
           drawNameplate(ctx, e.x, e.y - sz * 0.8 + bob, e.lv, e.name, e.hp, e.maxHp, {
             wide: e.isBoss,
             nameColor: e.isBoss ? '#ff8a5b' : e.mecha ? '#78f4ff' : e.isBaby ? '#a8ffad' : '#fff',
-            torpor: e.torpor, emp: e.emp, statusText: stText
+            torpor: e.torpor, maxTorpor: e.maxTorpor || 100, emp: e.emp, statusText: stText
           });
         }
       });

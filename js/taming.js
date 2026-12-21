@@ -43,11 +43,11 @@ window.KNG = window.KNG || {};
   T.grantPetExp = function(pet, amount, toastFn) {
     if (!pet) return;
     pet.exp += amount;
-    while (pet.exp >= pet.maxExp && pet.lv < 100) {
+    while (pet.exp >= pet.maxExp && pet.lv < 450) {
       pet.exp -= pet.maxExp;
       pet.lv += 1;
       pet.statPts += 2;
-      pet.maxExp = Math.round(60 * Math.pow(1.15, pet.lv - 1));
+      pet.maxExp = Math.round(60 * Math.pow(1.07, Math.min(pet.lv, 450) - 1));
       pet.maxHp += 16; pet.hp = pet.maxHp; pet.atk += 4;
       if (toastFn) toastFn(`🐾 ${pet.name} lên Lv.${pet.lv}! (+2 Điểm Tiềm Năng)`, 'good');
     }
@@ -91,8 +91,9 @@ window.KNG = window.KNG || {};
     if (!it || (state.inv[foodId] || 0) <= 0) return;
     state.inv[foodId] -= 1;
     if (foodId === 'narcotic') {
-      entity.torpor = Math.min(100, (entity.torpor || 0) + it.torporFill);
-      api.toast('🧪 Đã bơm Thuốc Gây Mê (+65 Torpor)!', 'info');
+      const mT = entity.maxTorpor || 100;
+      entity.torpor = Math.min(mT, (entity.torpor || 0) + it.torporFill);
+      api.toast(`🧪 Đã bơm Thuốc Gây Mê (+${it.torporFill} Torpor)!`, 'info');
       return;
     }
     const isPref = entity.spec.preferredFood === foodId;

@@ -37,12 +37,14 @@ window.KNG.HEROES = [
 ];
 
 window.KNG.getRealmName = function(lv) {
-  if (lv >= 100) return 'Thần Lõi Thép';
-  if (lv >= 80) return 'Chí Tôn';
+  if (lv >= 200) return 'Chúa Tể Ký Ức Thép';
+  if (lv >= 160) return 'Bất Diệt';
+  if (lv >= 120) return 'Thần Lõi Thép';
+  if (lv >= 85) return 'Chí Tôn';
   if (lv >= 60) return 'Huyền Thoại';
-  if (lv >= 45) return 'Đại Tông Sư';
-  if (lv >= 30) return 'Tinh Anh';
-  if (lv >= 18) return 'Chiến Binh';
-  if (lv >= 8) return 'Thợ Săn';
+  if (lv >= 40) return 'Đại Tông Sư';
+  if (lv >= 25) return 'Tinh Anh';
+  if (lv >= 12) return 'Chiến Binh';
+  if (lv >= 5) return 'Thợ Săn';
   return 'Tân Binh';
 };

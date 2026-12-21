@@ -46,6 +46,38 @@ window.KNG = window.KNG || {};
     Object.values(MP.conns).forEach(c => { if (c.open) c.send(msg); });
   };
 
+  MP.PUBLIC_WORLD_ID = 'KNG-WORLD-01';
+
+  MP.autoJoinPublicWorld = function(state, onChat, onToast) {
+    if (!MP.netOnline || typeof Peer === 'undefined') return;
+    MP.disconnect(state, true);
+    MP.roomCode = 'WORLD';
+    MP.isHost = true;
+    MP.status = 'connecting';
+    const hostPeer = new Peer(MP.PUBLIC_WORLD_ID);
+    MP.peer = hostPeer;
+    hostPeer.on('open', () => {
+      MP.status = 'host';
+      if (onChat) onChat('[Thế giới] Bạn đã kết nối Thế Giới Chung Online (Host: WORLD-01).', 'sys');
+    });
+    hostPeer.on('connection', conn => setupConn(conn, state, onChat, onToast));
+    hostPeer.on('error', err => {
+      if (err && err.type === 'unavailable-id') {
+        try { hostPeer.destroy(); } catch (e) {}
+        MP.isHost = false;
+        const clientPeer = new Peer();
+        MP.peer = clientPeer;
+        clientPeer.on('open', () => {
+          const conn = clientPeer.connect(MP.PUBLIC_WORLD_ID);
+          setupConn(conn, state, onChat, onToast);
+        });
+        clientPeer.on('error', () => { MP.status = 'offline'; });
+      } else {
+        MP.status = 'offline';
+      }
+    });
+  };
+
   MP.createRoom = function(state, onChat, onToast) {
     if (!MP.netOnline || typeof Peer === 'undefined') {
       onToast('Đang Offline hoặc chưa tải PeerJS. Trò chơi vẫn chạy mượt ở chế độ Offline!', 'info');

@@ -9,16 +9,18 @@ Top-down 2.5D HD Pixel Art Survival, Building, Taming & Mecha RPG — triển kh
 - [x] Đồ họa 32x32 HD Pixel viền đen 1px, dithering 4 sắc độ, 4 tầng địa hình `-1/0/+1/+2`, cá bơi hồ nước ngọt, sóng vỗ bờ biển, cây dừa biển, quặng lưu huỳnh/hợp kim, biển mây thị sai 2 lớp.
 - [x] **Hòm Tiếp Tế Quang Tử (Supply Drop)** cột sáng rơi định kỳ 5 phút + Rương 3 cấp rơi 6 Ấn Ký Cổ Đại & Cổ Vật Boss + 12 Giftcodes chính xác + **Còi lệnh thú (`V`)**.
 
-## Milestone 2 — Khóa 4 Tướng, `Lv.100+`, 5 Bậc Phẩm Chất & Kho Đồ Sộ
+## Milestone 2 — Khóa 4 Tướng, `Lv.200+`, 5 Bậc Phẩm Chất & Kho Đồ Sộ
 - [x] Chọn miễn phí 1 Tướng ban đầu; 3 Tướng còn lại mở khóa bằng nguyên liệu hiếm tại Đài Chuyển Chức Doanh Trại.
+- [x] **Cấp độ Người chơi `MAX_PLAYER_LEVEL = 200`** (dễ mở rộng cao hơn) + cảnh giới lên đến *Chúa Tể Ký Ức Thép*.
 - [x] **5 Bậc Phẩm Chất** (*Thô sơ, Bền bỉ, Tinh xảo, Sử thi, Truyền thuyết*).
 - [x] **27+ Nguyên liệu**, **27 Vũ khí** (tay không → đồ đá → sắt → nguyên tố → hỏa lực → plasma/ion), **6 Bộ Giáp** (*Vải, Da, Lông, Vỏ cứng, Thép, Phản Lực Quang Tử*).
 - [x] Cây Học Thức (`T`), Điểm danh 7 ngày & 3 Nhiệm vụ ngày (`J`).
 
-## Milestone 3 — 38 Sinh Vật Cạn/Nước/Bay/Cơ Khí & AI Sinh Thái/Uy Hiếp Kích Thước
+## Milestone 3 — 45 Sinh Vật, Thú Tự Nhiên `Lv.300` (Nguyên Tố `Lv.300–360`) & AI Sinh Thái/Uy Hiếp Kích Thước
 - [x] **37 Sinh vật tiền sử + 8 Thú Cơ Khí = 45 loài** (`sizeTier: 1/2/3`, `diet`).
+- [x] **Quy mô cấp hoang dã `MAX_WILD_LEVEL = 300`**: vùng đầu `Lv.5–80`, vùng trung `Lv.60–180`, vùng khắc nghiệt & hang động `Lv.180–300`, biến thể nguyên tố hiếm `Lv.300–360`, tỉ lệ HP/ATK/Torpor tự scale theo cấp.
 - [x] **AI Sinh Thái**: Con non tuyệt đối không tấn công (luôn chạy); thú ăn thịt săn thú ăn cỏ & ăn xác hồi HP; thú Cơ Khí giao chiến thú hoang; thú ăn thịt nhỏ (`sizeTier === 1`) đi lẻ **không dám đánh** mục tiêu lớn (`sizeTier >= 2`) trừ khi bầy **≥ 3 con cùng loài** hoặc mục tiêu **< 35% HP**.
 
-## Milestone 4 & 5 — Thuần Hóa ARK, Party/Tribe, Auto-Offline & GitHub Pages
-- [x] 4 cách thuần hóa, Imprint +20%, Yên cưỡi khai thác, Quắp thú (`G`), 4 Siêu Boss, Tổ Đội (4 người), Bộ Lạc (`L`), tự động chuyển ONLINE/OFFLINE (`sw.js` v3).
+## Milestone 4 & 5 — Thuần Hóa ARK, Thế Giới Chung Online (`KNG-WORLD-01`), Party/Tribe, Auto-Offline & GitHub Pages
+- [x] 4 cách thuần hóa, Imprint +20%, Yên cưỡi khai thác, Quắp thú (`G`), 4 Siêu Boss, Tổ Đội (4 người), Bộ Lạc (`L`), tự vào **Thế Giới Chung Online (`KNG-WORLD-01`)** & tự động chuyển ONLINE/OFFLINE (`sw.js` v4).
 - [x] Kiểm tra `node --check`, xác thực dữ liệu, commit & push GitHub Pages.
