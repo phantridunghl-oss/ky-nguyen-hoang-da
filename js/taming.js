@@ -75,10 +75,14 @@ window.KNG = window.KNG || {};
   };
 
   T.equipSaddle = function(pet, state) {
-    const need = pet.habitat === 'air' ? 'saddle_air' : pet.habitat === 'water' ? 'saddle_water' : 'saddle_land';
     if (pet.saddle) return { ok: false, msg: 'Thú đã có yên cưỡi!' };
+    const need = pet.habitat === 'air' ? 'saddle_air' : pet.habitat === 'water' ? 'saddle_water' : 'saddle_land';
+    if ((state.inv.saddle_quantum || 0) > 0) {
+      state.inv.saddle_quantum -= 1; pet.saddle = true;
+      return { ok: true, msg: `Đã gắn Yên Quang Tử cho ${pet.name}!` };
+    }
     if ((state.inv[need] || 0) <= 0) {
-      return { ok: false, msg: `Cần ${window.KNG.ITEMS[need].name} (chế tạo tại Bàn Chế Tạo)!` };
+      return { ok: false, msg: `Cần ${window.KNG.ITEMS[need].name} (hoặc Yên Quang Tử)!` };
     }
     state.inv[need] -= 1;
     pet.saddle = true;
@@ -98,8 +102,9 @@ window.KNG = window.KNG || {};
     }
     const isPref = entity.spec.preferredFood === foodId;
     const auraBonus = state.tameAuraTimer > 0 ? 1.25 : 1.0;
+    const boostBonus = state.tameBoostTimer > 0 ? 2.0 : 1.0;
     const statBonus = 1 + (state.player.stats.tame || 0) * 0.04;
-    const progAdd = Math.round((it.tamePower || 25) * (isPref ? 1.45 : 0.8) * auraBonus * statBonus);
+    const progAdd = Math.round((it.tamePower || 25) * (isPref ? 1.45 : 0.8) * auraBonus * boostBonus * statBonus);
     if (!isPref) {
       entity.tameEff = Math.max(25, (entity.tameEff || 100) - Math.round((1 - (it.effKeep || 0.75)) * 28));
     }

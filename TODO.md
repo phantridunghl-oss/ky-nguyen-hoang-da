@@ -15,7 +15,10 @@ Top-down 2.5D HD Pixel Art Survival, Building, Taming & Mecha RPG — triển kh
 - [x] **Cấp độ Người chơi `MAX_PLAYER_LEVEL = 200`** (dễ mở rộng cao hơn) + cảnh giới lên đến *Chúa Tể Ký Ức Thép*.
 - [x] **5 Bậc Phẩm Chất** (*Thô sơ, Bền bỉ, Tinh xảo, Sử thi, Truyền thuyết*).
 - [x] **27+ Nguyên liệu**, **27 Vũ khí** (tay không → đồ đá → sắt → nguyên tố → hỏa lực → plasma/ion), **6 Bộ Giáp** (*Vải, Da, Lông, Vỏ cứng, Thép, Phản Lực Quang Tử*).
-- [x] Cây Học Thức (`T`), Điểm danh 7 ngày & 3 Nhiệm vụ ngày (`J`).
+- [x] **Hướng Dẫn Tân Thủ 5 bước** (tự hiện trên khung Theo dõi nhiệm vụ, tự thưởng EXP & vật phẩm) + **Cẩm Nang Sinh Tồn (`H` / icon `?`)** trực quan.
+- [x] **Cây Học Thức 4 Tab Học Từng Món (`T`)**: *Vũ Khí, Giáp & Phòng Thủ, Thuần Thú & Yên Cưỡi, Dụng Cụ & Tiện Ích* — nối chuỗi `➜`, 4 kỷ nguyên (*Đồ Đá, Kim Khí, Hỏa Lực, Quang Tử*), khóa món chưa học ở Bàn Chế Tạo.
+- [x] **38 Nguyên liệu** phân bố theo 12 vùng & 6 hang động + vật phẩm chiến thuật (*Thuốc Tẩy Điểm Tiềm Năng, Thuốc Tăng Tốc Thuần Hóa, Thuốc Tăng EXP Thú, Thuốc Thức Tỉnh Nguyên Tố, Pháo Sáng, Bom Khói, Lựu Đạn Choáng*).
+- [x] Điểm danh 7 ngày & 3 Nhiệm vụ ngày (`J`).
 
 ## Milestone 3 — 45 Sinh Vật, Thú Tự Nhiên `Lv.300` (Nguyên Tố `Lv.300–360`) & AI Sinh Thái/Uy Hiếp Kích Thước
 - [x] **37 Sinh vật tiền sử + 8 Thú Cơ Khí = 45 loài** (`sizeTier: 1/2/3`, `diet`).
