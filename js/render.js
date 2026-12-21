@@ -51,7 +51,12 @@ window.KNG = window.KNG || {};
     return [Math.max(0, Math.min(255, rgb[0] * f)) | 0, Math.max(0, Math.min(255, rgb[1] * f)) | 0, Math.max(0, Math.min(255, rgb[2] * f)) | 0];
   }
 
-  // ========= ORGANIC 100%-CURVED TERRAIN GENERATOR (ZERO RECTANGLES!) =========
+  // ========= ORGANIC 100%-CURVED TERRAIN GENERATOR (3-TIER WATER + NEIGHBOR BLENDING + ZERO BLACK!) =========
+  function lerpRgb(a, b, t) {
+    const k = Math.max(0, Math.min(1, t));
+    return [(a[0] + (b[0] - a[0]) * k) | 0, (a[1] + (b[1] - a[1]) * k) | 0, (a[2] + (b[2] - a[2]) * k) | 0];
+  }
+
   R.buildZoneTerrain = function(zone) {
     if (R.terrainCache[zone.id]) return R.terrainCache[zone.id];
     const seed = zone.id.split('').reduce((a, c) => a * 31 + c.charCodeAt(0), 7) & 65535;
@@ -59,29 +64,13 @@ window.KNG = window.KNG || {};
     const cellW = zone.width / cols, cellH = zone.height / rows;
     const elevGrid = new Int8Array(cols * rows);
     const biomeGrid = new Uint8Array(cols * rows); // 0=ground, 1=water/void, 2=sand/shore, 3=path
-    const borderPx = window.KNG.getBorderMargin ? window.KNG.getBorderMargin(zone) : 350;
-    const edgePortals = (zone.portals || []).filter(pt =>
-      !pt.cave && Math.min(pt.x, zone.width - pt.x, pt.y, zone.height - pt.y) <= borderPx + 220
-    );
-    const isInPortalPass = (wxPx, wyPx) => {
-      for (const pt of edgePortals) {
-        if (Math.hypot(wxPx - pt.x, wyPx - pt.y) < 115) return true;
-        const dL = pt.x, dR = zone.width - pt.x, dT = pt.y, dB = zone.height - pt.y;
-        const m = Math.min(dL, dR, dT, dB);
-        if (m === dL && wxPx <= pt.x && Math.abs(wyPx - pt.y) < 90) return true;
-        if (m === dR && wxPx >= pt.x && Math.abs(wyPx - pt.y) < 90) return true;
-        if (m === dT && wyPx <= pt.y && Math.abs(wxPx - pt.x) < 90) return true;
-        if (m === dB && wyPx >= pt.y && Math.abs(wxPx - pt.x) < 90) return true;
-      }
-      return false;
-    };
+    const nb = zone.neighbors || {};
+    const closedPx = zone.isCave ? 120 : (window.KNG.CLOSED_EDGE_MARGIN || 140);
 
     for (let gy = 0; gy < rows; gy++) {
       for (let gx = 0; gx < cols; gx++) {
         const u = gx / cols, v = gy / rows;
         const wxPx = (gx + 0.5) * cellW, wyPx = (gy + 0.5) * cellH;
-        const edgeDist = Math.min(wxPx, zone.width - wxPx, wyPx, zone.height - wyPx);
-        const organicBorder = borderPx + (fbmNoise(u * 9, v * 9, seed + 41) - 0.5) * 95;
         // Domain Warping for silky organic contours
         const wx = u + (fbmNoise(u * 4.2, v * 4.2, seed + 3) - 0.5) * 0.22;
         const wy = v + (fbmNoise(u * 4.2 + 8, v * 4.2 - 5, seed + 9) - 0.5) * 0.22;
@@ -92,79 +81,74 @@ window.KNG = window.KNG || {};
         const riverCenterV = 0.52 + Math.sin(u * Math.PI * 2.1 + seed * 0.1) * 0.14 + (fbmNoise(u * 5, 1.3, seed) - 0.5) * 0.12;
         const riverWidth = 0.038 + fbmNoise(u * 7.5, 4.1, seed + 2) * 0.032;
         const inWindingRiver = Math.abs(v - riverCenterV) < riverWidth;
-        const keepSafePortal = rad < 0.09 || (u < 0.08 || u > 0.92 || v < 0.08 || v > 0.92);
+        const keepSafeCenter = rad < 0.10;
 
         let e = n > 0.72 ? 2 : n > 0.57 ? 1 : n < 0.29 ? -1 : 0;
         let b = 0;
         const st = zone.terrainStyle || 'valley';
 
         if (st === 'camp') {
-          e = rad > 0.42 ? 1 : 0;
-          b = rad > 0.46 && Math.abs(dx) > 0.09 && Math.abs(dy) > 0.09 ? 1 : 0;
+          e = rad > 0.43 ? 1 : 0;
+          b = 0;
         } else if (st === 'cave') {
           e = n > 0.66 ? 1 : 0;
-          b = (n < 0.28 && !keepSafePortal) ? 1 : 0;
+          b = (n < 0.28 && !keepSafeCenter) ? 1 : 0;
         } else if (st === 'sky') {
-          // Organic floating cloud islands
-          const islandMask = (fbmNoise(wx * 3.1, wy * 3.1, seed + 11) + (0.34 - rad * 0.85));
-          if (islandMask < 0.44 && !keepSafePortal) { b = 1; e = -1; } else { e = islandMask > 0.68 ? 2 : 1; b = 0; }
+          const islandMask = (fbmNoise(wx * 3.1, wy * 3.1, seed + 11) + (0.36 - rad * 0.72));
+          if (islandMask < 0.43 && !keepSafeCenter) { b = 1; e = -1; } else { e = islandMask > 0.68 ? 2 : 1; b = 0; }
         } else if (st === 'beach') {
           const shoreLine = 0.56 + Math.sin(u * Math.PI * 2.4 + 0.5) * 0.09 + (fbmNoise(u * 6, 2.2, seed) - 0.5) * 0.1;
           if (v > shoreLine + 0.05) { b = 1; e = -1; }
           else if (v > shoreLine - 0.08) { b = 2; e = 0; }
         } else if (st === 'archipelago') {
           const isl = fbmNoise(wx * 4.2, wy * 4.2, seed) + (0.28 - rad * 0.35);
-          if (isl < 0.48 && !keepSafePortal) { b = 1; e = -1; }
+          if (isl < 0.48 && !keepSafeCenter) { b = 1; e = -1; }
           else if (isl < 0.55) { b = 2; e = 0; }
         } else if (st === 'ocean') {
           const reef = fbmNoise(wx * 5, wy * 5, seed);
-          b = reef > 0.77 ? 2 : 1;
-          e = reef > 0.77 ? 0 : -1;
+          b = reef > 0.79 ? 2 : 1;
+          e = reef > 0.79 ? 0 : -1;
         } else if (st === 'lake') {
           const lakeD = Math.hypot((wx - 0.52) * 1.15, (wy - 0.5) * 1.35);
           if (lakeD < 0.27) { b = 1; e = -1; }
           else if (lakeD < 0.32) { b = 2; e = 0; }
         } else if (st === 'swamp') {
-          if (n < 0.36 && !keepSafePortal) { b = 1; e = -1; }
+          if (n < 0.36 && !keepSafeCenter) { b = 1; e = -1; }
           else if (n < 0.41) { b = 2; e = 0; }
-        } else if (inWindingRiver && !keepSafePortal) {
+        } else if (inWindingRiver && !keepSafeCenter) {
           b = 1; e = -1;
-        } else if (Math.abs(v - riverCenterV) < riverWidth + 0.022 && st !== 'volcano') {
+        } else if (Math.abs(v - riverCenterV) < riverWidth + 0.024 && st !== 'volcano') {
           b = 2;
         }
 
-        // Organic winding meadow paths toward cardinal edges
+        // Organic winding meadow paths with noisy grass encroachment
         if (b === 0 && !zone.isOcean && st !== 'sky') {
-          const pathH = Math.abs(v - (0.5 + Math.sin(u * 5.2) * 0.04)) < 0.016;
-          const pathV = Math.abs(u - (0.5 + Math.cos(v * 5.0) * 0.04)) < 0.016;
+          const pathJitter = (fbmNoise(u * 14, v * 14, seed + 77) - 0.5) * 0.014;
+          const pathH = Math.abs(v - (0.5 + Math.sin(u * 5.2) * 0.04)) < 0.017 + pathJitter;
+          const pathV = Math.abs(u - (0.5 + Math.cos(v * 5.0) * 0.04)) < 0.017 + pathJitter;
           if (pathH || pathV) b = 3;
         }
 
-        // Seamless Natural Outer Border (350px rim; mountain pass carved around edge portals)
-        if (isInPortalPass(wxPx, wyPx)) {
-          b = zone.isOcean ? (st === 'beach' && wyPx < borderPx + 140 ? 3 : 1) : 3;
-          e = zone.isOcean && b === 1 ? -1 : 0;
-        } else if (edgeDist < organicBorder) {
-          if (zone.isSky) {
-            b = 1; e = -1;
-          } else if (zone.isOcean) {
-            if (st === 'beach' && wyPx < organicBorder) {
-              b = 0; e = 2;
-            } else {
-              b = 1; e = -1;
-            }
-          } else if (zone.isCave) {
-            b = 0; e = 2;
-          } else {
-            b = 0; e = edgeDist < borderPx * 0.62 ? 2 : 1;
-          }
+        // Closed continent-end edges ONLY (edges WITH neighbors stay open & walkable end-to-end!)
+        const closedDist = (d, hasNb) => !hasNb && d < closedPx + (fbmNoise(u * 10, v * 10, seed + 41) - 0.5) * 55;
+        const onClosedRim = zone.isCave
+          ? Math.min(wxPx, zone.width - wxPx, wyPx, zone.height - wyPx) < closedPx + (fbmNoise(u * 8, v * 8, seed + 29) - 0.5) * 45
+          : (!zone.isSky && (
+              closedDist(wyPx, !!nb.north) ||
+              closedDist(zone.height - wyPx, !!nb.south) ||
+              closedDist(wxPx, !!nb.west) ||
+              closedDist(zone.width - wxPx, !!nb.east)
+            ));
+        if (onClosedRim) {
+          if (zone.isOcean) { b = 1; e = -1; }
+          else { b = 0; e = 2; }
         }
         elevGrid[gy * cols + gx] = e;
         biomeGrid[gy * cols + gx] = b;
       }
     }
 
-    // Bake into smooth offscreen canvas (512x512 = 4px per cell with Marching-Squares rounding + 4-shade dithering!)
+    // Bake into smooth offscreen canvas (512x512 = 4px per cell with Marching-Squares rounding + 3-tier water + neighbor biome blending!)
     const scale = 4;
     const mapC = document.createElement('canvas');
     mapC.width = cols * scale; mapC.height = rows * scale;
@@ -173,21 +157,57 @@ window.KNG = window.KNG || {};
     const d = imgData.data;
 
     const cBg = hexToRgb(zone.bg), cAlt = hexToRgb(zone.bgAlt), cDiA = hexToRgb(zone.ditherA || zone.bg), cDiB = hexToRgb(zone.ditherB || zone.bgAlt);
-    const cWater = hexToRgb(zone.waterColor), cDeep = tint(cWater, 0.72), cFoam = zone.isLava ? [255, 210, 75] : [188, 245, 255];
+    const cWaterMid = hexToRgb(zone.waterColor);
+    const cWaterShallow = zone.isLava ? [255, 160, 48] : lerpRgb(cWaterMid, [140, 240, 248], 0.42);
+    const cDeep = zone.isLava ? [150, 32, 12] : tint(cWaterMid, 0.60);
+    const cFoam = zone.isLava ? [255, 224, 96] : [224, 250, 255];
+    const cSnow = [225, 240, 250];
     const cSand = hexToRgb(zone.id === 'snow_peaks' ? '#dceef7' : zone.id === 'volcano_ash' ? '#5c4138' : '#e6cf95');
     const cPath = hexToRgb(zone.pathColor);
 
+    const nbCols = {};
+    ['north', 'south', 'east', 'west'].forEach(dir => {
+      const tz = nb[dir] && window.KNG.ZONES[nb[dir]];
+      if (tz && !tz.isSky) nbCols[dir] = hexToRgb(tz.bg);
+    });
+
     const getB = (x, y) => biomeGrid[Math.max(0, Math.min(rows - 1, y)) * cols + Math.max(0, Math.min(cols - 1, x))];
     const getE = (x, y) => elevGrid[Math.max(0, Math.min(rows - 1, y)) * cols + Math.max(0, Math.min(cols - 1, x))];
+    const lilyPads = [], waterGlints = [];
 
     for (let gy = 0; gy < rows; gy++) {
       for (let gx = 0; gx < cols; gx++) {
         const b = getB(gx, gy), e = getE(gx, gy);
+        const wxPx = (gx + 0.5) * cellW, wyPx = (gy + 0.5) * cellH;
         // 16-state Marching Squares neighbor mask for rounded organic coastlines & cliff contours
         const nW = getB(gx, gy - 1) === 1 ? 1 : 0, eW = getB(gx + 1, gy) === 1 ? 2 : 0;
         const sW = getB(gx, gy + 1) === 1 ? 4 : 0, wW = getB(gx - 1, gy) === 1 ? 8 : 0;
         const waterMask = nW | eW | sW | wW;
+        // Wider 2-cell neighbor check for 3-tier water depth (shallow -> mid -> deep)
+        const near2 = b === 1 && (getB(gx - 2, gy) !== 1 || getB(gx + 2, gy) !== 1 || getB(gx, gy - 2) !== 1 || getB(gx, gy + 2) !== 1);
         const eCliff = getE(gx, gy + 1) < e && e > 0;
+        const closedEdgeCell = !zone.isCave && !zone.isSky && !zone.isOcean && e === 2 && (
+          (!nb.north && wyPx < closedPx) || (!nb.south && zone.height - wyPx < closedPx) ||
+          (!nb.west && wxPx < closedPx) || (!nb.east && zone.width - wxPx < closedPx)
+        );
+
+        // Collect decorative lily pads & sunlight glints on water cells
+        if (b === 1 && !zone.isSky && !zone.isCave) {
+          const rh = hash2(gx, gy, seed + 123);
+          if (!zone.isLava && !zone.isOcean && waterMask === 15 && rh > 0.94) {
+            lilyPads.push({ x: wxPx, y: wyPx, r: 7 + (rh * 100 % 5), flower: rh > 0.98 });
+          } else if (rh < 0.035) {
+            waterGlints.push({ x: wxPx, y: wyPx, ph: rh * 180 });
+          }
+        }
+
+        // Compute neighbor biome blend factor over outer 340px
+        const blendBand = 340;
+        let nbBlendRgb = null, nbBlendT = 0;
+        if (nbCols.north && wyPx < blendBand) { const f = (1 - wyPx / blendBand) * 0.55; if (f > nbBlendT) { nbBlendT = f; nbBlendRgb = nbCols.north; } }
+        if (nbCols.south && zone.height - wyPx < blendBand) { const f = (1 - (zone.height - wyPx) / blendBand) * 0.55; if (f > nbBlendT) { nbBlendT = f; nbBlendRgb = nbCols.south; } }
+        if (nbCols.west && wxPx < blendBand) { const f = (1 - wxPx / blendBand) * 0.55; if (f > nbBlendT) { nbBlendT = f; nbBlendRgb = nbCols.west; } }
+        if (nbCols.east && zone.width - wxPx < blendBand) { const f = (1 - (zone.width - wxPx) / blendBand) * 0.55; if (f > nbBlendT) { nbBlendT = f; nbBlendRgb = nbCols.east; } }
 
         for (let py = 0; py < scale; py++) {
           for (let px = 0; px < scale; px++) {
@@ -195,7 +215,6 @@ window.KNG = window.KNG || {};
             const i = (y * mapC.width + x) * 4;
             const h = ((x * 7 + y * 13) ^ (x * y)) & 15;
             let rgb;
-            // Sky void becomes transparent so 2-layer parallax cloud sea shines right through!
             if (zone.isSky && b === 1) { d[i + 3] = 0; continue; }
 
             // Marching-Squares rounded corner masking on water/land transitions
@@ -208,19 +227,23 @@ window.KNG = window.KNG || {};
             }
 
             if (roundedWater) {
-              const nearLand = (waterMask < 15 && b === 1);
-              rgb = (nearLand && h < 5) ? cFoam : (h < 8 ? cWater : cDeep);
+              const adjLand = (waterMask < 15 && b === 1);
+              if (adjLand) rgb = h < 5 ? cFoam : (h === 12 && !zone.isLava ? [196, 178, 138] : cWaterShallow);
+              else if (near2) rgb = h < 10 ? cWaterShallow : cWaterMid;
+              else rgb = h < 9 ? cWaterMid : cDeep;
             } else if (b === 2) {
               rgb = h < 10 ? cSand : tint(cSand, 0.9);
             } else if (b === 3) {
-              rgb = h < 10 ? cPath : tint(cPath, 0.9);
+              rgb = h < 10 ? cPath : (h === 14 && !zone.isCave ? cBg : tint(cPath, 0.9));
             } else {
               rgb = h < 6 ? cBg : h < 11 ? cAlt : h < 14 ? cDiA : cDiB;
               if (zone.isCave && e >= 2) rgb = tint(rgb, 0.54);
+              else if (closedEdgeCell && h > 9) rgb = cSnow;
               else if (e === 1) rgb = tint(rgb, 1.07);
               else if (e === 2) rgb = tint(rgb, 1.15);
               else if (e === -1) rgb = tint(rgb, 0.88);
               if (eCliff && py >= scale - 2) rgb = tint(rgb, 0.56);
+              if (nbBlendRgb && nbBlendT > 0 && !closedEdgeCell) rgb = lerpRgb(rgb, nbBlendRgb, nbBlendT);
             }
             d[i] = rgb[0]; d[i + 1] = rgb[1]; d[i + 2] = rgb[2]; d[i + 3] = 255;
           }
@@ -230,7 +253,7 @@ window.KNG = window.KNG || {};
     mctx.putImageData(imgData, 0, 0);
 
     const terrain = {
-      canvas: mapC, cols, rows, cellW, cellH, elevGrid, biomeGrid,
+      canvas: mapC, cols, rows, cellW, cellH, elevGrid, biomeGrid, lilyPads, waterGlints,
       isWater(wx, wy) {
         if (zone.isSky) return false;
         const gx = Math.max(0, Math.min(cols - 1, Math.floor(wx / cellW)));
@@ -302,6 +325,17 @@ window.KNG = window.KNG || {};
         px(ctx, 6, 16, 20, 12, '#8a7a38'); px(ctx, 9, 10, 14, 8, '#d9c23b'); px(ctx, 11, 11, 6, 4, '#fff078');
       } else if (kind === 'alloy') {
         px(ctx, 6, 15, 20, 13, '#4e637a'); px(ctx, 9, 10, 14, 8, '#7593b3'); px(ctx, 11, 12, 4, 4, '#2ae8ff'); px(ctx, 18, 16, 4, 4, '#2ae8ff');
+      } else if (kind === 'moss_log') {
+        px(ctx, 4, 18, 24, 9, '#6b472a'); px(ctx, 5, 19, 22, 3, '#8a5d3b');
+        px(ctx, 6, 16, 9, 4, '#3da852'); px(ctx, 17, 17, 7, 3, '#54c762');
+      } else if (kind === 'glow_shroom') {
+        px(ctx, 10, 20, 3, 7, '#e8e0cf'); px(ctx, 7, 16, 9, 5, '#4ee6ff'); px(ctx, 9, 17, 2, 2, '#d6fbff');
+        px(ctx, 19, 21, 3, 6, '#e8e0cf'); px(ctx, 17, 18, 7, 4, '#c46bff'); px(ctx, 19, 19, 2, 2, '#f5d9ff');
+      } else if (kind === 'vine_rock') {
+        px(ctx, 6, 15, 20, 13, '#697485'); px(ctx, 9, 11, 14, 8, '#8a96a8');
+        px(ctx, 8, 13, 4, 10, '#369948'); px(ctx, 11, 12, 7, 3, '#52c462'); px(ctx, 18, 14, 4, 9, '#2f8540');
+      } else if (kind === 'tall_grass') {
+        px(ctx, 8, 18, 3, 10, '#338c42'); px(ctx, 13, 14, 3, 14, '#46b554'); px(ctx, 18, 17, 3, 11, '#3da14a'); px(ctx, 22, 20, 3, 8, '#66d46c');
       } else {
         px(ctx, 6, 16, 20, 12, '#697485'); px(ctx, 9, 11, 14, 8, '#8a96a8'); px(ctx, 11, 12, 8, 4, '#b8c3d4');
       }
@@ -720,6 +754,18 @@ window.KNG = window.KNG || {};
     ctx.save();
     ctx.translate(Math.round(-camLeft), Math.round(-camTop));
 
+    // 400px Seamless Overdraw Padding extending outside all 4 bounds of the map
+    const PAD = 400;
+    if (!zone.isSky) {
+      if (zone.isOcean) {
+        ctx.fillStyle = zone.waterColor || '#0d4b73';
+        ctx.fillRect(-PAD, -PAD, zone.width + PAD * 2, zone.height + PAD * 2);
+      } else if (!zone.isCave) {
+        ctx.fillStyle = zone.bgAlt || '#3a7033';
+        ctx.fillRect(-PAD, -PAD, zone.width + PAD * 2, zone.height + PAD * 2);
+      }
+    }
+
     // Draw ONLY visible slice of organic pre-baked fractal-noise terrain canvas!
     const sx = Math.max(0, Math.floor((camX - vw / 2) / zone.width * terrain.canvas.width));
     const sy = Math.max(0, Math.floor((camY - vh / 2) / zone.height * terrain.canvas.height));
@@ -731,11 +777,31 @@ window.KNG = window.KNG || {};
       ctx.drawImage(terrain.canvas, sx, sy, ex - sx, ey - sy, dx, dy, dw, dh);
     }
 
-    // Wildflower clusters (viewport-culled)
+    // Animated Lily Pads & Sparkling Water Sunlight Glints (viewport-culled)
+    if (q !== 'low' && terrain.lilyPads) {
+      for (const lp of terrain.lilyPads) {
+        if (Math.abs(lp.x - camX) > vw * 0.62 || Math.abs(lp.y - camY) > vh * 0.62) continue;
+        const bob = Math.sin(t * 2 + lp.x * 0.03) * 2;
+        ctx.fillStyle = '#2d8f4e';
+        ctx.beginPath(); ctx.arc(lp.x + bob, lp.y, lp.r, 0.25, Math.PI * 2 - 0.25); ctx.lineTo(lp.x + bob, lp.y); ctx.fill();
+        if (lp.flower) { ctx.fillStyle = '#ff9ec7'; ctx.fillRect(lp.x + bob - 2, lp.y - 2, 4, 4); }
+      }
+    }
+    if (q !== 'low' && terrain.waterGlints) {
+      ctx.fillStyle = zone.isLava ? 'rgba(255,235,120,0.6)' : 'rgba(230,252,255,0.68)';
+      for (const wg of terrain.waterGlints) {
+        if (Math.abs(wg.x - camX) > vw * 0.62 || Math.abs(wg.y - camY) > vh * 0.62) continue;
+        const a = Math.sin(t * 3.2 + wg.ph);
+        if (a > 0.35) ctx.fillRect(wg.x, wg.y, Math.round(6 * a), 2);
+      }
+    }
+
+    // Wildflower clusters swaying in gentle breeze (viewport-culled)
     if (zone.flowers && q !== 'low') {
       zone.flowers.forEach(f => {
         if (Math.abs(f.x - camX) > vw * 0.65 || Math.abs(f.y - camY) > vh * 0.65) return;
-        ctx.fillStyle = f.c; ctx.fillRect(f.x, f.y, 4, 4); ctx.fillRect(f.x + 6, f.y + 3, 4, 4);
+        const sw = Math.sin(t * 2.4 + f.x * 0.05) * 1.6;
+        ctx.fillStyle = f.c; ctx.fillRect(f.x + sw, f.y, 4, 4); ctx.fillRect(f.x + 6 + sw * 0.8, f.y + 3, 4, 4);
       });
     }
 
@@ -767,10 +833,26 @@ window.KNG = window.KNG || {};
       drawList.push({
         y: p.y,
         fn: () => {
-          drawShadow(ctx, p.x, p.y + 16, 19, 8);
-          const spr = R.bakeTree(p.kind), sz = p.kind === 'rock' || p.kind === 'alloy' || p.kind === 'sulfur' ? 50 : 72;
-          ctx.drawImage(spr, p.x - sz / 2, p.y - sz + 24, sz, sz);
-          if (p.hp < p.maxHp) { ctx.fillStyle = '#000'; ctx.fillRect(p.x - 18, p.y - sz + 18, 36, 5); ctx.fillStyle = '#5be068'; ctx.fillRect(p.x - 17, p.y - sz + 19, 34 * (p.hp / p.maxHp), 3); }
+          const isSmall = ['rock','alloy','sulfur','moss_log','glow_shroom','vine_rock','tall_grass'].includes(p.kind);
+          const swayable = ['pine','autumn','sakura','willow','bamboo','palm','tall_grass'].includes(p.kind);
+          const sz = isSmall ? (p.kind === 'tall_grass' ? 40 : 48) : 72;
+          if (p.kind !== 'tall_grass') drawShadow(ctx, p.x, p.y + 14, isSmall ? 17 : 20, 7);
+          const spr = R.bakeTree(p.kind);
+          if (swayable && q !== 'low') {
+            const sway = Math.sin(t * 2.1 + p.x * 0.05) * (p.kind === 'tall_grass' ? 0.14 : 0.055);
+            ctx.save();
+            ctx.translate(p.x, p.y + 16);
+            ctx.transform(1, 0, sway, 1, 0, 0);
+            ctx.drawImage(spr, -sz / 2, -sz + 8, sz, sz);
+            ctx.restore();
+          } else {
+            ctx.drawImage(spr, p.x - sz / 2, p.y - sz + 24, sz, sz);
+          }
+          if (p.kind === 'glow_shroom' && q !== 'low') {
+            const gl = 0.18 + 0.08 * Math.sin(t * 3 + p.x * 0.1);
+            ctx.fillStyle = `rgba(78,230,255,${gl})`; ctx.beginPath(); ctx.arc(p.x, p.y - 2, 22, 0, Math.PI * 2); ctx.fill();
+          }
+          if (p.hp < p.maxHp && !p.border) { ctx.fillStyle = '#000'; ctx.fillRect(p.x - 18, p.y - sz + 18, 36, 5); ctx.fillStyle = '#5be068'; ctx.fillRect(p.x - 17, p.y - sz + 19, 34 * (p.hp / p.maxHp), 3); }
         }
       });
     });
@@ -914,6 +996,39 @@ window.KNG = window.KNG || {};
       ctx.fillStyle = '#000'; ctx.fillText(fl.text, fl.x + 1, fl.y + 1); ctx.fillStyle = fl.color || '#fff'; ctx.fillText(fl.text, fl.x, fl.y); ctx.restore();
     });
     ctx.restore();
+
+    // Slow drifting cloud shadows across outdoor zones (screen space)
+    if (!zone.isCave && !zone.isSky && q !== 'low') {
+      ctx.save();
+      ctx.fillStyle = 'rgba(10, 20, 32, 0.08)';
+      const cs = 520, ox = ((-camX * 0.35 + t * 14) % cs + cs) % cs, oy = ((-camY * 0.35 + t * 5) % cs + cs) % cs;
+      for (let y = -cs + oy; y < vh + cs; y += cs) {
+        for (let x = -cs + ox; x < vw + cs; x += cs) {
+          ctx.beginPath(); ctx.ellipse(x + 120, y + 120, 150, 72, -0.15, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    // Subtle Edge Zone-Transition Hints when player walks within 250px of an open border
+    if (zone.neighbors) {
+      const nb = zone.neighbors;
+      const drawHint = (dist, text, x, y, align) => {
+        if (dist > 250) return;
+        const alpha = Math.max(0.2, Math.min(0.92, (1 - dist / 250) * 0.95));
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.font = 'bold 13px Consolas, monospace';
+        ctx.textAlign = align;
+        ctx.fillStyle = '#0b0d12'; ctx.fillText(text, x + 1, y + 1);
+        ctx.fillStyle = '#ffe994'; ctx.fillText(text, x, y);
+        ctx.restore();
+      };
+      if (nb.north && window.KNG.ZONES[nb.north]) drawHint(p.y, '▲ ' + window.KNG.ZONES[nb.north].name, vw / 2, 74, 'center');
+      if (nb.south && window.KNG.ZONES[nb.south]) drawHint(zone.height - p.y, '▼ ' + window.KNG.ZONES[nb.south].name, vw / 2, vh - 26, 'center');
+      if (nb.west && window.KNG.ZONES[nb.west]) drawHint(p.x, '◀ ' + window.KNG.ZONES[nb.west].name, 22, vh / 2, 'left');
+      if (nb.east && window.KNG.ZONES[nb.east]) drawHint(zone.width - p.x, window.KNG.ZONES[nb.east].name + ' ▶', vw - 22, vh / 2, 'right');
+    }
   };
 
   R.renderMinimap = function(canvas, state) {
@@ -941,10 +1056,17 @@ window.KNG = window.KNG || {};
     const ctx = canvas.getContext('2d'), w = canvas.width, h = canvas.height;
     ctx.fillStyle = '#0d2236'; ctx.fillRect(0, 0, w, h);
     const zones = Object.values(window.KNG.ZONES);
-    // Draw connection lines from portals
-    ctx.strokeStyle = 'rgba(255,226,138,0.45)'; ctx.lineWidth = 2;
+    // Draw connection lines from both 4-way neighbors AND cave portals
+    ctx.strokeStyle = 'rgba(255,226,138,0.52)'; ctx.lineWidth = 2;
     zones.forEach(z => {
       if (!z.mapPos) return;
+      if (z.neighbors) {
+        Object.values(z.neighbors).forEach(nid => {
+          const tz = nid && window.KNG.ZONES[nid];
+          if (!tz || !tz.mapPos) return;
+          ctx.beginPath(); ctx.moveTo(z.mapPos.x * w, z.mapPos.y * h); ctx.lineTo(tz.mapPos.x * w, tz.mapPos.y * h); ctx.stroke();
+        });
+      }
       (z.portals || []).forEach(pt => {
         const tz = window.KNG.ZONES[pt.target];
         if (!tz || !tz.mapPos) return;
