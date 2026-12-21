@@ -936,9 +936,11 @@ window.KNG = window.KNG || {};
       });
     });
 
-    // All Tamed Companion Pets (with Behavior Icons on Nameplate!)
-    if (state.activePet && !state.mounted) {
-      const pet = state.activePet;
+    // All Tamed Companion Pets in current zone (respects Stay/Wander zoneId persistence!)
+    (state.pets || []).forEach(pet => {
+      if (pet.zoneId !== state.zoneId) return;
+      if (state.mounted && state.activePet && state.activePet.uid === pet.uid) return;
+      if (Math.abs(pet.x - camX) > vw * 0.65 || Math.abs(pet.y - camY) > vh * 0.65) return;
       drawList.push({
         y: pet.y,
         fn: () => {
@@ -949,7 +951,7 @@ window.KNG = window.KNG || {};
           drawNameplate(ctx, pet.x, pet.y - 38, pet.lv, (pet.imprinted ? '★ ' : '') + pet.name, pet.hp, pet.maxHp, { prefix: icons, gender: pet.gender, mateBoost: pet.mateBoost, nameColor: '#7cffb2', barColor: '#42e88a' });
         }
       });
-    }
+    });
 
     Object.values(state.peers || {}).forEach(peer => {
       if (peer.zoneId !== state.zoneId) return;

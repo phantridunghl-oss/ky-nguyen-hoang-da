@@ -72,9 +72,10 @@ window.KNG = window.KNG || {};
       statPts: 0, stats: { hp: 0, atk: 0, def: 0, spd: 0, sta: 0 },
       hp: maxHp, maxHp, atk, spd, food: 100, maxFood: 100,
       saddle: false, hatched: false, imprinted: false, mutated: !!opts.mutated, eff: Math.round(eff * 100),
-      // Tamed Behavior & Stances
+      // Tamed Behavior, Zone Persistence & Stances
+      zoneId: (opts && opts.zoneId !== undefined) ? opts.zoneId : 'camp',
       moveMode: 'follow', followDist: 'med', combatStance: 'neutral',
-      anchorX: 0, anchorY: 0, gatherCd: 4, breedCd: 20,
+      anchorX: 0, anchorY: 0, gatherCd: 4, breedCd: 20, atkCd: 0,
       x: 0, y: 0
     };
   };
