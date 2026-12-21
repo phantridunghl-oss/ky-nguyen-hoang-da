@@ -5,6 +5,7 @@ window.KNG = window.KNG || {};
   R.assets = {};
   R.sprites = {};
   R.terrainCache = {};
+  R.underwaterCache = {};
 
   const ASSET_LIST = {
     samurai_blue: 'assets/character_samurai_blue_sprite.png',
@@ -79,7 +80,8 @@ window.KNG = window.KNG || {};
       img.onload = () => {
         R.assets[k] = img;
         if (k.startsWith('ts_')) {
-          R.terrainCache = {}; // Re-bake worlds immediately with real hand-drawn tilesets!
+          R.terrainCache = {};
+  R.underwaterCache = {}; // Re-bake worlds immediately with real hand-drawn tilesets!
         }
       };
       img.onerror = () => { R.assets[k] = null; };
@@ -358,6 +360,57 @@ window.KNG = window.KNG || {};
     };
     R.terrainCache[zone.id] = terrain;
     return terrain;
+  };
+
+  // ========= PRE-BAKED DEEP-SEA UNDERWATER FLOOR (Rippled sand, corals, kelp & abyss fissures) =========
+  R.buildUnderwaterTerrain = function(zone) {
+    if (R.underwaterCache[zone.id]) return R.underwaterCache[zone.id];
+    const seed = (zone.id.split('').reduce((a, c) => a * 31 + c.charCodeAt(0), 19) + 77) & 65535;
+    const cw = 640, ch = 640;
+    const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+    const ctx = c.getContext('2d');
+    const isAbyss = zone.id === 'deep_ocean';
+    // Base depth gradient
+    const g = ctx.createRadialGradient(cw / 2, ch / 2, 40, cw / 2, ch / 2, cw * 0.72);
+    g.addColorStop(0, isAbyss ? '#0c3f5e' : '#1b7a9e');
+    g.addColorStop(1, isAbyss ? '#041829' : '#0b4466');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, cw, ch);
+    // Rippled sand dunes
+    ctx.fillStyle = isAbyss ? 'rgba(30,90,120,0.22)' : 'rgba(138,212,219,0.18)';
+    for (let y = 0; y < ch; y += 18) {
+      for (let x = 0; x < cw; x += 28) {
+        const wave = Math.sin(x * 0.04 + y * 0.02 + seed) * 5;
+        ctx.fillRect(x, y + wave, 18, 4);
+      }
+    }
+    // Bioluminescent abyss fissures
+    ctx.strokeStyle = isAbyss ? 'rgba(0,247,255,0.42)' : 'rgba(72,219,251,0.24)';
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 6; i++) {
+      let fx = ((seed * 37 + i * 113) % (cw - 80)) + 40;
+      let fy = ((seed * 19 + i * 149) % (ch - 80)) + 40;
+      ctx.beginPath(); ctx.moveTo(fx, fy);
+      for (let s = 0; s < 5; s++) { fx += (Math.sin(seed + i + s * 2.1) * 32); fy += 24; ctx.lineTo(fx, fy); }
+      ctx.stroke();
+    }
+    // Vibrant coral reefs
+    const coralCols = ['#ff6b81', '#ff9f43', '#c56cf0', '#32ff7e', '#18dcff'];
+    for (let i = 0; i < 42; i++) {
+      const cx = ((seed * 13 + i * 97) % (cw - 40)) + 20;
+      const cy = ((seed * 29 + i * 67) % (ch - 40)) + 20;
+      ctx.fillStyle = coralCols[i % coralCols.length];
+      ctx.fillRect(cx, cy, 8, 8); ctx.fillRect(cx - 4, cy + 4, 6, 6); ctx.fillRect(cx + 6, cy + 2, 5, 7);
+    }
+    // Kelp forest anchors (world coordinates)
+    const kelp = [];
+    for (let i = 0; i < 70; i++) {
+      const kx = ((seed * 41 + i * 317) % (zone.width - 400)) + 200;
+      const ky = ((seed * 53 + i * 251) % (zone.height - 400)) + 200;
+      kelp.push({ x: kx, y: ky, h: 46 + (i % 4) * 14, col: i % 2 === 0 ? '#1e8449' : '#27ae60', ph: i * 0.7 });
+    }
+    const out = { canvas: c, kelp };
+    R.underwaterCache[zone.id] = out;
+    return out;
   };
 
   // ========= 32x32 OUTLINED HD PIXEL SPRITES =========
@@ -709,6 +762,47 @@ window.KNG = window.KNG || {};
       drawShadow(ctx, x, y + 14, 34, 12, 0.25); px(ctx, x - 26, y - 18, 52, 28, '#3b335c'); px(ctx, x - 22, y - 22, 44, 8, '#f5b942');
       ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 2; ctx.strokeRect(x - 26, y - 18, 52, 28);
       const bob = Math.sin(t * 5) * 3; ctx.fillStyle = '#2ae8ff'; ctx.beginPath(); ctx.moveTo(x, y - 44 + bob); ctx.lineTo(x - 10, y - 30 + bob); ctx.lineTo(x, y - 18 + bob); ctx.lineTo(x + 10, y - 30 + bob); ctx.closePath(); ctx.fill();
+    } else if (st.type === 'ancient_arena') {
+      drawShadow(ctx, x, y + 24, 118, 44, 0.26);
+      ctx.fillStyle = '#a89476'; ctx.beginPath(); ctx.ellipse(x, y, 112, 54, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.fillStyle = '#c9a675'; ctx.beginPath(); ctx.ellipse(x, y, 86, 38, 0, 0, Math.PI * 2); ctx.fill();
+      for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; const px0 = x + Math.cos(a) * 100, py0 = y + Math.sin(a) * 46; px(ctx, px0 - 8, py0 - 34, 16, 36, '#8f7d63'); px(ctx, px0 - 10, py0 - 38, 20, 6, '#e0cfa6'); }
+    } else if (st.type === 'crystal_mine') {
+      drawShadow(ctx, x, y + 20, 74, 20, 0.30);
+      px(ctx, x - 56, y - 48, 112, 68, '#4a5261'); px(ctx, x - 34, y - 24, 68, 44, '#151922');
+      px(ctx, x - 48, y - 42, 14, 62, '#6b4728'); px(ctx, x + 34, y - 42, 14, 62, '#6b4728'); px(ctx, x - 54, y - 50, 108, 12, '#855834');
+      const gl = 0.65 + 0.3 * Math.sin(t * 4);
+      ctx.fillStyle = `rgba(78,230,255,${gl})`; px(ctx, x - 42, y - 10, 12, 20, '#4ee6ff'); px(ctx, x + 32, y - 14, 12, 22, '#c46bff');
+    } else if (st.type === 'sky_observatory') {
+      drawShadow(ctx, x, y + 22, 82, 24, 0.25);
+      ctx.fillStyle = '#dce8f7'; ctx.beginPath(); ctx.ellipse(x, y + 4, 72, 28, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 2.5; ctx.stroke();
+      px(ctx, x - 34, y - 54, 68, 56, '#b8cbe3');
+      ctx.fillStyle = '#4e9af5'; ctx.beginPath(); ctx.arc(x, y - 54, 34, Math.PI, 0); ctx.fill(); ctx.stroke();
+      px(ctx, x + 12, y - 82, 28, 8, '#ffe066');
+    } else if (st.type === 'sunken_ship') {
+      drawShadow(ctx, x, y + 20, 92, 24, 0.32);
+      ctx.save(); ctx.translate(x, y); ctx.rotate(-0.14);
+      px(ctx, -78, -22, 156, 36, '#5e422c'); px(ctx, -64, -34, 42, 16, '#4a3322');
+      px(ctx, -10, -78, 10, 60, '#3d281a'); px(ctx, -38, -62, 64, 8, '#3d281a');
+      ctx.fillStyle = 'rgba(180,220,235,0.45)'; ctx.fillRect(-34, -54, 56, 28);
+      ctx.restore();
+    } else if (st.type === 'sunken_city') {
+      drawShadow(ctx, x, y + 24, 110, 28, 0.3);
+      for (const ox of [-66, -22, 22, 66]) {
+        const hh = ox === -22 || ox === 22 ? 68 : 48;
+        px(ctx, x + ox - 14, y - hh, 28, hh + 12, '#3b7380');
+        px(ctx, x + ox - 16, y - hh - 8, 32, 10, '#5eaab5');
+      }
+      ctx.fillStyle = `rgba(0,247,255,${0.3 + 0.2 * Math.sin(t * 3)})`; ctx.fillRect(x - 16, y - 28, 32, 34);
+    } else if (st.type === 'abyss_temple') {
+      drawShadow(ctx, x, y + 26, 98, 28, 0.38);
+      px(ctx, x - 72, y - 62, 144, 78, '#1a3b5c');
+      ctx.strokeStyle = '#36f5ff'; ctx.lineWidth = 3; ctx.strokeRect(x - 72, y - 62, 144, 78);
+      ctx.fillStyle = `rgba(54,245,255,${0.35 + 0.25 * Math.sin(t * 4)})`;
+      ctx.beginPath(); ctx.arc(x, y - 20, 28, 0, Math.PI * 2); ctx.fill();
+      px(ctx, x - 12, y - 82, 24, 22, '#ff6b81'); px(ctx, x - 52, y - 74, 14, 16, '#c56cf0'); px(ctx, x + 38, y - 74, 14, 16, '#32ff7e');
     }
     if (st.label) {
       const lvTxt = st.campId && campLevels && campLevels[st.campId] ? ` [Lv.${campLevels[st.campId]}]` : '';
@@ -1061,19 +1155,40 @@ window.KNG = window.KNG || {};
       }
     }
 
-    // Draw ONLY visible slice of organic pre-baked fractal-noise terrain canvas!
-    const sx = Math.max(0, Math.floor((camX - effVw / 2) / zone.width * terrain.canvas.width));
-    const sy = Math.max(0, Math.floor((camY - effVh / 2) / zone.height * terrain.canvas.height));
-    const ex = Math.min(terrain.canvas.width, Math.ceil((camX + effVw / 2) / zone.width * terrain.canvas.width));
-    const ey = Math.min(terrain.canvas.height, Math.ceil((camY + effVh / 2) / zone.height * terrain.canvas.height));
-    if (ex > sx && ey > sy) {
-      const dx = sx / terrain.canvas.width * zone.width, dy = sy / terrain.canvas.height * zone.height;
-      const dw = (ex - sx) / terrain.canvas.width * zone.width, dh = (ey - sy) / terrain.canvas.height * zone.height;
-      ctx.drawImage(terrain.canvas, sx, sy, ex - sx, ey - sy, dx, dy, dw, dh);
+    // Draw ONLY visible slice of organic pre-baked terrain canvas (OR deep-sea floor when diving!)
+    if (state.diving) {
+      const uw = R.buildUnderwaterTerrain(zone);
+      ctx.fillStyle = '#041a2e'; ctx.fillRect(-PAD, -PAD, zone.width + PAD * 2, zone.height + PAD * 2);
+      const sx = Math.max(0, Math.floor((camX - effVw / 2) / zone.width * uw.canvas.width));
+      const sy = Math.max(0, Math.floor((camY - effVh / 2) / zone.height * uw.canvas.height));
+      const ex = Math.min(uw.canvas.width, Math.ceil((camX + effVw / 2) / zone.width * uw.canvas.width));
+      const ey = Math.min(uw.canvas.height, Math.ceil((camY + effVh / 2) / zone.height * uw.canvas.height));
+      if (ex > sx && ey > sy) {
+        const dx = sx / uw.canvas.width * zone.width, dy = sy / uw.canvas.height * zone.height;
+        const dw = (ex - sx) / uw.canvas.width * zone.width, dh = (ey - sy) / uw.canvas.height * zone.height;
+        ctx.drawImage(uw.canvas, sx, sy, ex - sx, ey - sy, dx, dy, dw, dh);
+      }
+      // Swaying kelp forests
+      for (const kp of uw.kelp) {
+        if (Math.abs(kp.x - camX) > vw * 0.65 || Math.abs(kp.y - camY) > vh * 0.65) continue;
+        const sw = Math.sin(t * 2.2 + kp.ph) * 10;
+        ctx.strokeStyle = kp.col; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(kp.x, kp.y); ctx.quadraticCurveTo(kp.x + sw, kp.y - kp.h * 0.5, kp.x + sw * 1.4, kp.y - kp.h); ctx.stroke();
+      }
+    } else {
+      const sx = Math.max(0, Math.floor((camX - effVw / 2) / zone.width * terrain.canvas.width));
+      const sy = Math.max(0, Math.floor((camY - effVh / 2) / zone.height * terrain.canvas.height));
+      const ex = Math.min(terrain.canvas.width, Math.ceil((camX + effVw / 2) / zone.width * terrain.canvas.width));
+      const ey = Math.min(terrain.canvas.height, Math.ceil((camY + effVh / 2) / zone.height * terrain.canvas.height));
+      if (ex > sx && ey > sy) {
+        const dx = sx / terrain.canvas.width * zone.width, dy = sy / terrain.canvas.height * zone.height;
+        const dw = (ex - sx) / terrain.canvas.width * zone.width, dh = (ey - sy) / terrain.canvas.height * zone.height;
+        ctx.drawImage(terrain.canvas, sx, sy, ex - sx, ey - sy, dx, dy, dw, dh);
+      }
     }
 
-    // Animated Lily Pads from real TilesetWater.png (or clean fallback) + Water Sunlight Glints
-    if (q !== 'low' && terrain.lilyPads) {
+    // Animated Lily Pads from real TilesetWater.png (surface only) + Water Sunlight Glints
+    if (!state.diving && q !== 'low' && terrain.lilyPads) {
       const tsWater = R.assets.ts_water;
       for (const lp of terrain.lilyPads) {
         if (Math.abs(lp.x - camX) > vw * 0.65 || Math.abs(lp.y - camY) > vh * 0.65) continue;
@@ -1086,7 +1201,7 @@ window.KNG = window.KNG || {};
         }
       }
     }
-    if (q !== 'low' && terrain.waterGlints) {
+    if (!state.diving && q !== 'low' && terrain.waterGlints) {
       ctx.fillStyle = zone.isLava ? 'rgba(255,235,120,0.6)' : 'rgba(230,252,255,0.68)';
       for (const wg of terrain.waterGlints) {
         if (Math.abs(wg.x - camX) > vw * 0.62 || Math.abs(wg.y - camY) > vh * 0.62) continue;
@@ -1095,8 +1210,8 @@ window.KNG = window.KNG || {};
       }
     }
 
-    // Wildflower clusters swaying in gentle breeze (viewport-culled)
-    if (zone.flowers && q !== 'low') {
+    // Wildflower clusters swaying in gentle breeze (surface only, viewport-culled)
+    if (!state.diving && zone.flowers && q !== 'low') {
       zone.flowers.forEach(f => {
         if (Math.abs(f.x - camX) > vw * 0.65 || Math.abs(f.y - camY) > vh * 0.65) return;
         const sw = Math.sin(t * 2.4 + f.x * 0.05) * 1.6;
@@ -1125,9 +1240,13 @@ window.KNG = window.KNG || {};
     });
 
     const drawList = [];
-    (zone.structures || []).forEach(st => drawList.push({ y: st.y, fn: () => drawStructure(ctx, st, t, state.campLevels) }));
+    if (state.diving) {
+      (zone.underwaterStructures || []).forEach(st => drawList.push({ y: st.y, fn: () => drawStructure(ctx, st, t, state.campLevels) }));
+    } else {
+      (zone.structures || []).forEach(st => drawList.push({ y: st.y, fn: () => drawStructure(ctx, st, t, state.campLevels) }));
+    }
 
-    (state.props || []).forEach(p => {
+    (state.diving ? [] : (state.props || [])).forEach(p => {
       if (p.hp <= 0 || Math.abs(p.x - camX) > vw * 0.68 || Math.abs(p.y - camY) > vh * 0.68) return;
       drawList.push({
         y: p.y,
@@ -1468,14 +1587,91 @@ window.KNG = window.KNG || {};
       }
       ctx.restore();
     });
+    // Lightning strike 1.5s red warning circles in world space
+    (state.lightningWarnings || []).forEach(lw => {
+      const prog = 1 - Math.max(0, lw.timer / lw.maxTimer);
+      ctx.save();
+      ctx.strokeStyle = `rgba(255,60,60,${0.6 + 0.35 * Math.sin(t * 22)})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(lw.x, lw.y, lw.r, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,50,50,0.22)';
+      ctx.beginPath(); ctx.arc(lw.x, lw.y, lw.r * prog, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    });
     (state.floaters || []).forEach(fl => {
       ctx.save(); ctx.globalAlpha = Math.max(0, fl.life / fl.maxLife); ctx.font = 'bold 13px Consolas, monospace'; ctx.textAlign = 'center';
       ctx.fillStyle = '#000'; ctx.fillText(fl.text, fl.x + 1, fl.y + 1); ctx.fillStyle = fl.color || '#fff'; ctx.fillText(fl.text, fl.x, fl.y); ctx.restore();
     });
     ctx.restore();
 
+    // Animated Water Caustics & Deep-Sea Tint when diving
+    if (state.diving) {
+      ctx.save();
+      ctx.fillStyle = zone.id === 'deep_ocean' ? 'rgba(6,28,58,0.34)' : 'rgba(12,72,102,0.24)';
+      ctx.fillRect(0, 0, vw, vh);
+      if (q !== 'low') {
+        ctx.strokeStyle = 'rgba(140,245,255,0.16)'; ctx.lineWidth = 3;
+        for (let i = 0; i < 8; i++) {
+          const cx = ((t * 28 + i * 190) % (vw + 240)) - 120;
+          ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx - 110, vh); ctx.stroke();
+        }
+        ctx.strokeStyle = 'rgba(210,252,255,0.12)'; ctx.lineWidth = 2;
+        for (let y = 20; y < vh; y += 72) {
+          ctx.beginPath();
+          for (let x = 0; x <= vw; x += 48) {
+            const dy = Math.sin(x * 0.025 + t * 2.2 + y * 0.03) * 14;
+            if (x === 0) ctx.moveTo(x, y + dy); else ctx.lineTo(x, y + dy);
+          }
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    } else if (!zone.isCave && q !== 'low') {
+      // Dynamic Weather: Aurora Borealis (snow_peaks), Blizzard, Toxic Fog, Volcanic Embers, Rain/Storm
+      if (zone.id === 'snow_peaks') {
+        ctx.save();
+        const aurG = ctx.createLinearGradient(0, 0, vw, 130);
+        aurG.addColorStop(0, `rgba(62,255,175,${0.14 + 0.06 * Math.sin(t * 1.4)})`);
+        aurG.addColorStop(0.5, `rgba(110,160,255,${0.14 + 0.06 * Math.cos(t * 1.1)})`);
+        aurG.addColorStop(1, 'rgba(180,80,255,0.10)');
+        ctx.fillStyle = aurG; ctx.fillRect(0, 0, vw, 115);
+        ctx.fillStyle = 'rgba(240,250,255,0.72)';
+        for (let i = 0; i < 42; i++) {
+          const sx = ((i * 89 + t * 65) % vw);
+          const sy = ((i * 53 + t * 145) % vh);
+          ctx.fillRect(sx, sy, 3, 3);
+        }
+        ctx.restore();
+      } else if (zone.id === 'swamp') {
+        ctx.save();
+        ctx.fillStyle = `rgba(110,190,70,${0.08 + 0.03 * Math.sin(t)})`;
+        ctx.fillRect(0, 0, vw, vh);
+        ctx.restore();
+      } else if (zone.id === 'volcano_ash') {
+        ctx.save();
+        ctx.fillStyle = 'rgba(255,135,35,0.68)';
+        for (let i = 0; i < 26; i++) {
+          const ex = ((i * 107 + Math.sin(t + i) * 30) % vw + vw) % vw;
+          const ey = vh - ((i * 61 + t * 55) % vh);
+          ctx.fillRect(ex, ey, 3, 3);
+        }
+        ctx.restore();
+      }
+      if (state.weather === 'rain' || state.weather === 'storm') {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(185,225,255,0.36)'; ctx.lineWidth = 1.5;
+        const cnt = state.weather === 'storm' ? 68 : 40;
+        for (let i = 0; i < cnt; i++) {
+          const rx = ((i * 73 - t * 240) % vw + vw) % vw;
+          const ry = ((i * 59 + t * 520) % vh);
+          ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 8, ry + 18); ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
     // Slow drifting cloud shadows across outdoor zones (screen space)
-    if (!zone.isCave && !zone.isSky && q !== 'low') {
+    if (!state.diving && !zone.isCave && !zone.isSky && q !== 'low') {
       ctx.save();
       ctx.fillStyle = 'rgba(10, 20, 32, 0.08)';
       const cs = 520, ox = ((-camX * 0.35 + t * 14) % cs + cs) % cs, oy = ((-camY * 0.35 + t * 5) % cs + cs) % cs;
