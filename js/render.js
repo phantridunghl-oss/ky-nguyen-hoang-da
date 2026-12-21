@@ -381,7 +381,31 @@ window.KNG = window.KNG || {};
     const c = document.createElement('canvas'); c.width = 32; c.height = 32;
     const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false; fn(ctx); return applyOutline32(c);
   }
+  function makeCanvasSized(sz, fn) {
+    const c = document.createElement('canvas'); c.width = sz; c.height = sz;
+    const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false; fn(ctx); return applyOutline32(c);
+  }
   function px(ctx, x, y, w, h, color) { ctx.fillStyle = color; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); }
+
+  // Reusable white hit-flash scratch canvas (100ms White Hit-Flash)
+  const _flashCanvas = document.createElement('canvas');
+  _flashCanvas.width = 64; _flashCanvas.height = 64;
+  const _flashCtx = _flashCanvas.getContext('2d');
+  function drawWithHitFlash(ctx, img, dx, dy, dw, dh, flashAlpha) {
+    ctx.drawImage(img, dx, dy, dw, dh);
+    if (flashAlpha > 0) {
+      const w = img.width || 64, h = img.height || 64;
+      if (_flashCanvas.width !== w || _flashCanvas.height !== h) { _flashCanvas.width = w; _flashCanvas.height = h; }
+      _flashCtx.globalCompositeOperation = 'source-over';
+      _flashCtx.clearRect(0, 0, w, h);
+      _flashCtx.drawImage(img, 0, 0, w, h);
+      _flashCtx.globalCompositeOperation = 'source-in';
+      _flashCtx.fillStyle = '#ffffff';
+      _flashCtx.fillRect(0, 0, w, h);
+      _flashCtx.globalCompositeOperation = 'source-over';
+      ctx.save(); ctx.globalAlpha = Math.min(0.92, flashAlpha); ctx.drawImage(_flashCanvas, dx, dy, dw, dh); ctx.restore();
+    }
+  }
 
   R.bakeTree = function(kind) {
     const key = 'tree_' + kind; if (R.sprites[key]) return R.sprites[key];
@@ -430,40 +454,196 @@ window.KNG = window.KNG || {};
     }));
   };
 
-  R.bakeHero = function(hero) {
-    const key = 'hero_' + hero.id; if (R.sprites[key]) return R.sprites[key];
+  R.bakeHero = function(hero, dir, frame) {
+    const d = dir || 'down', f = (frame || 0) % 4;
+    const key = `hero_${hero.id}_${d}_${f}`;
+    if (R.sprites[key]) return R.sprites[key];
     return (R.sprites[key] = makeCanvas32(ctx => {
-      px(ctx, 9, 13, 14, 12, hero.capeColor || '#264673'); px(ctx, 11, 24, 4, 5, '#2b2d38'); px(ctx, 17, 24, 4, 5, '#2b2d38');
-      px(ctx, 10, 14, 12, 11, hero.color); px(ctx, 12, 15, 8, 3, hero.accent);
-      px(ctx, 10, 5, 12, 10, '#f5d0a9'); px(ctx, 12, 10, 2, 2, '#14141c'); px(ctx, 18, 10, 2, 2, '#14141c');
-      px(ctx, 9, 3, 14, 5, hero.accent);
+      const legA = [0, -2, 0, 2][f], legB = [0, 2, 0, -2][f];
+      const cape = hero.capeColor || '#264673', col = hero.color, acc = hero.accent;
+      if (d === 'up') {
+        px(ctx, 11, 24 + Math.max(0, legA), 4, 5, '#2b2d38'); px(ctx, 17, 24 + Math.max(0, legB), 4, 5, '#2b2d38');
+        px(ctx, 10, 14, 12, 11, col);
+        px(ctx, 8, 14, 16, 12, cape); // back cape
+        px(ctx, 11, 15, 10, 7, '#5a432d'); px(ctx, 12, 16, 8, 2, acc); // backpack
+        px(ctx, 10, 5, 12, 10, '#3a2b22'); // back hair/helmet
+        px(ctx, 9, 3, 14, 5, acc);
+      } else if (d === 'left' || d === 'right') {
+        const flip = d === 'left';
+        if (flip) { ctx.translate(32, 0); ctx.scale(-1, 1); }
+        px(ctx, 10 + legA, 24, 4, 5, '#2b2d38'); px(ctx, 16 + legB, 24, 4, 5, '#2b2d38');
+        px(ctx, 8, 14, 5, 10, cape); // trailing cape
+        px(ctx, 11, 14, 10, 11, col); px(ctx, 15, 15, 5, 3, acc);
+        px(ctx, 11, 5, 11, 10, '#f5d0a9');
+        px(ctx, 18, 9, 2, 2, '#14141c');
+        px(ctx, 9, 3, 13, 5, acc);
+      } else {
+        px(ctx, 9, 13, 14, 12, cape);
+        px(ctx, 11, 24 + Math.max(0, legA), 4, 5, '#2b2d38'); px(ctx, 17, 24 + Math.max(0, legB), 4, 5, '#2b2d38');
+        px(ctx, 10, 14, 12, 11, col); px(ctx, 12, 15, 8, 3, acc);
+        px(ctx, 10, 5, 12, 10, '#f5d0a9'); px(ctx, 12, 10, 2, 2, '#14141c'); px(ctx, 18, 10, 2, 2, '#14141c');
+        px(ctx, 9, 3, 14, 5, acc);
+      }
     }));
   };
 
-  R.bakeCreature = function(spec) {
-    const key = 'cr_' + spec.id; if (R.sprites[key]) return R.sprites[key];
-    return (R.sprites[key] = makeCanvas32(ctx => {
-      const col = spec.color, acc = spec.accent, eye = spec.mecha ? '#00f7ff' : '#121218', s = spec.shape;
+  // Multi-frame 4-Direction HD Creature Sprite Generator (48x48 / 64x64 w/ 1px outline & separated limbs)
+  function darkenHex(h, f) {
+    const rgb = hexToRgb(h);
+    return `rgb(${Math.max(0, Math.round(rgb[0] * f))},${Math.max(0, Math.round(rgb[1] * f))},${Math.max(0, Math.round(rgb[2] * f))})`;
+  }
+  R.bakeCreature4Dir = function(spec, dir, frame) {
+    const d = dir || 'right', f = (frame || 0) % 4;
+    const isLarge = (spec.sizeTier || 2) >= 3 || spec.shape === 'kraken';
+    const sz = isLarge ? 64 : 48;
+    const key = `cr4_${spec.id}_${d}_${f}`;
+    if (R.sprites[key]) return R.sprites[key];
+
+    const c = makeCanvasSized(sz, ctx => {
+      const k = sz / 48; // uniform scale factor (1.0 for 48px, 1.333 for 64px)
+      const col = spec.color || '#6ba882', colD = darkenHex(col, 0.72), colL = darkenHex(col, 1.18);
+      const acc = spec.accent || '#ffe169', eye = spec.mecha ? '#00f7ff' : '#121218', s = spec.shape;
+      const stride = [0, 3, 0, -3][f];
+      const wingY = [-7, -2, 6, 1][f];
+      const tailWag = [-2, 0, 2, 0][f];
+      const flip = d === 'left';
+      if (flip) { ctx.translate(sz, 0); ctx.scale(-1, 1); }
+
+      const P = (x, y, w, h, cl) => px(ctx, x * k, y * k, w * k, h * k, cl);
+
+      if (s === 'kraken') {
+        // Leviathan Kraken: domed abyssal mantle, glowing eyes, 6 animated undulating tentacles
+        for (let i = 0; i < 6; i++) {
+          const tx = 8 + i * 5.5;
+          const sway = Math.sin((f * Math.PI / 2) + i * 1.1) * 3.5;
+          P(tx, 26, 4, 8, colD);
+          P(tx + sway * 0.6, 33, 3.5, 7, col);
+          P(tx + sway, 39, 2.5, 5, acc);
+        }
+        P(10, 8, 28, 20, col);
+        P(13, 6, 22, 6, colL);
+        P(14, 10, 6, 3, acc); P(28, 12, 5, 3, acc); // biolum spots
+        if (d !== 'up') {
+          P(15, 20, 4, 4, '#081826'); P(16, 21, 2, 2, '#36f5ff');
+          P(29, 20, 4, 4, '#081826'); P(30, 21, 2, 2, '#36f5ff');
+        }
+        return;
+      }
+
+      if (d === 'down' || d === 'up') {
+        const isUp = d === 'up';
+        if (s === 'bird') {
+          P(4, 16 + wingY * 0.8, 15, 9, col); P(29, 16 + wingY * 0.8, 15, 9, col);
+          P(6, 18 + wingY * 0.8, 11, 3, acc); P(31, 18 + wingY * 0.8, 11, 3, acc);
+          P(18, 15, 12, 16, col); P(19, 8, 10, 9, colL);
+          if (!isUp) { P(20, 11, 2, 2, eye); P(26, 11, 2, 2, eye); P(22, 14, 4, 3, acc); }
+          else { P(21, 29, 6, 6, acc); }
+          P(19, 31 + stride * 0.4, 3, 5, colD); P(26, 31 - stride * 0.4, 3, 5, colD);
+        } else if (s === 'crab') {
+          P(11, 17, 26, 16, col); P(14, 15, 20, 5, colL);
+          P(4, 11 + stride * 0.5, 7, 9, acc); P(37, 11 - stride * 0.5, 7, 9, acc);
+          P(7, 26, 4, 7, colD); P(37, 26, 4, 7, colD);
+          if (!isUp) { P(16, 20, 3, 3, eye); P(29, 20, 3, 3, eye); }
+          else { P(21, 30 + tailWag * 0.5, 6, 8, acc); }
+        } else if (s === 'aqua') {
+          P(14, 12, 20, 22, col); P(17, 14, 14, 16, colL);
+          P(6, 20 + stride * 0.4, 8, 6, acc); P(34, 20 - stride * 0.4, 8, 6, acc);
+          if (isUp) P(20, 32 + tailWag, 8, 9, colD);
+          else { P(17, 15, 3, 3, eye); P(28, 15, 3, 3, eye); P(18, 22, 12, 3, '#fff'); }
+        } else {
+          // Land Dino/Mammal front/back
+          const wide = (s === 'trike' || s === 'mammoth' || s === 'stego' || s === 'rex');
+          const bw = wide ? 22 : 16, bx = (48 - bw) / 2;
+          P(bx, 17, bw, 16, col);
+          P(bx + 2, 16, bw - 4, 5, isUp ? acc : colL);
+          // Legs
+          P(bx + 1, 31 + Math.max(0, stride), 5, 9, colD);
+          P(bx + bw - 6, 31 + Math.max(0, -stride), 5, 9, colD);
+          // Head / Tail
+          if (isUp) {
+            P(21 + tailWag, 29, 6, 12, col);
+            P(22 + tailWag, 31, 4, 4, acc);
+            if (s === 'stego' || s === 'rex') { P(22, 14, 4, 6, acc); P(22, 21, 4, 5, acc); }
+          } else {
+            P(bx + 1, 8, bw - 2, 12, col);
+            if (s === 'trike') { P(bx - 3, 7, bw + 6, 6, acc); }
+            if (s === 'mammoth') { P(bx - 1, 16, 4, 8, acc); P(bx + bw - 3, 16, 4, 8, acc); P(21, 16, 6, 10, colD); }
+            P(bx + 4, 12, 3, 3, eye); P(bx + bw - 7, 12, 3, 3, eye);
+            if (s === 'rex') { P(bx + 5, 17, bw - 10, 2, '#f5f0e0'); }
+          }
+        }
+        return;
+      }
+
+      // Side Profile (right; left is horizontally mirrored)
       if (s === 'rex' || s === 'raptor') {
         const big = s === 'rex';
-        px(ctx, 3, big ? 17 : 18, 9, big ? 5 : 3, col); px(ctx, 9, big ? 12 : 14, big ? 12 : 10, big ? 11 : 8, col);
-        px(ctx, 11, 18, big ? 8 : 6, 4, acc); px(ctx, big ? 17 : 16, big ? 5 : 8, big ? 11 : 10, big ? 9 : 7, col);
-        px(ctx, big ? 22 : 21, big ? 7 : 10, 2, 2, eye); px(ctx, 11, 22, 4, 7, col); px(ctx, 17, 22, 4, 7, col);
+        // Tail
+        P(3, (big ? 22 : 24) + tailWag * 0.6, 13, big ? 7 : 5, colD);
+        // Back leg
+        P(17 - stride, 30, 5, 11, colD);
+        // Torso
+        P(14, big ? 16 : 19, big ? 17 : 15, big ? 15 : 12, col);
+        P(16, 25, big ? 12 : 10, 4, acc);
+        // Spine plates / Mecha trim
+        if (spec.mecha || big) { P(17, big ? 13 : 16, 4, 4, acc); P(23, big ? 13 : 16, 4, 4, acc); }
+        // Front leg
+        P(22 + stride, 30, 5, 11, col);
+        // Tiny arms
+        P(28, 23, 5, 3, colD);
+        // Head + Jaw
+        P(big ? 25 : 23, big ? 6 : 10, big ? 17 : 15, big ? 12 : 9, col);
+        P(big ? 28 : 26, big ? 14 : 16, big ? 12 : 10, 3, colD);
+        P(big ? 33 : 31, big ? 9 : 12, 3, 3, eye);
+        P(big ? 33 : 31, big ? 15 : 17, 6, 2, '#fff');
       } else if (s === 'trike' || s === 'stego' || s === 'mammoth') {
-        px(ctx, 6, 12, 18, 11, col); px(ctx, 8, 22, 4, 6, col); px(ctx, 18, 22, 4, 6, col);
-        px(ctx, 20, 10, 8, 10, col); px(ctx, 24, 13, 2, 2, eye);
-        if (s === 'trike') { px(ctx, 26, 9, 4, 2, acc); px(ctx, 19, 8, 4, 5, acc); }
-        else if (s === 'mammoth') { px(ctx, 25, 16, 4, 6, acc); px(ctx, 22, 19, 3, 7, col); }
+        P(4, 24 + tailWag * 0.4, 7, 4, colD);
+        P(12 - stride, 31, 6, 10, colD); P(26 + stride, 31, 6, 10, colD);
+        P(9, 17, 26, 16, col);
+        P(13, 18, 18, 4, colL);
+        if (s === 'stego') {
+          for (let i = 0; i < 4; i++) P(11 + i * 5.5, 11, 4, 7, acc);
+        }
+        P(16 + stride, 31, 6, 10, col); P(30 - stride, 31, 6, 10, col);
+        P(31, 14, 12, 14, col);
+        if (s === 'trike') { P(29, 11, 6, 9, acc); P(40, 15, 6, 3, acc); P(39, 19, 5, 2, acc); }
+        if (s === 'mammoth') { P(39, 22, 5, 9, acc); P(35, 24, 5, 12, colD); }
+        P(37, 18, 3, 3, eye);
       } else if (s === 'aqua') {
-        px(ctx, 3, 14, 6, 6, col); px(ctx, 7, 12, 18, 9, col); px(ctx, 10, 18, 13, 3, acc); px(ctx, 22, 14, 2, 2, eye);
+        P(2, 20 + tailWag, 10, 8, colD); P(4, 18 + tailWag, 6, 3, acc);
+        P(11, 17, 27, 13, col); P(14, 25, 20, 4, acc);
+        P(21, 12, 7, 6, colD); // dorsal fin
+        P(18 + stride * 0.4, 28, 7, 5, colD);
+        P(33, 20, 3, 3, eye);
       } else if (s === 'crab') {
-        px(ctx, 8, 13, 16, 10, col); px(ctx, 4, 9, 5, 6, acc); px(ctx, 23, 9, 5, 6, acc); px(ctx, 12, 15, 2, 2, eye); px(ctx, 18, 15, 2, 2, eye);
+        P(10, 19, 26, 14, col); P(13, 17, 20, 4, colL);
+        P(32, 13 + stride * 0.4, 11, 8, acc); // claw
+        P(12 - stride * 0.5, 31, 4, 8, colD); P(20 + stride * 0.5, 31, 4, 8, colD); P(28 - stride * 0.5, 31, 4, 8, colD);
+        P(4, 14 + tailWag, 7, 12, acc); // stinger tail
+        P(30, 21, 3, 3, eye);
       } else if (s === 'bird') {
-        px(ctx, 2, 8, 11, 7, col); px(ctx, 19, 8, 11, 7, col); px(ctx, 12, 10, 8, 12, col); px(ctx, 13, 5, 6, 6, col); px(ctx, 15, 6, 2, 2, eye);
+        P(6, 20, 10, 6, colD); // tail feathers
+        P(15, 18, 16, 12, col); P(17, 25, 11, 4, colL);
+        P(13, 14 + wingY, 17, 9, acc); // animated wing flap
+        P(15, 12 + wingY, 13, 5, col);
+        P(29, 12, 10, 9, col); P(38, 15, 7, 4, acc); // beak
+        P(33, 14, 3, 3, eye);
+        P(20 + stride * 0.3, 30, 3, 5, colD); P(25 - stride * 0.3, 30, 3, 5, colD);
       } else {
-        px(ctx, 4, 16, 6, 3, col); px(ctx, 8, 14, 15, 8, col); px(ctx, 19, 9, 8, 8, col); px(ctx, 24, 11, 2, 2, eye); px(ctx, 9, 22, 3, 6, col); px(ctx, 19, 22, 3, 6, col);
+        // Quad mammal (sabertooth, elk, beaver, etc.)
+        P(4, 22 + tailWag * 0.6, 8, 4, colD);
+        P(12 - stride, 30, 4, 11, colD); P(26 + stride, 30, 4, 11, colD);
+        P(10, 20, 22, 12, col); P(13, 28, 15, 3, acc);
+        P(16 + stride, 30, 4, 11, col); P(29 - stride, 30, 4, 11, col);
+        P(29, 13, 12, 11, col); P(36, 16, 3, 3, eye);
+        P(38, 22, 2, 4, acc); // tusk / fang
       }
-    }));
+    });
+    return (R.sprites[key] = c);
+  };
+
+  R.bakeCreature = function(spec) {
+    return R.bakeCreature4Dir(spec, 'right', 0);
   };
 
   R.drawHeroAvatar = function(canvas, hero) {
@@ -474,7 +654,7 @@ window.KNG = window.KNG || {};
     ctx.fillStyle = g; ctx.fillRect(0, 0, canvas.width, canvas.height);
     const ext = hero.spriteKey && R.assets[hero.spriteKey];
     if (ext && ext.complete && ext.naturalWidth >= 64) ctx.drawImage(ext, 0, 0, 16, 16, 4, 6, 48, 48);
-    else ctx.drawImage(R.bakeHero(hero), 2, 0, 28, 26, 2, 2, 52, 52);
+    else ctx.drawImage(R.bakeHero(hero, 'down', 0), 2, 0, 28, 26, 2, 2, 52, 52);
   };
 
   function drawShadow(ctx, x, y, rx, ry, a) {
@@ -954,26 +1134,28 @@ window.KNG = window.KNG || {};
         fn: () => {
           const tsNat = R.assets.ts_nature;
           const nr = NATURE_RECTS[p.kind];
+          const shakeX = p.shakeT > 0 ? Math.sin(t * 58) * 5 * Math.min(1, p.shakeT * 4) : 0;
+          const shakeRot = p.shakeT > 0 ? Math.sin(t * 48) * 0.08 * Math.min(1, p.shakeT * 4) : 0;
           if (isImgReady(tsNat) && nr) {
             const sc = nr.sw >= 48 ? 2.4 : 3.0;
             const dw = Math.round(nr.sw * sc), dh = Math.round(nr.sh * sc);
             if (p.kind !== 'tall_grass') drawShadow(ctx, p.x, p.y + 12, Math.min(44, dw * 0.36), Math.max(7, dh * 0.09), 0.25);
             const swayable = ['pine','autumn','sakura','willow','bamboo','palm','tall_grass','oak','big_green'].includes(p.kind);
-            if (swayable && q !== 'low') {
-              const sway = Math.sin(t * 2.1 + p.x * 0.05) * (p.kind === 'tall_grass' ? 0.14 : 0.04);
+            if ((swayable && q !== 'low') || p.shakeT > 0) {
+              const sway = (swayable && q !== 'low' ? Math.sin(t * 2.1 + p.x * 0.05) * (p.kind === 'tall_grass' ? 0.14 : 0.04) : 0) + shakeRot;
               ctx.save();
-              ctx.translate(p.x, p.y + 14);
+              ctx.translate(p.x + shakeX, p.y + 14);
               ctx.transform(1, 0, sway, 1, 0, 0);
               ctx.drawImage(tsNat, nr.sx, nr.sy, nr.sw, nr.sh, -dw / 2, -dh + 4, dw, dh);
               ctx.restore();
             } else {
-              ctx.drawImage(tsNat, nr.sx, nr.sy, nr.sw, nr.sh, Math.round(p.x - dw / 2), Math.round(p.y - dh + 18), dw, dh);
+              ctx.drawImage(tsNat, nr.sx, nr.sy, nr.sw, nr.sh, Math.round(p.x + shakeX - dw / 2), Math.round(p.y - dh + 18), dw, dh);
             }
           } else {
             const isSmall = ['rock','alloy','sulfur','moss_log','glow_shroom','vine_rock','tall_grass'].includes(p.kind);
             const sz = isSmall ? (p.kind === 'tall_grass' ? 40 : 48) : 72;
             if (p.kind !== 'tall_grass') drawShadow(ctx, p.x, p.y + 14, isSmall ? 17 : 20, 7, 0.25);
-            ctx.drawImage(R.bakeTree(p.kind), p.x - sz / 2, p.y - sz + 24, sz, sz);
+            ctx.drawImage(R.bakeTree(p.kind), p.x + shakeX - sz / 2, p.y - sz + 24, sz, sz);
           }
           if (p.kind === 'glow_shroom' && q !== 'low') {
             const gl = 0.18 + 0.08 * Math.sin(t * 3 + p.x * 0.1);
@@ -1032,29 +1214,93 @@ window.KNG = window.KNG || {};
     });
     (state.eggs || []).forEach(eg => {
       if (eg.zoneId !== state.zoneId) return;
-      drawList.push({ y: eg.y, fn: () => { drawShadow(ctx, eg.x, eg.y + 8, 12, 5); ctx.fillStyle = eg.color || '#ffe9b8'; ctx.beginPath(); ctx.ellipse(eg.x, eg.y - 4, 9, 12, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 2; ctx.stroke(); } });
+      const wob = Math.sin(t * 8 + eg.x) * 0.14;
+      drawList.push({ y: eg.y, fn: () => {
+        drawShadow(ctx, eg.x, eg.y + 8, 12, 5);
+        ctx.save(); ctx.translate(eg.x, eg.y - 4); ctx.rotate(wob);
+        if (eg.element && window.KNG.ELEMENTS[eg.element]) { ctx.fillStyle = window.KNG.ELEMENTS[eg.element].glow; ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.fill(); }
+        ctx.fillStyle = eg.color || '#ffe9b8'; ctx.beginPath(); ctx.ellipse(0, 0, 9, 12, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(-4, -6, 3, 4);
+        ctx.restore();
+      } });
     });
 
     (state.entities || []).forEach(e => {
       if (e.dead || e === state.grabbedEntity || Math.abs(e.x - camX) > vw * 0.65 || Math.abs(e.y - camY) > vh * 0.65) return;
+      if (state.diving && e.habitat !== 'water' && !e.underwaterOnly) return;
+      if (!state.diving && e.underwaterOnly) return;
       drawList.push({
         y: e.y,
         fn: () => {
-          const bob = e.habitat === 'air' ? Math.sin(t * 5 + e.x * 0.02) * 8 - 18 : 0;
-          const sc = e.scale || 1, sz = Math.round(54 * sc);
-          drawShadow(ctx, e.x, e.y + 14 * sc, 20 * sc, 8 * sc, e.habitat === 'air' ? 0.2 : 0.35);
-          if (e.element && window.KNG.ELEMENTS[e.element] && q !== 'low') {
-            ctx.fillStyle = window.KNG.ELEMENTS[e.element].glow; ctx.beginPath(); ctx.arc(e.x, e.y - 8 + bob, sz * 0.52, 0, Math.PI * 2); ctx.fill();
+          const isFly = e.habitat === 'air';
+          const bob = isFly ? Math.sin(t * 5.2 + e.x * 0.02) * 7 - 32 : 0;
+          const sc = e.scale || 1, sz = Math.round(((e.spec.sizeTier || 2) >= 3 ? 72 : 58) * sc);
+          const dir = e.dir || (e.faceX < 0 ? 'left' : 'right');
+          const moving = !!(e.moving || e.fleeTimer > 0 || e.provoked > 0 || isFly);
+          const frame = e.sleeping || e.hackable ? 0 : (moving ? Math.floor(t * (isFly ? 8.5 : 6) + (e.seed || 0)) % 4 : Math.floor(t * 1.4 + (e.seed || 0)) % 2);
+          const breatheY = e.sleeping ? 0.72 : (1 + Math.sin(t * 3.1 + (e.seed || 0)) * 0.03);
+          const eatBob = e.eatT > 0 ? Math.abs(Math.sin(t * 18)) * 5 : 0;
+          const lungeX = e.lungeT > 0 ? Math.cos(e.lungeAng || 0) * Math.sin(e.lungeT * Math.PI) * 18 : 0;
+          const lungeY = e.lungeT > 0 ? Math.sin(e.lungeAng || 0) * Math.sin(e.lungeT * Math.PI) * 14 : 0;
+          const ex = e.x + lungeX, ey = e.y + lungeY;
+
+          // Elite pulsing crimson-orange rune ring
+          if (e.isElite) {
+            ctx.save();
+            ctx.strokeStyle = `rgba(255,90,30,${0.62 + 0.32 * Math.sin(t * 6)})`;
+            ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.ellipse(ex, ey + 12 * sc, 28 * sc, 12 * sc, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.strokeStyle = 'rgba(255,210,70,0.65)'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]);
+            ctx.beginPath(); ctx.ellipse(ex, ey + 12 * sc, 34 * sc, 15 * sc, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.restore();
           }
-          ctx.save(); ctx.translate(e.x, e.y - sz * 0.42 + bob); if (e.faceX < 0) ctx.scale(-1, 1);
-          ctx.drawImage(R.bakeCreature(e.spec), -sz / 2, -sz / 2, sz, sz); ctx.restore();
-          const stText = e.trapped > 0 ? '⛩ BỊ BẪY' : e.sleeping ? '💤 NGỦ (E)' : e.hackable ? '⚡ EMP (E)' : e.fleeTimer > 0 ? '🏃 Chạy!' : e.isBaby ? '🍼 [Non]' : (e.element ? window.KNG.ELEMENTS[e.element].icon : '');
-          drawNameplate(ctx, e.x, e.y - sz * 0.8 + bob, e.lv, e.name, e.hp, e.maxHp, { wide: e.isBoss, gender: e.gender, mateBoost: e.mateBoost, nameColor: e.isBoss ? '#ff8a5b' : e.mecha ? '#78f4ff' : '#fff', torpor: e.torpor, maxTorpor: e.maxTorpor || 100, emp: e.emp, statusText: stText });
+          // Wingtip wind trails when flying
+          if (isFly && q !== 'low') {
+            ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 2;
+            const wa = Math.sin(t * 10 + (e.seed || 0)) * 6;
+            ctx.beginPath(); ctx.moveTo(ex - sz * 0.42, ey - 20 + bob + wa); ctx.lineTo(ex - sz * 0.62, ey - 16 + bob + wa); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(ex + sz * 0.42, ey - 20 + bob + wa); ctx.lineTo(ex + sz * 0.62, ey - 16 + bob + wa); ctx.stroke();
+            ctx.restore();
+          }
+
+          drawShadow(ctx, ex, ey + 14 * sc, (isFly ? 14 : 20) * sc, (isFly ? 6 : 8) * sc, isFly ? 0.18 : 0.32);
+          if (e.element && window.KNG.ELEMENTS[e.element] && q !== 'low') {
+            ctx.fillStyle = window.KNG.ELEMENTS[e.element].glow; ctx.beginPath(); ctx.arc(ex, ey - 8 + bob, sz * 0.50, 0, Math.PI * 2); ctx.fill();
+          }
+          const inWaterSurf = !state.diving && !isFly && terrain.isWater(ex, ey);
+          const spr = R.bakeCreature4Dir(e.spec, dir, frame);
+          ctx.save();
+          ctx.translate(ex, ey - sz * 0.42 + bob + eatBob);
+          ctx.scale(1, breatheY);
+          if (e.hitFlash > 0) ctx.rotate((e.faceX || 1) * -0.14);
+          if (inWaterSurf) {
+            ctx.save(); ctx.globalAlpha = 0.9;
+            drawWithHitFlash(ctx, spr, -sz / 2, -sz / 2, sz, sz, e.hitFlash > 0 ? 0.9 : 0);
+            ctx.restore();
+            ctx.fillStyle = 'rgba(28,145,190,0.42)';
+            ctx.fillRect(-sz * 0.48, sz * 0.08, sz * 0.96, sz * 0.42);
+            ctx.strokeStyle = 'rgba(220,250,255,0.65)'; ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.ellipse(0, sz * 0.12, sz * 0.38, sz * 0.12, 0, 0, Math.PI * 2); ctx.stroke();
+          } else {
+            drawWithHitFlash(ctx, spr, -sz / 2, -sz / 2, sz, sz, e.hitFlash > 0 ? 0.9 : 0);
+          }
+          ctx.restore();
+
+          // DoT mini-icons floating near head
+          const dotStr = e.statusEffects ? Object.keys(e.statusEffects).map(k => (window.KNG.DOT_DEFS && window.KNG.DOT_DEFS[k] ? window.KNG.DOT_DEFS[k].icon : '')).join('') : '';
+          const stText = (e.trapped > 0 ? '⛩ BỊ BẪY' : e.sleeping ? '💤 NGỦ (E)' : e.hackable ? '⚡ EMP (E)' : e.fleeTimer > 0 ? '🏃 Chạy!' : e.isBaby ? '🍼 [Non]' : (e.element ? window.KNG.ELEMENTS[e.element].icon : '')) + (dotStr ? ' ' + dotStr : '');
+          drawNameplate(ctx, ex, ey - sz * 0.8 + bob, e.lv, e.name, e.hp, e.maxHp, {
+            prefix: e.isElite ? '★ TINH ANH' : '',
+            wide: e.isBoss || e.isElite, gender: e.gender, mateBoost: e.mateBoost,
+            nameColor: e.isBoss ? '#ff8a5b' : e.isElite ? '#ffae38' : e.mecha ? '#78f4ff' : '#fff',
+            torpor: e.torpor, maxTorpor: e.maxTorpor || 100, emp: e.emp, statusText: stText.trim()
+          });
         }
       });
     });
 
-    // All Tamed Companion Pets in current zone (respects Stay/Wander zoneId persistence!)
+    // All Tamed Companion Pets in current zone (4-dir animated + Eat/HitFlash!)
     (state.pets || []).forEach(pet => {
       if (pet.zoneId !== state.zoneId) return;
       if (state.mounted && state.activePet && state.activePet.uid === pet.uid) return;
@@ -1063,20 +1309,25 @@ window.KNG = window.KNG || {};
         y: pet.y,
         fn: () => {
           const sp = window.KNG.CREATURE_MAP[pet.creatureId]; if (!sp) return;
-          drawShadow(ctx, pet.x, pet.y + 12, 16, 7);
-          ctx.drawImage(R.bakeCreature(sp), pet.x - 24, pet.y - 38, 48, 48);
+          const isFly = sp.habitat === 'air';
+          const bob = isFly ? Math.sin(t * 5 + pet.x * 0.02) * 6 - 24 : 0;
+          const dir = pet.dir || 'right';
+          const fr = Math.floor(t * (isFly ? 8 : 5) + pet.x * 0.01) % 4;
+          const sz = (sp.sizeTier || 2) >= 3 ? 62 : 50;
+          drawShadow(ctx, pet.x, pet.y + 12, 16, 7, isFly ? 0.18 : 0.30);
+          drawWithHitFlash(ctx, R.bakeCreature4Dir(sp, dir, fr), pet.x - sz / 2, pet.y - sz * 0.78 + bob, sz, sz, pet.hitFlash > 0 ? 0.9 : 0);
           const icons = window.KNG.Taming ? window.KNG.Taming.getBehaviorIcons(pet) : '';
-          drawNameplate(ctx, pet.x, pet.y - 38, pet.lv, (pet.imprinted ? '★ ' : '') + pet.name, pet.hp, pet.maxHp, { prefix: icons, gender: pet.gender, mateBoost: pet.mateBoost, nameColor: '#7cffb2', barColor: '#42e88a' });
+          drawNameplate(ctx, pet.x, pet.y - sz * 0.8 + bob, pet.lv, (pet.imprinted ? '★ ' : '') + pet.name, pet.hp, pet.maxHp, { prefix: icons, gender: pet.gender, mateBoost: pet.mateBoost, nameColor: '#7cffb2', barColor: '#42e88a' });
         }
       });
     });
 
     Object.values(state.peers || {}).forEach(peer => {
       if (peer.zoneId !== state.zoneId) return;
-      drawList.push({ y: peer.y, fn: () => { const h = window.KNG.HEROES.find(x => x.id === peer.heroId) || window.KNG.HEROES[0]; drawShadow(ctx, peer.x, peer.y + 12, 15, 7); ctx.drawImage(R.bakeHero(h), peer.x - 24, peer.y - 40, 48, 48); drawNameplate(ctx, peer.x, peer.y - 40, peer.lv || 1, peer.name || 'Đồng đội', peer.hp || 100, peer.maxHp || 100, { nameColor: '#75f4ff', barColor: '#2ae8ff' }); } });
+      drawList.push({ y: peer.y, fn: () => { const h = window.KNG.HEROES.find(x => x.id === peer.heroId) || window.KNG.HEROES[0]; drawShadow(ctx, peer.x, peer.y + 12, 15, 7); ctx.drawImage(R.bakeHero(h, peer.dir || 'down', 0), peer.x - 24, peer.y - 40, 48, 48); drawNameplate(ctx, peer.x, peer.y - 40, peer.lv || 1, peer.name || 'Đồng đội', peer.hp || 100, peer.maxHp || 100, { nameColor: '#75f4ff', barColor: '#2ae8ff' }); } });
     });
 
-    // Player (with Swimming ripples + Deep-Sea Headlamp Glow + Flight elevation + 360° Handheld Weapon)
+    // Player (4-Dir Ninja Adventure sheet columns, Dive horizontal pose, Swim clip, Fly lift, Eat bob & Hit-Flash!)
     const p = state.player, hero = window.KNG.HEROES.find(h => h.id === p.heroId) || window.KNG.HEROES[0];
     const activeWpn = (window.KNG.WEAPONS || []).find(w => w.id === p.weaponId) || (window.KNG.WEAPONS || [])[0];
     if (state.qAiming && state.qAiming.active) drawQAimingOverlay(ctx, state, hero, t, false);
@@ -1084,41 +1335,63 @@ window.KNG = window.KNG || {};
       y: p.y,
       fn: () => {
         const flyOff = state.flying ? -38 - Math.sin(t * 5) * 5 : 0;
-        const swimBob = state.swimming ? Math.sin(t * 7) * 3 : 0;
+        const swimBob = (state.swimming || state.diving) ? Math.sin(t * 6.5) * 3 : 0;
+        const eatBob = p.eatT > 0 ? Math.abs(Math.sin(t * 16)) * 4 : 0;
         const mountOff = state.mounted ? -14 : 0;
+        const moving = Math.hypot(p.vx || 0, p.vy || 0) > 6;
+        const pDir = p.dir || (Math.abs(Math.cos(p.aimAngle || 0)) > Math.abs(Math.sin(p.aimAngle || 0)) ? ((p.faceX || 1) < 0 ? 'left' : 'right') : (Math.sin(p.aimAngle || 0) < 0 ? 'up' : 'down'));
+        const dirCol = pDir === 'up' ? 1 : pDir === 'left' ? 2 : pDir === 'right' ? 3 : 0;
+        const frameRow = (p.swingT > 0.35 || p.recoil > 0.5) ? 4 : (moving ? (Math.floor(t * 9) % 4) : 0);
+
         if (state.swimming) {
           const rr = 22 + (t * 28) % 24;
-          ctx.strokeStyle = 'rgba(200,248,255,0.65)'; ctx.lineWidth = 2;
-          ctx.beginPath(); ctx.ellipse(p.x, p.y + 4, rr, rr * 0.55, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = 'rgba(200,248,255,0.68)'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.ellipse(p.x, p.y + 4, rr, rr * 0.52, 0, 0, Math.PI * 2); ctx.stroke();
+        } else if (!state.diving) {
+          drawShadow(ctx, p.x, p.y + 12, state.flying ? 16 : 15, state.flying ? 6 : 7, state.flying ? 0.18 : 0.34);
         } else {
-          drawShadow(ctx, p.x, p.y + 12, state.flying ? 20 : 15, state.flying ? 8 : 7, state.flying ? 0.2 : 0.36);
+          drawShadow(ctx, p.x, p.y + 20, 18, 6, 0.22);
         }
         const armObj = window.KNG.ARMORS.find(a => a.id === p.armorId);
-        if (state.swimming && armObj && armObj.diveLight) {
-          const lg = ctx.createRadialGradient(p.x, p.y, 12, p.x, p.y, 175);
-          lg.addColorStop(0, 'rgba(130,240,255,0.35)'); lg.addColorStop(1, 'rgba(130,240,255,0)');
-          ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(p.x, p.y, 175, 0, Math.PI * 2); ctx.fill();
+        if ((state.swimming || state.diving) && armObj && armObj.diveLight) {
+          const lg = ctx.createRadialGradient(p.x, p.y, 14, p.x, p.y, state.diving ? 250 : 175);
+          lg.addColorStop(0, 'rgba(130,245,255,0.42)'); lg.addColorStop(1, 'rgba(130,245,255,0)');
+          ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(p.x, p.y, state.diving ? 250 : 175, 0, Math.PI * 2); ctx.fill();
         }
         if (state.mounted && state.activePet) {
           const msp = window.KNG.CREATURE_MAP[state.activePet.creatureId];
-          if (msp) { ctx.save(); ctx.translate(p.x, p.y - 6 + flyOff + swimBob); if (p.faceX < 0) ctx.scale(-1, 1); ctx.drawImage(R.bakeCreature(msp), -30, -28, 60, 60); ctx.restore(); }
+          if (msp) {
+            const mfr = moving ? Math.floor(t * 8) % 4 : 0;
+            const mspr = R.bakeCreature4Dir(msp, pDir, mfr);
+            ctx.drawImage(mspr, p.x - 32, p.y - 36 + flyOff + swimBob, 64, 64);
+          }
         }
         const wAng = p.aimAngle || 0;
         const handX = p.x + Math.cos(wAng) * 10;
-        const handY = p.y - 12 + flyOff + swimBob + mountOff + Math.sin(wAng) * 6;
-        // Draw weapon behind hero when aiming upward (upper hemisphere)
-        if (wAng < 0) drawHeldWeapon(ctx, p, activeWpn, handX, handY);
-        ctx.save(); ctx.translate(p.x, p.y - 16 + flyOff + swimBob + mountOff);
-        if (p.faceX < 0) ctx.scale(-1, 1);
+        const handY = p.y - 12 + flyOff + swimBob + mountOff + eatBob + Math.sin(wAng) * 6;
+        // Draw weapon behind hero when facing up or aiming upward
+        if (pDir === 'up' || wAng < 0) drawHeldWeapon(ctx, p, activeWpn, handX, handY);
+        ctx.save();
+        ctx.translate(p.x, p.y - 16 + flyOff + swimBob + mountOff + eatBob);
+        if (state.diving) ctx.rotate((pDir === 'left' ? -1.15 : pDir === 'right' ? 1.15 : pDir === 'up' ? 0 : 0.25) + Math.sin(t * 8) * 0.08);
         const ext = hero.spriteKey && R.assets[hero.spriteKey];
         if (ext && ext.complete && ext.naturalWidth >= 64) {
-          const frameRow = (Math.abs(p.vx) > 5 || Math.abs(p.vy) > 5) ? (Math.floor(t * 8) % 4) : 0;
-          ctx.drawImage(ext, 0, frameRow * 16, 16, 16, -24, -26, 48, 48);
-        } else ctx.drawImage(R.bakeHero(hero), -24, -26, 48, 48);
+          ctx.drawImage(ext, dirCol * 16, frameRow * 16, 16, 16, -24, -26, 48, 48);
+          if (p.hitFlash > 0) {
+            ctx.fillStyle = 'rgba(255,255,255,0.65)';
+            ctx.fillRect(-14, -20, 28, 38);
+          }
+        } else {
+          drawWithHitFlash(ctx, R.bakeHero(hero, pDir, frameRow % 4), -24, -26, 48, 48, p.hitFlash > 0 ? 0.9 : 0);
+        }
+        if (state.swimming) {
+          ctx.fillStyle = 'rgba(28,145,190,0.42)';
+          ctx.fillRect(-18, 4, 36, 18);
+        }
         ctx.restore();
-        // Draw weapon in front of hero when aiming downward (lower hemisphere)
-        if (wAng >= 0) drawHeldWeapon(ctx, p, activeWpn, handX, handY);
-        drawNameplate(ctx, p.x, p.y - 42 + flyOff + swimBob + mountOff, p.lv, (state.isGM ? '[GM] ' : '') + p.name, p.hp, p.maxHp, { nameColor: state.isGM ? '#ff8e8e' : '#ffe875', barColor: '#42e88a' });
+        if (pDir !== 'up' && wAng >= 0) drawHeldWeapon(ctx, p, activeWpn, handX, handY);
+        const pDots = p.statusEffects ? Object.keys(p.statusEffects).map(k => (window.KNG.DOT_DEFS && window.KNG.DOT_DEFS[k] ? window.KNG.DOT_DEFS[k].icon : '')).join('') : '';
+        drawNameplate(ctx, p.x, p.y - 42 + flyOff + swimBob + mountOff, p.lv, (state.isGM ? '[GM] ' : '') + p.name, p.hp, p.maxHp, { nameColor: state.isGM ? '#ff8e8e' : '#ffe875', barColor: '#42e88a', statusText: pDots });
       }
     });
 
@@ -1154,9 +1427,45 @@ window.KNG = window.KNG || {};
 
     (state.projectiles || []).forEach(pr => { ctx.fillStyle = pr.color || '#ffe866'; ctx.beginPath(); ctx.arc(pr.x, pr.y, pr.radius || 5, 0, Math.PI * 2); ctx.fill(); });
     (state.fx || []).forEach(fx => {
-      ctx.save(); ctx.globalAlpha = Math.max(0, fx.life / fx.maxLife); ctx.strokeStyle = fx.color; ctx.lineWidth = fx.lineW || 4;
-      if (fx.line) { ctx.beginPath(); ctx.moveTo(fx.x, fx.y); ctx.lineTo(fx.tx, fx.ty); ctx.stroke(); }
-      else { ctx.beginPath(); ctx.arc(fx.x, fx.y, fx.r * (1.2 - fx.life / fx.maxLife * 0.55), 0, Math.PI * 2); ctx.stroke(); }
+      const k = Math.max(0, fx.life / fx.maxLife);
+      ctx.save(); ctx.globalAlpha = k; ctx.strokeStyle = fx.color; ctx.lineWidth = fx.lineW || 4;
+      if (fx.line) {
+        ctx.beginPath(); ctx.moveTo(fx.x, fx.y); ctx.lineTo(fx.tx, fx.ty); ctx.stroke();
+      } else if (fx.kind === 'slash') {
+        const ang = fx.ang || 0;
+        ctx.strokeStyle = fx.color || '#fff6b8'; ctx.lineWidth = (fx.lineW || 9) * k;
+        ctx.beginPath(); ctx.arc(fx.x, fx.y, fx.r || 42, ang - 1.05, ang + 1.05); ctx.stroke();
+      } else if (fx.kind === 'claw') {
+        ctx.lineWidth = 3.5;
+        for (let i = -1; i <= 1; i++) {
+          ctx.beginPath(); ctx.moveTo(fx.x - 16 + i * 7, fx.y - 14); ctx.lineTo(fx.x + 12 + i * 7, fx.y + 14); ctx.stroke();
+        }
+      } else if (fx.kind === 'bite') {
+        ctx.fillStyle = fx.color || '#ffffff';
+        for (let i = 0; i < 4; i++) {
+          const ox = (i - 1.5) * 9;
+          ctx.beginPath(); ctx.moveTo(fx.x + ox - 3, fx.y - 16); ctx.lineTo(fx.x + ox, fx.y - 6); ctx.lineTo(fx.x + ox + 3, fx.y - 16); ctx.fill();
+          ctx.beginPath(); ctx.moveTo(fx.x + ox - 3, fx.y + 16); ctx.lineTo(fx.x + ox, fx.y + 6); ctx.lineTo(fx.x + ox + 3, fx.y + 16); ctx.fill();
+        }
+      } else {
+        ctx.beginPath(); ctx.arc(fx.x, fx.y, fx.r * (1.2 - k * 0.55), 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.restore();
+    });
+    // Particles (wood chips, stone sparks, leaves, blood, mecha sparks, food crumbs, shell casings, egg shells, hearts, O2 bubbles)
+    (state.particles || []).forEach(pt => {
+      const k = Math.max(0, pt.life / pt.maxLife);
+      ctx.save(); ctx.globalAlpha = k;
+      if (pt.kind === 'heart') {
+        ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillStyle = '#ff69b4'; ctx.fillText('❤', pt.x, pt.y);
+      } else if (pt.kind === 'bubble') {
+        ctx.strokeStyle = '#c8f8ff'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size || 3.5, 0, Math.PI * 2); ctx.stroke();
+      } else {
+        ctx.fillStyle = pt.color || '#fff';
+        ctx.fillRect(pt.x - (pt.size || 3) / 2, pt.y - (pt.size || 3) / 2, pt.size || 3, pt.size || 3);
+      }
       ctx.restore();
     });
     (state.floaters || []).forEach(fl => {
