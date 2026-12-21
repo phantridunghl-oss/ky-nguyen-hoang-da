@@ -69,13 +69,14 @@ window.KNG = window.KNG || {};
       name: (element ? window.KNG.ELEMENTS[element].name + ' ' : '') + spec.name,
       habitat: spec.habitat, mecha: !!spec.mecha, element: element || null, gender,
       lv: lv || 1, exp: 0, maxExp: Math.round(60 * Math.pow(1.07, (lv || 1) - 1)),
-      statPts: 0, stats: { hp: 0, atk: 0, def: 0, spd: 0, sta: 0 },
+      statPts: 0, pendingPts: 0, stats: { hp: 0, atk: 0, def: 0, spd: 0, sta: 0 },
       hp: maxHp, maxHp, atk, spd, food: 100, maxFood: 100,
       saddle: false, hatched: false, imprinted: false, mutated: !!opts.mutated, eff: Math.round(eff * 100),
       // Tamed Behavior, Zone Persistence & Stances
       zoneId: (opts && opts.zoneId !== undefined) ? opts.zoneId : 'camp',
       moveMode: 'follow', followDist: 'med', combatStance: 'neutral',
       anchorX: 0, anchorY: 0, gatherCd: 4, breedCd: 20, atkCd: 0,
+      stayIdleSec: 0, resting: false, dir: 'right',
       x: 0, y: 0
     };
   };
@@ -118,23 +119,36 @@ window.KNG = window.KNG || {};
     return false;
   };
 
+  // Stat-Driven Pet Level Up: EXP grants pendingPts ONLY; pet.lv & stats increase when player allocates [+]!
   T.grantPetExp = function(pet, amount, toastFn) {
     if (!pet) return;
     pet.exp += amount;
-    while (pet.exp >= pet.maxExp && pet.lv < 450) {
-      pet.exp -= pet.maxExp; pet.lv += 1; pet.statPts += 2;
-      pet.maxExp = Math.round(60 * Math.pow(1.07, Math.min(pet.lv, 450) - 1));
-      pet.maxHp += 16; pet.hp = pet.maxHp; pet.atk += 4;
-      if (toastFn) toastFn(`🐾 ${pet.name} lên Lv.${pet.lv}! (+2 Điểm Tiềm Năng)`, 'good');
+    let gained = 0;
+    while (pet.exp >= pet.maxExp && (pet.lv + (pet.pendingPts || 0)) < 450) {
+      pet.exp -= pet.maxExp;
+      pet.pendingPts = (pet.pendingPts || 0) + 1;
+      pet.maxExp = Math.round(60 * Math.pow(1.07, Math.min(pet.lv + pet.pendingPts, 450) - 1));
+      gained += 1;
     }
+    if (gained > 0 && toastFn) toastFn(`⬆️ ${pet.name} đầy EXP (+${gained} điểm chờ — nhấn E cộng chỉ số để tăng cấp)!`, 'good');
   };
 
   T.allocatePetStat = function(pet, stat) {
-    if (!pet || pet.statPts <= 0) return false;
-    pet.statPts -= 1; pet.stats[stat] = (pet.stats[stat] || 0) + 1;
+    if (!pet) return false;
+    if ((pet.pendingPts || 0) > 0) {
+      pet.pendingPts -= 1;
+      pet.lv = (pet.lv || 1) + 1;
+    } else if ((pet.statPts || 0) > 0) {
+      pet.statPts -= 1;
+    } else {
+      return false;
+    }
+    pet.stats[stat] = (pet.stats[stat] || 0) + 1;
     if (stat === 'hp') { pet.maxHp += 26; pet.hp += 26; }
-    if (stat === 'atk') pet.atk += 5;
-    if (stat === 'spd') pet.spd += 7;
+    else if (stat === 'atk') pet.atk += 5;
+    else if (stat === 'spd') pet.spd += 7;
+    else if (stat === 'def') pet.def = (pet.def || 0) + 3;
+    else if (stat === 'sta') pet.sta = (pet.sta || 100) + 15;
     return true;
   };
 
@@ -173,6 +187,7 @@ window.KNG = window.KNG || {};
     const progAdd = Math.round((it.tamePower || 25) * (isPref ? 1.45 : 0.8) * auraBonus * boostBonus * statBonus);
     if (!isPref) entity.tameEff = Math.max(25, (entity.tameEff || 100) - Math.round((1 - (it.effKeep || 0.75)) * 28));
     entity.tameProg = Math.min(100, (entity.tameProg || 0) + progAdd);
+    entity.eatT = 0.65;
     api.floater(entity.x, entity.y - 28, `+${progAdd}% (${isPref ? 'Ưa thích!' : 'Thường'})`, '#8cff9d');
     if (entity.tameProg >= 100) {
       entity.dead = true; api.closeModal();
@@ -181,6 +196,7 @@ window.KNG = window.KNG || {};
   };
 
   T.interactWild = function(entity, state, api) {
+    if (entity.isElite) { api.toast('★ Quái Tinh Anh quá hung dữ — không thể thuần hóa!', 'bad'); return true; }
     const spec = entity.spec;
     const chk = T.canTame(state.player.lv, spec);
     if (!chk.ok) { api.toast(chk.reason, 'bad'); return true; }
