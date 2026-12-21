@@ -1,0 +1,16 @@
+{
+  "name": "Kỷ Nguyên Hoang Dã: Ký Ức Thép",
+  "short_name": "Ký Ức Thép",
+  "start_url": "./index.html",
+  "display": "landscape",
+  "orientation": "landscape",
+  "background_color": "#0e1218",
+  "theme_color": "#f5b942",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='22' fill='%23181d2a' stroke='%23f5b942' stroke-width='8'/%3E%3Ctext x='64' y='82' font-size='64' text-anchor='middle'%3E%E2%9A%94%3C/text%3E%3C/svg%3E",
+      "sizes": "128x128",
+      "type": "image/svg+xml"
+    }
+  ]
+}
