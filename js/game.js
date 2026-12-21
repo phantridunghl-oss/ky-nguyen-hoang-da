@@ -338,7 +338,7 @@ window.KNG = window.KNG || {};
       const sp = spawnEntitiesForZone(zone);
       state.entities = sp.ents; state.eggs = sp.eggs;
       state.projectiles = []; state.fx = []; state.floaters = []; state.turrets = [];
-      state.activeBoss = null; state.grabbedEntity = null;
+      state.activeBoss = null; state.grabbedEntity = null; state.qAiming = null; closeRadialWheel();
       if (state.activePet) { state.activePet.x = state.player.x + 36; state.activePet.y = state.player.y + 12; }
       state.chests = window.KNG.CHEST_SPAWNS.map((c, i) => Object.assign({}, c, { key: `${c.zoneId}_${i}`, opened: !!state.openedChests[`${c.zoneId}_${i}`] }));
       updateHUD(); ov.classList.remove('active');
@@ -446,6 +446,7 @@ window.KNG = window.KNG || {};
     const critMult = hasSub(wk, 'crit_dmg') ? 1.28 : 1.0;
 
     if (w.mode === 'melee') {
+      p.swingT = 1.0;
       state.fx.push({ x: p.x + Math.cos(ang) * 28, y: p.y + Math.sin(ang) * 28, r: w.range, color: w.color, life: 0.22, maxLife: 0.22 });
       let hitEnemy = false;
       state.entities.forEach(e => {
@@ -455,11 +456,13 @@ window.KNG = window.KNG || {};
       });
       if (!hitEnemy) harvestNearby(88, 22);
     } else if (w.mode === 'spread') {
+      p.recoil = 1.0;
       for (let i = 0; i < (w.pellets || 5); i++) {
         const a = ang + (i - 2) * 0.14;
         state.projectiles.push({ x: p.x, y: p.y - 10, vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed, life: w.range / w.speed, dmg: baseDmg * 0.72, elem: subElem, torpor: bonusTorpor || undefined, color: w.color, radius: 4 });
       }
     } else {
+      p.recoil = 1.0;
       state.projectiles.push({
         x: p.x, y: p.y - 10, vx: Math.cos(ang) * w.speed, vy: Math.sin(ang) * w.speed,
         life: w.range / w.speed, dmg: baseDmg, color: w.color, radius: w.mode === 'harpoon' ? 6 : 5,
@@ -468,16 +471,59 @@ window.KNG = window.KNG || {};
     }
   }
 
-  function performSkillQ() {
+  function startQAim() {
+    const p = state.player;
+    if (currentModal || !p || p.qCd > 0) return;
+    if (state.qAiming && state.qAiming.active) return;
+    const ang = p.aimAngle || 0;
+    const dist = 140;
+    let tx = p.x + Math.cos(ang) * dist, ty = p.y + Math.sin(ang) * dist;
+    if (state.mouseWorld) {
+      const dx = state.mouseWorld.x - p.x, dy = state.mouseWorld.y - p.y, d = Math.hypot(dx, dy);
+      if (d > 8) {
+        const clamped = Math.min(280, d);
+        tx = p.x + (dx / d) * clamped; ty = p.y + (dy / d) * clamped;
+      }
+    }
+    state.qAiming = { active: true, angle: ang, x: tx, y: ty, startAt: performance.now(), held: false };
+  }
+
+  function updateQAimWorld(wx, wy) {
+    if (!state.qAiming || !state.qAiming.active) return;
+    const p = state.player;
+    const dx = wx - p.x, dy = wy - p.y, d = Math.hypot(dx, dy);
+    if (d < 4) return;
+    const ang = Math.atan2(dy, dx);
+    const clamped = Math.min(280, d);
+    state.qAiming.angle = ang;
+    state.qAiming.x = p.x + Math.cos(ang) * clamped;
+    state.qAiming.y = p.y + Math.sin(ang) * clamped;
+    p.aimAngle = ang;
+    p.faceX = Math.cos(ang) >= 0 ? 1 : -1;
+  }
+
+  function finishQAim() {
+    if (!state.qAiming || !state.qAiming.active) return;
+    const qa = state.qAiming;
+    qa.held = (performance.now() - qa.startAt) >= 220;
+    state.qAiming = null;
+    performSkillQ(qa);
+  }
+
+  function performSkillQ(qa) {
     const p = state.player;
     const hero = window.KNG.HEROES.find(h => h.id === p.heroId) || window.KNG.HEROES[0];
     if (p.qCd > 0) return;
     p.qCd = hero.skillCd;
+    const castAngle = (qa && qa.held) ? qa.angle : p.aimAngle;
+    const castX = (qa && qa.held) ? qa.x : (p.x + Math.cos(castAngle) * 44);
+    const castY = (qa && qa.held) ? qa.y : (p.y + Math.sin(castAngle) * 44);
     toast(`⚡ ${hero.skillName}!`, 'info');
     if (hero.skillType === 'arrow_fan') {
       p.speedBuff = 3.5;
+      p.recoil = 1.0;
       for (let i = -3; i <= 3; i++) {
-        const a = p.aimAngle + i * 0.16;
+        const a = castAngle + i * 0.16;
         state.projectiles.push({ x: p.x, y: p.y - 10, vx: Math.cos(a) * 650, vy: Math.sin(a) * 650, life: 0.75, dmg: p.atk * 1.9 + 20, color: '#8dff75', radius: 5 });
       }
     } else if (hero.skillType === 'beast_aura') {
@@ -485,8 +531,8 @@ window.KNG = window.KNG || {};
       if (state.activePet) { state.activePet.hp = state.activePet.maxHp; floater(state.activePet.x, state.activePet.y - 32, 'Hào Quang x2 DMG!', '#ffd866'); }
       state.fx.push({ x: p.x, y: p.y, r: 135, color: '#ffd866', life: 0.55, maxLife: 0.55 });
     } else if (hero.skillType === 'deploy_turret') {
-      state.turrets.push({ x: p.x + Math.cos(p.aimAngle) * 44, y: p.y + Math.sin(p.aimAngle) * 44, life: 18, cd: 0.1 });
-      state.fx.push({ x: p.x, y: p.y, r: 52, color: '#2ae8ff', life: 0.35, maxLife: 0.35 });
+      state.turrets.push({ x: castX, y: castY, life: 18, cd: 0.1 });
+      state.fx.push({ x: castX, y: castY, r: 52, color: '#2ae8ff', life: 0.35, maxLife: 0.35 });
     } else if (hero.skillType === 'jet_shield') {
       p.shield = Math.max(p.shield, Math.round(p.maxHp * 0.45));
       state.fx.push({ x: p.x, y: p.y, r: 145, color: '#7a8eff', life: 0.45, maxLife: 0.45 });
@@ -739,6 +785,8 @@ window.KNG = window.KNG || {};
     if (p.atkCd > 0) p.atkCd = Math.max(0, p.atkCd - dt);
     if (p.dashCd > 0) p.dashCd = Math.max(0, p.dashCd - dt);
     if (p.speedBuff > 0) p.speedBuff = Math.max(0, p.speedBuff - dt);
+    if (p.swingT > 0) p.swingT = Math.max(0, p.swingT - dt * 5.2);
+    if (p.recoil > 0) p.recoil = Math.max(0, p.recoil - dt * 6.5);
     if (state.smokeTimer > 0) state.smokeTimer = Math.max(0, state.smokeTimer - dt);
     if (state.tameAuraTimer > 0) state.tameAuraTimer = Math.max(0, state.tameAuraTimer - dt);
     if (state.tameBoostTimer > 0) state.tameBoostTimer = Math.max(0, state.tameBoostTimer - dt);
@@ -828,7 +876,7 @@ window.KNG = window.KNG || {};
       state.fx.push({ x: p.x, y: p.y + 12, r: 9, color: 'rgba(235,220,185,0.65)', lineW: 2, life: 0.24, maxLife: 0.24 });
     }
     if (Math.abs(ix) > 0.1) p.faceX = ix > 0 ? 1 : -1;
-    if (len > 0.15 && !state.autoHunt) p.aimAngle = Math.atan2(iy, ix);
+    if (len > 0.15 && !state.autoHunt && !(state.qAiming && state.qAiming.active)) p.aimAngle = Math.atan2(iy, ix);
 
     const nx = Math.max(32, Math.min(zone.width - 32, p.x + p.vx * dt));
     const ny = Math.max(32, Math.min(zone.height - 32, p.y + p.vy * dt));
@@ -998,7 +1046,95 @@ window.KNG = window.KNG || {};
       }
     });
     if (state.portalCooldown > 0) state.portalCooldown = Math.max(0, state.portalCooldown - dt);
+    if (state.petWheelTarget) positionRadialWheel(state.petWheelTarget);
     window.KNG.MP.tick(dt, state);
+  }
+
+  function getNearActivePet() {
+    if (state.mounted || !state.activePet) return null;
+    const pet = state.activePet;
+    return Math.hypot(pet.x - state.player.x, pet.y - state.player.y) < 95 ? pet : null;
+  }
+
+  function positionRadialWheel(pet) {
+    const el = document.getElementById('radial-wheel');
+    if (!el || !pet || el.classList.contains('hidden')) return;
+    const sx = canvas.width / 2 + (pet.x - state.camX);
+    const sy = canvas.height / 2 + (pet.y - 16 - state.camY);
+    const pad = 122;
+    const cx = Math.max(pad, Math.min(window.innerWidth - pad, sx));
+    const cy = Math.max(pad + 10, Math.min(window.innerHeight - pad, sy));
+    el.style.left = Math.round(cx) + 'px';
+    el.style.top = Math.round(cy) + 'px';
+  }
+
+  function closeRadialWheel() {
+    const el = document.getElementById('radial-wheel');
+    if (el) el.classList.add('hidden');
+    state.petWheelTarget = null;
+  }
+
+  function openRadialWheel(pet) {
+    if (!pet) return;
+    const el = document.getElementById('radial-wheel');
+    if (!el) return;
+    state.petWheelTarget = pet;
+    const mm = pet.moveMode || 'follow';
+    const cs = pet.combatStance || 'neutral';
+    const stances = window.KNG.Taming.COMBAT_STANCES;
+    const curCs = stances.find(x => x.id === cs) || stances[1];
+
+    const actions = [
+      { id: 'mount', icon: '🐎', label: 'Lên cưỡi', cls: '' },
+      { id: 'follow', icon: '🐾', label: 'Đi theo', cls: mm === 'follow' ? 'active' : '' },
+      { id: 'stay', icon: '⚓', label: 'Đứng yên', cls: mm === 'stay' ? 'active' : '' },
+      { id: 'wander', icon: '👣', label: 'Đi dạo', cls: mm === 'wander' ? 'active' : '' },
+      { id: 'stance', icon: curCs.icon, label: curCs.label.split(' ').slice(0, 2).join(' '), cls: '' },
+      { id: 'recall', icon: '🔮', label: 'Viên nang', cls: 'rad-warn' }
+    ];
+
+    const r = 68;
+    const btnsHtml = actions.map((a, idx) => {
+      const ang = -Math.PI / 2 + idx * (Math.PI * 2 / actions.length);
+      const bx = Math.round(Math.cos(ang) * r);
+      const by = Math.round(Math.sin(ang) * r);
+      return `<button class="rad-btn ${a.cls}" data-rad="${a.id}" style="left:${bx}px;top:${by}px" title="${a.label}">
+        <span class="rad-ic">${a.icon}</span><span class="rad-lb">${a.label}</span>
+      </button>`;
+    }).join('');
+
+    el.innerHTML = `<div class="rad-ring"></div>
+      <div class="rad-title">${window.KNG.Taming.getBehaviorIcons(pet)} ${pet.name}</div>
+      ${btnsHtml}
+      <button class="rad-center" data-rad="close" title="Đóng">✕</button>`;
+    el.classList.remove('hidden');
+    positionRadialWheel(pet);
+
+    el.querySelectorAll('[data-rad]').forEach(btn => {
+      btn.onclick = (ev) => {
+        ev.stopPropagation();
+        const act = btn.dataset.rad;
+        if (act === 'mount') { closeRadialWheel(); toggleMount(); }
+        else if (act === 'follow' || act === 'stay' || act === 'wander') {
+          pet.moveMode = act;
+          if (act === 'stay' || act === 'wander') { pet.anchorX = pet.x; pet.anchorY = pet.y; }
+          toast(`${window.KNG.Taming.getBehaviorIcons(pet)} ${pet.name}: ${act === 'follow' ? 'Đi theo' : act === 'stay' ? 'Đứng yên' : 'Đi dạo'}!`, 'good');
+          saveGame(true); closeRadialWheel();
+        } else if (act === 'stance') {
+          const i = stances.findIndex(x => x.id === (pet.combatStance || 'neutral'));
+          const nxt = stances[(i + 1) % stances.length];
+          pet.combatStance = nxt.id;
+          toast(`${nxt.icon} ${pet.name}: Thái độ ${nxt.label}`, 'info');
+          saveGame(true); openRadialWheel(pet);
+        } else if (act === 'recall') {
+          state.activePet = null; state.mounted = false; state.flying = false; state.grabbedEntity = null;
+          toast(`🔮 Đã thu gọn ${pet.name} vào Viên Nang! (Gọi lại ở [P])`, 'info');
+          saveGame(true); closeRadialWheel(); updateHUD();
+        } else {
+          closeRadialWheel();
+        }
+      };
+    });
   }
 
   function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
@@ -1403,6 +1539,43 @@ window.KNG = window.KNG || {};
       body.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { const r = window.KNG.Taming.equipSaddle(state.pets.find(x => x.uid === b.dataset.sp), state); toast(r.msg, r.ok?'good':'bad'); openModal('pets'); });
       body.querySelectorAll('[data-im]').forEach(b => b.onclick = () => { window.KNG.Taming.imprintPet(state.pets.find(x => x.uid === b.dataset.im)); toast('★ Đã Gắn Kết (Imprint) +20% chỉ số vĩnh viễn!', 'good'); openModal('pets'); });
       body.querySelectorAll('[data-ps]').forEach(b => b.onclick = () => { const [u, s] = b.dataset.ps.split(':'); window.KNG.Taming.allocatePetStat(state.pets.find(x => x.uid === u), s); openModal('pets'); });
+    } else if (type === 'pet_detail') {
+      const pet = extra || state.activePet;
+      if (!pet) { closeModal(); return; }
+      const mm = pet.moveMode || 'follow', cs = pet.combatStance || 'neutral', fd = pet.followDist || 'med';
+      title.textContent = `🐾 ${window.KNG.Taming.getBehaviorIcons(pet)} ${pet.imprinted ? '★ ' : ''}[Lv.${pet.lv}] ${pet.name}`;
+      body.innerHTML = `<div class="card active">
+        <div class="card-title"><span class="badge ${pet.habitat}">${pet.habitat.toUpperCase()}</span> ${pet.mecha ? '<span class="badge mecha">MECHA</span>' : ''} ${pet.saddle ? '<span class="badge gold">✅ Đã lắp Yên</span>' : '<span class="badge red">Chưa lắp Yên</span>'}</div>
+        <div class="stat-row" style="margin-top:6px"><span>HP: <b>${Math.round(pet.hp)}/${pet.maxHp}</b></span><span>ATK: <b>${pet.atk}</b></span><span>SPD: <b>${Math.round(pet.spd)}</b></span></div>
+        <div class="card-sub">EXP: ${Math.round(pet.exp)}/${pet.maxExp} • Hiệu quả thuần: ${pet.eff || 100}% • Điểm tiềm năng: <b style="color:var(--gold)">${pet.statPts}</b></div>
+        <div class="form-row" style="margin-top:8px">
+          <select id="pd-mm">${window.KNG.Taming.MOVE_MODES.map(x=>`<option value="${x.id}" ${mm===x.id?'selected':''}>${x.icon} ${x.label}</option>`).join('')}</select>
+          <select id="pd-fd">${window.KNG.Taming.FOLLOW_DISTS.map(x=>`<option value="${x.id}" ${fd===x.id?'selected':''}>KC: ${x.label}</option>`).join('')}</select>
+          <select id="pd-cs">${window.KNG.Taming.COMBAT_STANCES.map(x=>`<option value="${x.id}" ${cs===x.id?'selected':''}>${x.icon} ${x.label}</option>`).join('')}</select>
+        </div>
+        <div class="form-row" style="margin-top:6px">
+          <button class="pixel-btn green" id="pd-mount">🐎 ${pet.saddle ? 'Lên Cưỡi' : 'Lắp Yên & Cưỡi'}</button>
+          ${!pet.saddle ? '<button class="pixel-btn gold" id="pd-saddle">Gắn Yên</button>' : ''}
+          ${pet.hatched && !pet.imprinted ? '<button class="pixel-btn cyan" id="pd-imprint">★ Gắn kết (+20%)</button>' : ''}
+          <button class="pixel-btn danger" id="pd-recall">🔮 Thu Viên Nang</button>
+          <button class="pixel-btn" id="pd-all">Danh sách thú (P)</button>
+        </div>
+        ${pet.statPts > 0 ? `<h4 style="margin:8px 0 4px">Cộng Điểm Thuộc Tính (+${pet.statPts})</h4>
+          <div class="form-row">
+            <button class="pixel-btn gold" data-pds="hp">+HP (+26)</button>
+            <button class="pixel-btn gold" data-pds="atk">+ATK (+5)</button>
+            <button class="pixel-btn gold" data-pds="spd">+SPD (+7)</button>
+          </div>` : ''}
+      </div>`;
+      body.querySelector('#pd-mm').onchange = e => { pet.moveMode = e.target.value; if (e.target.value === 'stay' || e.target.value === 'wander') { pet.anchorX = pet.x; pet.anchorY = pet.y; } saveGame(true); openModal('pet_detail', pet); };
+      body.querySelector('#pd-fd').onchange = e => { pet.followDist = e.target.value; saveGame(true); };
+      body.querySelector('#pd-cs').onchange = e => { pet.combatStance = e.target.value; saveGame(true); openModal('pet_detail', pet); };
+      body.querySelector('#pd-mount').onclick = () => { state.activePet = pet; closeModal(); toggleMount(); };
+      const pds = body.querySelector('#pd-saddle'); if (pds) pds.onclick = () => { const r = window.KNG.Taming.equipSaddle(pet, state); toast(r.msg, r.ok ? 'good' : 'bad'); saveGame(true); openModal('pet_detail', pet); };
+      const pdi = body.querySelector('#pd-imprint'); if (pdi) pdi.onclick = () => { window.KNG.Taming.imprintPet(pet); toast('★ Đã Gắn Kết (Imprint) +20% chỉ số vĩnh viễn!', 'good'); saveGame(true); openModal('pet_detail', pet); };
+      body.querySelector('#pd-recall').onclick = () => { if (state.activePet === pet) { state.activePet = null; state.mounted = false; state.flying = false; } toast(`🔮 Đã thu gọn ${pet.name} vào Viên Nang!`, 'info'); saveGame(true); closeModal(); updateHUD(); };
+      body.querySelector('#pd-all').onclick = () => openModal('pets');
+      body.querySelectorAll('[data-pds]').forEach(b => b.onclick = () => { window.KNG.Taming.allocatePetStat(pet, b.dataset.pds); saveGame(true); openModal('pet_detail', pet); });
     } else if (type === 'bestiary') {
       title.textContent = `🗺 Bản Đồ Thế Giới (13 Khu + 6 Hang) & 📖 Sổ Tay (${window.KNG.CREATURES.length} loài)`;
       body.innerHTML = `<div style="text-align:center;margin-bottom:10px"><canvas id="worldmap-canvas" width="520" height="270" style="max-width:100%;border:2px solid var(--gold);border-radius:6px;background:#0d2236"></canvas>
@@ -1597,12 +1770,35 @@ window.KNG = window.KNG || {};
 
   function bindInputs() {
     window.addEventListener('resize', resize);
+    let eHoldTimer = null, eHoldFired = false, ePressActive = false;
+    let qTouchActive = false, qOriginX = 0, qOriginY = 0, eTouchActive = false;
+    const beginInteractPress = () => {
+      if (ePressActive || currentModal) return;
+      ePressActive = true; eHoldFired = false;
+      const pet = getNearActivePet();
+      if (pet) {
+        eHoldTimer = setTimeout(() => {
+          eHoldFired = true;
+          openRadialWheel(pet);
+        }, 350);
+      }
+    };
+    const endInteractPress = () => {
+      if (!ePressActive) return;
+      ePressActive = false;
+      if (eHoldTimer) { clearTimeout(eHoldTimer); eHoldTimer = null; }
+      if (eHoldFired) return;
+      const pet = getNearActivePet();
+      if (pet) { closeRadialWheel(); openModal('pet_detail', pet); }
+      else { closeRadialWheel(); interactE(); }
+    };
+
     window.addEventListener('keydown', e => {
       if (e.target.tagName === 'INPUT') return;
       keys[e.code] = true;
-      if (e.code === 'KeyQ') performSkillQ();
+      if (e.code === 'KeyQ') { if (!e.repeat) startQAim(); }
       else if (e.code === 'Space') { e.preventDefault(); performDash(); }
-      else if (e.code === 'KeyE') interactE();
+      else if (e.code === 'KeyE') { if (!e.repeat) beginInteractPress(); }
       else if (e.code === 'KeyZ') performAttack();
       else if (e.code === 'KeyR') toggleMount();
       else if (e.code === 'KeyF') toggleFly();
@@ -1622,25 +1818,39 @@ window.KNG = window.KNG || {};
       else if (e.code === 'KeyJ') openModal('quests');
       else if (e.code === 'KeyL') openModal('tribe');
       else if (e.code === 'F9') { e.preventDefault(); openModal('admin'); }
-      else if (e.code === 'Escape') closeModal();
+      else if (e.code === 'Escape') { closeRadialWheel(); state.qAiming = null; closeModal(); }
     });
-    window.addEventListener('keyup', e => { keys[e.code] = false; });
+    window.addEventListener('keyup', e => {
+      keys[e.code] = false;
+      if (e.code === 'KeyQ') finishQAim();
+      else if (e.code === 'KeyE') endInteractPress();
+    });
 
     canvas.addEventListener('mousemove', e => {
       const r = canvas.getBoundingClientRect();
       const wx = e.clientX - r.left - canvas.width / 2 + state.camX, wy = e.clientY - r.top - canvas.height / 2 + state.camY;
       state.mouseWorld = { x: wx, y: wy };
-      state.player.aimAngle = Math.atan2(wy - state.player.y, wx - state.player.x);
-      state.player.faceX = wx >= state.player.x ? 1 : -1;
+      if (state.qAiming && state.qAiming.active) {
+        updateQAimWorld(wx, wy);
+      } else {
+        state.player.aimAngle = Math.atan2(wy - state.player.y, wx - state.player.x);
+        state.player.faceX = wx >= state.player.x ? 1 : -1;
+      }
     });
     canvas.addEventListener('mousedown', e => {
       if (currentModal) return;
+      if (state.petWheelTarget) { closeRadialWheel(); return; }
+      if (state.qAiming && state.qAiming.active) return;
       attackHold = true; performAttack();
     });
-    window.addEventListener('mouseup', () => { attackHold = false; });
+    window.addEventListener('mouseup', () => {
+      attackHold = false;
+      if (state.qAiming && state.qAiming.active && !qTouchActive) finishQAim();
+      if (ePressActive && !eTouchActive) endInteractPress();
+    });
     canvas.addEventListener('contextmenu', e => e.preventDefault());
 
-    document.querySelectorAll('[data-modal]').forEach(btn => btn.onclick = () => openModal(btn.dataset.modal));
+    document.querySelectorAll('[data-modal]').forEach(btn => btn.onclick = () => { closeRadialWheel(); openModal(btn.dataset.modal); });
     document.getElementById('btn-open-hero').onclick = () => openModal('stats');
     document.getElementById('btn-place-fire').onclick = () => deployFieldItem('campfire');
     document.getElementById('btn-place-gate').onclick = () => deployFieldItem('dino_gate');
@@ -1648,11 +1858,45 @@ window.KNG = window.KNG || {};
     document.getElementById('btn-attack').onmousedown = () => { attackHold = true; performAttack(); };
     document.getElementById('btn-attack').ontouchstart = e => { e.preventDefault(); attackHold = true; performAttack(); };
     window.addEventListener('touchend', () => { attackHold = false; });
-    document.getElementById('btn-skill-q').onclick = performSkillQ;
+
+    // Mobile & PC Hold-Q MOBA Skill Targeting Button
+    const qBtn = document.getElementById('btn-skill-q');
+    qBtn.addEventListener('mousedown', e => { e.preventDefault(); e.stopPropagation(); startQAim(); });
+    qBtn.addEventListener('touchstart', e => {
+      e.preventDefault(); e.stopPropagation();
+      const t0 = e.touches[0], br = qBtn.getBoundingClientRect();
+      qTouchActive = true; qOriginX = br.left + br.width / 2; qOriginY = br.top + br.height / 2;
+      startQAim();
+      if (t0 && state.qAiming) {
+        const dx = t0.clientX - qOriginX, dy = t0.clientY - qOriginY;
+        if (Math.hypot(dx, dy) > 8) updateQAimWorld(state.player.x + dx * 4.2, state.player.y + dy * 4.2);
+      }
+    });
+    qBtn.addEventListener('touchmove', e => {
+      e.preventDefault();
+      if (!qTouchActive || !state.qAiming) return;
+      const t0 = e.touches[0];
+      const dx = t0.clientX - qOriginX, dy = t0.clientY - qOriginY;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 6) {
+        const ratio = Math.min(1, dist / 70);
+        const ang = Math.atan2(dy, dx);
+        updateQAimWorld(state.player.x + Math.cos(ang) * ratio * 280, state.player.y + Math.sin(ang) * ratio * 280);
+      }
+    });
+    qBtn.addEventListener('touchend', e => { e.preventDefault(); qTouchActive = false; finishQAim(); });
+    qBtn.addEventListener('touchcancel', () => { qTouchActive = false; state.qAiming = null; });
+
     document.getElementById('btn-dash').onclick = performDash;
     document.getElementById('btn-weapon').onclick = switchWeapon;
     document.getElementById('equipped-pill').onclick = switchWeapon;
-    document.getElementById('btn-interact').onclick = interactE;
+
+    // Dual Tap/Hold Mobile Interact Button (E)
+    const eBtn = document.getElementById('btn-interact');
+    eBtn.addEventListener('mousedown', e => { e.preventDefault(); e.stopPropagation(); beginInteractPress(); });
+    eBtn.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); eTouchActive = true; beginInteractPress(); });
+    eBtn.addEventListener('touchend', e => { e.preventDefault(); eTouchActive = false; endInteractPress(); });
+    eBtn.addEventListener('touchcancel', () => { eTouchActive = false; if (eHoldTimer) { clearTimeout(eHoldTimer); eHoldTimer = null; } ePressActive = false; });
     document.getElementById('btn-autohunt').onclick = () => { state.autoHunt = !state.autoHunt; updateHUD(); };
     document.getElementById('btn-mount').onclick = toggleMount;
     document.getElementById('btn-fly').onclick = toggleFly;

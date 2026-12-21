@@ -395,6 +395,229 @@ window.KNG = window.KNG || {};
     ctx.restore();
   }
 
+  // ========= 360-DEGREE OUTLINED HANDHELD WEAPON SPRITE =========
+  function drawHeldWeapon(ctx, p, w, handX, handY) {
+    if (!w) return;
+    const ang = p.aimAngle || 0;
+    const flipY = Math.abs(ang) > Math.PI / 2;
+    const swingT = p.swingT || 0;
+    const recoil = p.recoil || 0;
+    const id = w.id || 'fists';
+    const col = w.color || '#ffe899';
+
+    ctx.save();
+    ctx.translate(handX, handY);
+    ctx.rotate(ang);
+    if (flipY) ctx.scale(1, -1);
+
+    // Melee swing arc sweep
+    if (w.mode === 'melee' && swingT > 0) {
+      const sweep = (0.5 - swingT) * 2.1;
+      ctx.save();
+      ctx.globalAlpha = Math.min(0.8, swingT * 0.85);
+      ctx.strokeStyle = col;
+      ctx.lineWidth = id === 'plasma_sword' ? 6 : 4;
+      ctx.beginPath();
+      ctx.arc(4, 0, Math.min(54, Math.max(26, (w.range || 60) * 0.65)), -0.95, 0.95);
+      ctx.stroke();
+      ctx.restore();
+      ctx.rotate(sweep);
+    }
+
+    // Ranged recoil kickback
+    const kick = w.mode !== 'melee' ? -recoil * 7 : 0;
+    ctx.translate(kick, 0);
+    ctx.strokeStyle = '#0b0d12';
+    ctx.lineWidth = 1.5;
+
+    const outlinedRect = (x, y, rw, rh, c) => {
+      ctx.fillStyle = c; ctx.fillRect(x, y, rw, rh);
+      ctx.strokeRect(x, y, rw, rh);
+    };
+
+    if (id === 'fists') {
+      if (swingT > 0.05) outlinedRect(6 + swingT * 8, -4, 9, 8, '#f5d0a9');
+      else outlinedRect(4, -3, 7, 6, '#f5d0a9');
+    } else if (id === 'stone_axe' || id === 'iron_axe') {
+      outlinedRect(0, -2, 22, 4, '#7d5230');
+      outlinedRect(15, -9, 8, 9, col);
+      px(ctx, 16, -8, 2, 7, '#ffffff');
+    } else if (id === 'stone_pick' || id === 'iron_pick') {
+      outlinedRect(0, -2, 22, 4, '#7d5230');
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.moveTo(15, -10); ctx.lineTo(24, -4); ctx.lineTo(22, 0); ctx.lineTo(15, -6);
+      ctx.lineTo(15, 6); ctx.lineTo(22, 0); ctx.lineTo(24, 4); ctx.lineTo(15, 10); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    } else if (id === 'bone_spear') {
+      outlinedRect(-4, -1.5, 30, 3, '#8f6236');
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.moveTo(26, -4.5); ctx.lineTo(35, 0); ctx.lineTo(26, 4.5); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    } else if (id === 'spiked_club') {
+      outlinedRect(0, -2.5, 10, 5, '#6e4728');
+      outlinedRect(9, -4.5, 15, 9, col);
+      px(ctx, 13, -7, 3, 3, '#f0e8d0'); px(ctx, 19, -7, 3, 3, '#f0e8d0');
+      px(ctx, 16, 4, 3, 3, '#f0e8d0');
+    } else if (id === 'iron_sword' || id === 'plasma_sword') {
+      outlinedRect(-2, -2, 8, 4, '#6e4728');
+      outlinedRect(5, -6, 3, 12, '#f5b942');
+      if (id === 'plasma_sword') {
+        ctx.save(); ctx.globalAlpha = 0.35; ctx.fillStyle = '#00f2ff'; ctx.fillRect(7, -5, 25, 10); ctx.restore();
+      }
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.moveTo(8, -2.5); ctx.lineTo(28, -2.5); ctx.lineTo(33, 0); ctx.lineTo(28, 2.5); ctx.lineTo(8, 2.5); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    } else if (id === 'bow') {
+      ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(4, 0, 12, -1.15, 1.15); ctx.stroke();
+      ctx.strokeStyle = col; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(4, 0, 12, -1.15, 1.15); ctx.stroke();
+      ctx.strokeStyle = '#e8e8e8'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(9, -11); ctx.lineTo(9, 11); ctx.stroke();
+      outlinedRect(2, -1, 17, 2, '#f0e8d0');
+    } else if (id === 'repeat_xbow' || id === 'fire_xbow' || id === 'ice_xbow' || id === 'volt_xbow') {
+      outlinedRect(-2, -2, 20, 4, '#6e4728');
+      outlinedRect(10, -10, 4, 20, '#8f6236');
+      ctx.strokeStyle = col; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(12, -10); ctx.lineTo(4, 0); ctx.lineTo(12, 10); ctx.stroke();
+      outlinedRect(12, -1.5, 11, 3, col);
+    } else if (id === 'blowpipe') {
+      outlinedRect(0, -1.5, 24, 3, '#5ab86e');
+      outlinedRect(18, -2, 4, 4, col);
+    } else if (id === 'harpoon_gun') {
+      outlinedRect(-2, -2, 20, 5, '#475c7a');
+      outlinedRect(14, -1.5, 14, 3, col);
+      ctx.fillStyle = '#d9ebff';
+      ctx.beginPath(); ctx.moveTo(26, -4); ctx.lineTo(32, 0); ctx.lineTo(26, 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else {
+      // Firearms / Tranq / EMP / Plasma / Ion / Acid
+      const isLong = ['rifle','sniper','tranq_rifle','plasma_rifle','ion_cannon','grenade_launcher','shotgun'].includes(id);
+      const bodyCol = id.includes('plasma') || id === 'ion_cannon' ? '#2c4866'
+        : id === 'emp_gun' ? '#243c54'
+        : id === 'acid_gun' ? '#3d4f38'
+        : id.includes('tranq') ? '#385745' : '#3a4252';
+      outlinedRect(-2, -2, 7, 7, '#5a3d28'); // grip
+      outlinedRect(1, -3.5, isLong ? 22 : 14, isLong ? 6 : 5, bodyCol);
+      outlinedRect(isLong ? 12 : 8, -2.5, isLong ? 12 : 7, 3.5, col);
+      if (id === 'sniper') outlinedRect(7, -6.5, 9, 3, '#222b38');
+      if (id === 'ion_cannon' || id === 'grenade_launcher') outlinedRect(18, -5, 8, 9, col);
+    }
+
+    // Muzzle flash on ranged fire
+    if (w.mode !== 'melee' && recoil > 0.45) {
+      const mx = (['rifle','sniper','tranq_rifle','plasma_rifle','ion_cannon','grenade_launcher','shotgun'].includes(id) ? 26 : 19);
+      ctx.save();
+      ctx.globalAlpha = recoil;
+      ctx.fillStyle = '#fff9d6';
+      ctx.beginPath();
+      ctx.arc(mx, -0.5, 6 * recoil, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.moveTo(mx, -8 * recoil); ctx.lineTo(mx + 12 * recoil, -0.5); ctx.lineTo(mx, 7 * recoil);
+      ctx.lineTo(mx - 3 * recoil, -0.5); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  // ========= MOBA-STYLE HOLD-Q SKILL TARGETING OVERLAY =========
+  function drawQAimingOverlay(ctx, state, hero, t, isBracketsPass) {
+    const qa = state.qAiming;
+    if (!qa || !qa.active || !hero) return;
+    const p = state.player;
+    const range = 280;
+    const st = hero.skillType;
+    const hCol = hero.color || '#2ae8ff';
+    const isDrop = st === 'deploy_turret' || st === 'beast_aura' || st === 'jet_shield';
+    const dropR = st === 'deploy_turret' ? 62 : st === 'beast_aura' ? 135 : 145;
+    const tx = st === 'deploy_turret' ? qa.x : p.x;
+    const ty = st === 'deploy_turret' ? qa.y : p.y;
+
+    const inArea = (e) => {
+      if (st === 'arrow_fan') {
+        const d = Math.hypot(e.x - p.x, e.y - p.y);
+        if (d > range + 22 * (e.scale || 1)) return false;
+        let da = Math.atan2(e.y - p.y, e.x - p.x) - qa.angle;
+        while (da > Math.PI) da -= Math.PI * 2;
+        while (da < -Math.PI) da += Math.PI * 2;
+        return Math.abs(da) <= 0.52;
+      }
+      return Math.hypot(e.x - tx, e.y - ty) <= dropR + 20 * (e.scale || 1);
+    };
+
+    if (!isBracketsPass) {
+      ctx.save();
+      // Dashed range circle around player
+      ctx.strokeStyle = hCol;
+      ctx.globalAlpha = 0.72;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath(); ctx.arc(p.x, p.y, range, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (st === 'arrow_fan') {
+        // Directional translucent fan wedge + central arrow
+        ctx.fillStyle = hCol; ctx.globalAlpha = 0.18;
+        ctx.beginPath(); ctx.moveTo(p.x, p.y);
+        ctx.arc(p.x, p.y, range, qa.angle - 0.50, qa.angle + 0.50); ctx.closePath(); ctx.fill();
+        ctx.globalAlpha = 0.9; ctx.strokeStyle = hCol; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(p.x, p.y);
+        ctx.arc(p.x, p.y, range, qa.angle - 0.50, qa.angle + 0.50); ctx.closePath(); ctx.stroke();
+        const ax = p.x + Math.cos(qa.angle) * (range - 10), ay = p.y + Math.sin(qa.angle) * (range - 10);
+        ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(ax, ay); ctx.stroke();
+        ctx.fillStyle = '#fff5c2';
+        ctx.beginPath();
+        ctx.moveTo(ax + Math.cos(qa.angle) * 14, ay + Math.sin(qa.angle) * 14);
+        ctx.lineTo(ax + Math.cos(qa.angle + 2.4) * 14, ay + Math.sin(qa.angle + 2.4) * 14);
+        ctx.lineTo(ax + Math.cos(qa.angle - 2.4) * 14, ay + Math.sin(qa.angle - 2.4) * 14);
+        ctx.closePath(); ctx.fill();
+      } else if (isDrop) {
+        if (st === 'deploy_turret') {
+          ctx.strokeStyle = hCol; ctx.globalAlpha = 0.65; ctx.lineWidth = 2; ctx.setLineDash([5, 5]);
+          ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(tx, ty); ctx.stroke(); ctx.setLineDash([]);
+        }
+        const pulse = 1 + Math.sin(t * 8) * 0.04;
+        ctx.fillStyle = hCol; ctx.globalAlpha = 0.16;
+        ctx.beginPath(); ctx.arc(tx, ty, dropR * pulse, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 0.95; ctx.strokeStyle = '#fff5c2'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(tx, ty, dropR * pulse, 0, Math.PI * 2); ctx.stroke();
+        // Pixel crosshair at drop point
+        ctx.strokeStyle = hCol; ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(tx - 14, ty); ctx.lineTo(tx + 14, ty);
+        ctx.moveTo(tx, ty - 14); ctx.lineTo(tx, ty + 14);
+        ctx.stroke();
+      }
+      ctx.restore();
+    } else {
+      // Lock-on corner brackets around enemies inside targeting area
+      const pulse = Math.sin(t * 10) * 2.5;
+      ctx.save();
+      ctx.strokeStyle = '#ffe14a';
+      ctx.lineWidth = 2.5;
+      (state.entities || []).forEach(e => {
+        if (e.dead || !inArea(e)) return;
+        const sc = e.scale || 1;
+        const half = Math.round(24 * sc + pulse);
+        const cx = e.x, cy = e.y - 14 * sc;
+        const bl = 9;
+        ctx.beginPath();
+        // top-left
+        ctx.moveTo(cx - half, cy - half + bl); ctx.lineTo(cx - half, cy - half); ctx.lineTo(cx - half + bl, cy - half);
+        // top-right
+        ctx.moveTo(cx + half - bl, cy - half); ctx.lineTo(cx + half, cy - half); ctx.lineTo(cx + half, cy - half + bl);
+        // bottom-left
+        ctx.moveTo(cx - half, cy + half - bl); ctx.lineTo(cx - half, cy + half); ctx.lineTo(cx - half + bl, cy + half);
+        // bottom-right
+        ctx.moveTo(cx + half - bl, cy + half); ctx.lineTo(cx + half, cy + half); ctx.lineTo(cx + half, cy + half - bl);
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
+  }
+
   R.render = function(ctx, state, vw, vh) {
     const zone = window.KNG.ZONES[state.zoneId]; if (!zone) return;
     const terrain = state.terrain || R.buildZoneTerrain(zone);
@@ -551,13 +774,16 @@ window.KNG = window.KNG || {};
       drawList.push({ y: peer.y, fn: () => { const h = window.KNG.HEROES.find(x => x.id === peer.heroId) || window.KNG.HEROES[0]; drawShadow(ctx, peer.x, peer.y + 12, 15, 7); ctx.drawImage(R.bakeHero(h), peer.x - 24, peer.y - 40, 48, 48); drawNameplate(ctx, peer.x, peer.y - 40, peer.lv || 1, peer.name || 'Đồng đội', peer.hp || 100, peer.maxHp || 100, { nameColor: '#75f4ff', barColor: '#2ae8ff' }); } });
     });
 
-    // Player (with Swimming ripples + Deep-Sea Headlamp Glow + Flight elevation)
+    // Player (with Swimming ripples + Deep-Sea Headlamp Glow + Flight elevation + 360° Handheld Weapon)
     const p = state.player, hero = window.KNG.HEROES.find(h => h.id === p.heroId) || window.KNG.HEROES[0];
+    const activeWpn = (window.KNG.WEAPONS || []).find(w => w.id === p.weaponId) || (window.KNG.WEAPONS || [])[0];
+    if (state.qAiming && state.qAiming.active) drawQAimingOverlay(ctx, state, hero, t, false);
     drawList.push({
       y: p.y,
       fn: () => {
         const flyOff = state.flying ? -38 - Math.sin(t * 5) * 5 : 0;
         const swimBob = state.swimming ? Math.sin(t * 7) * 3 : 0;
+        const mountOff = state.mounted ? -14 : 0;
         if (state.swimming) {
           const rr = 22 + (t * 28) % 24;
           ctx.strokeStyle = 'rgba(200,248,255,0.65)'; ctx.lineWidth = 2;
@@ -575,7 +801,12 @@ window.KNG = window.KNG || {};
           const msp = window.KNG.CREATURE_MAP[state.activePet.creatureId];
           if (msp) { ctx.save(); ctx.translate(p.x, p.y - 6 + flyOff + swimBob); if (p.faceX < 0) ctx.scale(-1, 1); ctx.drawImage(R.bakeCreature(msp), -30, -28, 60, 60); ctx.restore(); }
         }
-        ctx.save(); ctx.translate(p.x, p.y - 16 + flyOff + swimBob + (state.mounted ? -14 : 0));
+        const wAng = p.aimAngle || 0;
+        const handX = p.x + Math.cos(wAng) * 10;
+        const handY = p.y - 12 + flyOff + swimBob + mountOff + Math.sin(wAng) * 6;
+        // Draw weapon behind hero when aiming upward (upper hemisphere)
+        if (wAng < 0) drawHeldWeapon(ctx, p, activeWpn, handX, handY);
+        ctx.save(); ctx.translate(p.x, p.y - 16 + flyOff + swimBob + mountOff);
         if (p.faceX < 0) ctx.scale(-1, 1);
         const ext = hero.spriteKey && R.assets[hero.spriteKey];
         if (ext && ext.complete && ext.naturalWidth >= 64) {
@@ -583,12 +814,15 @@ window.KNG = window.KNG || {};
           ctx.drawImage(ext, 0, frameRow * 16, 16, 16, -24, -26, 48, 48);
         } else ctx.drawImage(R.bakeHero(hero), -24, -26, 48, 48);
         ctx.restore();
-        drawNameplate(ctx, p.x, p.y - 42 + flyOff + swimBob + (state.mounted ? -14 : 0), p.lv, (state.isGM ? '[GM] ' : '') + p.name, p.hp, p.maxHp, { nameColor: state.isGM ? '#ff8e8e' : '#ffe875', barColor: '#42e88a' });
+        // Draw weapon in front of hero when aiming downward (lower hemisphere)
+        if (wAng >= 0) drawHeldWeapon(ctx, p, activeWpn, handX, handY);
+        drawNameplate(ctx, p.x, p.y - 42 + flyOff + swimBob + mountOff, p.lv, (state.isGM ? '[GM] ' : '') + p.name, p.hp, p.maxHp, { nameColor: state.isGM ? '#ff8e8e' : '#ffe875', barColor: '#42e88a' });
       }
     });
 
     drawList.sort((a, b) => a.y - b.y);
     drawList.forEach(item => item.fn());
+    if (state.qAiming && state.qAiming.active) drawQAimingOverlay(ctx, state, hero, t, true);
 
     (state.projectiles || []).forEach(pr => { ctx.fillStyle = pr.color || '#ffe866'; ctx.beginPath(); ctx.arc(pr.x, pr.y, pr.radius || 5, 0, Math.PI * 2); ctx.fill(); });
     (state.fx || []).forEach(fx => {
