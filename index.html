@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#141a24">
+  <title>Kỷ Nguyên Hoang Dã: Ký Ức Thép — HD Pixel MMORPG</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Zone Transition Fade -->
+  <div id="fade-overlay">
+    <div id="fade-zone-title" class="pixel-text">Doanh Trại Thợ Săn</div>
+    <div id="fade-zone-sub">Đang chuyển vùng...</div>
+  </div>
+
+  <!-- Toast notifications -->
+  <div id="toast-container"></div>
+
+  <!-- Floating Build Bar (Toggle B) -->
+  <div id="build-bar" class="pixel-panel hidden">
+    <div class="build-bar-title">🏗 XÂY DỰNG TỰ DO (B đóng | Chuột/Chạm đặt | Xóa: Chuột phải)</div>
+    <div id="build-items" class="build-items"></div>
+  </div>
+
+  <!-- Main 16:9 Mobile Landscape HUD -->
+  <div id="hud">
+    <!-- TOP-LEFT: Hero Avatar + Name/Lv + HP/STA/EXP + Quest Tracker -->
+    <div id="hud-top-left">
+      <div class="hero-card pixel-box">
+        <div class="avatar-frame" id="btn-open-hero" title="Chỉ số (C) / Đổi tướng tại Doanh Trại">
+          <canvas id="hero-avatar-canvas" width="56" height="56"></canvas>
+          <span class="lv-badge" id="hud-lv">Lv.1</span>
+        </div>
+        <div class="hero-bars">
+          <div class="hero-name-row">
+            <span id="hud-hero-name" class="pixel-text">Kael</span>
+            <span id="hud-hero-realm" class="realm-tag">Tân Binh</span>
+          </div>
+          <div class="bar-wrap hp"><div id="bar-hp" class="bar-fill"></div><span id="txt-hp">100/100</span></div>
+          <div class="bar-wrap sta"><div id="bar-sta" class="bar-fill"></div><span id="txt-sta">100/100</span></div>
+          <div class="bar-wrap exp"><div id="bar-exp" class="bar-fill"></div><span id="txt-exp">0/100</span></div>
+        </div>
+      </div>
+
+      <div id="quest-tracker" class="pixel-box compact-panel">
+        <div class="tracker-header" id="btn-toggle-tracker">
+          <span>📜 Nhiệm Vụ</span>
+          <span id="tracker-arrow">▾</span>
+        </div>
+        <div id="tracker-body"></div>
+      </div>
+    </div>
+
+    <!-- TOP-CENTER: Zone Pill, Event Pill & Super Boss HP Bar -->
+    <div id="hud-top-center">
+      <div class="zone-banner pixel-box">
+        <span id="hud-zone-name">Doanh Trại Thợ Săn</span>
+        <span class="sep">|</span>
+        <span id="hud-coords">0, 0</span>
+        <span id="hud-fps" class="fps-tag">60</span>
+      </div>
+      <div id="hud-event-banner" class="event-pill hidden">⚡ Sự kiện</div>
+      <div id="boss-bar-wrap" class="pixel-box hidden">
+        <div class="boss-title-row">
+          <span id="boss-name" class="pixel-text">Hỏa Long Thái Cổ</span>
+          <span id="boss-hp-text">5000 / 5000</span>
+        </div>
+        <div class="boss-bar-track"><div id="boss-hp-fill"></div></div>
+      </div>
+    </div>
+
+    <!-- TOP-RIGHT: Square Wood/Stone Minimap + Compact Icon Bar -->
+    <div id="hud-top-right">
+      <div class="minimap-shell">
+        <div class="minimap-frame">
+          <canvas id="minimap-canvas" width="112" height="112"></canvas>
+          <span id="minimap-zone-tag">CAMP</span>
+        </div>
+      </div>
+      <div class="hud-icon-row">
+        <button class="hud-icon-btn" data-modal="bag" title="Túi đồ (I)">🎒</button>
+        <button class="hud-icon-btn" data-modal="craft" title="Chế tạo (K)">⚒</button>
+        <button class="hud-icon-btn" data-modal="pets" title="Thú nuôi (P)">🐾</button>
+        <button class="hud-icon-btn" data-modal="bestiary" title="Sổ tay (M)">📖</button>
+        <button class="hud-icon-btn" data-modal="quests" title="Nhiệm vụ ngày & Điểm danh (J)">📅</button>
+        <button class="hud-icon-btn" data-modal="giftcode" title="Giftcode">🎁</button>
+        <button class="hud-icon-btn" data-modal="rank" title="Bảng xếp hạng & Sự kiện">🏆</button>
+        <button class="hud-icon-btn" data-modal="multi" title="Phòng chơi P2P">🌐</button>
+        <button class="hud-icon-btn" data-modal="stats" title="Chỉ số (C)">📊</button>
+        <button class="hud-icon-btn" id="btn-build-toggle" title="Xây nhà (B)">🏗</button>
+        <button class="hud-icon-btn" data-modal="settings" title="Cài đặt">⚙</button>
+      </div>
+    </div>
+
+    <!-- BOTTOM-LEFT: Virtual Joystick + Collapsible Chat/Log + Mount/Fly -->
+    <div id="hud-bottom-left">
+      <div class="chat-panel pixel-box collapsed" id="chat-panel">
+        <div class="chat-header" id="btn-toggle-chat">
+          <span>💬 Nhật Ký & Chat</span>
+          <span id="chat-badge">0</span>
+        </div>
+        <div class="chat-body">
+          <div id="chat-log"></div>
+          <div class="chat-input-row">
+            <input id="chat-input" type="text" placeholder="Nhắn tin..." maxlength="120">
+            <button id="btn-chat-send" class="pixel-btn">Gửi</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="joystick-and-mount">
+        <div id="joystick-zone">
+          <div id="joystick-base">
+            <div id="joystick-knob"></div>
+          </div>
+        </div>
+        <div class="mount-controls">
+          <button id="btn-mount" class="round-util-btn" title="Cưỡi Thú (R)">
+            <span>🐎</span><small>Cưỡi</small>
+          </button>
+          <button id="btn-fly" class="round-util-btn hidden" title="Bay / Hạ cánh (F)">
+            <span>🪽</span><small>Bay</small>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- BOTTOM-RIGHT: Action Arc (Large Attack + Q, Dash, Switch Weapon, E, Auto-Hunt) -->
+    <div id="hud-bottom-right">
+      <div id="equipped-pill" class="pixel-box">
+        <span id="eq-weapon-icon">🦴</span>
+        <span id="eq-weapon-name">Giáo Xương</span>
+        <span id="eq-ammo" class="ammo-tag">∞</span>
+      </div>
+      <div class="action-arc">
+        <button id="btn-skill-q" class="arc-btn arc-q" title="Kỹ năng Tướng (Q)">
+          <span class="arc-icon">⚡</span>
+          <span class="arc-key">Q</span>
+          <div id="skill-q-cd" class="cd-overlay"></div>
+        </button>
+        <button id="btn-dash" class="arc-btn arc-dash" title="Lướt (Space)">
+          <span class="arc-icon">💨</span>
+          <span class="arc-key">Lướt</span>
+        </button>
+        <button id="btn-weapon" class="arc-btn arc-wpn" title="Đổi vũ khí (Tab/1-9)">
+          <span class="arc-icon">🔁</span>
+          <span class="arc-key">Vũ khí</span>
+        </button>
+        <button id="btn-interact" class="arc-btn arc-e" title="Tương tác (E)">
+          <span class="arc-icon">✋</span>
+          <span class="arc-key">E</span>
+        </button>
+        <button id="btn-autohunt" class="arc-btn arc-auto" title="Tự động đánh (U)">
+          <span class="arc-icon">🤖</span>
+          <span class="arc-key">Auto</span>
+        </button>
+        <button id="btn-attack" class="arc-btn arc-main" title="Đánh / Bắn (Chuột trái / Z)">
+          <span class="arc-icon">⚔</span>
+          <span class="arc-key">ĐÁNH</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Generic Modal Overlay -->
+  <div id="modal-overlay" class="hidden">
+    <div id="modal-box" class="pixel-box">
+      <div id="modal-header">
+        <span id="modal-title" class="pixel-text">Cửa Sổ</span>
+        <button id="modal-close" class="pixel-btn danger">✕</button>
+      </div>
+      <div id="modal-content"></div>
+    </div>
+  </div>
+
+  <!-- Start / Mode Title Screen -->
+  <div id="title-screen">
+    <div class="title-card pixel-box">
+      <div class="title-emblem">⚔️🦖⚙️</div>
+      <h1 class="pixel-text">KỶ NGUYÊN HOANG DÃ</h1>
+      <h2 class="pixel-text">KÝ ỨC THÉP</h2>
+      <p class="title-sub">Top-down 2.5D HD Pixel Art MMORPG • Sinh Tồn • Xây Dựng • Thuần Hóa • Cơ Khí</p>
+      <div class="title-name-row">
+        <label>Tên Thợ Săn:</label>
+        <input id="title-player-name" type="text" maxlength="18" placeholder="Thợ Săn..." value="Thợ Săn">
+      </div>
+      <div class="title-hero-strip" id="title-hero-strip"></div>
+      <div class="title-btns">
+        <button id="btn-start-solo" class="pixel-btn gold big">▶ CHƠI ĐƠN (OFFLINE / ONLINE)</button>
+        <button id="btn-start-multi" class="pixel-btn cyan big">🌐 CHƠI NHIỀU NGƯỜI (P2P)</button>
+      </div>
+      <div class="title-hints">
+        WASD/Mũi tên: Di chuyển • Chuột trái/Z: Đánh • Q: Kỹ năng • Space: Lướt • E: Tương tác • R: Cưỡi • F: Bay • B: Xây nhà • C: Chỉ số • J: Nhiệm vụ • F9: Admin
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts (Classic global namespace window.KNG for zero-CORS GitHub Pages & file:// support) -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+  <script src="data/zones.js"></script>
+  <script src="data/heroes.js"></script>
+  <script src="data/items.js"></script>
+  <script src="data/creatures.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/taming.js"></script>
+  <script src="js/multiplayer.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
