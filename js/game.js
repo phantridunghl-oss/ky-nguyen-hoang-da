@@ -16,7 +16,7 @@ window.KNG = window.KNG || {};
   let state = null, running = false, lastTs = 0, frameAccum = 0;
   let fpsCount = 0, fpsTimer = 0, curFps = 60;
   let keys = {}, joy = { active: false, dx: 0, dy: 0 };
-  let attackHold = false, autoAttackCd = 0, selectedBuildType = 'floor_wood';
+  let attackHold = false, autoAttackCd = 0;
   let adminUnlocked = false, currentModal = null;
 
   function defaultSave() {
@@ -43,6 +43,8 @@ window.KNG = window.KNG || {};
       petStance: 'follow', // follow | stay | aggressive | passive
       bedSpawn: null, // { zoneId, x, y }
       pets: [], activePetUid: null, incubating: [], tribe: null,
+      campLevels: { tent: 1, forge: 1, workbench: 1, incubator: 1, vault: 1 },
+      vaultStorage: {},
       builds: {}, openedChests: {}, bestiary: {}, redeemedCodes: [],
       attendance: { day: 0, lastClaim: '' }, dailyQuests: null,
       settings: { quality: 'high', fps30: false }
@@ -76,6 +78,8 @@ window.KNG = window.KNG || {};
       if (!window.KNG.ZONES[merged.zoneId]) merged.zoneId = 'camp';
       if (!window.KNG.HEROES.some(h => h.id === merged.player.heroId)) merged.player.heroId = 'hunter';
       merged.inv = Object.assign({}, base.inv, parsed.inv || {});
+      merged.campLevels = Object.assign(base.campLevels, parsed.campLevels || {});
+      merged.vaultStorage = Object.assign({}, parsed.vaultStorage || {});
       merged.settings = Object.assign(base.settings, parsed.settings || {});
       merged.unlockedTech = Array.isArray(parsed.unlockedTech) ? parsed.unlockedTech : ['stone_basics'];
       merged.version = SAVE_VERSION;
@@ -93,7 +97,10 @@ window.KNG = window.KNG || {};
         weaponRarities: state.weaponRarities || {}, armorRarities: state.armorRarities || {},
         petStance: state.petStance || 'follow', bedSpawn: state.bedSpawn || null,
         inv: state.inv, pets: state.pets, activePetUid: state.activePet ? state.activePet.uid : null,
-        incubating: state.incubating, tribe: state.tribe || null, builds: state.builds, openedChests: state.openedChests,
+        incubating: state.incubating, tribe: state.tribe || null,
+        campLevels: state.campLevels || { tent: 1, forge: 1, workbench: 1, incubator: 1, vault: 1 },
+        vaultStorage: state.vaultStorage || {},
+        builds: state.builds, openedChests: state.openedChests,
         bestiary: state.bestiary, redeemedCodes: state.redeemedCodes, attendance: state.attendance,
         dailyQuests: state.dailyQuests, settings: state.settings
       }));
@@ -577,8 +584,10 @@ window.KNG = window.KNG || {};
       const eg = state.eggs[i];
       if (eg.zoneId === state.zoneId && Math.hypot(eg.x - p.x, eg.y - p.y) < 64) {
         const sp = window.KNG.CREATURE_MAP[eg.creatureId];
-        state.eggs.splice(i, 1); state.incubating.push({ creatureId: eg.creatureId, endsAt: Date.now() + 18000 });
-        toast(`🥚 Đã trộm trứng ${sp.name}! Ấp tại Lửa Trại (chín sau 18s).`, 'good'); return;
+        const incLv = (state.campLevels && state.campLevels.incubator) || 1;
+        const hatchMs = Math.max(3000, 18000 - (incLv - 1) * 1650);
+        state.eggs.splice(i, 1); state.incubating.push({ creatureId: eg.creatureId, endsAt: Date.now() + hatchMs });
+        toast(`🥚 Đã trộm trứng ${sp.name}! Ấp tại Lồng Ấp/Lửa Trại (${Math.round(hatchMs/1000)}s).`, 'good'); return;
       }
     }
     for (const gate of window.KNG.SEAL_GATES) {
@@ -697,10 +706,14 @@ window.KNG = window.KNG || {};
     p.food = Math.max(0, p.food - 0.14 * dt);
     if (p.food <= 0) p.hp = Math.max(1, p.hp - 1.5 * dt);
 
-    // Campfire heal & Auto-Door check
+    // Camp Command Tent heal bonus + placed Field Campfire heal
+    if (state.zoneId === 'camp') {
+      const tLv = (state.campLevels && state.campLevels.tent) || 1;
+      p.hp = Math.min(p.maxHp, p.hp + (4 + tLv * 2) * dt);
+      p.sta = Math.min(p.maxSta, p.sta + (6 + tLv * 2) * dt);
+    }
     (state.builds[state.zoneId] || []).forEach(b => {
-      if (b.type === 'campfire' && Math.hypot(b.x - p.x, b.y - p.y) < 95) p.hp = Math.min(p.maxHp, p.hp + 12 * dt);
-      if (b.type === 'auto_door') b.open = Math.hypot(b.x - p.x, b.y - p.y) < 75;
+      if (b.type === 'campfire' && Math.hypot(b.x - p.x, b.y - p.y) < 105) p.hp = Math.min(p.maxHp, p.hp + 12 * dt);
     });
 
     // Engineer deployable turrets
@@ -778,8 +791,8 @@ window.KNG = window.KNG || {};
       if (e.sleeping || e.hackable) return;
 
       (state.builds[state.zoneId] || []).forEach(b => {
-        if (b.type === 'bear_trap' && Math.hypot(b.x - e.x, b.y - e.y) < 34) {
-          e.trapped = 5; floater(e.x, e.y - 30, '🪤 BỊ BẪY KẸP!', '#ffd24d');
+        if (b.type === 'dino_gate' && Math.hypot(b.x - e.x, b.y - e.y) < 56) {
+          e.trapped = 12; floater(e.x, e.y - 30, '⛩ BỊ NHỐT CỔNG BẪY (12s)!', '#ffd24d');
         }
       });
 
@@ -955,6 +968,53 @@ window.KNG = window.KNG || {};
         `<div class="card"><div class="card-title">${z.isCave?'🕳':z.isSky?'☁️':'🗺'} ${z.name}</div><div class="card-sub">${z.width}x${z.height}px • Gợi ý Lv.${z.recommendedLv||1}</div>
         <button class="pixel-btn cyan" data-tpz="${z.id}">Dịch Chuyển</button></div>`).join('') + `</div>`;
       body.querySelectorAll('[data-tpz]').forEach(b => b.onclick = () => { closeModal(); enterZone(b.dataset.tpz); });
+    } else if (type === 'camp') {
+      title.textContent = '⛺ Nâng Cấp Công Trình Doanh Trại (Lv.1 → Lv.10)';
+      const lvMap = state.campLevels || { tent: 1, forge: 1, workbench: 1, incubator: 1, vault: 1 };
+      body.innerHTML = `<p class="card-sub">Dùng Gỗ, Đá, Sắt, Hợp Kim để nâng cấp trực tiếp các công trình có sẵn tại Doanh Trại!</p><div class="grid-cards">` +
+        window.KNG.CAMP_BUILDINGS.map(cb => {
+          const lv = lvMap[cb.id] || 1;
+          const maxed = lv >= cb.maxLv;
+          const cost = { wood: lv * 6, stone: lv * 5, iron_ore: lv >= 3 ? (lv - 2) * 3 : 0, alloy: lv >= 6 ? (lv - 5) * 2 : 0 };
+          const costEntries = Object.entries(cost).filter(([, v]) => v > 0);
+          const costStr = costEntries.map(([k, v]) => `${(window.KNG.ITEMS[k]||{}).icon||'📦'}${v}(${state.inv[k]||0})`).join(' ');
+          const can = !maxed && costEntries.every(([k, v]) => (state.inv[k]||0) >= v);
+          return `<div class="card ${maxed?'active':''}">
+            <div class="card-title">${cb.icon} ${cb.name} <span class="badge gold">Lv.${lv}/${cb.maxLv}</span></div>
+            <div class="card-sub">${cb.desc}</div>
+            ${maxed ? '<span class="badge green">TỐI ĐA</span>' : `<div style="font-size:10px">${costStr}</div><button class="pixel-btn ${can?'gold':''}" data-upcb="${cb.id}" ${can?'':'disabled'}>Nâng lên Lv.${lv+1}</button>`}
+          </div>`;
+        }).join('') + `</div>`;
+      body.querySelectorAll('[data-upcb]').forEach(b => b.onclick = () => {
+        const id = b.dataset.upcb;
+        const lv = (state.campLevels[id] || 1);
+        const cost = { wood: lv * 6, stone: lv * 5, iron_ore: lv >= 3 ? (lv - 2) * 3 : 0, alloy: lv >= 6 ? (lv - 5) * 2 : 0 };
+        Object.entries(cost).forEach(([k, v]) => { if (v > 0) state.inv[k] -= v; });
+        state.campLevels[id] = lv + 1;
+        toast(`🎉 Đã nâng cấp công trình lên Lv.${lv + 1}!`, 'good');
+        saveGame(true); openModal('camp');
+      });
+    } else if (type === 'vault') {
+      const vLv = (state.campLevels && state.campLevels.vault) || 1;
+      const cap = vLv * 20;
+      const used = Object.values(state.vaultStorage || {}).reduce((a, b) => a + b, 0);
+      title.textContent = `🧰 Rương Tổng Doanh Trại [Lv.${vLv}] (${used}/${cap} vật phẩm)`;
+      const mats = Object.entries(state.inv).filter(([k, q]) => q > 0 && window.KNG.ITEMS[k]);
+      const stored = Object.entries(state.vaultStorage || {}).filter(([, q]) => q > 0);
+      body.innerHTML = `<h4>Trong Rương Tổng</h4><div class="form-row">` +
+        (stored.length ? stored.map(([k, q]) => `<button class="pixel-btn cyan" data-vget="${k}">Lấy ${window.KNG.ITEMS[k].icon} ${window.KNG.ITEMS[k].name} (${q})</button>`).join('') : '<small>Rương đang trống.</small>') +
+        `</div><h4>Cất từ Túi Đồ (mỗi lần 5)</h4><div class="form-row">` +
+        (mats.length ? mats.map(([k, q]) => `<button class="pixel-btn" data-vput="${k}" ${used>=cap?'disabled':''}>Cất ${window.KNG.ITEMS[k].icon} ${window.KNG.ITEMS[k].name} (${q})</button>`).join('') : '<small>Túi trống.</small>') +
+        `</div><div style="margin-top:8px"><button class="pixel-btn gold" id="go-up-vault">⛺ Nâng Cấp Rương Tổng</button></div>`;
+      body.querySelectorAll('[data-vput]').forEach(b => b.onclick = () => {
+        const k = b.dataset.vput, amt = Math.min(5, state.inv[k], cap - used);
+        if (amt > 0) { state.inv[k] -= amt; state.vaultStorage[k] = (state.vaultStorage[k]||0) + amt; saveGame(true); openModal('vault'); }
+      });
+      body.querySelectorAll('[data-vget]').forEach(b => b.onclick = () => {
+        const k = b.dataset.vget, amt = Math.min(5, state.vaultStorage[k]);
+        if (amt > 0) { state.vaultStorage[k] -= amt; addItem(k, amt); saveGame(true); openModal('vault'); }
+      });
+      body.querySelector('#go-up-vault').onclick = () => openModal('camp');
     } else if (type === 'whistle') {
       title.textContent = '📣 Còi Lệnh Thú Nuôi (V)';
       const st = state.petStance || 'follow';
@@ -1023,11 +1083,13 @@ window.KNG = window.KNG || {};
         } else {
           Object.entries(r.cost).forEach(([k, v]) => state.inv[k] -= v);
           if (r.out) addItem(r.out, r.qty);
+          const forgeLv = (state.campLevels && state.campLevels.forge) || 1;
+          const minRarIdx = forgeLv >= 8 ? 2 : forgeLv >= 4 ? 1 : 0;
           if (r.outWeapon && !state.ownedWeapons.includes(r.outWeapon)) state.ownedWeapons.push(r.outWeapon);
-          if (r.outWeapon) { const rar = rollRarity(0); state.weaponRarities[r.outWeapon] = rar.id; toast(`Chế tạo [${rar.name}] thành công!`, 'good'); }
+          if (r.outWeapon) { const rar = rollRarity(minRarIdx); state.weaponRarities[r.outWeapon] = rar.id; toast(`Chế tạo [${rar.name}] thành công!`, 'good'); }
           else if (r.outArmor) {
             if (!state.ownedArmors.includes(r.outArmor)) state.ownedArmors.push(r.outArmor);
-            const rar = rollRarity(0); state.armorRarities[r.outArmor] = rar.id; toast(`Chế tạo Giáp [${rar.name}]!`, 'good');
+            const rar = rollRarity(minRarIdx); state.armorRarities[r.outArmor] = rar.id; toast(`Chế tạo Giáp [${rar.name}]!`, 'good');
           } else toast('Chế tạo thành công!', 'good');
         }
         progressQuest('craft', 1); saveGame(true); openModal('craft');
@@ -1249,27 +1311,19 @@ window.KNG = window.KNG || {};
     }
   }
 
-  function renderBuildBar() {
-    const wrap = document.getElementById('build-items');
-    wrap.innerHTML = window.KNG.BUILDABLES.map(b => `<div class="build-slot ${selectedBuildType===b.id?'active':''}" data-bs="${b.id}"><div style="font-size:15px">${b.icon}</div><div>${b.name}</div></div>`).join('');
-    wrap.querySelectorAll('[data-bs]').forEach(el => el.onclick = () => { selectedBuildType = el.dataset.bs; renderBuildBar(); });
-  }
-
-  function toggleBuildMode() {
-    state.buildMode = !state.buildMode;
-    document.getElementById('build-bar').classList.toggle('hidden', !state.buildMode);
-    document.getElementById('btn-build-toggle').classList.toggle('active', state.buildMode);
-    renderBuildBar();
-  }
-
-  function placeBuildAt(wx, wy) {
-    const def = window.KNG.BUILDABLES.find(x => x.id === selectedBuildType); if (!def) return;
-    if (!Object.entries(def.cost).every(([k, v]) => (state.inv[k]||0) >= v)) { toast('Thiếu nguyên liệu!', 'bad'); return; }
-    Object.entries(def.cost).forEach(([k, v]) => state.inv[k] -= v);
+  function deployFieldItem(type) {
+    const def = (window.KNG.FIELD_DEPLOYABLES || []).find(x => x.id === type);
+    if (!def) return;
+    const costStr = Object.entries(def.cost).map(([k, v]) => `${v} ${(window.KNG.ITEMS[k]||{}).name||k}`).join(', ');
+    if (!Object.entries(def.cost).every(([k, v]) => (state.inv[k] || 0) >= v)) {
+      toast(`Cần ${costStr} để đặt ${def.name}!`, 'bad'); return;
+    }
+    Object.entries(def.cost).forEach(([k, v]) => { state.inv[k] -= v; });
+    const px = state.player.x + Math.cos(state.player.aimAngle) * 58;
+    const py = state.player.y + Math.sin(state.player.aimAngle) * 58;
     if (!state.builds[state.zoneId]) state.builds[state.zoneId] = [];
-    const gx = Math.round(wx/40)*40, gy = Math.round(wy/40)*40;
-    state.builds[state.zoneId].push({ type: def.id, x: gx, y: gy });
-    if (def.spawnBed) { state.bedSpawn = { zoneId: state.zoneId, x: gx, y: gy }; toast('🛏 Đã đặt điểm hồi sinh Giường Ngủ tại đây!', 'good'); }
+    state.builds[state.zoneId].push({ type: def.id, x: Math.round(px), y: Math.round(py) });
+    toast(`✅ Đã đặt ${def.icon} ${def.name}!`, 'good');
     saveGame(true);
   }
 
@@ -1288,7 +1342,6 @@ window.KNG = window.KNG || {};
       else if (e.code === 'KeyV') openModal('whistle');
       else if (e.code === 'KeyH') useGrapplingHook();
       else if (e.code === 'KeyX') useSmokeBomb();
-      else if (e.code === 'KeyB') toggleBuildMode();
       else if (e.code === 'KeyU') { state.autoHunt = !state.autoHunt; updateHUD(); }
       else if (e.code === 'Tab') { e.preventDefault(); switchWeapon(); }
       else if (e.code === 'KeyC') openModal('stats');
@@ -1313,21 +1366,15 @@ window.KNG = window.KNG || {};
     });
     canvas.addEventListener('mousedown', e => {
       if (currentModal) return;
-      const r = canvas.getBoundingClientRect();
-      const wx = e.clientX - r.left - canvas.width / 2 + state.camX, wy = e.clientY - r.top - canvas.height / 2 + state.camY;
-      if (state.buildMode) {
-        if (e.button === 2) {
-          const arr = state.builds[state.zoneId] || [], idx = arr.findIndex(b => Math.hypot(b.x - wx, b.y - wy) < 32);
-          if (idx >= 0) { arr.splice(idx, 1); saveGame(true); }
-        } else placeBuildAt(wx, wy);
-      } else { attackHold = true; performAttack(); }
+      attackHold = true; performAttack();
     });
     window.addEventListener('mouseup', () => { attackHold = false; });
     canvas.addEventListener('contextmenu', e => e.preventDefault());
 
     document.querySelectorAll('[data-modal]').forEach(btn => btn.onclick = () => openModal(btn.dataset.modal));
     document.getElementById('btn-open-hero').onclick = () => openModal('stats');
-    document.getElementById('btn-build-toggle').onclick = toggleBuildMode;
+    document.getElementById('btn-place-fire').onclick = () => deployFieldItem('campfire');
+    document.getElementById('btn-place-gate').onclick = () => deployFieldItem('dino_gate');
     document.getElementById('modal-close').onclick = closeModal;
     document.getElementById('btn-attack').onmousedown = () => { attackHold = true; performAttack(); };
     document.getElementById('btn-attack').ontouchstart = e => { e.preventDefault(); attackHold = true; performAttack(); };
@@ -1382,7 +1429,7 @@ window.KNG = window.KNG || {};
         props: [], entities: [], eggs: [], chests: [], projectiles: [], fx: [], floaters: [], turrets: [],
         peers: {}, activeBoss: null, grabbedEntity: null, smokeTimer: 0, tameAuraTimer: 0,
         activePet: saved.pets.find(x => x.uid === saved.activePetUid) || saved.pets[0] || null,
-        mounted: false, flying: false, autoHunt: false, buildMode: false, portalCooldown: 0,
+        mounted: false, flying: false, autoHunt: false, portalCooldown: 0,
         isGM: !!account.isGM
       });
       if (!saved.player.name || saved.player.name === 'Thợ Săn') state.player.name = account.isGuest ? 'Khách' : account.username;

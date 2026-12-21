@@ -246,7 +246,7 @@ window.KNG = window.KNG || {};
     ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
   }
 
-  function drawStructure(ctx, st, t) {
+  function drawStructure(ctx, st, t, campLevels) {
     const x = st.x, y = st.y;
     ctx.save();
     if (st.type === 'stone_gate') {
@@ -280,6 +280,25 @@ window.KNG = window.KNG || {};
       ctx.fillStyle = `rgba(255,110,30,${0.7 + 0.3 * Math.sin(t * 7)})`;
       ctx.fillRect(x - 16, y - 12, 32, 18);
       px(ctx, x - 10, y - 8, 20, 10, '#ffe266');
+    } else if (st.type === 'workbench') {
+      drawShadow(ctx, x, y + 14, 34, 11);
+      px(ctx, x - 28, y - 20, 56, 28, '#8f5e34');
+      px(ctx, x - 24, y - 24, 48, 8, '#c28b53');
+      ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 2; ctx.strokeRect(x - 28, y - 20, 56, 28);
+      px(ctx, x - 12, y - 14, 10, 10, '#9fb6cf'); px(ctx, x + 6, y - 14, 12, 8, '#ffe169');
+    } else if (st.type === 'vault') {
+      drawShadow(ctx, x, y + 14, 32, 11);
+      px(ctx, x - 24, y - 24, 48, 34, '#475c7a');
+      px(ctx, x - 22, y - 22, 44, 8, '#f5b942');
+      ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 2; ctx.strokeRect(x - 24, y - 24, 48, 34);
+      px(ctx, x - 5, y - 10, 10, 10, '#ffe066');
+    } else if (st.type === 'incubator') {
+      drawShadow(ctx, x, y + 14, 28, 10);
+      px(ctx, x - 22, y - 24, 44, 34, '#364d66');
+      ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 2; ctx.strokeRect(x - 22, y - 24, 44, 34);
+      ctx.fillStyle = `rgba(74,240,255,${0.45 + 0.25 * Math.sin(t * 5)})`;
+      ctx.beginPath(); ctx.ellipse(x, y - 8, 12, 14, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#a8fbff'; ctx.stroke();
     } else if (st.type === 'campfire') {
       drawShadow(ctx, x, y + 8, 24, 10);
       px(ctx, x - 14, y - 4, 28, 12, '#6e4728');
@@ -299,9 +318,10 @@ window.KNG = window.KNG || {};
       ctx.beginPath(); ctx.ellipse(x, y - 4, 14, 8, 0, 0, Math.PI * 2); ctx.fill();
     }
     if (st.label) {
+      const lvTxt = st.campId && campLevels && campLevels[st.campId] ? ` [Lv.${campLevels[st.campId]}]` : '';
       ctx.font = 'bold 11px Consolas, monospace'; ctx.textAlign = 'center';
-      ctx.fillStyle = '#000'; ctx.fillText(st.label, x + 1, y + 33);
-      ctx.fillStyle = st.interact ? '#ffe680' : '#f2f2f2'; ctx.fillText(st.label, x, y + 32);
+      ctx.fillStyle = '#000'; ctx.fillText(st.label + lvTxt, x + 1, y + 33);
+      ctx.fillStyle = st.interact ? '#ffe680' : '#f2f2f2'; ctx.fillText(st.label + lvTxt, x, y + 32);
     }
     ctx.restore();
   }
@@ -488,7 +508,7 @@ window.KNG = window.KNG || {};
 
     // Depth-sorted entities
     const drawList = [];
-    (zone.structures || []).forEach(st => drawList.push({ y: st.y, fn: () => drawStructure(ctx, st, t) }));
+    (zone.structures || []).forEach(st => drawList.push({ y: st.y, fn: () => drawStructure(ctx, st, t, state.campLevels) }));
 
     // Harvestable resource nodes
     (state.props || []).forEach(p => {
@@ -509,22 +529,24 @@ window.KNG = window.KNG || {};
       });
     });
 
-    // Player-placed ARK Buildings
+    // Quick-Deploy Field Items (ONLY Lửa Trại & Cổng Bẫy Khủng Long)
     (state.builds[state.zoneId] || []).forEach(b => {
       drawList.push({
         y: b.y,
         fn: () => {
-          const def = window.KNG.BUILDABLES.find(x => x.id === b.type);
-          if (!def) return;
-          if (b.type === 'auto_door' && b.open) ctx.globalAlpha = 0.35;
-          ctx.fillStyle = b.type === 'stone_wall' ? '#7b8799' : b.type === 'dino_gate' ? '#594230' : b.type === 'bear_trap' ? '#3d4554' : '#8c5c32';
-          const sz = b.type === 'dino_gate' ? 68 : 40;
-          ctx.fillRect(b.x - sz / 2, b.y - sz / 2, sz, sz);
-          ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 2; ctx.strokeRect(b.x - sz / 2, b.y - sz / 2, sz, sz);
-          ctx.font = b.type === 'dino_gate' ? '28px sans-serif' : '20px sans-serif';
-          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.fillText(def.icon, b.x, b.y + 1);
-          ctx.textBaseline = 'alphabetic'; ctx.globalAlpha = 1;
+          if (b.type === 'campfire') {
+            drawShadow(ctx, b.x, b.y + 8, 22, 9);
+            px(ctx, b.x - 14, b.y - 4, 28, 12, '#6e4728');
+            ctx.fillStyle = `rgba(255,120,25,${0.75 + 0.25 * Math.sin(t * 10)})`;
+            ctx.beginPath(); ctx.moveTo(b.x - 10, b.y); ctx.lineTo(b.x, b.y - 24 - Math.sin(t * 12) * 4); ctx.lineTo(b.x + 10, b.y); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = '#ffe666'; ctx.beginPath(); ctx.arc(b.x, b.y - 6, 5, 0, Math.PI * 2); ctx.fill();
+          } else if (b.type === 'dino_gate') {
+            drawShadow(ctx, b.x, b.y + 14, 46, 13);
+            px(ctx, b.x - 42, b.y - 44, 16, 58, '#6e4728'); px(ctx, b.x + 26, b.y - 44, 16, 58, '#6e4728');
+            px(ctx, b.x - 46, b.y - 52, 92, 14, '#59391f');
+            ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 2;
+            ctx.strokeRect(b.x - 42, b.y - 44, 16, 58); ctx.strokeRect(b.x + 26, b.y - 44, 16, 58); ctx.strokeRect(b.x - 46, b.y - 52, 92, 14);
+          }
         }
       });
     });
@@ -723,10 +745,6 @@ window.KNG = window.KNG || {};
       ctx.fillStyle = fl.color || '#fff'; ctx.fillText(fl.text, fl.x, fl.y);
       ctx.restore();
     });
-    if (state.buildMode && state.mouseWorld) {
-      ctx.strokeStyle = '#ffe666'; ctx.lineWidth = 2;
-      ctx.strokeRect(Math.round(state.mouseWorld.x / 40) * 40 - 20, Math.round(state.mouseWorld.y / 40) * 40 - 20, 40, 40);
-    }
     ctx.restore();
   };
 

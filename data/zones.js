@@ -32,11 +32,12 @@ window.KNG.ZONES = {
     stairs: [{ x: 690, y: 350, w: 120, h: 70 }],
     structures: [
       { type: 'stone_gate', x: 750, y: 1060, label: 'Cổng Ra Rừng Rậm' },
-      { type: 'tent', x: 430, y: 500, label: 'Lều Thợ Săn' },
-      { type: 'house_tile', x: 1050, y: 480, label: 'Kho Vũ Khí' },
-      { type: 'house_thatch', x: 440, y: 780, label: 'Nhà Thuốc' },
-      { type: 'forge', x: 1020, y: 730, label: 'Bàn Chế Tạo & Lò Rèn', interact: 'craft' },
-      { type: 'campfire', x: 750, y: 560, label: 'Lửa Trại & Lồng Ấp', interact: 'campfire' },
+      { type: 'tent', x: 430, y: 500, label: 'Lều Chỉ Huy', interact: 'camp', campId: 'tent' },
+      { type: 'vault', x: 1050, y: 480, label: 'Rương Tổng', interact: 'vault', campId: 'vault' },
+      { type: 'workbench', x: 440, y: 780, label: 'Bàn Chế Tạo', interact: 'craft', campId: 'workbench' },
+      { type: 'forge', x: 1020, y: 730, label: 'Lò Rèn Cổ', interact: 'craft', campId: 'forge' },
+      { type: 'incubator', x: 750, y: 440, label: 'Lồng Ấp Trứng', interact: 'campfire', campId: 'incubator' },
+      { type: 'campfire', x: 750, y: 580, label: 'Lửa Trại Chính', interact: 'campfire' },
       { type: 'hero_pedestal', x: 590, y: 530, label: 'Đài Chuyển Chức Tướng', interact: 'heroes' },
       { type: 'teleporter', x: 910, y: 530, label: 'Trạm Dịch Chuyển (12 Khu)', interact: 'teleporter' }
     ],
@@ -266,15 +267,17 @@ window.KNG.GIFTCODES = {
   DEVMASTER: { label: 'Quà Nhà Phát Triển', items: { energy_core: 6, alloy: 20, chip: 15, kibble: 10, boss_tribute: 3 }, exp: 3000, gold: 1200 }
 };
 
-window.KNG.BUILDABLES = [
-  { id: 'floor_wood', name: 'Sàn Gỗ', icon: '🟫', cost: { wood: 2 }, walkable: true },
-  { id: 'wood_wall', name: 'Tường Gỗ', icon: '🪵', cost: { wood: 3 }, hp: 200 },
-  { id: 'stone_wall', name: 'Tường Đá', icon: '🧱', cost: { stone: 4 }, hp: 450 },
-  { id: 'auto_door', name: 'Cửa Tự Động', icon: '🚪', cost: { wood: 4, iron_ingot: 2 }, autoDoor: true },
-  { id: 'bed', name: 'Giường Ngủ', icon: '🛏', cost: { wood: 5, hide: 4, fiber: 4 }, spawnBed: true },
-  { id: 'chest_box', name: 'Rương Đồ', icon: '🧰', cost: { wood: 5, stone: 2 }, storage: true },
+// 5 Pre-built Upgradeable Camp Buildings (Lv.1 -> Lv.10)
+window.KNG.CAMP_BUILDINGS = [
+  { id: 'tent', name: 'Lều Chỉ Huy', icon: '⛺', maxLv: 10, desc: 'Hồi máu & thể lực nhanh hơn tại Doanh Trại (+10%/cấp).' },
+  { id: 'forge', name: 'Lò Rèn Cổ', icon: '🔥', maxLv: 10, desc: 'Tăng tỉ lệ rèn trang bị phẩm chất hiếm & siêu cấp.' },
+  { id: 'workbench', name: 'Bàn Chế Tạo', icon: '⚒', maxLv: 10, desc: 'Mở rộng cấp công thức & hoàn trả nguyên liệu thừa.' },
+  { id: 'incubator', name: 'Lồng Ấp Trứng', icon: '🥚', maxLv: 10, desc: 'Rút ngắn thời gian ấp trứng (18s ở Lv.1 → 3s ở Lv.10).' },
+  { id: 'vault', name: 'Rương Tổng', icon: '🧰', maxLv: 10, desc: 'Mở rộng sức chứa kho đồ (20 → 200 ô vật phẩm).' }
+];
+
+// Only 2 Quick-Deploy Field Hotbar Items (replaces loose grid building!)
+window.KNG.FIELD_DEPLOYABLES = [
   { id: 'campfire', name: 'Lửa Trại', icon: '🔥', cost: { wood: 3, stone: 2 }, interact: 'campfire', heals: true },
-  { id: 'workbench', name: 'Bàn Chế Tạo', icon: '⚒', cost: { wood: 6, stone: 4, iron_ore: 2 }, interact: 'craft' },
-  { id: 'bear_trap', name: 'Bẫy Kẹp', icon: '🪤', cost: { stone: 3, iron_ore: 2 }, trap: true },
-  { id: 'dino_gate', name: 'Cổng Bẫy', icon: '⛩', cost: { wood: 8, stone: 6 }, dinoGate: true }
+  { id: 'dino_gate', name: 'Cổng Bẫy Khủng Long', icon: '⛩', cost: { wood: 8, stone: 6 }, dinoGate: true }
 ];

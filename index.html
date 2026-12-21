@@ -42,12 +42,6 @@
   <!-- Floating Spyglass Readout -->
   <div id="spyglass-hud" class="pixel-box hidden"></div>
 
-  <!-- Floating Build Bar (Toggle B) -->
-  <div id="build-bar" class="pixel-box hidden">
-    <div class="build-bar-title">🏗 XÂY DỰNG TỰ DO (B đóng | Trái đặt | Phải tháo | Cửa tự mở khi đến gần)</div>
-    <div id="build-items" class="build-items"></div>
-  </div>
-
   <!-- Main 16:9 Mobile/PC Landscape HUD -->
   <div id="hud">
     <!-- TOP-LEFT: Avatar + [Lv.X] Hero + HP / STA / EXP / Food + Quest Tracker -->
@@ -119,7 +113,7 @@
         <button class="hud-icon-btn" data-modal="settings" title="Cài đặt">⚙</button>
         <button class="hud-icon-btn" data-modal="pets" title="Thú nuôi (P)">🐾</button>
         <button class="hud-icon-btn" data-modal="stats" title="Chỉ số tiềm năng (C)">📊</button>
-        <button class="hud-icon-btn" id="btn-build-toggle" title="Xây dựng (B)">🏗</button>
+        <button class="hud-icon-btn" data-modal="camp" title="Nâng Cấp Doanh Trại (Lv.1-10)">⛺</button>
         <button class="hud-icon-btn" data-modal="multi" title="Phòng chơi P2P">🌐</button>
       </div>
     </div>
@@ -167,7 +161,9 @@
     <!-- BOTTOM-RIGHT: Action Arc + Quick ARK Tool Strip -->
     <div id="hud-bottom-right">
       <div class="tool-strip">
-        <button id="btn-tool-spy" class="mini-tool-btn" title="Ống nhòm soi cấp/máu thú (V)">🔭</button>
+        <button id="btn-place-fire" class="mini-tool-btn" title="Đặt nhanh Lửa Trại (3 Gỗ, 2 Đá)">🔥</button>
+        <button id="btn-place-gate" class="mini-tool-btn" title="Đặt nhanh Cổng Bẫy Khủng Long (8 Gỗ, 6 Đá)">⛩</button>
+        <button id="btn-tool-spy" class="mini-tool-btn" title="Ống nhòm soi cấp/máu thú">🔭</button>
         <button id="btn-tool-hook" class="mini-tool-btn" title="Dây móc leo vách núi (H)">🪝</button>
         <button id="btn-tool-smoke" class="mini-tool-btn" title="Bom khói cắt truy đuổi (X)">💨</button>
         <div id="equipped-pill" class="pixel-box" title="Nhấn để đổi vũ khí (Tab)">
@@ -263,7 +259,7 @@
         <button id="btn-start-multi" class="pixel-btn cyan big">🌐 CHƠI NHIỀU NGƯỜI (P2P)</button>
       </div>
       <div class="title-hints">
-        WASD: Đi • Shift: Chạy nhanh • Trái/Z: Đánh &amp; Đấm cây • Q: Kỹ năng • E: Tương tác • R: Cưỡi • F: Bay • G: Quắp • V: Còi thú • L: Bộ Lạc • B: Xây • C: Chỉ số • T: Học thức • F9: GM
+        WASD: Đi • Shift: Chạy nhanh • Trái/Z: Đánh &amp; Đấm cây • Q: Kỹ năng • E: Tương tác • R: Cưỡi • F: Bay • G: Quắp • V: Còi thú • L: Bộ Lạc • C: Chỉ số • T: Học thức • F9: GM
       </div>
     </div>
   </div>
