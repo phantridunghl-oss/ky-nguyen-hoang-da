@@ -69,6 +69,7 @@
           <div class="bar-wrap sta"><div id="bar-sta" class="bar-fill"></div><span id="txt-sta">100/100</span></div>
           <div class="bar-wrap exp"><div id="bar-exp" class="bar-fill"></div><span id="txt-exp">0/100</span></div>
           <div class="bar-wrap food"><div id="bar-food" class="bar-fill"></div><span id="txt-food">🍖 100/100</span></div>
+          <div class="bar-wrap oxy hidden" id="bar-oxy-wrap"><div id="bar-oxy" class="bar-fill"></div><span id="txt-oxy">🫧 O₂ 100/100</span></div>
         </div>
       </div>
 
@@ -92,12 +93,22 @@
         <span id="hud-fps" class="fps-tag">60</span>
       </div>
       <div id="hud-event-banner" class="event-pill hidden">⚡ Sự kiện</div>
+      <div id="pinned-target-hud" class="pixel-box hidden"></div>
       <div id="boss-bar-wrap" class="pixel-box hidden">
-        <div class="boss-title-row">
-          <span id="boss-name" class="pixel-text">Siêu Boss</span>
-          <span id="boss-hp-text">5000 / 5000</span>
+        <div class="boss-head-row">
+          <div id="boss-avatar" class="boss-avatar">👹</div>
+          <div class="boss-meta">
+            <div class="boss-title-row">
+              <span><small id="boss-title" class="boss-sub">Siêu Boss</small> <span id="boss-name" class="pixel-text">Boss</span></span>
+              <span id="boss-hp-text">5000 / 5000 (100%)</span>
+            </div>
+            <div class="boss-bar-track">
+              <div id="boss-hp-delay"></div>
+              <div id="boss-hp-fill"></div>
+            </div>
+            <div id="boss-dots" class="boss-dots-row"></div>
+          </div>
         </div>
-        <div class="boss-bar-track"><div id="boss-hp-fill"></div></div>
       </div>
     </div>
 
@@ -154,6 +165,15 @@
           </button>
           <button id="btn-grab" class="round-util-btn hidden" title="Quắp / Thả thú nhỏ (G)">
             <span>🦅</span><small>Quắp</small>
+          </button>
+          <button id="btn-dive" class="round-util-btn hidden" title="Lặn sâu / Nổi lên (C)">
+            <span>🤿</span><small>Lặn</small>
+          </button>
+          <button id="btn-sit" class="round-util-btn" title="Ngồi / Rình mồi (Z)">
+            <span>🧘</span><small>Ngồi</small>
+          </button>
+          <button id="btn-roar" class="round-util-btn hidden" title="Gầm Vang (R)">
+            <span>🦁</span><small>Gầm</small>
           </button>
         </div>
       </div>
