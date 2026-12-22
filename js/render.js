@@ -1590,6 +1590,19 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
             }
           }
 
+          // Strict proximity highlight ONLY when within MAX_INTERACT_DIST (<= 90px edge distance)
+          if (state.interactCandidate && state.interactCandidate === e) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(72,240,255,0.85)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 4]);
+            ctx.beginPath(); ctx.ellipse(ex, ey + 2, 24 * sc, 10 * sc, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.font = 'bold 10px Consolas, monospace'; ctx.textAlign = 'center';
+            ctx.fillStyle = 'rgba(10,20,30,0.78)'; ctx.fillRect(ex - 13, ey - sz * 0.8 + bob - 38, 26, 13);
+            ctx.fillStyle = '#7ef2ff'; ctx.fillText('[E]', ex, ey - sz * 0.8 + bob - 28);
+            ctx.restore();
+          }
           // DoT mini-icons floating near head
           const dotStr = e.statusEffects ? Object.keys(e.statusEffects).map(k => (window.KNG.DOT_DEFS && window.KNG.DOT_DEFS[k] ? window.KNG.DOT_DEFS[k].icon : '')).join('') : '';
           const stText = (e.trapped > 0 ? '⛩ BỊ BẪY' : e.sleeping ? '💤 NGỦ (E)' : e.hackable ? '⚡ EMP (E)' : e.fleeTimer > 0 ? '🏃 Chạy!' : e.isBaby ? '🍼 [Non]' : (e.element ? window.KNG.ELEMENTS[e.element].icon : '')) + (dotStr ? ' ' + dotStr : '');
@@ -1631,6 +1644,18 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
             if (pet.resting) ctx.scale(1.06, 0.72);
             else if (pet.roarT > 0) ctx.scale(1.12, 1.12);
             drawWithHitFlash(ctx, R.bakeCreature4Dir(sp, dir, fr), -sz / 2, -sz * 0.78, sz, sz, pet.hitFlash > 0 ? 0.9 : 0);
+            ctx.restore();
+          }
+          if (state.interactCandidate && state.interactCandidate === pet) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(255,224,102,0.88)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 4]);
+            ctx.beginPath(); ctx.ellipse(pet.x, pet.y + 2, 22, 9, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.font = 'bold 10px Consolas, monospace'; ctx.textAlign = 'center';
+            ctx.fillStyle = 'rgba(20,16,8,0.78)'; ctx.fillRect(pet.x - 13, pet.y - sz * 0.76 + bob - 36, 26, 13);
+            ctx.fillStyle = '#ffe066'; ctx.fillText('[E]', pet.x, pet.y - sz * 0.76 + bob - 26);
             ctx.restore();
           }
           const icons = window.KNG.Taming ? window.KNG.Taming.getBehaviorIcons(pet) : '';
@@ -1752,7 +1777,19 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         }
         ctx.restore();
         if (pDir !== 'up' && wAng >= 0) drawHeldWeapon(ctx, p, activeWpn, handX, handY);
-        const pDots = (state.sitting ? '🧘 ' : '') + (state.climbing ? '🧗 ' : '') + (p.statusEffects ? Object.keys(p.statusEffects).map(k => (window.KNG.DOT_DEFS && window.KNG.DOT_DEFS[k] ? window.KNG.DOT_DEFS[k].icon : '')).join('') : '');
+        if (p.respawnShield > 0) {
+          const sa = 0.45 + 0.3 * Math.sin(t * 14);
+          ctx.save();
+          ctx.strokeStyle = `rgba(120,245,255,${sa})`;
+          ctx.lineWidth = 2.2;
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath(); ctx.arc(riderX, riderY + 2, 26, t * 2, t * 2 + Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = `rgba(255,230,110,${sa * 0.85})`;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.arc(riderX, riderY + 2, 22, -t * 2.5, -t * 2.5 + Math.PI * 2); ctx.stroke();
+          ctx.restore();
+        }
+        const pDots = (p.respawnShield > 0 ? '🛡️ ' : '') + (state.sitting ? '🧘 ' : '') + (state.climbing ? '🧗 ' : '') + (p.statusEffects ? Object.keys(p.statusEffects).map(k => (window.KNG.DOT_DEFS && window.KNG.DOT_DEFS[k] ? window.KNG.DOT_DEFS[k].icon : '')).join('') : '');
         drawNameplate(ctx, riderX, riderY - 24, p.lv, (state.isGM ? '[GM] ' : '') + p.name, p.hp, p.maxHp, { nameColor: state.isGM ? '#ff8e8e' : '#ffe875', barColor: '#42e88a', statusText: pDots.trim() });
       }
     });

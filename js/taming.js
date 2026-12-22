@@ -14,10 +14,10 @@ window.KNG = window.KNG || {};
     { id: 'far', label: 'Xa', px: 155 }
   ];
   T.COMBAT_STANCES = [
-    { id: 'attack_target', label: 'Đánh theo chủ', icon: '🎯' },
-    { id: 'neutral', label: 'Trung lập', icon: '⚖️' },
     { id: 'passive', label: 'Thụ động', icon: '🛡️' },
-    { id: 'aggressive', label: 'Chủ động săn', icon: '⚔️' }
+    { id: 'neutral', label: 'Phòng vệ', icon: '⚖️' },
+    { id: 'attack_target', label: 'Đánh theo chủ', icon: '🎯' },
+    { id: 'aggressive', label: 'Chủ động tấn công', icon: '⚔️' }
   ];
 
   T.getBehaviorIcons = function(pet) {
@@ -76,6 +76,7 @@ window.KNG = window.KNG || {};
       zoneId: (opts && opts.zoneId !== undefined) ? opts.zoneId : 'camp',
       moveMode: 'follow', followDist: 'med', combatStance: 'neutral',
       anchorX: 0, anchorY: 0, gatherCd: 4, breedCd: 20, atkCd: 0,
+      combatTarget: null, lastAttacker: null, aiScanCd: 0, stuckFarSec: 0, hitFlash: 0, lungeT: 0, lungeAng: 0,
       stayIdleSec: 0, resting: false, dir: 'right',
       x: 0, y: 0
     };
