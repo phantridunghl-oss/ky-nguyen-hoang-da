@@ -46,7 +46,8 @@ window.KNG = window.KNG || {};
   let activeEnhTab = 'upgrade', selectedEnhKey = 'w:fists';
   let adminUnlocked = false, currentModal = null, gmTab = 'player';
   let statAllocMult = 1, showResetConfirm = false;
-  const GAME_VERSION = '1.4.5';
+  const GAME_VERSION = '1.4.6';
+  const _p3 = window.KNG.PatchPart3V144 || null;
   const _p2 = window.KNG.PatchPart2V144 || null;
   const _p1 = window.KNG.PatchPart1V144 || null;
   const _u143 = window.KNG.UnifiedV143 || null;
@@ -7141,6 +7142,7 @@ window.KNG = window.KNG || {};
       if (_u143.BootAndViewport) _u143.BootAndViewport.init();
       if (_u143.HudLayoutEditor) { _u143.HudLayoutEditor.applySavedLayout(); _u143.HudLayoutEditor.bindQuick6LongPress(); }
     }
+    if (_p3 && _p3.Quick6ReorderController) _p3.Quick6ReorderController.init();
     window.KNG.Render.loadAssets();
     const saved = loadSave(); ensureDailyQuests(saved);
     state = Object.assign(saved, {
