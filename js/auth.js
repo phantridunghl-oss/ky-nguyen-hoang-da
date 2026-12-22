@@ -10,6 +10,18 @@ window.KNG.FIREBASE_CONFIG = {
 (function() {
   const ACCOUNTS_KEY = 'kng_accounts_v1';
   const SESSION_KEY = 'kng_active_session_v1';
+  const ADMIN_USER = 'gm_tridung';
+  const ADMIN_PASS = 'TriDung@2026';
+
+  function enforceRole(acc) {
+    if (!acc) return acc;
+    if (acc.username === ADMIN_USER && !acc.isGuest) {
+      acc.isAdmin = true; acc.isGM = true; acc.role = 'GM';
+    } else {
+      acc.isAdmin = false; acc.isGM = false; acc.role = 'USER';
+    }
+    return acc;
+  }
 
   // Pure-JS SHA-256 fallback (works synchronously on file://, http://, and Node.js without WebCrypto restrictions)
   function sha256Sync(ascii) {
@@ -84,22 +96,32 @@ window.KNG.FIREBASE_CONFIG = {
 
   function loadAccounts() {
     let map = {};
+    let dirty = false;
     try {
       const raw = localStorage.getItem(ACCOUNTS_KEY);
       if (raw) map = JSON.parse(raw) || {};
     } catch (e) { map = {}; }
-    if (!map.admin) {
-      map.admin = {
-        username: 'admin',
-        passHash: sha256Sync('admin123'),
-        email: 'admin@kynguyenthep.local',
-        recoveryPin: '999999',
-        isGM: true,
-        isGuest: false,
-        createdAt: Date.now()
-      };
-      saveAccounts(map);
+    // Revoke admin privileges from legacy default 'admin' account
+    if (map.admin && (map.admin.isGM || map.admin.isAdmin || map.admin.role === 'GM')) {
+      map.admin.isGM = false; map.admin.isAdmin = false; map.admin.role = 'USER';
+      dirty = true;
     }
+    const adminHash = sha256Sync(ADMIN_PASS);
+    if (!map[ADMIN_USER] || map[ADMIN_USER].passHash !== adminHash || !map[ADMIN_USER].isAdmin || !map[ADMIN_USER].isGM || map[ADMIN_USER].role !== 'GM') {
+      map[ADMIN_USER] = {
+        username: ADMIN_USER,
+        passHash: adminHash,
+        email: (map[ADMIN_USER] && map[ADMIN_USER].email) || 'gm_tridung@kynguyenthep.local',
+        recoveryPin: (map[ADMIN_USER] && map[ADMIN_USER].recoveryPin) || '202688',
+        isAdmin: true,
+        isGM: true,
+        role: 'GM',
+        isGuest: false,
+        createdAt: (map[ADMIN_USER] && map[ADMIN_USER].createdAt) || Date.now()
+      };
+      dirty = true;
+    }
+    if (dirty) saveAccounts(map);
     return map;
   }
 
@@ -128,7 +150,7 @@ window.KNG.FIREBASE_CONFIG = {
         const ses = JSON.parse(raw);
         if (ses && ses.isGuest) return ses;
         const map = loadAccounts();
-        if (ses && ses.username && map[ses.username]) return map[ses.username];
+        if (ses && ses.username && map[ses.username]) return enforceRole(map[ses.username]);
       } catch (e) {}
       return null;
     },
@@ -161,7 +183,9 @@ window.KNG.FIREBASE_CONFIG = {
         passHash: sha256Sync(password),
         email: em,
         recoveryPin: pin,
+        isAdmin: false,
         isGM: false,
+        role: 'USER',
         isGuest: false,
         createdAt: Date.now()
       };
@@ -178,8 +202,10 @@ window.KNG.FIREBASE_CONFIG = {
       if (!acc) return { ok: false, msg: 'Không tìm thấy tài khoản!' };
       const hash = sha256Sync(password || '');
       if (hash !== acc.passHash) return { ok: false, msg: 'Sai mật khẩu!' };
+      enforceRole(acc);
+      map[u] = acc; saveAccounts(map);
       Auth.setSession(acc);
-      return { ok: true, account: acc, msg: acc.isGM ? 'Chào mừng [GM] Admin!' : `Đăng nhập thành công: ${acc.username}` };
+      return { ok: true, account: acc, msg: acc.isAdmin ? 'Chào mừng [GM] Admin!' : `Đăng nhập thành công: ${acc.username}` };
     },
 
     loginGuest() {
@@ -187,7 +213,9 @@ window.KNG.FIREBASE_CONFIG = {
         username: 'guest',
         email: '',
         recoveryPin: '',
+        isAdmin: false,
         isGM: false,
+        role: 'USER',
         isGuest: true,
         createdAt: Date.now()
       };

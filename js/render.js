@@ -1,4 +1,5 @@
 window.KNG = window.KNG || {};
+window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
 
 (function() {
   const R = {};
@@ -264,16 +265,16 @@ window.KNG = window.KNG || {};
 
           if (b === 1) {
             if (zone.isLava) {
-              // Volcanic magma river from TilesetFloor lava section tinted warm orange
               mctx.fillStyle = rh > 0.5 ? '#e85a1c' : '#d13d14';
               mctx.fillRect(dx, dy, tilePx, tilePx);
               if (rh > 0.78) { mctx.fillStyle = '#ffbe3b'; mctx.fillRect(dx + 3, dy + 6, 8, 3); }
             } else {
-              // 9-slice auto-tiled shoreline from real TilesetWater.png!
-              const lN = getB(gx, gy - 1) !== 1;
-              const lS = getB(gx, gy + 1) !== 1;
-              const lW = getB(gx - 1, gy) !== 1;
-              const lE = getB(gx + 1, gy) !== 1;
+              // 8-Neighbor Corner Auto-Tiling + 3-Tier Natural Water Depth
+              const lN = getB(gx, gy - 1) !== 1, lS = getB(gx, gy + 1) !== 1;
+              const lW = getB(gx - 1, gy) !== 1, lE = getB(gx + 1, gy) !== 1;
+              const lNW = getB(gx - 1, gy - 1) !== 1, lNE = getB(gx + 1, gy - 1) !== 1;
+              const lSW = getB(gx - 1, gy + 1) !== 1, lSE = getB(gx + 1, gy + 1) !== 1;
+              const isEdge = lN || lS || lW || lE;
               let wcx = wb.wx + 1, wcy = wb.wy + 1;
               if (lN && lW) { wcx = wb.wx; wcy = wb.wy; }
               else if (lN && lE) { wcx = wb.wx + 2; wcy = wb.wy; }
@@ -284,34 +285,64 @@ window.KNG = window.KNG || {};
               else if (lW) { wcx = wb.wx; wcy = wb.wy + 1; }
               else if (lE) { wcx = wb.wx + 2; wcy = wb.wy + 1; }
               mctx.drawImage(tsWater, wcx * 16, wcy * 16, 16, 16, dx, dy, tilePx, tilePx);
-              if (!lN && !lS && !lW && !lE) {
-                if (!zone.isOcean && rh > 0.94) lilyPads.push({ x: wxPx, y: wyPx, r: 8, flower: rh > 0.975 });
+              // Compute smooth 3-tier water depth (1=shallow turquoise, 2=mid cerulean, 3=deep navy)
+              let ring2 = false;
+              if (!isEdge) {
+                ring2 = getB(gx - 2, gy) !== 1 || getB(gx + 2, gy) !== 1 || getB(gx, gy - 2) !== 1 || getB(gx, gy + 2) !== 1 || lNW || lNE || lSW || lSE;
+              }
+              if (isEdge) {
+                mctx.fillStyle = zone.terrainStyle === 'swamp' ? 'rgba(65,165,130,0.22)' : 'rgba(62,225,235,0.20)';
+                mctx.fillRect(dx, dy, tilePx, tilePx);
+                // Rounded white shoreline foam & wet edge blend
+                mctx.fillStyle = 'rgba(232,252,255,0.52)';
+                if (lN) mctx.fillRect(dx + 1, dy, tilePx - 2, 2);
+                if (lS) mctx.fillRect(dx + 1, dy + tilePx - 2, tilePx - 2, 2);
+                if (lW) mctx.fillRect(dx, dy + 1, 2, tilePx - 2);
+                if (lE) mctx.fillRect(dx + tilePx - 2, dy + 1, 2, tilePx - 2);
+              } else if (ring2) {
+                mctx.fillStyle = zone.terrainStyle === 'swamp' ? 'rgba(22,88,82,0.24)' : 'rgba(24,132,178,0.24)';
+                mctx.fillRect(dx, dy, tilePx, tilePx);
+              } else {
+                mctx.fillStyle = zone.terrainStyle === 'swamp' ? 'rgba(12,52,48,0.42)' : 'rgba(12,68,118,0.42)';
+                mctx.fillRect(dx, dy, tilePx, tilePx);
+              }
+              // Inner concave corner rounding dots
+              if (!lN && !lW && lNW) { mctx.fillStyle = 'rgba(232,252,255,0.55)'; mctx.fillRect(dx, dy, 3, 3); }
+              if (!lN && !lE && lNE) { mctx.fillStyle = 'rgba(232,252,255,0.55)'; mctx.fillRect(dx + tilePx - 3, dy, 3, 3); }
+              if (!lS && !lW && lSW) { mctx.fillStyle = 'rgba(232,252,255,0.55)'; mctx.fillRect(dx, dy + tilePx - 3, 3, 3); }
+              if (!lS && !lE && lSE) { mctx.fillStyle = 'rgba(232,252,255,0.55)'; mctx.fillRect(dx + tilePx - 3, dy + tilePx - 3, 3, 3); }
+              if (!isEdge && !lNW && !lNE && !lSW && !lSE) {
+                if (!zone.isOcean && rh > 0.945) lilyPads.push({ x: wxPx, y: wyPx, r: 8, flower: rh > 0.975 });
                 else if (rh < 0.04) waterGlints.push({ x: wxPx, y: wyPx, ph: rh * 180 });
               }
             }
           } else if (b === 2) {
-            // Smooth warm sand shore from TilesetFloor sand block
+            // Smooth damp sand/earth rim shore
             const sb = FLOOR_BLOCKS.sand;
             mctx.drawImage(tsFloor, (sb.bx + (rh > 0.85 ? 2 : 1)) * 16, (sb.by + 5) * 16, 16, 16, dx, dy, tilePx, tilePx);
+            const nearWater = getB(gx - 1, gy) === 1 || getB(gx + 1, gy) === 1 || getB(gx, gy - 1) === 1 || getB(gx, gy + 1) === 1;
+            if (nearWater) { mctx.fillStyle = 'rgba(85,55,25,0.18)'; mctx.fillRect(dx, dy, tilePx, tilePx); }
           } else if (b === 3) {
             // Clean hand-drawn dirt path center tile
             mctx.drawImage(tsFloor, (fb.bx + 6) * 16, (fb.by + 1) * 16, 16, 16, dx, dy, tilePx, tilePx);
           } else {
-            // Clean, calm base grass/ground tile (90% flat restful surface, only ~10% subtle flower/tuft detail!)
-            const tileCol = fb.bx + (rh > 0.92 ? 2 : 1);
+            // Anti-Grid Ground: 75-80% clean restful surface, 20-25% biome-matched tufts/pebbles/wildflowers!
+            const tileCol = fb.bx + (rh > 0.88 ? 2 : 1);
             mctx.drawImage(tsFloor, tileCol * 16, (fb.by + 5) * 16, 16, 16, dx, dy, tilePx, tilePx);
-            if (isImgReady(tsDetail) && !zone.isCave && !zone.isOcean && rh > 0.90) {
+            if (isImgReady(tsDetail) && !zone.isCave && !zone.isOcean && rh > 0.78) {
+              // Strict biome rule: NEVER pick snow detail row (row 3) outside snow_peaks!
               const dr = zone.terrainStyle === 'snow' ? 3 : 2;
               const dc = Math.floor(hash2(gx + 5, gy + 9, seed) * 6);
               mctx.drawImage(tsDetail, dc * 16, dr * 16, 16, 16, dx, dy, tilePx, tilePx);
             }
-            // Gentle elevation cliff shading along south ledges (keeps 2.5D readability without noise!)
-            if (getE(gx, gy + 1) < e && e > 0) {
-              mctx.fillStyle = 'rgba(0,0,0,0.22)';
-              mctx.fillRect(dx, dy + tilePx - 4, tilePx, 4);
-            } else if (e === 2 && !zone.isCave) {
-              mctx.fillStyle = 'rgba(255,255,255,0.10)';
-              mctx.fillRect(dx, dy, tilePx, tilePx);
+            // Multi-sided 2.5D elevation cliff bevels (N/S/E/W)
+            const eN = getE(gx, gy - 1), eS = getE(gx, gy + 1), eW = getE(gx - 1, gy), eE = getE(gx + 1, gy);
+            if (e > 0) {
+              if (eS < e) { mctx.fillStyle = 'rgba(18,14,12,0.30)'; mctx.fillRect(dx, dy + tilePx - 4, tilePx, 4); }
+              if (eN < e) { mctx.fillStyle = 'rgba(255,255,245,0.18)'; mctx.fillRect(dx, dy, tilePx, 2); }
+              if (eW < e) { mctx.fillStyle = 'rgba(0,0,0,0.16)'; mctx.fillRect(dx, dy, 2, tilePx); }
+              if (eE < e) { mctx.fillStyle = 'rgba(0,0,0,0.16)'; mctx.fillRect(dx + tilePx - 2, dy, 2, tilePx); }
+              if (e === 2 && !zone.isCave) { mctx.fillStyle = 'rgba(255,255,255,0.08)'; mctx.fillRect(dx, dy, tilePx, tilePx); }
             }
           }
           if (glaze && !(zone.isSky && b === 1) && !(b === 1 && zone.isLava)) {
@@ -710,8 +741,33 @@ window.KNG = window.KNG || {};
     else ctx.drawImage(R.bakeHero(hero, 'down', 0), 2, 0, 28, 26, 2, 2, 52, 52);
   };
 
+  // Transparent HD Pixel Art Lily Pad (ZERO solid green square background!)
+  R.bakeLilyPad = function(hasFlower) {
+    const key = hasFlower ? 'lily_fl' : 'lily_plain';
+    if (R.sprites[key]) return R.sprites[key];
+    return (R.sprites[key] = makeCanvasSized(24, ctx => {
+      // Base pad + V-notch + lighter veins
+      ctx.fillStyle = '#2d8f4e';
+      ctx.beginPath(); ctx.ellipse(12, 12, 8.5, 6.5, 0, 0.35, Math.PI * 2 - 0.35); ctx.lineTo(12, 12); ctx.closePath(); ctx.fill();
+      px(ctx, 8, 9, 6, 3, '#4bc268'); px(ctx, 7, 13, 5, 2, '#1f6e3a');
+      if (hasFlower) {
+        px(ctx, 9, 7, 6, 5, '#ff8cb8'); px(ctx, 10, 6, 4, 6, '#ffc2dc'); px(ctx, 11, 8, 2, 2, '#ffe545');
+      }
+    }));
+  };
+
   function drawShadow(ctx, x, y, rx, ry, a) {
-    ctx.fillStyle = `rgba(0,0,0,${a || 0.25})`; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+    const alpha = a !== undefined ? a : 0.34;
+    ctx.save();
+    ctx.translate(Math.round(x), Math.round(y));
+    ctx.scale(1, Math.max(0.18, ry / Math.max(1, rx)));
+    const g = ctx.createRadialGradient(0, 0, rx * 0.12, 0, 0, rx);
+    g.addColorStop(0, `rgba(15,12,20,${alpha})`);
+    g.addColorStop(0.65, `rgba(15,12,20,${alpha * 0.55})`);
+    g.addColorStop(1, 'rgba(15,12,20,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
   }
 
   function drawStructure(ctx, st, t, campLevels) {
@@ -1189,18 +1245,13 @@ window.KNG = window.KNG || {};
       }
     }
 
-    // Animated Lily Pads from real TilesetWater.png (surface only) + Water Sunlight Glints
+    // Animated Transparent HD Pixel Lily Pads (surface only, zero square background!) + Water Sunlight Glints
     if (!state.diving && q !== 'low' && terrain.lilyPads) {
-      const tsWater = R.assets.ts_water;
       for (const lp of terrain.lilyPads) {
         if (Math.abs(lp.x - camX) > vw * 0.65 || Math.abs(lp.y - camY) > vh * 0.65) continue;
         const bob = Math.sin(t * 2 + lp.x * 0.03) * 2;
-        if (isImgReady(tsWater)) {
-          ctx.drawImage(tsWater, 11 * 16, 3 * 16, 16, 16, lp.x - 16 + bob, lp.y - 16, 32, 32);
-        } else {
-          ctx.fillStyle = '#2d8f4e';
-          ctx.beginPath(); ctx.arc(lp.x + bob, lp.y, lp.r, 0.25, Math.PI * 2 - 0.25); ctx.lineTo(lp.x + bob, lp.y); ctx.fill();
-        }
+        drawShadow(ctx, lp.x + bob, lp.y + 3, 10, 5, 0.22);
+        ctx.drawImage(R.bakeLilyPad(!!lp.flower), Math.round(lp.x - 12 + bob), Math.round(lp.y - 12), 24, 24);
       }
     }
     if (!state.diving && q !== 'low' && terrain.waterGlints) {
@@ -1255,28 +1306,30 @@ window.KNG = window.KNG || {};
         fn: () => {
           const tsNat = R.assets.ts_nature;
           const nr = NATURE_RECTS[p.kind];
+          const isOreRock = ['rock', 'vine_rock', 'alloy', 'sulfur'].includes(p.kind);
           const shakeX = p.shakeT > 0 ? Math.sin(t * 58) * 5 * Math.min(1, p.shakeT * 4) : 0;
           const shakeRot = p.shakeT > 0 ? Math.sin(t * 48) * 0.08 * Math.min(1, p.shakeT * 4) : 0;
-          if (isImgReady(tsNat) && nr) {
+          // Use crisp HD Pixel Art offscreen sprite for rocks/ores (1px outline, 3-4 facet shades, mossy grounded base)
+          if (!isOreRock && isImgReady(tsNat) && nr) {
             const sc = nr.sw >= 48 ? 2.4 : 3.0;
             const dw = Math.round(nr.sw * sc), dh = Math.round(nr.sh * sc);
-            if (p.kind !== 'tall_grass') drawShadow(ctx, p.x, p.y + 12, Math.min(44, dw * 0.36), Math.max(7, dh * 0.09), 0.25);
+            if (p.kind !== 'tall_grass') drawShadow(ctx, p.x, p.y, Math.min(42, dw * 0.36), Math.max(7, dh * 0.10), 0.32);
             const swayable = ['pine','autumn','sakura','willow','bamboo','palm','tall_grass','oak','big_green'].includes(p.kind);
             if ((swayable && q !== 'low') || p.shakeT > 0) {
               const sway = (swayable && q !== 'low' ? Math.sin(t * 2.1 + p.x * 0.05) * (p.kind === 'tall_grass' ? 0.14 : 0.04) : 0) + shakeRot;
               ctx.save();
-              ctx.translate(p.x + shakeX, p.y + 14);
+              ctx.translate(p.x + shakeX, p.y);
               ctx.transform(1, 0, sway, 1, 0, 0);
               ctx.drawImage(tsNat, nr.sx, nr.sy, nr.sw, nr.sh, -dw / 2, -dh + 4, dw, dh);
               ctx.restore();
             } else {
-              ctx.drawImage(tsNat, nr.sx, nr.sy, nr.sw, nr.sh, Math.round(p.x + shakeX - dw / 2), Math.round(p.y - dh + 18), dw, dh);
+              ctx.drawImage(tsNat, nr.sx, nr.sy, nr.sw, nr.sh, Math.round(p.x + shakeX - dw / 2), Math.round(p.y - dh + 4), dw, dh);
             }
           } else {
             const isSmall = ['rock','alloy','sulfur','moss_log','glow_shroom','vine_rock','tall_grass'].includes(p.kind);
-            const sz = isSmall ? (p.kind === 'tall_grass' ? 40 : 48) : 72;
-            if (p.kind !== 'tall_grass') drawShadow(ctx, p.x, p.y + 14, isSmall ? 17 : 20, 7, 0.25);
-            ctx.drawImage(R.bakeTree(p.kind), p.x + shakeX - sz / 2, p.y - sz + 24, sz, sz);
+            const sz = isSmall ? (p.kind === 'tall_grass' ? 40 : 52) : 74;
+            if (p.kind !== 'tall_grass') drawShadow(ctx, p.x, p.y, isSmall ? 20 : 22, 8, 0.34);
+            ctx.drawImage(R.bakeTree(p.kind), Math.round(p.x + shakeX - sz / 2), Math.round(p.y - sz + 8), sz, sz);
           }
           if (p.kind === 'glow_shroom' && q !== 'low') {
             const gl = 0.18 + 0.08 * Math.sin(t * 3 + p.x * 0.1);
@@ -1385,11 +1438,14 @@ window.KNG = window.KNG || {};
             ctx.restore();
           }
 
-          drawShadow(ctx, ex, ey + 14 * sc, (isFly ? 14 : 20) * sc, (isFly ? 6 : 8) * sc, isFly ? 0.18 : 0.32);
-          if (e.element && window.KNG.ELEMENTS[e.element] && q !== 'low') {
-            ctx.fillStyle = window.KNG.ELEMENTS[e.element].glow; ctx.beginPath(); ctx.arc(ex, ey - 8 + bob, sz * 0.50, 0, Math.PI * 2); ctx.fill();
-          }
           const inWaterSurf = !state.diving && !isFly && terrain.isWater(ex, ey);
+          const stepPulse = moving && !isFly ? (1 + Math.sin(t * 10 + (e.seed || 0)) * 0.07) : 1.0;
+          if (!inWaterSurf) {
+            drawShadow(ctx, ex, ey, (isFly ? 13 : 19) * sc * stepPulse, (isFly ? 5.5 : 7.5) * sc * stepPulse, isFly ? 0.22 : 0.34);
+          }
+          if (e.element && window.KNG.ELEMENTS[e.element] && q !== 'low') {
+            ctx.fillStyle = window.KNG.ELEMENTS[e.element].glow; ctx.beginPath(); ctx.arc(ex, ey - 8 + bob, sz * 0.48, 0, Math.PI * 2); ctx.fill();
+          }
           const renderDir = e.roarT > 0 ? (e.faceX < 0 ? 'left' : 'right') : (!moving && !e.sleeping && Math.sin(t * 0.7 + (e.seed || 0) * 3) > 0.75 ? 'down' : (e.dir || (e.faceX < 0 ? 'left' : 'right')));
           const renderedNew = typeof R.tryDrawCustomCreature === 'function' && R.tryDrawCustomCreature(ctx, e, {
             spec: e.spec, x: ex, y: ey, time: t, quality: q,
@@ -1402,19 +1458,19 @@ window.KNG = window.KNG || {};
           if (!renderedNew) {
             const spr = R.bakeCreature4Dir(e.spec, renderDir, frame);
             ctx.save();
-            ctx.translate(ex, ey - sz * 0.42 + bob + eatBob);
+            // Grounded Bottom-Center Foot Anchor (ex, ey) touching shadow cleanly!
+            ctx.translate(ex, ey - sz * 0.36 + bob + eatBob);
             const roarSc = e.roarT > 0 ? 1.12 : 1.0;
             ctx.scale(roarSc, breatheY * roarSc);
             if (e.hitFlash > 0) ctx.rotate((e.faceX || 1) * -0.14);
             else if (e.roarT > 0) ctx.rotate((e.faceX || 1) * -0.16);
             if (inWaterSurf) {
-              ctx.save(); ctx.globalAlpha = 0.9;
+              ctx.save(); ctx.beginPath(); ctx.rect(-sz, -sz, sz * 2, sz * 1.10); ctx.clip();
               drawWithHitFlash(ctx, spr, -sz / 2, -sz / 2, sz, sz, e.hitFlash > 0 ? 0.9 : 0);
               ctx.restore();
-              ctx.fillStyle = 'rgba(28,145,190,0.42)';
-              ctx.fillRect(-sz * 0.48, sz * 0.08, sz * 0.96, sz * 0.42);
-              ctx.strokeStyle = 'rgba(220,250,255,0.65)'; ctx.lineWidth = 1.5;
-              ctx.beginPath(); ctx.ellipse(0, sz * 0.12, sz * 0.38, sz * 0.12, 0, 0, Math.PI * 2); ctx.stroke();
+              ctx.strokeStyle = 'rgba(228,252,255,0.75)'; ctx.lineWidth = 1.8;
+              const rr = sz * 0.34 + (t * 16) % 10;
+              ctx.beginPath(); ctx.ellipse(0, sz * 0.14, rr, rr * 0.32, 0, 0, Math.PI * 2); ctx.stroke();
             } else {
               drawWithHitFlash(ctx, spr, -sz / 2, -sz / 2, sz, sz, e.hitFlash > 0 ? 0.9 : 0);
             }
@@ -1448,7 +1504,7 @@ window.KNG = window.KNG || {};
           const dir = pet.resting ? 'down' : (pet.dir || 'right');
           const fr = pet.resting ? 0 : Math.floor(t * (isFly ? 8 : 5) + pet.x * 0.01) % 4;
           const sz = (sp.sizeTier || 2) >= 3 ? 62 : 50;
-          drawShadow(ctx, pet.x, pet.y + 12, pet.resting ? 19 : 16, 7, isFly && !pet.resting ? 0.18 : 0.30);
+          drawShadow(ctx, pet.x, pet.y, pet.resting ? 18 : 15, 6.5, isFly && !pet.resting ? 0.20 : 0.34);
           const renderedPet = typeof R.tryDrawCustomCreature === 'function' && R.tryDrawCustomCreature(ctx, pet, {
             spec: sp, time: t, quality: q,
             dir: pet.resting ? 'down' : (pet.dir || 'right'),
@@ -1518,13 +1574,14 @@ window.KNG = window.KNG || {};
           ctx.beginPath(); ctx.ellipse(p.x, p.y + 10, 22, 10, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
         }
         if (state.swimming) {
-          const rr = 22 + (t * 28) % 24;
-          ctx.strokeStyle = 'rgba(200,248,255,0.68)'; ctx.lineWidth = 2;
-          ctx.beginPath(); ctx.ellipse(p.x, p.y + 4, rr, rr * 0.52, 0, 0, Math.PI * 2); ctx.stroke();
+          const rr = 18 + (t * 24) % 18;
+          ctx.strokeStyle = 'rgba(224,252,255,0.75)'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.ellipse(p.x, p.y - 2, rr, rr * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
         } else if (!state.diving) {
-          drawShadow(ctx, p.x, p.y + 12, state.flying ? 16 : 15, state.flying ? 6 : 7, state.flying ? 0.18 : 0.34);
+          const spPulse = moving && !state.flying ? (1 + Math.sin(t * 11) * 0.07) : 1.0;
+          drawShadow(ctx, p.x, p.y, (state.flying ? 11 : 15) * spPulse, (state.flying ? 4.5 : 6.5) * spPulse, state.flying ? 0.22 : 0.34);
         } else {
-          drawShadow(ctx, p.x, p.y + 20, 18, 6, 0.22);
+          drawShadow(ctx, p.x, p.y + 12, 16, 5.5, 0.22);
         }
         const armObj = window.KNG.ARMORS.find(a => a.id === p.armorId);
         if ((state.swimming || state.diving) && armObj && armObj.diveLight) {
@@ -1739,6 +1796,14 @@ window.KNG = window.KNG || {};
         }
         ctx.restore();
       }
+    }
+
+    // Night Overlay (GM Toggle / Day-Night Atmosphere)
+    if (state.isNight && !state.diving && !zone.isCave) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(8, 16, 40, 0.32)';
+      ctx.fillRect(0, 0, vw, vh);
+      ctx.restore();
     }
 
     // Slow drifting cloud shadows across outdoor zones (screen space)

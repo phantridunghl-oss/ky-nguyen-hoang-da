@@ -395,6 +395,7 @@ html, body {
 #minimap-zone-tag { position: absolute; bottom: 2px; left: 3px; font-size: 8px; font-weight: 800; background: rgba(0,0,0,0.65); color: var(--gold); padding: 0 3px; border-radius: 2px; }
 .hud-icon-row { display: grid; grid-template-columns: repeat(3, 30px); gap: 3px; background: rgba(16,20,30,0.82); border: 2px solid var(--gold-dim); border-radius: 6px; padding: 4px; }
 .hud-menu-btn { border-color: var(--gold) !important; background: linear-gradient(180deg, #5e441c, #30210b) !important; }
+.gm-hud-btn { border-color: #ffe169 !important; background: linear-gradient(180deg, #b82d2d, #611212) !important; box-shadow: 0 0 8px rgba(255, 200, 70, 0.55); }
 .menu-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .menu-tile {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;

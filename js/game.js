@@ -18,7 +18,7 @@ window.KNG = window.KNG || {};
   let keys = {}, joy = { active: false, dx: 0, dy: 0 };
   let attackHold = false, autoAttackCd = 0, activeTechTab = 'weapons';
   let activeEnhTab = 'upgrade', selectedEnhKey = 'w:fists';
-  let adminUnlocked = false, currentModal = null;
+  let adminUnlocked = false, currentModal = null, gmTab = 'player';
   let deferredInstallPrompt = null;
   let pwaInstalled = !!(window.matchMedia && (window.matchMedia('(display-mode: fullscreen)').matches || window.matchMedia('(display-mode: standalone)').matches)) || window.navigator.standalone === true;
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
@@ -708,6 +708,13 @@ window.KNG = window.KNG || {};
   function damageEntity(ent, rawDmg, opts) {
     opts = opts || {};
     if (ent.dead) return;
+    if (state.gmOneHit && (!opts.attackerId || opts.attackerId === 'player' || (state.activePet && opts.attackerId === state.activePet.uid))) {
+      rawDmg = ent.maxHp + 99999;
+    }
+    if (state.gmOneTorpor && (!opts.attackerId || opts.attackerId === 'player')) {
+      if (ent.mecha) opts.emp = 999;
+      else opts.torpor = (ent.maxTorpor || 100) + 999;
+    }
     state.lastHitEntity = ent;
     if (ent.sleeping) ent.tameEff = Math.max(20, (ent.tameEff || 100) - 18);
     let dmg = Math.max(1, Math.round(rawDmg));
@@ -1216,7 +1223,8 @@ window.KNG = window.KNG || {};
       const touchR = (R && typeof R.getCreatureTouchRadius === 'function' && (it.kind === 'wild' || it.kind === 'pet'))
         ? R.getCreatureTouchRadius(it.ref, sp)
         : 28;
-      const hitR = Math.max(46, touchR + 24);
+      // +25% expanded mobile touch hitbox so small/fast creatures are easy to tap
+      const hitR = Math.round(Math.max(46, touchR + 24) * 1.25);
       const d = Math.hypot(it.ref.x - wx, it.ref.y - wy);
       if (d <= hitR && d < bestScore) { bestScore = d; best = it; }
     });
@@ -1326,6 +1334,7 @@ window.KNG = window.KNG || {};
   }
 
   function triggerDeathRespawn() {
+    if (state.gmGodMode) { state.player.hp = state.player.maxHp; return; }
     if (state.respawnTimer > 0) return;
     state.respawnTimer = 5;
     document.getElementById('respawn-overlay').classList.remove('hidden');
@@ -1438,7 +1447,9 @@ window.KNG = window.KNG || {};
     const p = state.player;
     const hero = window.KNG.HEROES.find(h => h.id === p.heroId) || window.KNG.HEROES[0];
     document.getElementById('hud-hero-name').textContent = p.name;
-    document.getElementById('hud-gm-badge').classList.toggle('hidden', !state.isGM);
+    document.getElementById('hud-gm-badge').classList.toggle('hidden', !state.isAdmin);
+    const gmHudBtn = document.getElementById('btn-gm-hud');
+    if (gmHudBtn) gmHudBtn.classList.toggle('hidden', !state.isAdmin);
     const netEl = document.getElementById('hud-net-status');
     if (netEl) {
       const online = window.KNG.MP.netOnline;
@@ -1485,7 +1496,7 @@ window.KNG = window.KNG || {};
       const aIc = document.getElementById('ammo-mode-icon');
       const aLb = document.getElementById('ammo-mode-label');
       if (aIc) aIc.textContent = am === 'tranq' ? '💤' : am === 'emp' ? '⚡' : '🎯';
-      if (aLb) aLb.textContent = am === 'tranq' ? 'Mê' : am === 'emp' ? 'EMP' : 'Thường';
+      if (aLb) aLb.textContent = am === 'tranq' ? `Mê(${state.inv.tranq_dart || 0})` : am === 'emp' ? `EMP(${state.inv.emp_cell || 0})` : 'Thường';
     }
     document.getElementById('skill-q-cd').style.height = (p.qCd > 0 ? Math.min(100, (p.qCd / hero.skillCd) * 100) : 0) + '%';
     document.getElementById('btn-mount').classList.toggle('active', !!state.mounted);
@@ -1633,7 +1644,8 @@ window.KNG = window.KNG || {};
       p.oxy = Math.min(100, (p.oxy === undefined ? 100 : p.oxy) + 28 * dt);
     }
 
-    // Streamlined Survival + Sit (2x Stamina regen)
+    // Streamlined Survival + Sit (2x Stamina regen) + GM God Mode lock
+    if (state.gmGodMode) { p.hp = p.maxHp; p.sta = p.maxSta; p.food = p.maxFood; p.oxy = 100; }
     const staRegen = state.sitting ? 30 : 15;
     if (!sprinting && !state.swimming) p.sta = Math.min(p.maxSta, p.sta + staRegen * dt);
     else p.sta = Math.max(0, p.sta - ((sprinting ? 14 : 0) + waterStaDrain) * dt);
@@ -1721,7 +1733,7 @@ window.KNG = window.KNG || {};
     const frostSlow = p.statusEffects && p.statusEffects.frost ? 0.65 : 1.0;
     const sadKey = getActiveSaddleKey();
     const mountSpdSub = (sadKey && hasSub(sadKey, 'mount_spd')) ? 1.18 : 1.0;
-    const spd = p.spd * frostSlow * swimMult * (state.mounted ? (state.flying ? 1.68 : 1.42) * mountSpdSub : 1) * (p.speedBuff > 0 ? 1.4 : 1) * (sprinting ? 1.55 : 1);
+    const spd = p.spd * frostSlow * swimMult * (state.mounted ? (state.flying ? 1.68 : 1.42) * mountSpdSub : 1) * (p.speedBuff > 0 ? 1.4 : 1) * (sprinting ? 1.55 : 1) * (state.gmSpeed3x ? 3.0 : 1);
     p.vx = ix * spd; p.vy = iy * spd;
     if (len > 0.15) {
       if (Math.abs(ix) >= Math.abs(iy)) { p.dir = ix > 0 ? 'right' : 'left'; p.faceX = ix > 0 ? 1 : -1; }
@@ -2878,27 +2890,173 @@ window.KNG = window.KNG || {};
         rd.readAsText(f);
       };
     } else if (type === 'admin') {
-      title.textContent = '🔐 Bảng Quyền Admin (F9)';
-      if (!adminUnlocked) {
-        body.innerHTML = `<div class="form-row"><input id="apw" type="password" placeholder="Mật khẩu Admin"><button class="pixel-btn gold" id="alog">Mở khóa</button></div>`;
-        body.querySelector('#alog').onclick = () => { if (body.querySelector('#apw').value === 'admin123') { adminUnlocked = true; openModal('admin'); } else toast('Sai mật khẩu!', 'bad'); };
+      if (!state.isAdmin) { toast('⛔ Chỉ tài khoản Admin [GM] mới có quyền mở!', 'bad'); closeModal(); return; }
+      title.textContent = '👑 Bảng Quyền GM — Quản Trị Toàn Năng (F9)';
+      const tabs = `<div class="tech-tabs">
+        <button class="pixel-btn ${gmTab==='player'?'gold':''}" data-gmt="player">🛡 Nhân vật &amp; Kho</button>
+        <button class="pixel-btn ${gmTab==='spawn'?'gold':''}" data-gmt="spawn">🦖 Triệu hồi &amp; Test Thú</button>
+        <button class="pixel-btn ${gmTab==='world'?'gold':''}" data-gmt="world">🗺 Bản đồ &amp; Trại</button>
+      </div>`;
+      let content = '';
+      if (gmTab === 'player') {
+        const allItemOpts = [
+          ...Object.entries(window.KNG.ITEMS || {}).map(([id, it]) => `<option value="i:${id}">${it.icon || '📦'} ${it.name}</option>`),
+          ...(window.KNG.WEAPONS || []).map(w => `<option value="w:${w.id}">${w.icon || '⚔'} [VK] ${w.name}</option>`),
+          ...(window.KNG.ARMORS || []).map(a => `<option value="a:${a.id}">${a.icon || '🛡'} [Giáp] ${a.name}</option>`)
+        ].join('');
+        content = `<div class="form-row">
+          <button class="pixel-btn ${state.gmGodMode?'green':''}" id="gm-god">${state.gmGodMode?'✅':'⬜'} Bất Tử (God Mode)</button>
+          <button class="pixel-btn ${state.gmSpeed3x?'green':''}" id="gm-spd">${state.gmSpeed3x?'✅':'⬜'} Siêu Tốc x3</button>
+          <button class="pixel-btn ${state.gmOneHit?'danger':''}" id="gm-1h">${state.gmOneHit?'✅':'⬜'} 1-Hit Kill</button>
+          <button class="pixel-btn ${state.gmOneTorpor?'cyan':''}" id="gm-1t">${state.gmOneTorpor?'✅':'⬜'} 1-Hit Max Torpor/EMP</button>
+        </div>
+        <div class="form-row" style="margin-top:6px">
+          <button class="pixel-btn gold" id="gm-lv50">+50 Lv (+Điểm)</button>
+          <button class="pixel-btn gold" id="gm-lvmax">Max Lv.200</button>
+          <button class="pixel-btn cyan" id="gm-techall">Mở 100% Học Thức</button>
+          <button class="pixel-btn green" id="gm-vip">Gói Tài Nguyên VIP</button>
+          <button class="pixel-btn gold" id="gm-enh15">✨ Đập VK đang cầm +15</button>
+        </div>
+        <h4 style="margin:8px 0 4px">Chọn Lấy Mọi Vật Phẩm / Vũ Khí / Giáp</h4>
+        <div class="form-row">
+          <select id="gm-item-sel" style="flex:1">${allItemOpts}</select>
+          <input id="gm-item-qty" type="number" min="1" max="999" value="10" style="width:68px">
+          <button class="pixel-btn gold" id="gm-item-add">Nhận ngay</button>
+        </div>`;
+      } else if (gmTab === 'spawn') {
+        const crOpts = [
+          ...window.KNG.CREATURES.map(c => `<option value="c:${c.id}">${c.icon || '🦖'} ${c.name}</option>`),
+          ...Object.values(window.KNG.BOSSES || {}).map(b => `<option value="b:${b.id}">👹 [BOSS] ${b.name}</option>`)
+        ].join('');
+        content = `<div class="form-row">
+          <select id="gm-cr-sel" style="flex:1">${crOpts}</select>
+          <input id="gm-cr-lv" type="number" min="1" max="360" value="50" style="width:68px" title="Level (1-360)">
+        </div>
+        <div class="form-row" style="margin-top:4px">
+          <select id="gm-cr-gen"><option value="male">♂ Đực</option><option value="female">♀ Cái</option><option value="hermaphrodite">⚥ Lưỡng tính</option><option value="none">⚙ Vô tính</option></select>
+          <select id="gm-cr-var"><option value="none">Thường</option><option value="fire">🔥 Hỏa</option><option value="ice">❄️ Băng</option><option value="lightning">⚡ Lôi</option><option value="poison">☣️ Độc</option><option value="elite">★ Tinh Anh</option></select>
+          <label style="font-size:11px"><input type="checkbox" id="gm-cr-baby"> Con non</label>
+          <label style="font-size:11px"><input type="checkbox" id="gm-cr-tame"> Thuần Hóa Sẵn (+Yên)</label>
+          <button class="pixel-btn gold" id="gm-cr-go">Spawn trước mặt</button>
+        </div>
+        <h4 style="margin:8px 0 4px">Tác Động Nhanh Lên Thú Gần Nhất</h4>
+        <div class="form-row">
+          <button class="pixel-btn cyan" id="gm-t-ko">💤 Làm Xỉu Ngay</button>
+          <button class="pixel-btn" id="gm-t-wake">☀ Tỉnh Dậy</button>
+          <button class="pixel-btn green" id="gm-t-tame">💚 Thuần Hóa 100%</button>
+          <button class="pixel-btn gold" id="gm-t-pts">⬆️ +100 Điểm Thú</button>
+          <button class="pixel-btn danger" id="gm-t-kill">💀 Tiêu Diệt</button>
+        </div>`;
       } else {
-        body.innerHTML = `<div class="form-row">
-          <button class="pixel-btn gold" id="a-lv">+20 Lv &amp; +20 Học Thức</button>
-          <button class="pixel-btn cyan" id="a-sl">Đủ 6 Ấn Ký + Cổ Vật</button>
-          <button class="pixel-btn green" id="a-mt">Full Nguyên Liệu &amp; Dụng Cụ</button>
-          <button class="pixel-btn" id="a-wp">Full 27 Vũ Khí</button>
-          <button class="pixel-btn cyan" id="a-sd">Gọi Hòm Tiếp Tế</button>
-          <button class="pixel-btn danger" id="a-bs">Gọi Chronos Prime</button>
-          <button class="pixel-btn cyan" id="a-kr">🐙 Gọi Leviathan Kraken</button>
-        </div><div class="form-row">${Object.values(window.KNG.ZONES).map(z=>`<button class="pixel-btn" data-tp="${z.id}">${z.name}</button>`).join('')}</div>`;
-        body.querySelector('#a-lv').onclick = () => { state.player.lv += 20; state.player.statPts += 60; state.player.techPts += 20; recalcStats(); toast('+20 Lv!', 'good'); };
-        body.querySelector('#a-sl').onclick = () => { window.KNG.ANCIENT_SEALS.forEach(s=>addItem(s.id,1)); addItem('boss_tribute', 5); toast('Đủ 6 Ấn Ký!', 'good'); };
-        body.querySelector('#a-mt').onclick = () => { ['wood','stone','hide','bone','feather','chitin','alloy','tech_scrap','energy_core','element_crystal','capsule','narcotic','cooked_meat','prime_meat','kibble','spyglass','grappling_hook','hacker_tool','smoke_bomb','ammo','tranq_dart','emp_cell','plasma_cell','acid_flask','saddle_land','saddle_water','saddle_air'].forEach(k=>addItem(k,20)); toast('Đã cấp full đồ!', 'good'); };
-        body.querySelector('#a-wp').onclick = () => { state.ownedWeapons = window.KNG.WEAPONS.map(w=>w.id); toast('Mở full 27 vũ khí!', 'good'); };
-        body.querySelector('#a-sd').onclick = () => { closeModal(); spawnSupplyDrop(); };
-        body.querySelector('#a-bs').onclick = () => { closeModal(); summonBoss('boss_chronos_prime'); };
-        body.querySelector('#a-kr').onclick = () => { closeModal(); summonBoss('boss_leviathan'); };
+        content = `<div class="form-row">
+          <button class="pixel-btn gold" id="gm-campmax">🏰 Max Lv.10 Doanh Trại</button>
+          <button class="pixel-btn cyan" id="gm-daynight">${state.isNight?'☀ Chuyển Ban Ngày':'🌙 Chuyển Ban Đêm'}</button>
+          <select id="gm-weather">
+            <option value="clear" ${state.weather==='clear'?'selected':''}>☀ Trời quang</option>
+            <option value="rain" ${state.weather==='rain'?'selected':''}>🌧 Mưa</option>
+            <option value="storm" ${state.weather==='storm'?'selected':''}>⛈ Bão sấm sét</option>
+            <option value="blizzard" ${state.weather==='blizzard'?'selected':''}>❄️ Bão tuyết</option>
+            <option value="toxic_fog" ${state.weather==='toxic_fog'?'selected':''}>☣ Sương độc</option>
+          </select>
+          <button class="pixel-btn cyan" id="gm-dive-tp">🤿 Đáy Biển Sâu</button>
+        </div>
+        <h4 style="margin:8px 0 4px">Dịch Chuyển Tức Thời (Doanh Trại + 12 Khu + 6 Hang)</h4>
+        <div class="form-row">${Object.values(window.KNG.ZONES).map(z => `<button class="pixel-btn" data-tp="${z.id}">${z.isCave?'🕳 ':''}${z.name}</button>`).join('')}</div>`;
+      }
+      body.innerHTML = tabs + content;
+      body.querySelectorAll('[data-gmt]').forEach(b => b.onclick = () => { gmTab = b.dataset.gmt; openModal('admin'); });
+      if (gmTab === 'player') {
+        body.querySelector('#gm-god').onclick = () => { state.gmGodMode = !state.gmGodMode; toast(`God Mode: ${state.gmGodMode?'BẬT':'TẮT'}`, 'good'); openModal('admin'); };
+        body.querySelector('#gm-spd').onclick = () => { state.gmSpeed3x = !state.gmSpeed3x; toast(`Siêu tốc x3: ${state.gmSpeed3x?'BẬT':'TẮT'}`, 'good'); openModal('admin'); };
+        body.querySelector('#gm-1h').onclick = () => { state.gmOneHit = !state.gmOneHit; toast(`1-Hit Kill: ${state.gmOneHit?'BẬT':'TẮT'}`, 'good'); openModal('admin'); };
+        body.querySelector('#gm-1t').onclick = () => { state.gmOneTorpor = !state.gmOneTorpor; toast(`1-Hit Max Torpor/EMP: ${state.gmOneTorpor?'BẬT':'TẮT'}`, 'good'); openModal('admin'); };
+        body.querySelector('#gm-lv50').onclick = () => {
+          const add = Math.min(50, MAX_PLAYER_LEVEL - state.player.lv);
+          state.player.lv += add; state.player.statPts += add * 3; state.player.techPts += add;
+          toast(`+${add} Lv (+${add*3} điểm tiềm năng, +${add} Học Thức)!`, 'good'); saveGame(true); updateHUD();
+        };
+        body.querySelector('#gm-lvmax').onclick = () => {
+          const add = Math.max(0, MAX_PLAYER_LEVEL - state.player.lv);
+          state.player.lv = MAX_PLAYER_LEVEL; state.player.statPts += add * 3; state.player.techPts += add;
+          toast(`Đã đạt Max Lv.${MAX_PLAYER_LEVEL}!`, 'good'); saveGame(true); updateHUD();
+        };
+        body.querySelector('#gm-techall').onclick = () => {
+          state.unlockedTech = (window.KNG.TECH_NODES || []).map(n => n.id);
+          toast('Đã mở khóa 100% Cây Học Thức!', 'good'); saveGame(true);
+        };
+        body.querySelector('#gm-vip').onclick = () => {
+          ['wood','stone','iron_ingot','hide','bone','feather','chitin','alloy','tech_scrap','energy_core','element_crystal','capsule','narcotic','cooked_meat','prime_meat','kibble','spyglass','grappling_hook','hacker_tool','smoke_bomb','ammo','tranq_dart','emp_cell','plasma_cell','acid_flask','saddle_land','saddle_water','saddle_air','saddle_quantum','black_pearl','granite','boss_tribute'].forEach(k => addItem(k, 50));
+          window.KNG.ANCIENT_SEALS.forEach(s => addItem(s.id, 3));
+          state.player.gold += 50000;
+          toast('🎁 Đã nhận Gói Tài Nguyên VIP + 50,000G!', 'good'); saveGame(true);
+        };
+        body.querySelector('#gm-enh15').onclick = () => {
+          const en = getEnh('w:' + state.player.weaponId); en.lv = 15;
+          toast(`✨ Đã cường hóa ${getWeapon().name} lên +15!`, 'good'); saveGame(true);
+        };
+        body.querySelector('#gm-item-add').onclick = () => {
+          const val = body.querySelector('#gm-item-sel').value;
+          const qty = Math.max(1, parseInt(body.querySelector('#gm-item-qty').value, 10) || 1);
+          const [kind, id] = val.split(':');
+          if (kind === 'i') addItem(id, qty);
+          else if (kind === 'w') { if (!state.ownedWeapons.includes(id)) state.ownedWeapons.push(id); state.player.weaponId = id; }
+          else if (kind === 'a') { if (!state.ownedArmors.includes(id)) state.ownedArmors.push(id); state.player.armorId = id; recalcStats(); }
+          toast(`Đã cấp ${id} (x${qty})!`, 'good'); saveGame(true); updateHUD();
+        };
+      } else if (gmTab === 'spawn') {
+        const findNearWild = () => {
+          let best = null, bd = 480;
+          (state.entities || []).forEach(e => { if (!e.dead) { const d = Math.hypot(e.x - state.player.x, e.y - state.player.y); if (d < bd) { bd = d; best = e; } } });
+          return best;
+        };
+        body.querySelector('#gm-cr-go').onclick = () => {
+          const [kind, id] = body.querySelector('#gm-cr-sel').value.split(':');
+          const lv = Math.max(1, Math.min(360, parseInt(body.querySelector('#gm-cr-lv').value, 10) || 50));
+          const gender = body.querySelector('#gm-cr-gen').value;
+          const variant = body.querySelector('#gm-cr-var').value;
+          const isBaby = body.querySelector('#gm-cr-baby').checked;
+          const tamed = body.querySelector('#gm-cr-tame').checked;
+          if (kind === 'b') { closeModal(); summonBoss(id); return; }
+          const spec = window.KNG.CREATURE_MAP[id]; if (!spec) return;
+          const elem = ['fire','ice','lightning','poison'].includes(variant) ? variant : null;
+          const isElite = variant === 'elite';
+          if (tamed) {
+            const pet = window.KNG.Taming.createPetRecord(spec, lv, elem, 1.0, { zoneId: state.zoneId, gender });
+            pet.saddle = true; pet.x = state.player.x + 56; pet.y = state.player.y + 12; pet.anchorX = pet.x; pet.anchorY = pet.y;
+            state.pets.push(pet); state.activePet = pet;
+            toast(`✅ Đã tạo thú thuần hóa ${pet.name} [Lv.${lv}] (+Yên)!`, 'good');
+            saveGame(true); closeModal(); return;
+          }
+          const mult = (1 + (lv - 1) * 0.045) * (elem ? 1.5 : 1) * (isElite ? 2.5 : 1) * (isBaby ? 0.65 : 1);
+          const maxHp = Math.max(30, Math.round(spec.hp * mult));
+          const ent = {
+            id: 'gm_' + Date.now() + '_' + Math.floor(Math.random() * 999), spec, creatureId: spec.id,
+            name: (isElite ? '★ ' : '') + (elem ? window.KNG.ELEMENTS[elem].name + ' ' : '') + spec.name,
+            habitat: spec.habitat, mecha: !!spec.mecha, element: elem, isBaby, isElite, gender, mateBoost: false,
+            temperament: isElite ? 'apex_relentless' : (window.KNG.getTemperament ? window.KNG.getTemperament(spec) : 'predator_smart'),
+            lv, hp: maxHp, maxHp, maxTorpor: 100 + Math.round(lv * 1.2), atk: Math.round(spec.atk * mult), spd: spec.spd,
+            x: state.player.x + 90, y: state.player.y, prevX: state.player.x + 90, prevY: state.player.y,
+            faceX: -1, dir: 'left', seed: Math.random() * 6, scale: isBaby ? 0.72 : (isElite ? 1.35 : 1.0),
+            torpor: 0, emp: 0, sleeping: false, hackable: false, tameProg: 0, tameEff: 100,
+            hitFlash: 0, lungeT: 0, lungeAng: 0, roarT: 0, eatT: 0, intimidated: 0, statusEffects: {},
+            damageContributors: {}, provoked: 0, fleeTimer: 0, trapped: 0, atkCd: 0, wanderT: 1, wx: 0, wy: 0, dead: false
+          };
+          state.entities.push(ent);
+          toast(`🦖 Đã triệu hồi ${ent.name} [Lv.${lv}] trước mặt!`, 'good'); closeModal();
+        };
+        body.querySelector('#gm-t-ko').onclick = () => { const e = findNearWild(); if (e) { if (e.mecha) { e.emp = 100; e.hackable = true; } else { e.torpor = e.maxTorpor || 100; e.sleeping = true; } toast(`💤 Đã làm xỉu ${e.name}!`, 'good'); } else toast('Không có quái gần!', 'info'); };
+        body.querySelector('#gm-t-wake').onclick = () => { const e = findNearWild(); if (e) { e.torpor = 0; e.sleeping = false; e.emp = 0; e.hackable = false; toast(`☀ Đã đánh thức ${e.name}!`, 'info'); } };
+        body.querySelector('#gm-t-tame').onclick = () => { const e = findNearWild(); if (e) { e.dead = true; addTamedPet(e.spec, e.lv, e.element, 'GM Thuần Hóa', 1.0, false, { gender: e.gender }); } else toast('Không có quái gần!', 'info'); };
+        body.querySelector('#gm-t-pts').onclick = () => { if (state.activePet) { state.activePet.pendingPts = (state.activePet.pendingPts || 0) + 100; toast(`⬆️ ${state.activePet.name} +100 điểm chờ!`, 'good'); saveGame(true); } else toast('Chưa chọn thú cưng!', 'info'); };
+        body.querySelector('#gm-t-kill').onclick = () => { const e = findNearWild(); if (e) { damageEntity(e, e.maxHp + 99999, { attackerId: 'player' }); toast(`💀 Đã hạ ${e.name}!`, 'good'); } };
+      } else {
+        body.querySelector('#gm-campmax').onclick = () => {
+          state.campLevels = { tent: 10, forge: 10, workbench: 10, incubator: 10, vault: 10 };
+          toast('🏰 Đã nâng Max Lv.10 toàn bộ Doanh Trại!', 'good'); saveGame(true);
+        };
+        body.querySelector('#gm-daynight').onclick = () => { state.isNight = !state.isNight; toast(state.isNight ? '🌙 Đã chuyển Ban Đêm!' : '☀ Đã chuyển Ban Ngày!', 'info'); openModal('admin'); };
+        body.querySelector('#gm-weather').onchange = e => { state.weather = e.target.value; toast(`Thời tiết: ${state.weather}`, 'info'); };
+        body.querySelector('#gm-dive-tp').onclick = () => { closeModal(); enterZone('deep_ocean', 2500, 2500); setTimeout(() => { state.diving = true; updateHUD(); }, 260); };
         body.querySelectorAll('[data-tp]').forEach(b => b.onclick = () => { closeModal(); enterZone(b.dataset.tp); });
       }
     }
@@ -2978,7 +3136,7 @@ window.KNG = window.KNG || {};
       else if (e.code === 'KeyP') openModal('pets');
       else if (e.code === 'KeyJ') openModal('quests');
       else if (e.code === 'KeyL') openModal('tribe');
-      else if (e.code === 'F9') { e.preventDefault(); openModal('admin'); }
+      else if (e.code === 'F9') { e.preventDefault(); if (state.isAdmin) openModal('admin'); }
       else if (e.code === 'Escape') { closeRadialWheel(); state.qAiming = null; closeModal(); }
     });
     window.addEventListener('keyup', e => {
@@ -3029,6 +3187,8 @@ window.KNG = window.KNG || {};
 
     document.querySelectorAll('[data-modal]').forEach(btn => btn.onclick = () => { closeRadialWheel(); openModal(btn.dataset.modal); });
     document.getElementById('btn-open-hero').onclick = () => openModal('stats');
+    const bGmHud = document.getElementById('btn-gm-hud');
+    if (bGmHud) bGmHud.onclick = () => { if (state.isAdmin) openModal('admin'); };
     document.getElementById('btn-place-fire').onclick = () => deployFieldItem('campfire');
     document.getElementById('btn-place-gate').onclick = () => deployFieldItem('dino_gate');
     document.getElementById('modal-close').onclick = closeModal;
@@ -3126,14 +3286,16 @@ window.KNG = window.KNG || {};
         peers: {}, activeBoss: null, grabbedEntity: null, smokeTimer: 0, tameAuraTimer: 0,
         activePet: saved.pets.find(x => x.uid === saved.activePetUid) || saved.pets[0] || null,
         mounted: false, flying: false, autoHunt: false, portalCooldown: 0,
-        isGM: !!account.isGM
+        isAdmin: !!(account.isAdmin || account.isGM),
+        isGM: !!(account.isAdmin || account.isGM)
       });
+      state.player.isAdmin = state.isAdmin;
       if (!saved.player.name || saved.player.name === 'Thợ Săn') state.player.name = account.isGuest ? 'Khách' : account.username;
       if (chosenHero && window.KNG.HEROES.some(h => h.id === chosenHero)) {
         state.player.heroId = chosenHero;
         if (!saved.unlockedHeroes || saved.unlockedHeroes.length === 0) state.unlockedHeroes = [chosenHero];
       }
-      if (account.isGM) adminUnlocked = true;
+      adminUnlocked = state.isAdmin;
     }
     document.getElementById('title-screen').classList.add('hidden');
     recalcStats(); updateTrackerUI();

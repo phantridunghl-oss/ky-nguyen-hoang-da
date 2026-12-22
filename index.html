@@ -125,7 +125,8 @@
         <button class="hud-icon-btn" data-modal="craft" title="Chế tạo (K)">⚒</button>
         <button class="hud-icon-btn" data-modal="pets" title="Đàn thú (P)">🐾</button>
         <button class="hud-icon-btn" data-modal="tech" title="Học thức (T)">🧠</button>
-        <button class="hud-icon-btn" data-modal="settings" title="Cài đặt">⚙</button>
+        <button id="btn-settings" class="hud-icon-btn" data-modal="settings" title="Cài đặt">⚙</button>
+        <button id="btn-gm-hud" class="hud-icon-btn gm-hud-btn hidden" title="Bảng Quyền GM (F9)">👑</button>
         <button class="hud-icon-btn hud-menu-btn" data-modal="menu" title="Menu mở rộng">☰</button>
       </div>
     </div>
@@ -256,7 +257,7 @@
       </div>
       <div id="auth-panel-login" class="auth-panel">
         <div class="auth-grid">
-          <input id="login-user" type="text" placeholder="Tên tài khoản (VD: admin)">
+          <input id="login-user" type="text" placeholder="Tên tài khoản">
           <input id="login-pass" type="password" placeholder="Mật khẩu">
         </div>
         <button id="btn-do-login" class="pixel-btn gold big" style="width:100%">🔑 ĐĂNG NHẬP &amp; VÀO GAME</button>
