@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kng-hd-pixel-v31';
+const CACHE_NAME = 'kng-hd-pixel-v32';
 const ASSETS = [
   './',
   './index.html',
@@ -51,6 +51,7 @@ const ASSETS = [
   './data/models/model_recon_drone.js',
   './data/models/model_sabertooth.js',
   './data/models/model_sarco.js',
+  './data/models/model_spinosaurus.js',
   './data/models/model_stego.js',
   './data/models/model_swamp_spider.js',
   './data/models/model_terror_bird.js',

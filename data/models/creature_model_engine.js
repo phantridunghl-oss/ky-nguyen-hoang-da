@@ -533,7 +533,6 @@
   }
 
   const MODEL_ID_ALIASES = {
-    spinosaurus: 'mecha_spino',
     t_rex: 'trex',
     trike: 'triceratops',
     dino_trex: 'trex'
