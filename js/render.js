@@ -2668,6 +2668,56 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         ctx.beginPath(); ctx.arc(fx.x, fx.y, 28 + prog * (fx.r || 190), 0, Math.PI * 2); ctx.stroke();
         ctx.lineWidth = 2.5 * k;
         ctx.beginPath(); ctx.arc(fx.x, fx.y, 12 + prog * (fx.r || 190) * 0.72, 0, Math.PI * 2); ctx.stroke();
+      } else if (fx.kind === 'pincer') {
+        const ang = fx.ang || 0, r = fx.r || 30, spread = 0.35 + k * 0.65;
+        ctx.translate(fx.x, fx.y); ctx.rotate(ang);
+        ctx.strokeStyle = '#12151c'; ctx.lineWidth = 7 * k;
+        ctx.beginPath(); ctx.arc(-6, -4, r, -spread - 0.5, -spread + 0.5); ctx.stroke();
+        ctx.beginPath(); ctx.arc(-6, 4, r, spread - 0.5, spread + 0.5); ctx.stroke();
+        ctx.strokeStyle = fx.color || '#ff9457'; ctx.lineWidth = 4 * k;
+        ctx.beginPath(); ctx.arc(-6, -4, r, -spread - 0.5, -spread + 0.5); ctx.stroke();
+        ctx.beginPath(); ctx.arc(-6, 4, r, spread - 0.5, spread + 0.5); ctx.stroke();
+      } else if (fx.kind === 'tongue_whip') {
+        const ext = Math.sin(k * Math.PI);
+        const ex = fx.x + (fx.tx - fx.x) * ext, ey = fx.y + (fx.ty - fx.y) * ext;
+        ctx.strokeStyle = '#3b0e20'; ctx.lineWidth = 7 * k; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(fx.x, fx.y); ctx.lineTo(ex, ey); ctx.stroke();
+        ctx.strokeStyle = fx.color || '#ff6f9a'; ctx.lineWidth = 4 * k;
+        ctx.beginPath(); ctx.moveTo(fx.x, fx.y); ctx.lineTo(ex, ey); ctx.stroke();
+        ctx.fillStyle = '#ffc7dc';
+        ctx.beginPath(); ctx.arc(ex, ey, 4.5 * k + 1.5, 0, Math.PI * 2); ctx.fill();
+      } else if (fx.kind === 'wing_buffet') {
+        const ang = fx.ang || 0, prog = 1 - k;
+        for (let i = 0; i < 3; i++) {
+          const rr = (fx.r || 48) * (0.45 + prog * 1.15) + i * 16;
+          ctx.strokeStyle = i === 1 ? '#ffffff' : (fx.color || '#d8f6ff');
+          ctx.lineWidth = (4.5 - i * 1.1) * k;
+          ctx.beginPath(); ctx.arc(fx.x, fx.y, rr, ang - 0.95, ang + 0.95); ctx.stroke();
+        }
+      } else if (fx.kind === 'barrel_roll') {
+        const ang = fx.ang || 0, spin = (1 - k) * Math.PI * 4;
+        ctx.translate(fx.x, fx.y); ctx.rotate(ang);
+        ctx.strokeStyle = fx.color || '#d8f6ff'; ctx.lineWidth = 4 * k;
+        ctx.beginPath(); ctx.ellipse(0, 0, (fx.r || 32) * 0.65, (fx.r || 32) * 1.05, 0, spin, spin + Math.PI * 1.45); ctx.stroke();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5 * k;
+        ctx.beginPath(); ctx.ellipse(6, 0, (fx.r || 32) * 0.42, (fx.r || 32) * 0.72, 0, spin + 1.2, spin + Math.PI * 1.3 + 1.2); ctx.stroke();
+      } else if (fx.kind === 'death_roll') {
+        const spin = (1 - k) * Math.PI * 5;
+        ctx.strokeStyle = '#36e3ff'; ctx.lineWidth = 5 * k;
+        ctx.beginPath(); ctx.ellipse(fx.x, fx.y, fx.r || 64, (fx.r || 64) * 0.56, 0, spin, spin + Math.PI * 1.35); ctx.stroke();
+        ctx.strokeStyle = fx.color || '#ff4a5e'; ctx.lineWidth = 4 * k;
+        ctx.beginPath(); ctx.ellipse(fx.x, fx.y, (fx.r || 64) * 0.76, (fx.r || 64) * 0.42, 0, spin + 2.2, spin + 2.2 + Math.PI * 1.3); ctx.stroke();
+      } else if (fx.kind === 'earthshaker') {
+        const prog = 1 - k, rr = 22 + prog * (fx.r || 150);
+        ctx.strokeStyle = fx.color || '#e0b46a'; ctx.lineWidth = 6 * k;
+        ctx.beginPath(); ctx.ellipse(fx.x, fx.y, rr, rr * 0.54, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#fff0c4'; ctx.lineWidth = 2.5 * k;
+        ctx.beginPath(); ctx.ellipse(fx.x, fx.y, rr * 0.74, rr * 0.40, 0, 0, Math.PI * 2); ctx.stroke();
+        for (let i = 0; i < 8; i++) {
+          const sa = i * (Math.PI / 4) + prog * 0.2;
+          const sx = fx.x + Math.cos(sa) * rr * 0.85, sy = fx.y + Math.sin(sa) * rr * 0.46;
+          ctx.fillStyle = '#d6c19e'; ctx.fillRect(sx - 3, sy - 6 * k, 6, 8 * k);
+        }
       } else {
         ctx.beginPath(); ctx.arc(fx.x, fx.y, fx.r * (1.2 - k * 0.55), 0, Math.PI * 2); ctx.stroke();
       }
@@ -2938,6 +2988,31 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         ctx.fillStyle = active ? '#ffe14a' : '#e8f1ff'; ctx.fillText(z.code, x, y + 15);
       }
     });
+  };
+
+  // HD Pixel portrait helper for ARK 3-column split pet inventory
+  R.drawPetPortrait = function(canvas, pet) {
+    if (!canvas || !pet) return;
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width, h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#141c2b';
+    ctx.fillRect(0, 0, w, h);
+    const sp = window.KNG.CREATURE_MAP && window.KNG.CREATURE_MAP[pet.creatureId];
+    if (!sp) return;
+    if (window.KNG.ModelEngine && window.KNG.ModelEngine.hasModel(sp.id)) {
+      window.KNG.ModelEngine.render(ctx, {
+        x: w / 2, y: h * 0.68, scale: Math.min(1.05, 42 / Math.max(38, (window.KNG.ModelEngine.getModel(sp.id) || {}).displayH || 56)),
+        gender: pet.gender || 'male', element: pet.element || null, spec: sp, dir: 'right', moving: false
+      }, { spec: sp, dir: 'right', x: w / 2, y: h * 0.68, time: 0.4, quality: 'high', landed: true, skipShadow: true });
+      return;
+    }
+    const grd = ctx.createRadialGradient(w / 2, h / 2, 4, w / 2, h / 2, w / 2);
+    grd.addColorStop(0, sp.accent || '#ffe169'); grd.addColorStop(1, sp.color || '#4c5a75');
+    ctx.fillStyle = grd; ctx.fillRect(8, 8, w - 16, h - 16);
+    ctx.font = 'bold 28px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(sp.icon || '🐾', w / 2, h / 2);
   };
 
   window.KNG.Render = R;

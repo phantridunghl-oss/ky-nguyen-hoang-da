@@ -80,8 +80,99 @@ window.KNG = window.KNG || {};
       specialCd: 0, specialMaxCd: 1, chargeT: 0,
       combatTarget: null, lastAttacker: null, aiScanCd: 0, stuckFarSec: 0, hitFlash: 0, lungeT: 0, lungeAng: 0,
       stayIdleSec: 0, resting: false, dir: 'right',
-      x: 0, y: 0
+      x: 0, y: 0,
+      inv: {},
+      maxWeight: Math.round(140 + (spec.sizeTier || 2) * 140 + ((spec.id === 'mammoth' || spec.id === 'ankylosaurus' || spec.id === 'quetzal' || spec.id === 'argentavis') ? 220 : 0))
     };
+  };
+
+  // ===== Separate ARK Pet Inventory, Weight & Auto-Eat =====
+  const HEAVY_ITEMS = new Set(['stone', 'iron_ore', 'obsidian', 'lava_stone', 'alloy', 'sulfur', 'limestone', 'gold_ore']);
+  const MED_ITEMS = new Set(['wood', 'bamboo', 'crystal', 'blue_crystal', 'red_crystal', 'tech_scrap', 'energy_core', 'amber', 'ancient_horn']);
+  const LIGHT_ITEMS = new Set(['meat', 'cooked_meat', 'prime_meat', 'fish', 'berry', 'fiber', 'thatch', 'hide', 'fur', 'chitin', 'feather', 'flint', 'pearl', 'black_pearl', 'venom', 'shell', 'bone']);
+
+  T.getItemWeight = function(itemId) {
+    if (HEAVY_ITEMS.has(itemId)) return 1.5;
+    if (MED_ITEMS.has(itemId)) return 1.0;
+    if (LIGHT_ITEMS.has(itemId)) return 0.4;
+    return 0.6;
+  };
+
+  T.getInvWeight = function(inv) {
+    let total = 0;
+    Object.entries(inv || {}).forEach(([id, q]) => {
+      if (q > 0) total += q * T.getItemWeight(id);
+    });
+    return Math.round(total * 10) / 10;
+  };
+
+  T.getPlayerMaxWeight = function(player) {
+    return 220 + ((player && player.lv) || 1) * 8;
+  };
+
+  T.ensurePetInventory = function(pet, spec) {
+    if (!pet) return;
+    if (!pet.inv || typeof pet.inv !== 'object' || Array.isArray(pet.inv)) pet.inv = {};
+    if (!pet.maxWeight || pet.maxWeight < 50) {
+      const sp = spec || (window.KNG.CREATURE_MAP && window.KNG.CREATURE_MAP[pet.creatureId]) || {};
+      const haulBonus = (sp.id === 'mammoth' || sp.id === 'ankylosaurus' || sp.id === 'quetzal' || sp.id === 'argentavis') ? 220 : 0;
+      pet.maxWeight = Math.round(140 + (sp.sizeTier || 2) * 140 + haulBonus);
+    }
+  };
+
+  T.addItemToPet = function(pet, spec, itemId, qty) {
+    T.ensurePetInventory(pet, spec);
+    const req = Math.max(0, Math.floor(qty || 1));
+    if (req <= 0) return { added: 0, full: false };
+    const unitW = T.getItemWeight(itemId);
+    const curW = T.getInvWeight(pet.inv);
+    const rem = Math.max(0, pet.maxWeight - curW);
+    const canFit = unitW > 0 ? Math.floor((rem + 0.001) / unitW) : req;
+    const added = Math.min(req, Math.max(0, canFit));
+    if (added > 0) pet.inv[itemId] = (pet.inv[itemId] || 0) + added;
+    return { added, full: added < req };
+  };
+
+  T.transferItem = function(fromInv, toInv, itemId, qty, targetMaxWeight) {
+    if (!fromInv || !toInv) return { moved: 0, full: false };
+    const avail = Math.max(0, Math.floor(fromInv[itemId] || 0));
+    const want = qty === 'all' ? avail : Math.min(avail, Math.max(0, Math.floor(qty || 1)));
+    if (want <= 0) return { moved: 0, full: false };
+    let moved = want;
+    if (targetMaxWeight !== undefined && targetMaxWeight !== null) {
+      const unitW = T.getItemWeight(itemId);
+      const curW = T.getInvWeight(toInv);
+      const rem = Math.max(0, targetMaxWeight - curW);
+      const canFit = unitW > 0 ? Math.floor((rem + 0.001) / unitW) : want;
+      moved = Math.min(want, Math.max(0, canFit));
+    }
+    if (moved > 0) {
+      fromInv[itemId] -= moved;
+      if (fromInv[itemId] <= 0) delete fromInv[itemId];
+      toInv[itemId] = (toInv[itemId] || 0) + moved;
+    }
+    return { moved, full: moved < want };
+  };
+
+  T.petAutoEatFromInv = function(pet, spec) {
+    if (!pet) return false;
+    T.ensurePetInventory(pet, spec);
+    if ((pet.food === undefined || pet.food >= 75) && pet.hp >= pet.maxHp * 0.9) return false;
+    const sp = spec || (window.KNG.CREATURE_MAP && window.KNG.CREATURE_MAP[pet.creatureId]) || {};
+    const foods = sp.mecha
+      ? ['energy_core', 'oil', 'tech_scrap']
+      : (sp.diet === 'herb' || sp.diet === 'passive')
+        ? ['kibble_exceptional', 'kibble_superior', 'kibble_regular', 'kibble_basic', 'kibble', 'berry']
+        : ['kibble_exceptional', 'kibble_superior', 'kibble_regular', 'kibble_basic', 'kibble', 'prime_meat', 'cooked_meat', 'meat', 'fish', 'berry'];
+    const pick = foods.find(id => (pet.inv[id] || 0) > 0);
+    if (!pick) return false;
+    pet.inv[pick] -= 1;
+    if (pet.inv[pick] <= 0) delete pet.inv[pick];
+    pet.maxFood = pet.maxFood || 100;
+    pet.food = Math.min(pet.maxFood, (pet.food !== undefined ? pet.food : pet.maxFood) + 25);
+    pet.hp = Math.min(pet.maxHp, pet.hp + Math.round(pet.maxHp * 0.18));
+    pet.eatT = 0.55;
+    return true;
   };
 
   T.canBreedPair = function(petA, petB) {
