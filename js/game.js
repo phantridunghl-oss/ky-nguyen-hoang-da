@@ -2,7 +2,7 @@ window.KNG = window.KNG || {};
 
 (function() {
   let SAVE_KEY = 'kng_save_guest';
-  const SAVE_VERSION = 1;
+  const SAVE_VERSION = '1.5.0';
   const BASE_MAX_LEVEL = 200;
   const ABSOLUTE_MAX_LEVEL = 300;
   const MAX_PLAYER_LEVEL = ABSOLUTE_MAX_LEVEL;
@@ -46,7 +46,16 @@ window.KNG = window.KNG || {};
   let activeEnhTab = 'upgrade', selectedEnhKey = 'w:fists';
   let adminUnlocked = false, currentModal = null, gmTab = 'player';
   let statAllocMult = 1, showResetConfirm = false;
-  const GAME_VERSION = '1.4.8';
+  const GAME_VERSION = '1.5.0';
+  function escHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+  window.KNG.escHtml = escHtml;
   const _arkWS = window.KNG.ArkWeightStats || null;
   const _p3 = window.KNG.PatchPart3V144 || null;
   const _p2 = window.KNG.PatchPart2V144 || null;
@@ -2943,7 +2952,7 @@ window.KNG = window.KNG || {};
       const pref = window.KNG.ITEMS[ref.spec.preferredFood];
       const hpPct = Math.round((ref.hp / Math.max(1, ref.maxHp)) * 100);
       const tPct = Math.round(((ref.torpor || 0) / Math.max(1, ref.maxTorpor || 100)) * 100);
-      html = `<div class="spy-head"><b>${ref.spec.icon || '🦖'} [Lv.${ref.lv}] ${ref.name}</b>${gTag(ref.gender)}<button class="pixel-btn danger" id="spy-close" style="padding:1px 5px">✕</button></div>
+      html = `<div class="spy-head"><b>${ref.spec.icon || '🦖'} [Lv.${ref.lv}] ${escHtml(ref.name)}</b>${gTag(ref.gender)}<button class="pixel-btn danger" id="spy-close" style="padding:1px 5px">✕</button></div>
         <div class="spy-body">
           <span class="badge ${ref.habitat}">${ref.habitat.toUpperCase()}</span> ${ref.element ? window.KNG.ELEMENTS[ref.element].icon + ' ' + window.KNG.ELEMENTS[ref.element].name : 'Thường'} • ATK: <b>${ref.atk}</b> • Cách: <b>${Math.round(tgt.dist / 18)}m</b>
           <div class="spy-bar"><i style="width:${hpPct}%;background:#e84545"></i></div>
@@ -2954,9 +2963,9 @@ window.KNG = window.KNG || {};
     } else if (tgt.kind === 'pet') {
       const hpPct = Math.round((ref.hp / Math.max(1, ref.maxHp)) * 100);
       const expPct = Math.round((ref.exp / Math.max(1, ref.maxExp)) * 100);
-      html = `<div class="spy-head"><b>🐾 [Lv.${ref.lv}] ${ref.name}</b>${gTag(ref.gender)}<button class="pixel-btn danger" id="spy-close" style="padding:1px 5px">✕</button></div>
+      html = `<div class="spy-head"><b>🐾 [Lv.${ref.lv}] ${escHtml(ref.name)}</b>${gTag(ref.gender)}<button class="pixel-btn danger" id="spy-close" style="padding:1px 5px">✕</button></div>
         <div class="spy-body">
-          Chủ: <b>${state.player.name}</b> ${state.tribe ? `([${state.tribe.tag}])` : ''} • ${window.KNG.Taming.getBehaviorIcons(ref)}<br>
+          Chủ: <b>${escHtml(state.player.name)}</b> ${state.tribe ? `([${escHtml(state.tribe.tag)}])` : ''} • ${window.KNG.Taming.getBehaviorIcons(ref)}<br>
           <div class="spy-bar"><i style="width:${hpPct}%;background:#42c96b"></i></div>
           HP: ${Math.round(ref.hp)}/${ref.maxHp} • Đói: ${Math.round(ref.food || 100)}/100 • Imprint: <b>${ref.imprinted ? '20%' : '0%'}</b><br>
           <div class="spy-bar"><i style="width:${expPct}%;background:#b86bff"></i></div>
@@ -2968,9 +2977,9 @@ window.KNG = window.KNG || {};
       const wObj = window.KNG.WEAPONS.find(w => w.id === ref.weaponId);
       const aObj = window.KNG.ARMORS.find(a => a.id === ref.armorId);
       const hpPct = Math.round(((ref.hp || 100) / Math.max(1, ref.maxHp || 100)) * 100);
-      html = `<div class="spy-head"><b>${hObj.icon} [Lv.${ref.lv || 1}] ${ref.name}</b><button class="pixel-btn danger" id="spy-close" style="padding:1px 5px">✕</button></div>
+      html = `<div class="spy-head"><b>${hObj.icon} [Lv.${ref.lv || 1}] ${escHtml(ref.name)}</b><button class="pixel-btn danger" id="spy-close" style="padding:1px 5px">✕</button></div>
         <div class="spy-body">
-          Tướng: <b>${hObj.name}</b> ${ref.tribeName || (isSelf && state.tribe ? '[' + state.tribe.tag + '] ' + state.tribe.name : '')}
+          Tướng: <b>${hObj.name}</b> ${escHtml(ref.tribeName || (isSelf && state.tribe ? '[' + state.tribe.tag + '] ' + state.tribe.name : ''))}
           <div class="spy-bar"><i style="width:${hpPct}%;background:#3b9eff"></i></div>
           HP: ${Math.round(ref.hp || 100)}/${ref.maxHp || 100}<br>
           Vũ khí: <b>${wObj ? wObj.icon + ' ' + wObj.name : '—'}</b> • Giáp: <b>${aObj ? aObj.icon + ' ' + aObj.name : 'Không'}</b>
@@ -2982,7 +2991,7 @@ window.KNG = window.KNG || {};
         <small>${idx + 1}/${list.length} (Click / Tab)</small>
         <button class="pixel-btn" id="spy-next">Tiếp ▶</button>
       </div>
-      <div class="spy-pills">${list.slice(0, 8).map((it, i) => `<button class="spy-pill ${i === idx ? 'active' : ''}" data-spyi="${i}">${it.label.slice(0, 14)}</button>`).join('')}</div>`;
+      <div class="spy-pills">${list.slice(0, 8).map((it, i) => `<button class="spy-pill ${i === idx ? 'active' : ''}" data-spyi="${i}">${escHtml(it.label.slice(0, 14))}</button>`).join('')}</div>`;
     box.classList.remove('hidden');
     box.innerHTML = html;
     box.querySelector('#spy-close').onclick = () => { state.spyglass = null; box.classList.add('hidden'); };
@@ -3023,7 +3032,7 @@ window.KNG = window.KNG || {};
     }).join(' ') : '';
     box.classList.remove('hidden');
     box.innerHTML = `<div class="pin-row">
-      <span><b>[Lv.${ref.lv || 1}]</b> ${gObj ? `<span style="color:${gObj.color}">${gObj.symbol}</span> ` : ''}${ref.name}</span>
+      <span><b>[Lv.${ref.lv || 1}]</b> ${gObj ? `<span style="color:${gObj.color}">${gObj.symbol}</span> ` : ''}${escHtml(ref.name)}</span>
       <button class="pin-close" id="pin-close-btn">✕</button>
     </div>
     <div class="pin-bar"><i style="width:${hpPct}%;background:${pt.kind==='pet'?'#42e88a':pt.kind==='peer'?'#3b9eff':'#e84545'}"></i></div>
@@ -3416,7 +3425,7 @@ window.KNG = window.KNG || {};
           const pr = Object.values(state.peers || {}).find(x => x.name === m.name);
           const hp = pr ? Math.round(pr.hp || 100) : 100, mhp = pr ? (pr.maxHp || 100) : 100;
           const pct = Math.max(0, Math.min(100, Math.round(hp / Math.max(1, mhp) * 100)));
-          return `<div class="party-row"><span>🤝 ${m.name}</span><div class="p-bar"><div class="p-fill" style="width:${pct}%"></div></div></div>`;
+          return `<div class="party-row"><span>🤝 ${escHtml(m.name)}</span><div class="p-bar"><div class="p-fill" style="width:${pct}%"></div></div></div>`;
         }).join('');
       }
     }
@@ -3921,19 +3930,20 @@ window.KNG = window.KNG || {};
       }
     }
 
-    // ===== v1.4.7: FULL RIDER WEIGHT (INV + GEAR) ON MOUNT & ARK ENCUMBRANCE =====
+    // ===== v1.5.0: FULL RIDER WEIGHT (INV + GEAR) ON MOUNT & ARK ENCUMBRANCE (75/85/100%) =====
     const pCurW = _arkWS ? _arkWS.getPlayerTotalWeightARK(p, state.inv) : window.KNG.Taming.getInvWeight(state.inv);
     const pMaxW = window.KNG.Taming.getPlayerMaxWeight(p) + getBestiaryBonuses().weightBonus;
     let enc = { level: 'normal', ratio: 0, speedMult: 1.0, canSprint: true, canFly: true, label: '' };
-    if (_u143 && _u143.getEncumbranceState) {
+    const getEnc = (_arkWS && _arkWS.getEncumbranceStateARK) ? _arkWS.getEncumbranceStateARK : (_u143 && _u143.getEncumbranceState ? _u143.getEncumbranceState : null);
+    if (getEnc) {
       if (state.mounted && state.activePet) {
         const wb = _arkWS ? _arkWS.getMountWeightBreakdownARK(state.activePet, p, state.inv, true)
           : { totalWeight: window.KNG.Taming.getInvWeight(state.activePet.inv, state.activePet.creatureId) + pCurW, maxWeight: state.activePet.maxWeight || 300 };
         state.mountWeightInfo = wb;
-        enc = _u143.getEncumbranceState(wb.totalWeight, wb.maxWeight);
+        enc = getEnc(wb.totalWeight, wb.maxWeight);
       } else {
         state.mountWeightInfo = null;
-        enc = _u143.getEncumbranceState(pCurW, pMaxW);
+        enc = getEnc(pCurW, pMaxW);
       }
     }
     state.encumbrance = enc;
@@ -5002,13 +5012,12 @@ window.KNG = window.KNG || {};
     const curCs = stances.find(x => x.id === cs) || stances[1];
 
     const actions = [
-      { id: 'mount', icon: '🐎', label: 'Lên cưỡi', cls: '' },
-      { id: 'inv', icon: '🎒', label: 'Kho Đồ', cls: '' },
-      { id: 'follow', icon: '🐾', label: 'Đi theo', cls: mm === 'follow' ? 'active' : '' },
-      { id: 'stay', icon: '⚓', label: 'Đứng yên', cls: mm === 'stay' ? 'active' : '' },
-      { id: 'wander', icon: '👣', label: 'Đi dạo', cls: mm === 'wander' ? 'active' : '' },
+      { id: 'inv', icon: '🎒', label: 'Túi Đồ', cls: '' },
+      { id: 'mount', icon: '🐎', label: (state.mounted && state.activePet && state.activePet.uid === pet.uid) ? 'Xuống yên' : 'Lên cưỡi', cls: '' },
+      { id: 'follow', icon: '🐾', label: mm === 'stay' ? 'Đi theo' : 'Đứng yên', cls: mm === 'stay' ? 'active' : '' },
       { id: 'stance', icon: curCs.icon, label: curCs.label.split(' ').slice(0, 2).join(' '), cls: '' },
-      { id: 'recall', icon: '🔮', label: 'Viên nang', cls: 'rad-warn' }
+      { id: 'recall', icon: '🔮', label: 'Thu Cầu', cls: 'rad-warn' },
+      { id: 'rename', icon: '✏️', label: 'Đổi tên', cls: '' }
     ];
 
     const r = 68;
@@ -5022,7 +5031,7 @@ window.KNG = window.KNG || {};
     }).join('');
 
     el.innerHTML = `<div class="rad-ring"></div>
-      <div class="rad-title">${window.KNG.Taming.getBehaviorIcons(pet)} ${pet.name}</div>
+      <div class="rad-title">${window.KNG.Taming.getBehaviorIcons(pet)} ${escHtml(pet.name)}</div>
       ${btnsHtml}
       <button class="rad-center" data-rad="close" title="Đóng">✕</button>`;
     el.classList.remove('hidden');
@@ -5034,10 +5043,15 @@ window.KNG = window.KNG || {};
         const act = btn.dataset.rad;
         if (act === 'mount') { state.activePet = pet; closeRadialWheel(); toggleMount(); }
         else if (act === 'inv') { closeRadialWheel(); openModal('pet_detail', pet); }
-        else if (act === 'follow' || act === 'stay' || act === 'wander') {
-          pet.moveMode = act;
-          if (act === 'stay' || act === 'wander') { pet.anchorX = pet.x; pet.anchorY = pet.y; }
-          toast(`${window.KNG.Taming.getBehaviorIcons(pet)} ${pet.name}: ${act === 'follow' ? 'Đi theo' : act === 'stay' ? 'Đứng yên' : 'Đi dạo'}!`, 'good');
+        else if (act === 'rename') {
+          closeRadialWheel();
+          const nn = prompt('Nhập tên mới cho thú:', pet.name);
+          if (nn && nn.trim()) { pet.name = nn.trim().slice(0, 22); saveGame(true); updateHUD(); toast(`✏️ Đã đổi tên thành ${pet.name}`, 'good'); }
+        } else if (act === 'follow' || act === 'stay' || act === 'wander') {
+          const nxtMode = (act === 'follow' && mm === 'follow') ? 'stay' : (act === 'follow' && mm === 'stay') ? 'follow' : act;
+          pet.moveMode = nxtMode;
+          if (nxtMode === 'stay' || nxtMode === 'wander') { pet.anchorX = pet.x; pet.anchorY = pet.y; }
+          toast(`${window.KNG.Taming.getBehaviorIcons(pet)} ${pet.name}: ${nxtMode === 'follow' ? 'Đi theo' : nxtMode === 'stay' ? 'Đứng yên' : 'Đi dạo'}!`, 'good');
           saveGame(true); closeRadialWheel();
         } else if (act === 'stance') {
           const i = stances.findIndex(x => x.id === (pet.combatStance || 'neutral'));
@@ -5056,6 +5070,7 @@ window.KNG = window.KNG || {};
       };
     });
   }
+  window.KNG.openCreatureRadialWheel = openRadialWheel;
 
   function resize() {
     viewW = window.innerWidth;
@@ -5119,7 +5134,6 @@ window.KNG = window.KNG || {};
         ['guide', '❓', 'Cẩm Nang (H)'],
         ['whistle', '📣', 'Còi Lệnh Thú (V)'],
         ['stats', '📊', 'Chỉ Số (C)'],
-        ['multi', '🌐', 'Phòng P2P'],
         ['_save', '💾', 'Lưu Ngay'],
         ['_logout', '🚪', 'Đăng Xuất / Đổi TK']
       ];
@@ -5481,8 +5495,9 @@ window.KNG = window.KNG || {};
       const ent = extra;
       const pref = window.KNG.ITEMS[ent.spec.preferredFood];
       const wakeSec = _arkWS && _arkWS.getTorporWakeupSeconds ? _arkWS.getTorporWakeupSeconds(ent) : (ent.wakeupSec || 0);
+      const wakeFmt = _arkWS && _arkWS.formatTorporTime ? _arkWS.formatTorporTime(wakeSec) : `${wakeSec}s`;
       title.textContent = `💤 Túi Đồ Thuần Hóa — [Lv.${ent.lv}] ${ent.name}`;
-      body.innerHTML = `<p>Tiến độ: <b style="color:var(--green)">${ent.tameProg || 0}%</b> • Hiệu quả thuần hóa: <b style="color:var(--gold)">${ent.tameEff || 100}%</b> • Torpor: <b style="color:var(--purple)">${Math.round(ent.torpor)}/${ent.maxTorpor || 100}</b> • ⏱ Tỉnh sau: <b style="color:var(--gold)">${wakeSec}s</b></p>
+      body.innerHTML = `<p>Tiến độ: <b style="color:var(--green)">${ent.tameProg || 0}%</b> • Hiệu quả thuần hóa: <b style="color:var(--gold)">${ent.tameEff || 100}%</b> • Torpor: <b style="color:var(--purple)">${Math.round(ent.torpor)}/${ent.maxTorpor || 100}</b> • ⏱ Tỉnh sau: <b style="color:var(--gold)">${wakeFmt}</b></p>
         <p class="card-sub">Thức ăn ưa thích: <b>${pref ? pref.icon + ' ' + pref.name : ent.spec.preferredFood}</b> (Tránh để thú bị đánh khi đang ngủ!)</p>
         <div class="form-row">
           ${['berry','cooked_meat','prime_meat','kibble','narcotic'].map(fid => {
@@ -5772,7 +5787,7 @@ window.KNG = window.KNG || {};
         const gObj = window.KNG.GENDERS && window.KNG.GENDERS[pet.gender || 'male'];
         const availPts = (pet.pendingPts || 0) + (pet.statPts || 0);
         return `<div class="card ${act?'active':''}">
-          <div class="card-title">${window.KNG.Taming.getBehaviorIcons(pet)} ${pet.imprinted?'★ ':''}[Lv.${pet.lv}] ${gObj?`<span style="color:${gObj.color}">${gObj.symbol}</span> `:''}${pet.name}</div>
+          <div class="card-title">${window.KNG.Taming.getBehaviorIcons(pet)} ${pet.imprinted?'★ ':''}[Lv.${pet.lv}] ${gObj?`<span style="color:${gObj.color}">${gObj.symbol}</span> `:''}${escHtml(pet.name)}</div>
           <div class="card-sub"><span class="badge ${pet.habitat}">${pet.habitat.toUpperCase()}</span> ${gObj?gObj.name:''} • ${pet.saddle?'✅ Yên':'Chưa Yên'} • Điểm: <b style="color:var(--gold)">${availPts}${availPts>0?' ⬆️':''}</b></div>
           <div class="card-sub" style="color:${pet.zoneId===state.zoneId?'#7cffb2':'#ffe28a'}">📍 Đang ở: <b>${zName}</b> - ${mmObj.label}</div>
           <div style="font-size:10px">HP ${pet.hp}/${pet.maxHp} • ATK ${pet.atk}</div>
@@ -5841,8 +5856,8 @@ window.KNG = window.KNG || {};
       const mMaxW = wbInfo ? wbInfo.maxWeight : (pet.maxWeight || 300);
       const mCurW = wbInfo ? wbInfo.totalWeight : window.KNG.Taming.getInvWeight(pet.inv, pet.creatureId);
       const mWLabel = (wbInfo && isRidingThis)
-        ? `Thú ${wbInfo.petInvWeight} + Chủ ${wbInfo.riderWeight} = ${mCurW}/${mMaxW} kg`
-        : `${mCurW}/${mMaxW} kg`;
+        ? `${mCurW} / ${mMaxW} kg (Đồ: ${wbInfo.petInvWeight} + Người: ${wbInfo.riderWeight} kg)`
+        : `${mCurW} / ${mMaxW} kg`;
       const maxDomCap = (_arkWS && _arkWS.getCreatureMaxDomesticCap) ? _arkWS.getCreatureMaxDomesticCap(pet) : 200;
       const pPct = Math.min(100, Math.round((pCurW / Math.max(1, pMaxW)) * 100));
       const mPct = Math.min(100, Math.round((mCurW / Math.max(1, mMaxW)) * 100));
@@ -5866,10 +5881,10 @@ window.KNG = window.KNG || {};
             const p = state.player;
             const addLbl = statAllocMult === 'max' ? '+MAX' : `+${statAllocMult}`;
             const pDefs = [['hp','❤️ HP',Math.round(p.maxHp)],['sta','⚡ STA',Math.round(p.maxSta)],['food','🍖 Đói',Math.round(p.maxFood)],['oxy','🫧 O₂',Math.round(p.maxOxy||100)],['weight','⚖️ Tải',pMaxW+'kg'],['atk','⚔️ ATK',p.atk],['spd','🏃 SPD',p.spd],['craft','🔨 Chế',Math.round((p.craftSpeedMult||1)*100)+'%']];
-            return `<div class="ark-col-head"><span>🧑 ${p.name} [Lv.${p.lv}]</span><span class="badge gold">Điểm: ${p.statPts}</span></div>
+            return `<div class="ark-col-head"><span>🧑 ${escHtml(p.name)} [Lv.${p.lv}]</span><span class="badge gold">Điểm: ${p.statPts}</span></div>
               <div class="ark-btn-row">${[[1,'x1'],[5,'x5'],[10,'x10'],['max','MAX']].map(([mv, lb]) => `<button class="pixel-btn ${statAllocMult===mv?'gold':''}" data-pdmult="${mv}">${lb}</button>`).join('')}</div>
               ${pDefs.map(([k, lb, vl]) => `<div class="stat-row" style="padding:2px 4px;font-size:10px"><span><b>${lb}</b>: ${vl}</span><button class="pixel-btn gold" style="font-size:9px;padding:1px 6px" data-pdps="${k}" ${p.statPts<=0?'disabled':''}>${addLbl}</button></div>`).join('')}`;
-          })() : `<div class="ark-col-head"><span>🐾 ${pet.name}</span><button class="pixel-btn" id="pd-rename" style="font-size:9px;padding:1px 5px">✏️ Đổi tên</button></div>
+          })() : `<div class="ark-col-head"><span>🐾 ${escHtml(pet.name)}</span><button class="pixel-btn" id="pd-rename" style="font-size:9px;padding:1px 5px">✏️ Đổi tên</button></div>
           <div class="ark-portrait-row">
             <canvas id="pd-portrait" width="60" height="60"></canvas>
             <div style="font-size:10px;line-height:1.3">
@@ -5895,7 +5910,7 @@ window.KNG = window.KNG || {};
             <span style="font-size:10px;color:var(--gold);font-weight:800">⬆ Điểm chờ: ${pdPts}</span>
             ${[[1,'x1'],[5,'x5'],[10,'x10'],['max','MAX']].map(([mv, lb]) => `<button class="pixel-btn ${statAllocMult===mv?'gold':''}" data-pdmult="${mv}">${lb}</button>`).join('')}
           </div>
-          ${[['hp','❤️ HP',`${Math.round(pet.hp)}/${pet.maxHp}`],['sta','⚡ STA',`${Math.round(pet.sta||0)}/${pet.maxSta||180}`],['oxy','🫧 O₂',`${Math.round(pet.oxy||100)}/${pet.maxOxy||100}`],['food','🍖 Đói',`${Math.round(pet.food||100)}/${pet.maxFood||100}`],['weight','⚖️ Tải',`${mCurW}/${mMaxW}kg`],['atk','⚔️ ATK',pet.atk],['spd','🏃 SPD',Math.round(pet.spd)]].map(([st, lb, vl]) =>
+          ${[['hp','❤️ HP',`${Math.round(pet.hp)}/${pet.maxHp}`],['sta','⚡ STA',`${Math.round(pet.sta||0)}/${pet.maxSta||180}`],['oxy','🫧 O₂',`${Math.round(pet.oxy||100)}/${pet.maxOxy||100}`],['food','🍖 Đói',`${Math.round(pet.food||100)}/${pet.maxFood||100}`],['weight','⚖️ Tải',mWLabel],['atk','⚔️ ATK',pet.atk],['spd','🏃 SPD',Math.round(pet.spd)]].map(([st, lb, vl]) =>
             `<div class="stat-row" style="padding:2px 4px;font-size:10px"><span><b>${lb}</b>: ${vl}</span><button class="pixel-btn gold" style="font-size:9px;padding:1px 6px" data-pds="${st}" ${pdPts<=0?'disabled':''}>${statAllocMult==='max'?'MAX':'+'+statAllocMult}</button></div>`
           ).join('')}
           ${(pet.allocatedCount || 0) > 0 ? `<div class="ark-btn-row"><button class="pixel-btn danger" id="pd-reset">🔄 Tẩy điểm (${state.isAdmin?'Free':'1 Tái Thiết/300G'})</button></div>` : ''}`}
@@ -5940,8 +5955,8 @@ window.KNG = window.KNG || {};
         saveGame(true); openModal('pet_detail', pet);
       };
       body.querySelector('#ark-pet-eat').onclick = () => {
-        const ok = window.KNG.Taming.petAutoEatFromInv(pet, sp);
-        toast(ok ? `🍖 ${pet.name} đã ăn từ kho riêng (+HP/+Đói)!` : 'Không cần ăn hoặc kho thú chưa có thức ăn.', ok ? 'good' : 'info');
+        const fed = (_arkWS && _arkWS.forceFeedPet) ? _arkWS.forceFeedPet(pet, sp).ate : window.KNG.Taming.petAutoEatFromInv(pet, sp);
+        toast(fed ? `🍖 ${pet.name} đã ăn từ kho riêng (+HP/+Đói)!` : 'Đã đầy HP/Đói hoặc kho thú chưa có thức ăn hợp khẩu vị.', fed ? 'good' : 'info');
         saveGame(true); openModal('pet_detail', pet);
       };
       body.querySelector('#pd-mm').onchange = e => { pet.moveMode = e.target.value; if (e.target.value === 'stay' || e.target.value === 'wander') { pet.anchorX = pet.x; pet.anchorY = pet.y; } saveGame(true); openModal('pet_detail', pet); };
@@ -6048,16 +6063,8 @@ window.KNG = window.KNG || {};
         ...Object.values(state.peers).map(pr => ({ name: pr.name, lv: pr.lv, score: pr.lv * 180 })),
         { name: 'Thần Thú Săn Mồi', lv: 88, score: 18500 }, { name: 'Kỹ Sư Omega', lv: 72, score: 13200 }
       ].sort((a, b) => b.score - a.score);
-      body.innerHTML = `<div class="card active" style="margin-bottom:8px"><div class="card-title">⚡ ${ev.name}</div><div class="card-sub">${ev.desc}</div></div>
-        <table class="rpg-table"><thead><tr><th>#</th><th>Thợ Săn</th><th>Lv</th><th>Điểm</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${i+1}</td><td>${r.name}</td><td>Lv.${r.lv}</td><td>${r.score}</td></tr>`).join('')}</tbody></table>`;
-    } else if (type === 'multi') {
-      const mp = window.KNG.MP;
-      title.textContent = '🌐 Phòng Chơi P2P (PeerJS)';
-      body.innerHTML = `<p>Trạng thái: <b>${mp.status.toUpperCase()}</b> ${mp.roomCode?`| Mã: <b style="color:var(--gold)">${mp.roomCode}</b>`:''}</p>
-        <div class="form-row"><button class="pixel-btn gold" id="mc">Tạo Phòng</button><input id="mj-c" placeholder="Mã 6 ký tự" maxlength="6"><button class="pixel-btn cyan" id="mj">Vào Phòng</button><button class="pixel-btn danger" id="md">Ngắt</button></div>`;
-      body.querySelector('#mc').onclick = () => { mp.createRoom(state, logChat, toast); setTimeout(()=>openModal('multi'), 500); };
-      body.querySelector('#mj').onclick = () => { mp.joinRoom(body.querySelector('#mj-c').value, state, logChat, toast); setTimeout(()=>openModal('multi'), 800); };
-      body.querySelector('#md').onclick = () => { mp.disconnect(state); openModal('multi'); };
+      body.innerHTML = `<div class="card active" style="margin-bottom:8px"><div class="card-title">⚡ ${escHtml(ev.name)}</div><div class="card-sub">${escHtml(ev.desc)}</div></div>
+        <table class="rpg-table"><thead><tr><th>#</th><th>Thợ Săn</th><th>Lv</th><th>Điểm</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${i+1}</td><td>${escHtml(r.name)}</td><td>Lv.${r.lv}</td><td>${r.score}</td></tr>`).join('')}</tbody></table>`;
     } else if (type === 'seal_gate') {
       const g = extra;
       title.textContent = '🚪 ' + g.name;
@@ -6074,25 +6081,44 @@ window.KNG = window.KNG || {};
       const peersArr = Object.entries(state.peers || {});
       let html = `<h4>🤝 Tổ Đội (${mp.party.members.length}/4) — Chia sẻ EXP &amp; Tắt sát thương đồng đội</h4>`;
       html += mp.party.members.length
-        ? `<div class="form-row">${mp.party.members.map(m => `<span class="badge gold">${m.name} [Lv.${m.lv}]</span>`).join(' ')}<button class="pixel-btn danger" id="pt-leave">Rời Tổ Đội</button></div>`
-        : '<p class="card-sub">Chưa có đồng đội. Mời người chơi trong phòng P2P:</p>';
+        ? `<div class="form-row">${mp.party.members.map(m => `<span class="badge gold">${escHtml(m.name)} [Lv.${m.lv}]</span>`).join(' ')}<button class="pixel-btn danger" id="pt-leave">Rời Tổ Đội</button></div>`
+        : '<p class="card-sub">Chưa có đồng đội. Khi bạn bè vào cùng Bộ Lạc, mời tại đây:</p>';
       if (peersArr.length) {
-        html += `<div class="form-row">${peersArr.map(([pid, pr]) => `<button class="pixel-btn cyan" data-invp="${pid}">+ Mời ${pr.name}</button><button class="pixel-btn gold" data-trdp="${pid}">🤝 Giao dịch ${pr.name}</button>`).join('')}</div>`;
+        html += `<div class="form-row">${peersArr.map(([pid, pr]) => `<button class="pixel-btn cyan" data-invp="${escHtml(pid)}">+ Mời ${escHtml(pr.name)}</button><button class="pixel-btn gold" data-trdp="${escHtml(pid)}">🤝 Giao dịch ${escHtml(pr.name)}</button>`).join('')}</div>`;
       }
-      html += `<hr style="border-color:#3c4861;margin:10px 0"><h4>🏰 Bộ Lạc (Tribe)</h4>`;
+      html += `<hr style="border-color:#3c4861;margin:10px 0"><h4>🏰 Bộ Lạc (Chơi Chung P2P theo Mã Mời)</h4>`;
       if (!state.tribe) {
-        html += `<div class="form-row"><input id="tr-name" placeholder="Tên Bộ Lạc"><input id="tr-tag" placeholder="Tag (4 ký tự)" maxlength="4"><button class="pixel-btn gold" id="tr-create">Tạo Bộ Lạc</button></div>`;
+        html += `<p class="card-sub">Tạo Bộ Lạc để nhận <b>mã mời 6 ký tự</b> gửi bạn bè, hoặc nhập mã Bộ Lạc của bạn bè để cùng vào chơi chung:</p>
+          <div class="form-row"><input id="tr-name" placeholder="Tên Bộ Lạc" maxlength="28"><input id="tr-tag" placeholder="Tag (4 ký tự)" maxlength="4"><button class="pixel-btn gold" id="tr-create">Tạo Bộ Lạc</button></div>
+          <div class="form-row"><input id="tr-join-code" placeholder="Nhập mã mời 6 ký tự" maxlength="6" style="text-transform:uppercase"><button class="pixel-btn cyan" id="tr-join">Gia Nhập Bộ Lạc</button></div>`;
       } else {
         const t = state.tribe;
-        html += `<p><b>[${t.tag}] ${t.name}</b> • Dùng chung nhà, cửa tự động &amp; thú thuần hóa.</p>
-          <div class="stat-row"><span>Thành viên: ${t.members.map(m => `<b>${m.name}</b> (${m.role})`).join(', ')}</span>
+        const stLbl = mp.status === 'host'
+          ? '🟢 Chủ Bộ Lạc (Đang mở kết nối)'
+          : mp.status === 'client'
+            ? '🟢 Đã kết nối Chủ Bộ Lạc'
+            : mp.status === 'connecting'
+              ? '⏳ Đang kết nối...'
+              : mp.hostOffline
+                ? '🟡 Chủ chưa online — đang chơi đơn'
+                : '⚪ Offline (chơi đơn)';
+        html += `<p><b>[${escHtml(t.tag)}] ${escHtml(t.name)}</b> • Dùng chung nhà, cửa tự động &amp; thú thuần hóa.</p>
+          <div class="stat-row" style="flex-wrap:wrap;gap:6px">
+            <span>Mã mời: <b style="color:var(--gold);letter-spacing:1.5px">${escHtml(t.inviteCode || '------')}</b> • ${stLbl}</span>
+            <span class="form-row" style="margin:0">
+              <button class="pixel-btn gold" id="tr-copy-code">📋 Sao chép mã</button>
+              ${(mp.status !== 'host' && mp.status !== 'client') ? `<button class="pixel-btn cyan" id="tr-reconnect">🔄 Kết nối lại</button>` : ''}
+              <button class="pixel-btn danger" id="tr-leave">🚪 Rời Bộ Lạc</button>
+            </span>
+          </div>
+          <div class="stat-row"><span>Thành viên: ${(t.members || []).map(m => `<b>${escHtml(m.name)}</b> (${escHtml(m.role)})`).join(', ')}</span>
           <button class="pixel-btn" id="tr-role">Đổi chức vụ</button></div>
           <h4>🧰 Rương Dùng Chung Bộ Lạc</h4>
-          <div class="form-row">${Object.entries(t.storage || {}).map(([k, v]) => `<span class="badge">${(window.KNG.ITEMS[k]||{}).icon||'📦'} ${(window.KNG.ITEMS[k]||{}).name||k}: ${v}</span>`).join(' ')}
+          <div class="form-row">${Object.entries(t.storage || {}).map(([k, v]) => `<span class="badge">${(window.KNG.ITEMS[k]||{}).icon||'📦'} ${escHtml((window.KNG.ITEMS[k]||{}).name||k)}: ${v}</span>`).join(' ')}
           <button class="pixel-btn green" id="tr-dep-wood">Góp 5 Gỗ</button><button class="pixel-btn green" id="tr-dep-stone">Góp 5 Đá</button></div>
           <h4>📜 Nhật Ký Bộ Lạc (Tribe Log)</h4>
           <div style="max-height:110px;overflow-y:auto;background:#0d121a;padding:6px;border:1px solid #3c4861;border-radius:4px;font-size:10px">
-            ${(t.log || []).slice().reverse().map(l => `<div>${l}</div>`).join('')}
+            ${(t.log || []).slice().reverse().map(l => `<div>${escHtml(l)}</div>`).join('')}
           </div>`;
       }
       body.innerHTML = html;
@@ -6102,17 +6128,51 @@ window.KNG = window.KNG || {};
         toast(r.msg, r.ok ? 'good' : 'bad'); openModal('tribe');
       });
       body.querySelectorAll('[data-trdp]').forEach(b => b.onclick = () => inviteTrade(b.dataset.trdp, state.peers[b.dataset.trdp]));
+      const tc = body.querySelector('#tr-create');
+      if (tc) tc.onclick = () => {
+        const r = mp.createTribe(state, body.querySelector('#tr-name').value, body.querySelector('#tr-tag').value, logChat, toast);
+        toast(r.msg, r.ok ? 'good' : 'bad'); saveGame(true); openModal('tribe');
+      };
+      const tj = body.querySelector('#tr-join');
+      if (tj) tj.onclick = () => {
+        const r = mp.joinTribeByCode(body.querySelector('#tr-join-code').value, state, logChat, toast);
+        if (r && r.ok) toast(`⏳ Đang kết nối Bộ Lạc [${r.code}]...`, 'info');
+        openModal('tribe');
+      };
+      const tCopy = body.querySelector('#tr-copy-code');
+      if (tCopy && state.tribe && state.tribe.inviteCode) tCopy.onclick = () => {
+        try { navigator.clipboard && navigator.clipboard.writeText(state.tribe.inviteCode); } catch (e) {}
+        toast(`📋 Mã mời Bộ Lạc: ${state.tribe.inviteCode}`, 'good');
+      };
+      const tRec = body.querySelector('#tr-reconnect');
+      if (tRec) tRec.onclick = () => { mp.autoConnectTribe(state, logChat, toast); openModal('tribe'); };
+      const tLeave = body.querySelector('#tr-leave');
+      if (tLeave) tLeave.onclick = () => {
+        if (confirm('Bạn chắc chắn muốn rời Bộ Lạc này?')) { mp.leaveTribe(state, logChat, toast); saveGame(true); openModal('tribe'); }
+      };
+      const trRole = body.querySelector('#tr-role');
+      if (trRole) trRole.onclick = () => { mp.cycleMemberRole(state, state.player.name); saveGame(true); openModal('tribe'); };
+      const dw = body.querySelector('#tr-dep-wood');
+      if (dw) dw.onclick = () => {
+        if ((state.inv.wood || 0) >= 5) { state.inv.wood -= 5; state.tribe.storage.wood = (state.tribe.storage.wood || 0) + 5; mp.addTribeLog(state, `${state.player.name} góp 5 Gỗ vào rương chung.`); saveGame(true); openModal('tribe'); }
+        else toast('Không đủ 5 Gỗ!', 'bad');
+      };
+      const ds = body.querySelector('#tr-dep-stone');
+      if (ds) ds.onclick = () => {
+        if ((state.inv.stone || 0) >= 5) { state.inv.stone -= 5; state.tribe.storage.stone = (state.tribe.storage.stone || 0) + 5; mp.addTribeLog(state, `${state.player.name} góp 5 Đá vào rương chung.`); saveGame(true); openModal('tribe'); }
+        else toast('Không đủ 5 Đá!', 'bad');
+      };
     } else if (type === 'trade') {
       const tr = window.KNG.MP.trade;
       if (!tr) { closeModal(); return; }
       title.textContent = `🤝 Giao Dịch An Toàn P2P — với ${tr.peerName}`;
       const slotLabel = (sl) => {
         if (!sl) return '<small style="color:#6f7d99">Trống</small>';
-        if (sl.kind === 'item') { const it = window.KNG.ITEMS[sl.id] || { icon: '📦', name: sl.id }; return `${hdIcon(sl.id, it.icon, 22)} ${it.name}<br><b>x${sl.qty}</b>`; }
-        if (sl.kind === 'weapon') { const w = window.KNG.WEAPONS.find(x => x.id === sl.id) || { icon: '⚔', name: sl.id }; return `${hdIcon(sl.id, w.icon, 22, sl.rarity)} ${w.name}<br><small>+${(sl.enh && sl.enh.lv) || 0} [${sl.rarity || 'common'}]</small>`; }
-        if (sl.kind === 'armor') { const a = window.KNG.ARMORS.find(x => x.id === sl.id) || { icon: '🛡', name: sl.id }; return `${hdIcon(sl.id, a.icon, 22, sl.rarity)} ${a.name}<br><small>+${(sl.enh && sl.enh.lv) || 0} [${sl.rarity || 'common'}]</small>`; }
-        if (sl.kind === 'pet') return `🔮 ${sl.pet.name}<br><small>Lv.${sl.pet.lv}</small>`;
-        if (sl.kind === 'egg' && sl.egg) { const spE = window.KNG.CREATURE_MAP[sl.egg.creatureId] || {}; return `🥚 Trứng ${spE.name || sl.egg.creatureId}<br><small>Lv.${sl.egg.eggLevel || 1}</small>`; }
+        if (sl.kind === 'item') { const it = window.KNG.ITEMS[sl.id] || { icon: '📦', name: sl.id }; return `${hdIcon(sl.id, it.icon, 22)} ${escHtml(it.name)}<br><b>x${sl.qty}</b>`; }
+        if (sl.kind === 'weapon') { const w = window.KNG.WEAPONS.find(x => x.id === sl.id) || { icon: '⚔', name: sl.id }; return `${hdIcon(sl.id, w.icon, 22, sl.rarity)} ${escHtml(w.name)}<br><small>+${(sl.enh && sl.enh.lv) || 0} [${escHtml(sl.rarity || 'common')}]</small>`; }
+        if (sl.kind === 'armor') { const a = window.KNG.ARMORS.find(x => x.id === sl.id) || { icon: '🛡', name: sl.id }; return `${hdIcon(sl.id, a.icon, 22, sl.rarity)} ${escHtml(a.name)}<br><small>+${(sl.enh && sl.enh.lv) || 0} [${escHtml(sl.rarity || 'common')}]</small>`; }
+        if (sl.kind === 'pet' && sl.pet) return `🔮 ${escHtml(sl.pet.name)}<br><small>Lv.${sl.pet.lv}</small>`;
+        if (sl.kind === 'egg' && sl.egg) { const spE = window.KNG.CREATURE_MAP[sl.egg.creatureId] || {}; return `🥚 Trứng ${escHtml(spE.name || sl.egg.creatureId)}<br><small>Lv.${sl.egg.eggLevel || 1}</small>`; }
         return '—';
       };
       const renderSlots = (arr, mine) => Array.from({ length: 6 }, (_, i) => {
@@ -6122,11 +6182,11 @@ window.KNG = window.KNG || {};
       const bothLocked = tr.myLocked && tr.peerLocked;
       body.innerHTML = `<div class="trade-grid">
           <div class="trade-col ${tr.myLocked ? 'locked' : ''}">
-            <div class="card-title">Bạn (${state.player.name}) ${tr.myLocked ? '🔒 ĐÃ KHÓA' : ''}</div>
+            <div class="card-title">Bạn (${escHtml(state.player.name)}) ${tr.myLocked ? '🔒 ĐÃ KHÓA' : ''}</div>
             <div class="trade-slots">${renderSlots(tr.myOffer, true)}</div>
           </div>
           <div class="trade-col ${tr.peerLocked ? 'locked' : ''}">
-            <div class="card-title">${tr.peerName} ${tr.peerLocked ? '🔒 ĐÃ KHÓA' : ''}</div>
+            <div class="card-title">${escHtml(tr.peerName)} ${tr.peerLocked ? '🔒 ĐÃ KHÓA' : ''}</div>
             <div class="trade-slots">${renderSlots(tr.peerOffer, false)}</div>
           </div>
         </div>
@@ -6140,18 +6200,18 @@ window.KNG = window.KNG || {};
         <div class="form-row">
           ${Object.entries(state.inv).filter(([, q]) => q > 0).slice(0, 12).map(([id, q]) => {
             const it = window.KNG.ITEMS[id] || { icon: '📦', name: id };
-            return `<button class="pixel-btn" data-tadd="item:${id}">${hdIcon(id, it.icon, 16)} ${it.name} (${q})</button>`;
+            return `<button class="pixel-btn" data-tadd="item:${escHtml(id)}">${hdIcon(id, it.icon, 16)} ${escHtml(it.name)} (${q})</button>`;
           }).join('')}
           ${state.ownedWeapons.filter(id => id !== 'fists').slice(0, 6).map(id => {
             const w = window.KNG.WEAPONS.find(x => x.id === id);
-            return w ? `<button class="pixel-btn" data-tadd="weapon:${id}">${hdIcon(id, w.icon, 16)} ${w.name} +${getEnh('w:' + id).lv}</button>` : '';
+            return w ? `<button class="pixel-btn" data-tadd="weapon:${escHtml(id)}">${hdIcon(id, w.icon, 16)} ${escHtml(w.name)} +${getEnh('w:' + id).lv}</button>` : '';
           }).join('')}
           ${state.ownedArmors.slice(0, 4).map(id => {
             const a = window.KNG.ARMORS.find(x => x.id === id);
-            return a ? `<button class="pixel-btn" data-tadd="armor:${id}">${hdIcon(id, a.icon, 16)} ${a.name} +${getEnh('a:' + id).lv}</button>` : '';
+            return a ? `<button class="pixel-btn" data-tadd="armor:${escHtml(id)}">${hdIcon(id, a.icon, 16)} ${escHtml(a.name)} +${getEnh('a:' + id).lv}</button>` : '';
           }).join('')}
-          ${state.pets.slice(0, 4).map(pt => `<button class="pixel-btn" data-tadd="pet:${pt.uid}">🔮 ${pt.name} Lv.${pt.lv}</button>`).join('')}
-          ${(state.incubating || []).slice(0, 4).map((eg, ei) => { const spE = window.KNG.CREATURE_MAP[eg.creatureId] || {}; return `<button class="pixel-btn" data-tadd="egg:${ei}">🥚 ${spE.name || eg.creatureId} Lv.${eg.eggLevel || 1}</button>`; }).join('')}
+          ${state.pets.slice(0, 4).map(pt => `<button class="pixel-btn" data-tadd="pet:${escHtml(pt.uid)}">🔮 ${escHtml(pt.name)} Lv.${pt.lv}</button>`).join('')}
+          ${(state.incubating || []).slice(0, 4).map((eg, ei) => { const spE = window.KNG.CREATURE_MAP[eg.creatureId] || {}; return `<button class="pixel-btn" data-tadd="egg:${ei}">🥚 ${escHtml(spE.name || eg.creatureId)} Lv.${eg.eggLevel || 1}</button>`; }).join('')}
         </div>`;
       const syncTrade = () => {
         tr.myLocked = false; tr.peerLocked = false;
@@ -6196,23 +6256,6 @@ window.KNG = window.KNG || {};
       body.querySelector('#tr-cancel').onclick = () => {
         window.KNG.MP.sendToPeer(tr.peerId, { type: 'trade_cancel' });
         window.KNG.MP.trade = null; closeModal();
-      };
-      const tc = body.querySelector('#tr-create');
-      if (tc) tc.onclick = () => {
-        const r = mp.createTribe(state, body.querySelector('#tr-name').value, body.querySelector('#tr-tag').value);
-        toast(r.msg, r.ok ? 'good' : 'bad'); saveGame(true); openModal('tribe');
-      };
-      const trRole = body.querySelector('#tr-role');
-      if (trRole) trRole.onclick = () => { mp.cycleMemberRole(state, state.player.name); saveGame(true); openModal('tribe'); };
-      const dw = body.querySelector('#tr-dep-wood');
-      if (dw) dw.onclick = () => {
-        if ((state.inv.wood || 0) >= 5) { state.inv.wood -= 5; state.tribe.storage.wood = (state.tribe.storage.wood || 0) + 5; mp.addTribeLog(state, `${state.player.name} góp 5 Gỗ vào rương chung.`); saveGame(true); openModal('tribe'); }
-        else toast('Không đủ 5 Gỗ!', 'bad');
-      };
-      const ds = body.querySelector('#tr-dep-stone');
-      if (ds) ds.onclick = () => {
-        if ((state.inv.stone || 0) >= 5) { state.inv.stone -= 5; state.tribe.storage.stone = (state.tribe.storage.stone || 0) + 5; mp.addTribeLog(state, `${state.player.name} góp 5 Đá vào rương chung.`); saveGame(true); openModal('tribe'); }
-        else toast('Không đủ 5 Đá!', 'bad');
       };
     } else if (type === 'settings') {
       const acc = window.KNG.Auth.current || { username: 'guest', isGuest: true };
@@ -6260,8 +6303,8 @@ window.KNG = window.KNG || {};
             `<div class="keybind-row"><span>${lb}</span><button class="pixel-btn keybind-btn ${listeningBindKey===k?'listening':''}" data-kb="${k}">${listeningBindKey===k?'Nhấn phím...':fmtKey(getBind(k))}</button></div>`).join('')}</div>`;
       } else if (activeSettingsTab === 'acct') {
         tabHtml = `<div class="card active" style="margin-bottom:8px">
-            <div class="card-title">👤 Tài Khoản: ${acc.isGM ? '[GM] ' : ''}${acc.username} ${acc.isGuest ? '(Khách Offline)' : ''}</div>
-            <div class="card-sub">${acc.email ? `Email: ${acc.email} • Mã khôi phục 6 số: <b>${acc.recoveryPin}</b>` : 'Chưa liên kết Email — có thể nâng cấp giữ nguyên dữ liệu Save.'}</div>
+            <div class="card-title">👤 Tài Khoản: ${acc.isGM ? '[GM] ' : ''}${escHtml(acc.username)} ${acc.isGuest ? '(Khách Offline)' : ''}</div>
+            <div class="card-sub">${acc.email ? `Email: ${escHtml(acc.email)}${acc.recoveryPin ? ` • Mã khôi phục 6 số: <b>${escHtml(acc.recoveryPin)}</b>` : ''}` : 'Chưa liên kết Email — có thể nâng cấp giữ nguyên dữ liệu Save.'}</div>
             ${acc.isGuest ? `<div class="form-row" style="margin-top:6px">
               <input id="up-u" placeholder="Tên TK mới"><input id="up-p" type="password" placeholder="Mật khẩu"><input id="up-e" type="email" placeholder="Email">
               <button class="pixel-btn gold" id="up-go">Liên kết &amp; Nâng cấp</button></div>` : ''}
@@ -6279,7 +6322,7 @@ window.KNG = window.KNG || {};
         tabHtml = `<div class="card" style="margin-bottom:6px"><div class="card-title">🏕 1. Sinh Tồn &amp; Cộng Điểm [+]</div><div class="card-sub">Thu hoạch gỗ/đá/quặng để chế công cụ &amp; vũ khí. Khi lên cấp nhân vật chỉ nhận <b>+3 Điểm Tiềm Năng</b> &amp; <b>+1 Học Thức</b> — mở <b>[C]</b> để cộng <b>[x1][x5][x10][MAX]</b>. Thú cưng cũng chỉ tăng Lv khi bạn bấm <b>[+]</b> nâng chỉ số cho thú!</div></div>
           <div class="card" style="margin-bottom:6px"><div class="card-title">🦖 2. 4 Cách Thuần Hóa, Yên Cưỡi &amp; Ấp Trứng/Kibble</div><div class="card-sub">• <b>Con non:</b> Viên Nang Thu Thú (E)<br>• <b>Bắn gây mê:</b> Cung/Súng mê → xỉu → cho ăn/Kibble (Kibble tăng x2 tốc độ thuần!)<br>• <b>Trộm trứng:</b> Nhặt trứng đã thụ tinh → Lồng ấp → Gắn kết <b>Imprint +20%</b><br>• <b>Mecha:</b> Bắn EMP → Bộ Giải Mã.<br>Lắp Yên xong sẽ hiện ngay trên lưng thú — chạm trực tiếp thú gần <b>≤90px</b> để <b>Lên Cưỡi 1 chạm</b>! (8 loài tí hon &amp; con non không cưỡi được.)</div></div>
           <div class="card" style="margin-bottom:6px"><div class="card-title">🔥 3. 6 Loại DoT &amp; Đột Phá 5 Siêu Boss (Lv.200 → 300)</div><div class="card-sub">Cháy, Độc, Xuất huyết, Tê cóng, Axit phá giáp, Điện giật. Hạ lần lượt <b>5 Siêu Boss</b> để đột phá giới hạn cấp độ <b>Lv.200 → Lv.300</b> (+20 Lv/Boss) và mở khóa miễn phí <b>Bản Vẽ Huyền Thoại</b>!</div></div>
-          <div class="card"><div class="card-title">🏰 4. Doanh Trại, Cryopod &amp; Giao Dịch Online P2P</div><div class="card-sub">Nâng cấp 9 công trình Doanh Trại để mở rộng kho &amp; ấp trứng nhanh hơn. Cất thú an toàn trong <b>Cryopod</b>. Khi Online ` + '`KNG-WORLD-01`' + `, mở <b>[L]</b> để vào Tổ Đội, Bộ Lạc hoặc <b>Giao dịch P2P 2 bước</b> (vật phẩm, đồ +15, Trứng &amp; Thú cưng).</div></div>`;
+          <div class="card"><div class="card-title">🏰 4. Doanh Trại, Cryopod &amp; Bộ Lạc Chơi Chung</div><div class="card-sub">Nâng cấp 9 công trình Doanh Trại để mở rộng kho &amp; ấp trứng nhanh hơn. Cất thú an toàn trong <b>Cryopod</b>. Mở <b>[L]</b> để tạo <b>Bộ Lạc</b> (sinh mã mời 6 ký tự gửi bạn bè) hoặc nhập mã gia nhập cùng chơi chung, lập Tổ Đội &amp; <b>Giao dịch P2P 2 bước</b>.</div></div>`;
       }
       body.innerHTML = tabBar + tabHtml + `<div class="settings-footer"><span><b>Phiên bản: v${GAME_VERSION}</b></span><button class="pixel-btn cyan" id="btn-check-update">🔄 Kiểm tra &amp; Tải bản cập nhật mới</button></div>`;
       body.querySelectorAll('[data-stab]').forEach(b => b.onclick = () => { listeningBindKey = null; activeSettingsTab = b.dataset.stab; openModal('settings'); });
@@ -7156,12 +7199,16 @@ window.KNG = window.KNG || {};
         if (currentModal === 'trade') closeModal();
       }
     };
+    window.KNG.MP.onTribeUpdated = () => {
+      saveGame(true);
+      updateHUD();
+      if (currentModal === 'tribe') openModal('tribe');
+    };
     window.KNG.MP.initNetworkWatchers(state, () => updateHUD(), toast);
     enterZone(state.zoneId || 'camp', state.player.x, state.player.y);
     running = true; lastTs = 0; requestAnimationFrame(loop);
     logChat(`[Hệ thống] Chào mừng ${state.isGM ? '[GM] ' : ''}${state.player.name}!`, 'sys');
-    if (openMulti) setTimeout(() => openModal('multi'), 350);
-    else if (window.KNG.MP.netOnline) setTimeout(() => window.KNG.MP.autoJoinPublicWorld(state, logChat, toast), 800);
+    if (state.tribe && window.KNG.MP.netOnline) setTimeout(() => window.KNG.MP.autoConnectTribe(state, logChat, toast), 500);
     setInterval(() => saveGame(true), 25000);
     } catch (err) {
       gameStarted = false;
@@ -7213,7 +7260,7 @@ window.KNG = window.KNG || {};
       if (!list.length) { savedCredsWrap.classList.add('hidden'); savedCredsWrap.innerHTML = ''; return; }
       savedCredsWrap.classList.remove('hidden');
       savedCredsWrap.innerHTML = `<div class="saved-creds-label">Tài khoản đã lưu trên máy (chạm 1 lần để vào):</div><div class="saved-creds-list">` +
-        list.map(c => `<div class="cred-chip ${c.isAdmin ? 'cred-gm' : ''}" data-cred-u="${c.username}"><span>${c.isAdmin ? '👑' : '👤'} ${c.username}</span><button type="button" class="cred-chip-del" data-cred-del="${c.username}" title="Xóa khỏi máy">×</button></div>`).join('') +
+        list.map(c => `<div class="cred-chip ${c.isAdmin ? 'cred-gm' : ''}" data-cred-u="${escHtml(c.username)}"><span>${c.isAdmin ? '👑' : '👤'} ${escHtml(c.username)}</span><button type="button" class="cred-chip-del" data-cred-del="${escHtml(c.username)}" title="Xóa khỏi máy">×</button></div>`).join('') +
         `</div>`;
       savedCredsWrap.querySelectorAll('[data-cred-u]').forEach(ch => {
         ch.onclick = (ev) => {
@@ -7279,11 +7326,6 @@ window.KNG = window.KNG || {};
     };
     document.getElementById('btn-start-guest').onclick = () => {
       const r = window.KNG.Auth.loginGuest(); startGame(false, r.account);
-    };
-    const btnStartMulti = document.getElementById('btn-start-multi');
-    if (btnStartMulti) btnStartMulti.onclick = () => {
-      const cur = window.KNG.Auth.current || window.KNG.Auth.getSavedSession() || window.KNG.Auth.loginGuest().account;
-      startGame(true, cur);
     };
 
     // Autofill most recently remembered credential (works with eye toggle after manual logout)

@@ -1,13 +1,7 @@
 /**
- * KỶ NGUYÊN HOANG DÃ: KÝ ỨC THÉP — PATCH v1.4.8 (ARK TORPOR COUNTDOWN, DIET AUTO-EAT & 200+ DOMESTIC LEVEL)
+ * KỶ NGUYÊN HOANG DÃ: KÝ ỨC THÉP — v1.5.0 (KNHD_ARK_CORE)
  * Module: data/models/knhd_patch_ark_weight_stats.js
- * Nội dung:
- *  1. Tách biệt rạch ròi Cấp Thuần Hóa Gốc (tamedBaseLevel) và Cấp Cày EXP (domesticLevel).
- *  2. Trần Cấp Cày EXP mặc định tối đa +200 Lv, thiết kế sẵn hàm mở khóa trần cao hơn trong tương lai.
- *  3. Tính 100% khối lượng người chơi (túi đồ + trang bị) đè lên Thú khi cưỡi + hiển thị đầy đủ trên UI.
- *  4. Cộng điểm chỉ số nhân % theo Post-Tame Base Stat (cho phép cộng cả SPD cho Thú Bay).
- *  5. Đồng hồ đếm ngược thời gian tỉnh cho thú xỉu (Torpor) + kéo dài bằng Thuốc Gây Mê.
- *  6. Tự giảm độ no (Food) theo hoạt động & tự động ăn món hợp khẩu vị ưu tiên cao nhất (không ăn Thuốc Mê).
+ * Exports: window.KNG.ArkWeightStats & window.KNHD_ARK_CORE
  */
 (function (global) {
   'use strict';
@@ -32,12 +26,12 @@
     },
 
     PER_LEVEL_GAIN_PCT: {
-      hp: 0.054,
+      hp: 0.055,
       sta: 0.10,
       oxy: 0.10,
       food: 0.10,
-      weight: 0.04,
-      atk: 0.017,
+      weight: 0.045,
+      atk: 0.02,
       spd: 0.015
     },
 
@@ -481,10 +475,55 @@
     return { ate: true, itemId: pick, foodRestored: restore };
   }
 
-  global.KNG.ArkWeightStats = {
+  function getEncumbranceStateARK(totalWeight, maxWeight) {
+    const maxW = Math.max(1, Number(maxWeight) || 1);
+    const ratio = Math.max(0, Number(totalWeight) || 0) / maxW;
+    if (ratio >= 1.0) {
+      return { level: 'immobilized', ratio, speedMult: 0, canSprint: false, canFly: false, label: 'Quá tải 100% (Đứng yên)' };
+    }
+    if (ratio >= 0.85) {
+      return { level: 'heavy', ratio, speedMult: 0.40, canSprint: false, canFly: false, label: 'Nặng 85% (-60% tốc, cấm bay)' };
+    }
+    if (ratio >= 0.75) {
+      return { level: 'encumbered', ratio, speedMult: 0.75, canSprint: false, canFly: true, label: 'Nặng 75% (-25% tốc)' };
+    }
+    return { level: 'normal', ratio, speedMult: 1.0, canSprint: true, canFly: true, label: '' };
+  }
+
+  function formatTorporTime(sec) {
+    const s = Math.max(0, Math.floor(Number(sec) || 0));
+    const mm = String(Math.floor(s / 60)).padStart(2, '0');
+    const ss = String(s % 60).padStart(2, '0');
+    return `${mm}:${ss}`;
+  }
+
+  function forceFeedPet(creature, spec) {
+    if (!creature || !creature.inv) return { ate: false, itemId: null, foodRestored: 0 };
+    const maxF = Math.max(1, Number(creature.maxFood) || 100);
+    const curF = creature.food !== undefined ? Number(creature.food) : maxF;
+    const injured = creature.maxHp ? Number(creature.hp) < Number(creature.maxHp) : false;
+    if (curF >= maxF && !injured) return { ate: false, itemId: null, foodRestored: 0 };
+    const diet = getDietCategory(creature, spec);
+    const pick = pickBestFoodFromInv(creature.inv, diet);
+    if (!pick) return { ate: false, itemId: null, foodRestored: 0 };
+    const entry = ARK_BALANCE.FOOD_TABLE[pick];
+    const restore = (entry && entry.foodRestore) || 25;
+    creature.inv[pick] = (Number(creature.inv[pick]) || 0) - 1;
+    if (creature.inv[pick] <= 0) delete creature.inv[pick];
+    creature.maxFood = maxF;
+    creature.food = Math.min(maxF, curF + restore);
+    if (creature.maxHp && creature.hp < creature.maxHp) {
+      creature.hp = Math.min(creature.maxHp, creature.hp + Math.round(creature.maxHp * 0.05));
+    }
+    creature.eatT = 0.55;
+    return { ate: true, itemId: pick, foodRestored: restore };
+  }
+
+  const API = {
     ARK_BALANCE,
     getCreatureMaxDomesticCap,
     unlockCreatureDomesticCap,
+    unlockMoreExpLevels: unlockCreatureDomesticCap,
     getDomesticExpRequired,
     getCreatureRole,
     ensureArkBaseStats,
@@ -497,12 +536,18 @@
     getPlayerEquippedWeight,
     getPlayerTotalWeightARK,
     getMountWeightBreakdownARK,
+    getEncumbranceStateARK,
     getTorporDrainRate,
     getTorporWakeupSeconds,
+    formatTorporTime,
     feedNarcoticToSleeping,
     tickSleepingTorpor,
     getDietCategory,
     pickBestFoodFromInv,
+    forceFeedPet,
     tickCreatureFoodAndAutoEat
   };
+
+  global.KNG.ArkWeightStats = API;
+  global.KNHD_ARK_CORE = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * GÓI 3/3: data/models/knhd_patch_part3_ui_touch_stations.js (v1.4.6)
+ * GÓI 3/3: data/models/knhd_patch_part3_ui_touch_stations.js (v1.5.0 — KNHD_PATCH_PART3)
  * ============================================================================
  * Hoàn thiện & kết nối toàn bộ 7 hệ thống UI/UX, Mobile & Trạm Chế Tạo:
  *  1-6. Kế thừa trực tiếp BootAndViewport, TouchNavigationController,
@@ -113,14 +113,29 @@
 
   const U = global.KNG.UnifiedV143 || {};
   const C = global.KNG.CombatV141 || {};
+  const RADIAL_HOLD_MS = 320;
 
-  global.KNG.PatchPart3V144 = {
+  function openCreatureRadialWheel(pet) {
+    if (global.KNG && typeof global.KNG.openCreatureRadialWheel === 'function') {
+      return global.KNG.openCreatureRadialWheel(pet);
+    }
+    return false;
+  }
+
+  const PART3_API = {
+    RADIAL_HOLD_MS,
     BootAndViewport: U.BootAndViewport || null,
+    TouchNav: C.TouchNavigationController || null,
     TapNavigationController: C.TouchNavigationController || null,
+    openCreatureRadialWheel,
     STATION_TIERS: U.STATION_TIERS || null,
     STORAGE_CONTAINERS: U.STORAGE_CONTAINERS || null,
     sortInventoryKeys: U.sortInventoryKeys || null,
+    HUDEditor: U.HudLayoutEditor || null,
     HudLayoutEditor: U.HudLayoutEditor || null,
     Quick6ReorderController
   };
+
+  global.KNG.PatchPart3V144 = PART3_API;
+  global.KNHD_PATCH_PART3 = PART3_API;
 })(typeof window !== 'undefined' ? window : globalThis);

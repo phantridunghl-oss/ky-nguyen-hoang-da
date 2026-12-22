@@ -2271,10 +2271,14 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           }
           // DoT mini-icons floating near head
           const dotStr = e.statusEffects ? Object.keys(e.statusEffects).map(k => (window.KNG.DOT_DEFS && window.KNG.DOT_DEFS[k] ? window.KNG.DOT_DEFS[k].icon : '')).join('') : '';
+          const arkCore = window.KNHD_ARK_CORE || window.KNG.ArkWeightStats;
           const wakeSec = e.sleeping
-            ? (e.wakeupSec !== undefined ? e.wakeupSec : (window.KNG.ArkWeightStats && window.KNG.ArkWeightStats.getTorporWakeupSeconds ? window.KNG.ArkWeightStats.getTorporWakeupSeconds(e) : 0))
+            ? (e.wakeupSec !== undefined ? e.wakeupSec : (arkCore && arkCore.getTorporWakeupSeconds ? arkCore.getTorporWakeupSeconds(e) : 0))
             : 0;
-          const stText = (e.trapped > 0 ? '⛩ BỊ BẪY' : e.sleeping ? `💤 Tỉnh: ${wakeSec}s` : e.hackable ? '⚡ EMP (E)' : e.fleeTimer > 0 ? '🏃 Chạy!' : e.isBaby ? '🍼 [Non]' : (e.element ? window.KNG.ELEMENTS[e.element].icon : '')) + (dotStr ? ' ' + dotStr : '');
+          const wakeFmt = e.sleeping
+            ? ((arkCore && arkCore.formatTorporTime) ? arkCore.formatTorporTime(wakeSec) : `${String(Math.floor(wakeSec / 60)).padStart(2, '0')}:${String(Math.floor(wakeSec % 60)).padStart(2, '0')}`)
+            : '';
+          const stText = (e.trapped > 0 ? '⛩ BỊ BẪY' : e.sleeping ? `💤 Tỉnh: ${wakeFmt}` : e.hackable ? '⚡ EMP (E)' : e.fleeTimer > 0 ? '🏃 Chạy!' : e.isBaby ? '🍼 [Non]' : (e.element ? window.KNG.ELEMENTS[e.element].icon : '')) + (dotStr ? ' ' + dotStr : '');
           drawNameplate(ctx, ex, ey - sz * 0.8 + bob, e.lv, e.name, e.hp, e.maxHp, {
             prefix: e.isElite ? '★ TINH ANH' : '',
             wide: e.isBoss || e.isElite, gender: e.gender, mateBoost: e.mateBoost,

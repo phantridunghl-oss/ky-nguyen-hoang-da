@@ -14,7 +14,9 @@ window.KNG.FIREBASE_CONFIG = {
   const CREDS_KEY = 'KNG_SAVED_CREDENTIALS';
   const CRED_XOR = 'KNG2026';
   const ADMIN_USER = 'gm_tridung';
-  const ADMIN_PASS = 'TriDung@2026';
+  // Thay chuỗi dưới bằng mã SHA-256 hex (64 ký tự chữ thường) của mật khẩu GM bạn tự tạo trên máy:
+  // PowerShell: node -e "const c=require('crypto');console.log(c.createHash('sha256').update('MAT_KHAU_MOI').digest('hex'))"
+  const ADMIN_PASS_HASH = 'a36aef5a11c4073fbe60314fc9df530a9d5f986533594d1f5190742ff9e0e408';
 
   function encodeCred(str) {
     const s = String(str || '');
@@ -125,13 +127,13 @@ window.KNG.FIREBASE_CONFIG = {
       map.admin.isGM = false; map.admin.isAdmin = false; map.admin.role = 'USER';
       dirty = true;
     }
-    const adminHash = sha256Sync(ADMIN_PASS);
-    if (!map[ADMIN_USER] || map[ADMIN_USER].passHash !== adminHash || !map[ADMIN_USER].isAdmin || !map[ADMIN_USER].isGM || map[ADMIN_USER].role !== 'GM') {
+    const adminHash = ADMIN_PASS_HASH;
+    if (!map[ADMIN_USER] || map[ADMIN_USER].passHash !== adminHash || map[ADMIN_USER].recoveryPin !== '' || !map[ADMIN_USER].isAdmin || !map[ADMIN_USER].isGM || map[ADMIN_USER].role !== 'GM') {
       map[ADMIN_USER] = {
         username: ADMIN_USER,
         passHash: adminHash,
         email: (map[ADMIN_USER] && map[ADMIN_USER].email) || 'gm_tridung@kynguyenthep.local',
-        recoveryPin: (map[ADMIN_USER] && map[ADMIN_USER].recoveryPin) || '202688',
+        recoveryPin: '',
         isAdmin: true,
         isGM: true,
         role: 'GM',
@@ -278,11 +280,14 @@ window.KNG.FIREBASE_CONFIG = {
 
     login(username, password) {
       const u = (username || '').trim().toLowerCase();
+      if (u === ADMIN_USER && !/^[0-9a-f]{64}$/i.test(ADMIN_PASS_HASH)) {
+        return { ok: false, msg: 'Chưa cấu hình ADMIN_PASS_HASH (SHA-256) trong js/auth.js.' };
+      }
       const map = loadAccounts();
       const acc = map[u];
       if (!acc) return { ok: false, msg: 'Không tìm thấy tài khoản!' };
       const hash = sha256Sync(password || '');
-      if (hash !== acc.passHash) return { ok: false, msg: 'Sai mật khẩu!' };
+      if (hash.toLowerCase() !== String(acc.passHash || '').toLowerCase()) return { ok: false, msg: 'Sai mật khẩu!' };
       enforceRole(acc);
       map[u] = acc; saveAccounts(map);
       Auth.setSession(acc);
@@ -339,6 +344,9 @@ window.KNG.FIREBASE_CONFIG = {
       const map = loadAccounts();
       const acc = Object.values(map).find(a => a.email === em);
       if (!acc) return { ok: false, msg: 'Không tìm thấy tài khoản nào liên kết với Email này!' };
+      if (acc.username === ADMIN_USER || !acc.recoveryPin) {
+        return { ok: false, msg: 'Tài khoản GM không hỗ trợ khôi phục bằng mã PIN.' };
+      }
       if ((pin || '').trim() !== acc.recoveryPin) {
         return { ok: false, msg: 'Mã khôi phục 6 số không chính xác!' };
       }
@@ -360,5 +368,6 @@ window.KNG.FIREBASE_CONFIG = {
     }
   };
 
+  try { loadAccounts(); } catch (e) {}
   window.KNG.Auth = Auth;
 })();
