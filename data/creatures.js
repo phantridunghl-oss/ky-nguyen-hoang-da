@@ -140,3 +140,22 @@ window.KNG.getAttackProfile = function(spec) {
   }
   return { range: id === 'compy' || id === 'dodo' ? 50 : 62, arc: Math.PI / 3, cd: 0.8, style: 'bite', knockback: 18, canRoar: id === 'sabertooth' || id === 'raptor' || id === 'cave_bear', projColor: spec.accent || '#ffe169' };
 };
+
+// Terrain Traversal Permissions: Climbers & Flyers
+const CLIMBER_IDS = new Set([
+  'deinonychus', 'sabertooth', 'cave_bear', 'emperor_scorp', 'lava_beetle',
+  'swamp_spider', 'giant_frog', 'sarco', 'chrono_raptor', 'boss_arachne', 'boss_wendigo'
+]);
+const FLYER_IDS = new Set([
+  'pteranodon', 'argentavis', 'quetzal', 'fire_drake', 'ice_wyvern', 'recon_drone', 'cyber_ptera'
+]);
+window.KNG.CREATURES.forEach(c => {
+  if (CLIMBER_IDS.has(c.id)) c.canClimb = true;
+  if (FLYER_IDS.has(c.id)) c.canFly = true;
+});
+Object.values(window.KNG.BOSSES || {}).forEach(b => {
+  if (CLIMBER_IDS.has(b.id)) b.canClimb = true;
+  if (FLYER_IDS.has(b.id)) b.canFly = true;
+});
+window.KNG.canSpeciesClimb = function(spec) { return !!(spec && (spec.canClimb || CLIMBER_IDS.has(spec.id))); };
+window.KNG.canSpeciesFly = function(spec) { return !!(spec && (spec.canFly || FLYER_IDS.has(spec.id) || spec.habitat === 'air')); };

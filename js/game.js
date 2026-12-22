@@ -402,6 +402,67 @@ window.KNG = window.KNG || {};
       y: Math.max(minY, Math.min(maxY, y))
     };
   };
+  // Layered Sliding Collision: hard (buildings/cave walls) vs soft (trees/rocks — climbable/flyable)
+  const HARD_STRUCTS = new Set(['tent', 'forge', 'workbench', 'vault', 'incubator', 'enhancer', 'crystal_mine', 'sky_observatory']);
+  function collidesAt(z, x, y, opts) {
+    opts = opts || {};
+    const isFly = !!opts.flying;
+    const isClimb = !!opts.canClimb;
+    const r = opts.radius || 14;
+    if (isFly && !z.isCave) return { hit: false, soft: false };
+    // Hard Camp buildings & ruins
+    if (!state.diving) {
+      for (const st of (z.structures || [])) {
+        if (!HARD_STRUCTS.has(st.type)) continue;
+        if (Math.abs(x - st.x) < 42 + r && y > st.y - 44 && y < st.y + 8) return { hit: true, soft: false };
+      }
+      // Cave archway side rock flanks (leave center front doorway open!)
+      for (const pt of (z.portals || [])) {
+        if (!pt.cave) continue;
+        if (y > pt.y - 74 && y < pt.y + 10) {
+          if ((x > pt.x - 70 && x < pt.x - 24) || (x > pt.x + 24 && x < pt.x + 70)) return { hit: true, soft: false };
+          if (y < pt.y - 36 && Math.abs(x - pt.x) < 28) return { hit: true, soft: false };
+        }
+      }
+    }
+    if (!isFly && z.isLava && isInWater(z, x, y)) return { hit: true, soft: false };
+    if (!isFly && isOnSkyVoid(z, x, y)) return { hit: true, soft: false };
+    // Soft props: tree trunks & rocks (blocked for walkers; climbers climb over w/ lift; flyers fly over)
+    let onSoft = false;
+    if (!state.diving) {
+      for (const pr of (state.props || [])) {
+        if (pr.hp <= 0 || pr.kind === 'tall_grass') continue;
+        const prR = ['rock','alloy','sulfur','vine_rock','moss_log','glow_shroom'].includes(pr.kind) ? 20 : 18;
+        if (Math.hypot(x - pr.x, y - pr.y) < prR + r * 0.55) {
+          if (!isClimb) return { hit: true, soft: true };
+          onSoft = true;
+        }
+      }
+    }
+    return { hit: false, soft: onSoft };
+  }
+  function moveWithSlide(z, x, y, dx, dy, opts) {
+    const cX = clampToPlayable(z, x + dx, y);
+    const resX = collidesAt(z, cX.x, y, opts);
+    const nx = resX.hit ? x : cX.x;
+    const cY = clampToPlayable(z, nx, y + dy);
+    const resY = collidesAt(z, nx, cY.y, opts);
+    const ny = resY.hit ? y : cY.y;
+    return { x: nx, y: ny, climbing: !!(resX.soft || resY.soft) };
+  }
+  function resolveFreePosition(z, x, y, opts) {
+    const c0 = clampToPlayable(z, x, y);
+    if (!collidesAt(z, c0.x, c0.y, opts).hit) return c0;
+    for (const r of [36, 68, 104, 148, 200]) {
+      for (let i = 0; i < 12; i++) {
+        const a = i * (Math.PI * 2 / 12);
+        const c = clampToPlayable(z, c0.x + Math.cos(a) * r, c0.y + Math.sin(a) * r);
+        if (!collidesAt(z, c.x, c.y, opts).hit) return c;
+      }
+    }
+    return c0;
+  }
+
   const findSafeArrivalPos = (z, x, y, props, terrain) => {
     const clamped = clampToPlayable(z, x, y);
     const blocked = (px, py) => {
@@ -851,7 +912,13 @@ window.KNG = window.KNG || {};
           if (Math.random() < 0.5) addItem('berry', 1 * mult);
           floater(pr.x, pr.y - 24, `+${2 * mult} Gỗ +Sợi`, '#b5f59d');
         }
-        if (pr.hp <= 0) setTimeout(() => { pr.hp = pr.maxHp; }, 35000);
+        if (pr.hp <= 0) {
+          const tryRespawn = () => {
+            if (Math.hypot(state.player.x - pr.x, state.player.y - pr.y) < 44) setTimeout(tryRespawn, 4000);
+            else pr.hp = pr.maxHp;
+          };
+          setTimeout(tryRespawn, 35000);
+        }
         return true;
       }
     }
@@ -1294,12 +1361,22 @@ window.KNG = window.KNG || {};
   }
 
   function toggleFly() {
+    const zone = window.KNG.ZONES[state.zoneId];
     if (!state.mounted || !state.activePet || state.activePet.habitat !== 'air') {
       toast('Cần cưỡi Thú Bay có Yên Bay để cất cánh!', 'bad'); return;
     }
+    if (!state.flying && zone && zone.isCave) {
+      toast('Không thể cất cánh bay trong Hang Động ngầm!', 'bad'); return;
+    }
     state.flying = !state.flying;
-    if (!state.flying) state.grabbedEntity = null;
-    toast(state.flying ? '🪽 Đã cất cánh! (G: Quắp thú nhỏ)' : 'Đã hạ cánh.', 'info'); updateHUD();
+    if (!state.flying) {
+      state.grabbedEntity = null;
+      if (zone) {
+        const safe = resolveFreePosition(zone, state.player.x, state.player.y, { flying: false, canClimb: false });
+        state.player.x = safe.x; state.player.y = safe.y;
+      }
+    }
+    toast(state.flying ? '🪽 Đã cất cánh! (G: Quắp thú nhỏ)' : 'Đã hạ cánh an toàn.', 'info'); updateHUD();
   }
 
   function summonBoss(bossId) {
@@ -1733,7 +1810,10 @@ window.KNG = window.KNG || {};
     const frostSlow = p.statusEffects && p.statusEffects.frost ? 0.65 : 1.0;
     const sadKey = getActiveSaddleKey();
     const mountSpdSub = (sadKey && hasSub(sadKey, 'mount_spd')) ? 1.18 : 1.0;
-    const spd = p.spd * frostSlow * swimMult * (state.mounted ? (state.flying ? 1.68 : 1.42) * mountSpdSub : 1) * (p.speedBuff > 0 ? 1.4 : 1) * (sprinting ? 1.55 : 1) * (state.gmSpeed3x ? 3.0 : 1);
+    const mountSpecNow = state.mounted && state.activePet ? window.KNG.CREATURE_MAP[state.activePet.creatureId] : null;
+    const canClimbNow = !!(mountSpecNow && window.KNG.canSpeciesClimb && window.KNG.canSpeciesClimb(mountSpecNow));
+    const climbSpdMult = state.climbing ? 0.85 : 1.0;
+    const spd = p.spd * climbSpdMult * frostSlow * swimMult * (state.mounted ? (state.flying ? 1.68 : 1.42) * mountSpdSub : 1) * (p.speedBuff > 0 ? 1.4 : 1) * (sprinting ? 1.55 : 1) * (state.gmSpeed3x ? 3.0 : 1);
     p.vx = ix * spd; p.vy = iy * spd;
     if (len > 0.15) {
       if (Math.abs(ix) >= Math.abs(iy)) { p.dir = ix > 0 ? 'right' : 'left'; p.faceX = ix > 0 ? 1 : -1; }
@@ -1745,12 +1825,9 @@ window.KNG = window.KNG || {};
     if (Math.abs(ix) > 0.1) p.faceX = ix > 0 ? 1 : -1;
     if (len > 0.15 && !state.autoHunt && !(state.qAiming && state.qAiming.active)) p.aimAngle = Math.atan2(iy, ix);
 
-    const np = clampToPlayable(zone, p.x + p.vx * dt, p.y + p.vy * dt);
-    const nx = np.x, ny = np.y;
-    const blockedLava = !state.flying && zone.isLava && isInWater(zone, nx, ny);
-    if (!blockedLava && !(!state.flying && isOnSkyVoid(zone, nx, ny))) {
-      p.x = nx; p.y = ny;
-    }
+    const mv = moveWithSlide(zone, p.x, p.y, p.vx * dt, p.vy * dt, { flying: state.flying, canClimb: canClimbNow, radius: 14 });
+    p.x = mv.x; p.y = mv.y;
+    state.climbing = !state.flying && !!mv.climbing;
 
     state.camX += (p.x - state.camX) * Math.min(1, dt * 8);
     state.camY += (p.y - state.camY) * Math.min(1, dt * 8);
@@ -1949,7 +2026,17 @@ window.KNG = window.KNG || {};
         e.faceX = p.x >= e.x ? 1 : -1;
         const a = Math.atan2(p.y - e.y, p.x - e.x);
         const holdDist = prof.style === 'ranged' ? prof.range * 0.72 : prof.range * 0.72;
-        if (d > holdDist) { e.x += Math.cos(a) * sp * 0.74 * dt; e.y += Math.sin(a) * sp * 0.74 * dt; }
+        if (d > holdDist) {
+          const eOpts = { flying: e.habitat === 'air', canClimb: window.KNG.canSpeciesClimb && window.KNG.canSpeciesClimb(e.spec), radius: 14 };
+          const stepDx = Math.cos(a) * sp * 0.74 * dt, stepDy = Math.sin(a) * sp * 0.74 * dt;
+          const mvE = moveWithSlide(zone, e.x, e.y, stepDx, stepDy, eOpts);
+          if (Math.hypot(mvE.x - e.x, mvE.y - e.y) < 0.2 && !eOpts.flying) {
+            const steer = moveWithSlide(zone, e.x, e.y, Math.cos(a + 1.1) * sp * 0.65 * dt, Math.sin(a + 1.1) * sp * 0.65 * dt, eOpts);
+            e.x = steer.x; e.y = steer.y; e.climbing = !!steer.climbing;
+          } else {
+            e.x = mvE.x; e.y = mvE.y; e.climbing = !!mvE.climbing;
+          }
+        }
         e.atkCd -= dt;
         const boostAtk = e.atk * (e.mateBoost ? 1.15 : 1) * (e.intimidated > 0 ? 0.85 : 1);
 
@@ -3401,6 +3488,20 @@ window.KNG = window.KNG || {};
       document.getElementById('login-user').value = prev.username;
       authMsg.textContent = `Gợi ý: Phiên gần nhất (${prev.username}).`;
     }
+    // Wire mobile-safe SVG password/PIN eye toggles (prevent keyboard collapse)
+    document.querySelectorAll('.pw-toggle').forEach(btn => {
+      const doToggle = (ev) => {
+        ev.preventDefault();
+        const inp = document.getElementById(btn.dataset.pw);
+        if (!inp) return;
+        const show = inp.type === 'password';
+        inp.type = show ? 'text' : 'password';
+        btn.classList.toggle('shown', show);
+      };
+      btn.addEventListener('mousedown', doToggle);
+      btn.addEventListener('touchstart', doToggle, { passive: false });
+    });
+
     const btnInstallPwa = document.getElementById('btn-install-pwa');
     if (btnInstallPwa) btnInstallPwa.onclick = triggerPwaInstall;
     updatePwaInstallUI();

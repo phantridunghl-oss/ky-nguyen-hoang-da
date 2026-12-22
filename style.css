@@ -394,6 +394,18 @@ html, body {
 #minimap-canvas { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
 #minimap-zone-tag { position: absolute; bottom: 2px; left: 3px; font-size: 8px; font-weight: 800; background: rgba(0,0,0,0.65); color: var(--gold); padding: 0 3px; border-radius: 2px; }
 .hud-icon-row { display: grid; grid-template-columns: repeat(3, 30px); gap: 3px; background: rgba(16,20,30,0.82); border: 2px solid var(--gold-dim); border-radius: 6px; padding: 4px; }
+.pw-wrap { position: relative; display: flex; align-items: center; width: 100%; }
+.pw-wrap input { width: 100%; padding-right: 40px !important; }
+.pw-toggle {
+  position: absolute; right: 2px; top: 50%; transform: translateY(-50%);
+  width: 36px; height: 36px; min-width: 36px; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: transparent; border: none; color: #a7b8d4; cursor: pointer;
+  border-radius: 4px; touch-action: manipulation;
+}
+.pw-toggle:hover, .pw-toggle:active { color: #ffe28a; }
+.pw-toggle.shown { color: #2ae8ff; }
+
 .hud-menu-btn { border-color: var(--gold) !important; background: linear-gradient(180deg, #5e441c, #30210b) !important; }
 .gm-hud-btn { border-color: #ffe169 !important; background: linear-gradient(180deg, #b82d2d, #611212) !important; box-shadow: 0 0 8px rgba(255, 200, 70, 0.55); }
 .menu-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }

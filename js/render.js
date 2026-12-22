@@ -1272,31 +1272,114 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       });
     }
 
-    // Portals
+    // Deep-Sea Dive Trench marker in diveable zones (surface only)
+    if (!state.diving && zone.canDive) {
+      const tx0 = zone.width / 2, ty0 = zone.id === 'beach' ? 3700 : zone.height / 2;
+      if (Math.abs(tx0 - camX) < vw * 0.85 && Math.abs(ty0 - camY) < vh * 0.85) {
+        ctx.save();
+        const tg = ctx.createRadialGradient(tx0, ty0, 18, tx0, ty0, 118);
+        tg.addColorStop(0, 'rgba(3,18,38,0.82)'); tg.addColorStop(0.65, 'rgba(8,52,82,0.52)'); tg.addColorStop(1, 'rgba(8,52,82,0)');
+        ctx.fillStyle = tg; ctx.beginPath(); ctx.ellipse(tx0, ty0, 118, 72, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = `rgba(110,240,255,${0.4 + 0.25 * Math.sin(t * 3)})`; ctx.lineWidth = 2; ctx.setLineDash([7, 5]);
+        ctx.beginPath(); ctx.ellipse(tx0, ty0, 74, 44, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+        for (let i = 0; i < 4; i++) {
+          const by = ty0 + 18 - ((t * 28 + i * 22) % 44);
+          ctx.strokeStyle = 'rgba(200,250,255,0.75)'; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.arc(tx0 - 24 + i * 16 + Math.sin(t * 3 + i) * 4, by, 3.5, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.font = 'bold 10px Consolas, monospace'; ctx.textAlign = 'center';
+        ctx.fillStyle = '#000'; ctx.fillText('🤿 [C] Vực Lặn Đáy Biển', tx0 + 1, ty0 + 58);
+        ctx.fillStyle = '#7ef2ff'; ctx.fillText('🤿 [C] Vực Lặn Đáy Biển', tx0, ty0 + 57);
+        ctx.restore();
+      }
+    }
+
+    // Ancient Stone Milestone Pillars marking open 4-way zone borders
+    if (zone.neighbors && !zone.isCave) {
+      const nb = zone.neighbors;
+      const drawPillar = (bx, by, label) => {
+        if (Math.abs(bx - camX) > vw * 0.7 || Math.abs(by - camY) > vh * 0.7) return;
+        drawShadow(ctx, bx, by, 14, 6, 0.3);
+        px(ctx, bx - 7, by - 30, 14, 30, '#6e7685'); px(ctx, bx - 9, by - 34, 18, 6, '#9ca6b5');
+        ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 1.5; ctx.strokeRect(bx - 7, by - 30, 14, 30);
+        px(ctx, bx - 2, by - 22, 4, 8, '#ffe066');
+        ctx.font = 'bold 9px Consolas, monospace'; ctx.textAlign = 'center';
+        ctx.fillStyle = '#000'; ctx.fillText(label, bx + 1, by + 13);
+        ctx.fillStyle = '#ffe994'; ctx.fillText(label, bx, by + 12);
+      };
+      if (nb.north && window.KNG.ZONES[nb.north]) drawPillar(zone.width / 2, 54, '▲ ' + window.KNG.ZONES[nb.north].code);
+      if (nb.south && window.KNG.ZONES[nb.south]) drawPillar(zone.width / 2, zone.height - 54, '▼ ' + window.KNG.ZONES[nb.south].code);
+      if (nb.west && window.KNG.ZONES[nb.west]) drawPillar(54, zone.height / 2, '◀ ' + window.KNG.ZONES[nb.west].code);
+      if (nb.east && window.KNG.ZONES[nb.east]) drawPillar(zone.width - 54, zone.height / 2, window.KNG.ZONES[nb.east].code + ' ▶');
+    }
+
+    // 2.5D Cave Mountain Archways (biome-themed!) & Return Portals
     (zone.portals || []).forEach(pt => {
-      if (Math.abs(pt.x - camX) > vw * 0.65 || Math.abs(pt.y - camY) > vh * 0.65) return;
-      const col = pt.sky ? '#7ef0ff' : pt.cave ? '#d18cff' : '#ffd24d';
-      ctx.fillStyle = col; ctx.globalAlpha = 0.35 + 0.15 * Math.sin(t * 4);
-      ctx.beginPath(); ctx.ellipse(pt.x, pt.y, 40, 22, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.globalAlpha = 1; ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.stroke();
-      ctx.font = 'bold 11px Consolas, monospace'; ctx.textAlign = 'center';
-      ctx.fillStyle = '#000'; ctx.fillText(pt.label, pt.x + 1, pt.y + 36);
-      ctx.fillStyle = '#fff'; ctx.fillText(pt.label, pt.x, pt.y + 35);
+      if (Math.abs(pt.x - camX) > vw * 0.7 || Math.abs(pt.y - camY) > vh * 0.7) return;
+      if (pt.cave) {
+        const rockCol = zone.id === 'snow_peaks' ? '#6c8aa3' : zone.id === 'volcano_ash' ? '#4a2e28' : zone.id === 'steel_ruins' ? '#3d4c63' : zone.id === 'swamp' ? '#3c5442' : zone.id === 'tropical_islands' ? '#5e6b73' : '#575c63';
+        const topCol = zone.id === 'snow_peaks' ? '#dceeff' : zone.id === 'volcano_ash' ? '#ff6a26' : zone.id === 'steel_ruins' ? '#2ae8ff' : zone.id === 'swamp' ? '#6ea84f' : '#4fa357';
+        const flameCol = zone.id === 'snow_peaks' ? '#7ef2ff' : zone.id === 'volcano_ash' ? '#ff8e2b' : zone.id === 'steel_ruins' ? '#2ae8ff' : '#ffd24d';
+        drawShadow(ctx, pt.x, pt.y + 8, 76, 22, 0.36);
+        // Solid mountain flanks
+        px(ctx, pt.x - 68, pt.y - 68, 136, 76, rockCol);
+        px(ctx, pt.x - 56, pt.y - 84, 112, 22, rockCol);
+        px(ctx, pt.x - 68, pt.y - 70, 136, 10, topCol);
+        ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 2; ctx.strokeRect(pt.x - 68, pt.y - 68, 136, 76);
+        // Dark arched doorway + stone steps
+        ctx.fillStyle = '#0b0d14';
+        ctx.beginPath(); ctx.arc(pt.x, pt.y - 26, 26, Math.PI, 0); ctx.lineTo(pt.x + 26, pt.y + 8); ctx.lineTo(pt.x - 26, pt.y + 8); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#2d333d'; ctx.lineWidth = 3; ctx.stroke();
+        px(ctx, pt.x - 24, pt.y + 6, 48, 8, '#7a828f'); px(ctx, pt.x - 20, pt.y + 12, 40, 6, '#626a75');
+        // Flanking glowing torches / crystals
+        const fl = 0.72 + 0.28 * Math.sin(t * 9 + pt.x);
+        ctx.fillStyle = flameCol; ctx.globalAlpha = fl;
+        ctx.beginPath(); ctx.arc(pt.x - 38, pt.y - 24, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(pt.x + 38, pt.y - 24, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.font = 'bold 10px Consolas, monospace'; ctx.textAlign = 'center';
+        ctx.fillStyle = '#000'; ctx.fillText('[E] ' + pt.label, pt.x + 1, pt.y + 32);
+        ctx.fillStyle = '#ffe994'; ctx.fillText('[E] ' + pt.label, pt.x, pt.y + 31);
+      } else {
+        const col = pt.sky ? '#7ef0ff' : '#ffd24d';
+        ctx.fillStyle = col; ctx.globalAlpha = 0.35 + 0.15 * Math.sin(t * 4);
+        ctx.beginPath(); ctx.ellipse(pt.x, pt.y, 40, 22, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1; ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.stroke();
+        ctx.font = 'bold 11px Consolas, monospace'; ctx.textAlign = 'center';
+        ctx.fillStyle = '#000'; ctx.fillText('[E] ' + pt.label, pt.x + 1, pt.y + 36);
+        ctx.fillStyle = '#fff'; ctx.fillText('[E] ' + pt.label, pt.x, pt.y + 35);
+      }
     });
 
-    // Seal Gates
+    // Boss Seal Gates — Carved Stone Altar Pedestal with Glowing Seal Slots
     window.KNG.SEAL_GATES.filter(g => g.zoneId === state.zoneId).forEach(gate => {
-      drawShadow(ctx, gate.x, gate.y + 18, 56, 16); px(ctx, gate.x - 48, gate.y - 52, 96, 66, '#2b3242');
-      ctx.strokeStyle = gate.color; ctx.lineWidth = 3; ctx.strokeRect(gate.x - 48, gate.y - 52, 96, 66);
-      ctx.fillStyle = gate.color; ctx.globalAlpha = 0.4 + 0.25 * Math.sin(t * 3.5); ctx.fillRect(gate.x - 28, gate.y - 36, 56, 44); ctx.globalAlpha = 1;
-      ctx.font = 'bold 11px Consolas, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffe994'; ctx.fillText('[E] ' + gate.name, gate.x, gate.y + 30);
+      drawShadow(ctx, gate.x, gate.y + 12, 62, 18, 0.36);
+      px(ctx, gate.x - 54, gate.y - 10, 108, 22, '#3a4252'); // Altar pedestal base
+      px(ctx, gate.x - 46, gate.y - 60, 92, 54, '#242b38');
+      ctx.strokeStyle = gate.color; ctx.lineWidth = 3; ctx.strokeRect(gate.x - 46, gate.y - 60, 92, 54);
+      // Carved seal rune slots
+      for (let i = -1; i <= 1; i++) {
+        ctx.fillStyle = gate.color; ctx.globalAlpha = i === 0 ? (0.55 + 0.35 * Math.sin(t * 4)) : 0.38;
+        ctx.fillRect(gate.x + i * 24 - 6, gate.y - 44, 12, 18);
+      }
+      ctx.globalAlpha = 1;
+      ctx.font = 'bold 10px Consolas, monospace'; ctx.textAlign = 'center';
+      ctx.fillStyle = '#000'; ctx.fillText('[E] ' + gate.name, gate.x + 1, gate.y + 28);
+      ctx.fillStyle = '#ffe994'; ctx.fillText('[E] ' + gate.name, gate.x, gate.y + 27);
     });
 
     const drawList = [];
+    const plRef = state.player;
     if (state.diving) {
       (zone.underwaterStructures || []).forEach(st => drawList.push({ y: st.y, fn: () => drawStructure(ctx, st, t, state.campLevels) }));
     } else {
-      (zone.structures || []).forEach(st => drawList.push({ y: st.y, fn: () => drawStructure(ctx, st, t, state.campLevels) }));
+      (zone.structures || []).forEach(st => drawList.push({ y: st.y, fn: () => {
+        const tall = ['tent','forge','workbench','vault','incubator','stone_gate','ancient_arena','crystal_mine','sky_observatory'].includes(st.type);
+        const occ = tall && !state.flying && plRef.y < st.y && plRef.y > st.y - 125 && Math.abs(plRef.x - st.x) < 68;
+        ctx.save(); if (occ) ctx.globalAlpha = 0.45;
+        drawStructure(ctx, st, t, state.campLevels);
+        ctx.restore();
+      } }));
     }
 
     (state.diving ? [] : (state.props || [])).forEach(p => {
@@ -1304,6 +1387,9 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       drawList.push({
         y: p.y,
         fn: () => {
+          const isTallTree = ['pine','oak','autumn','sakura','willow','bamboo','palm','big_green','big_snow','dead_tree'].includes(p.kind);
+          const occ = isTallTree && !state.flying && plRef.y < p.y && plRef.y > p.y - 110 && Math.abs(plRef.x - p.x) < 48;
+          ctx.save(); if (occ) ctx.globalAlpha = 0.45;
           const tsNat = R.assets.ts_nature;
           const nr = NATURE_RECTS[p.kind];
           const isOreRock = ['rock', 'vine_rock', 'alloy', 'sulfur'].includes(p.kind);
@@ -1331,6 +1417,7 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
             if (p.kind !== 'tall_grass') drawShadow(ctx, p.x, p.y, isSmall ? 20 : 22, 8, 0.34);
             ctx.drawImage(R.bakeTree(p.kind), Math.round(p.x + shakeX - sz / 2), Math.round(p.y - sz + 8), sz, sz);
           }
+          ctx.restore();
           if (p.kind === 'glow_shroom' && q !== 'low') {
             const gl = 0.18 + 0.08 * Math.sin(t * 3 + p.x * 0.1);
             ctx.fillStyle = `rgba(78,230,255,${gl})`; ctx.beginPath(); ctx.arc(p.x, p.y - 2, 22, 0, Math.PI * 2); ctx.fill();
@@ -1417,18 +1504,9 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           const eatBob = e.eatT > 0 ? Math.abs(Math.sin(t * 18)) * 5 : 0;
           const lungeX = e.lungeT > 0 ? Math.cos(e.lungeAng || 0) * Math.sin(e.lungeT * Math.PI) * 18 : 0;
           const lungeY = e.lungeT > 0 ? Math.sin(e.lungeAng || 0) * Math.sin(e.lungeT * Math.PI) * 14 : 0;
+          const climbOff = e.climbing ? -10 : 0;
           const ex = e.x + lungeX, ey = e.y + lungeY;
 
-          // Elite pulsing crimson-orange rune ring
-          if (e.isElite) {
-            ctx.save();
-            ctx.strokeStyle = `rgba(255,90,30,${0.62 + 0.32 * Math.sin(t * 6)})`;
-            ctx.lineWidth = 3;
-            ctx.beginPath(); ctx.ellipse(ex, ey + 12 * sc, 28 * sc, 12 * sc, 0, 0, Math.PI * 2); ctx.stroke();
-            ctx.strokeStyle = 'rgba(255,210,70,0.65)'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]);
-            ctx.beginPath(); ctx.ellipse(ex, ey + 12 * sc, 34 * sc, 15 * sc, 0, 0, Math.PI * 2); ctx.stroke();
-            ctx.restore();
-          }
           // Wingtip wind trails when flying
           if (isFly && q !== 'low') {
             ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 2;
@@ -1443,12 +1521,9 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           if (!inWaterSurf) {
             drawShadow(ctx, ex, ey, (isFly ? 13 : 19) * sc * stepPulse, (isFly ? 5.5 : 7.5) * sc * stepPulse, isFly ? 0.22 : 0.34);
           }
-          if (e.element && window.KNG.ELEMENTS[e.element] && q !== 'low') {
-            ctx.fillStyle = window.KNG.ELEMENTS[e.element].glow; ctx.beginPath(); ctx.arc(ex, ey - 8 + bob, sz * 0.48, 0, Math.PI * 2); ctx.fill();
-          }
           const renderDir = e.roarT > 0 ? (e.faceX < 0 ? 'left' : 'right') : (!moving && !e.sleeping && Math.sin(t * 0.7 + (e.seed || 0) * 3) > 0.75 ? 'down' : (e.dir || (e.faceX < 0 ? 'left' : 'right')));
           const renderedNew = typeof R.tryDrawCustomCreature === 'function' && R.tryDrawCustomCreature(ctx, e, {
-            spec: e.spec, x: ex, y: ey, time: t, quality: q,
+            spec: e.spec, x: ex, y: ey + climbOff, time: t, quality: q,
             dir: renderDir,
             moving,
             inWater: inWaterSurf,
@@ -1459,7 +1534,7 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
             const spr = R.bakeCreature4Dir(e.spec, renderDir, frame);
             ctx.save();
             // Grounded Bottom-Center Foot Anchor (ex, ey) touching shadow cleanly!
-            ctx.translate(ex, ey - sz * 0.36 + bob + eatBob);
+            ctx.translate(ex, ey - sz * 0.36 + bob + climbOff + eatBob);
             const roarSc = e.roarT > 0 ? 1.12 : 1.0;
             ctx.scale(roarSc, breatheY * roarSc);
             if (e.hitFlash > 0) ctx.rotate((e.faceX || 1) * -0.14);
@@ -1475,6 +1550,44 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
               drawWithHitFlash(ctx, spr, -sz / 2, -sz / 2, sz, sz, e.hitFlash > 0 ? 0.9 : 0);
             }
             ctx.restore();
+          }
+          // NO circular aura rings! Crisp body-hugging Pixel FX particles for Elemental & Elite variants
+          if (q !== 'low') {
+            if (e.element === 'fire') {
+              for (let i = 0; i < 3; i++) {
+                const ph = ((t * 2.2 + i * 0.33 + (e.seed || 0)) % 1);
+                px(ctx, ex - 12 + i * 11, ey - 10 + bob + climbOff - ph * 34, 3, 3, ph < 0.5 ? '#ff9d2e' : '#ff4d1a');
+              }
+            } else if (e.element === 'ice') {
+              for (let i = 0; i < 3; i++) {
+                const ph = ((t * 1.8 + i * 0.37 + (e.seed || 0)) % 1);
+                px(ctx, ex - 14 + i * 13, ey - 38 + bob + climbOff + ph * 32, 3, 3, ph < 0.5 ? '#c4f8ff' : '#47e4ff');
+              }
+            } else if (e.element === 'lightning') {
+              if (Math.sin(t * 22 + (e.seed || 0) * 5) > 0.15) {
+                ctx.strokeStyle = '#ffe545'; ctx.lineWidth = 1.2;
+                ctx.beginPath();
+                ctx.moveTo(ex - 10, ey - 28 + bob + climbOff);
+                ctx.lineTo(ex - 2, ey - 20 + bob + climbOff);
+                ctx.lineTo(ex + 6, ey - 26 + bob + climbOff);
+                ctx.lineTo(ex + 12, ey - 16 + bob + climbOff);
+                ctx.stroke();
+              }
+            } else if (e.element === 'poison') {
+              for (let i = 0; i < 3; i++) {
+                const ph = ((t * 1.6 + i * 0.4 + (e.seed || 0)) % 1);
+                px(ctx, ex - 10 + i * 10, ey - 12 + bob + climbOff - ph * 26, 3, 3, ph < 0.5 ? '#8aff42' : '#42c96b');
+              }
+            }
+            if (e.isElite) {
+              // Glowing crimson eyes + 2-3 fierce spark flecks (NO ellipse under feet!)
+              const eyeDir = (e.faceX || 1) >= 0 ? 1 : -1;
+              px(ctx, ex + eyeDir * 10 * sc, ey - 30 * sc + bob + climbOff, 3, 3, '#ff3b3b');
+              px(ctx, ex + eyeDir * 15 * sc, ey - 30 * sc + bob + climbOff, 3, 3, '#ffe14a');
+              const spPh = (t * 2.5 + (e.seed || 0)) % 1;
+              px(ctx, ex - 16 * sc, ey - 18 * sc + bob + climbOff - spPh * 20, 3, 3, '#ff6a26');
+              px(ctx, ex + 16 * sc, ey - 14 * sc + bob + climbOff - ((spPh + 0.5) % 1) * 20, 3, 3, '#ffd24d');
+            }
           }
 
           // DoT mini-icons floating near head
@@ -1557,17 +1670,18 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       ctx.restore();
     }
     drawList.push({
-      y: p.y,
+      y: state.flying ? (p.y + 99999) : p.y,
       fn: () => {
         const flyOff = state.flying ? -38 - Math.sin(t * 5) * 5 : 0;
+        const climbOff = state.climbing ? -10 : 0;
         const swimBob = (state.swimming || state.diving) ? Math.sin(t * 6.5) * 3 : 0;
         const eatBob = p.eatT > 0 ? Math.abs(Math.sin(t * 16)) * 4 : 0;
         const sitY = state.sitting ? 6 : 0;
-        const mountOff = state.mounted ? -14 : 0;
         const moving = Math.hypot(p.vx || 0, p.vy || 0) > 6;
         const pDir = p.dir || (Math.abs(Math.cos(p.aimAngle || 0)) > Math.abs(Math.sin(p.aimAngle || 0)) ? ((p.faceX || 1) < 0 ? 'left' : 'right') : (Math.sin(p.aimAngle || 0) < 0 ? 'up' : 'down'));
         const dirCol = pDir === 'up' ? 1 : pDir === 'left' ? 2 : pDir === 'right' ? 3 : 0;
         const frameRow = (p.swingT > 0.35 || p.recoil > 0.5) ? 4 : (moving ? (Math.floor(t * 9) % 4) : 0);
+        let riderX = p.x, riderY = p.y - 16 + flyOff + climbOff + swimBob + eatBob + sitY;
 
         if (state.sitting) {
           ctx.save(); ctx.strokeStyle = 'rgba(130,255,165,0.45)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]);
@@ -1593,26 +1707,33 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           const msp = window.KNG.CREATURE_MAP[state.activePet.creatureId];
           if (msp) {
             const renderedMount = typeof R.tryDrawCustomCreature === 'function' && R.tryDrawCustomCreature(ctx, state.activePet, {
-              spec: msp, x: p.x, y: p.y + 4 + flyOff + swimBob, time: t, quality: q, dir: pDir,
+              spec: msp, x: p.x, y: p.y + 4 + flyOff + climbOff + swimBob, time: t, quality: q, dir: pDir,
               moving, crouching: !!state.sitting, landed: !state.flying,
               inWater: !!state.swimming, skipShadow: true
             });
+            if (renderedMount && typeof R.getCreatureAnchor === 'function') {
+              const sa = R.getCreatureAnchor(state.activePet, msp, 'saddleAnchor', pDir);
+              riderX = sa.x;
+              riderY = sa.y + flyOff + climbOff + swimBob + eatBob - 6;
+            } else {
+              riderY = p.y - 30 + flyOff + climbOff + swimBob + eatBob + sitY;
+            }
             if (!renderedMount) {
               const mfr = moving ? Math.floor(t * 8) % 4 : 0;
               const mspr = R.bakeCreature4Dir(msp, pDir, mfr);
-              ctx.save(); ctx.translate(p.x, p.y - 4 + flyOff + swimBob);
+              ctx.save(); ctx.translate(p.x, p.y - 4 + flyOff + climbOff + swimBob);
               if (state.activePet.roarT > 0) { ctx.scale(1.12, 1.12); ctx.rotate((p.faceX || 1) * -0.14); }
               ctx.drawImage(mspr, -32, -32, 64, 64); ctx.restore();
             }
           }
         }
         const wAng = p.aimAngle || 0;
-        const handX = p.x + Math.cos(wAng) * 10;
-        const handY = p.y - 12 + flyOff + swimBob + mountOff + eatBob + sitY + Math.sin(wAng) * 6;
+        const handX = riderX + Math.cos(wAng) * 10;
+        const handY = riderY + 4 + Math.sin(wAng) * 6;
         // Draw weapon behind hero when facing up or aiming upward
         if (pDir === 'up' || wAng < 0) drawHeldWeapon(ctx, p, activeWpn, handX, handY);
         ctx.save();
-        ctx.translate(p.x, p.y - 16 + flyOff + swimBob + mountOff + eatBob + sitY);
+        ctx.translate(riderX, riderY);
         if (state.sitting) ctx.scale(1.06, 0.78);
         if (state.diving) ctx.rotate((pDir === 'left' ? -1.15 : pDir === 'right' ? 1.15 : pDir === 'up' ? 0 : 0.25) + Math.sin(t * 8) * 0.08);
         const ext = hero.spriteKey && R.assets[hero.spriteKey];
@@ -1631,8 +1752,8 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         }
         ctx.restore();
         if (pDir !== 'up' && wAng >= 0) drawHeldWeapon(ctx, p, activeWpn, handX, handY);
-        const pDots = (state.sitting ? '🧘 ' : '') + (p.statusEffects ? Object.keys(p.statusEffects).map(k => (window.KNG.DOT_DEFS && window.KNG.DOT_DEFS[k] ? window.KNG.DOT_DEFS[k].icon : '')).join('') : '');
-        drawNameplate(ctx, p.x, p.y - 40 + flyOff + swimBob + mountOff + sitY, p.lv, (state.isGM ? '[GM] ' : '') + p.name, p.hp, p.maxHp, { nameColor: state.isGM ? '#ff8e8e' : '#ffe875', barColor: '#42e88a', statusText: pDots.trim() });
+        const pDots = (state.sitting ? '🧘 ' : '') + (state.climbing ? '🧗 ' : '') + (p.statusEffects ? Object.keys(p.statusEffects).map(k => (window.KNG.DOT_DEFS && window.KNG.DOT_DEFS[k] ? window.KNG.DOT_DEFS[k].icon : '')).join('') : '');
+        drawNameplate(ctx, riderX, riderY - 24, p.lv, (state.isGM ? '[GM] ' : '') + p.name, p.hp, p.maxHp, { nameColor: state.isGM ? '#ff8e8e' : '#ffe875', barColor: '#42e88a', statusText: pDots.trim() });
       }
     });
 
