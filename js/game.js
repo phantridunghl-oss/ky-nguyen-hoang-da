@@ -893,7 +893,25 @@ window.KNG = window.KNG || {};
     p.atkCd = w.cd * cdMult; p.sta = Math.max(0, p.sta - 2);
     const ang = p.aimAngle, rar = getRarityObj((state.weaponRarities || {})[w.id]);
     const baseDmg = p.atk + Math.round(w.dmg * rar.mult * wEnhMult);
-    const bonusTorpor = (w.torpor ? Math.round(w.torpor * wEnhMult) : 0) + (hasSub(wk, 'torpor_plus') ? 22 : 0);
+    let bonusTorpor = (w.torpor ? Math.round(w.torpor * wEnhMult) : 0) + (hasSub(wk, 'torpor_plus') ? 22 : 0);
+    let bonusEmp = w.emp || 0;
+    let projColor = w.color;
+    // Quick Ammo Mode Toggle for ranged weapons (Normal <-> Tranq <-> EMP)
+    if (w.mode !== 'melee' && state.ammoMode && state.ammoMode !== 'normal') {
+      if (state.ammoMode === 'tranq') {
+        if ((state.inv.tranq_dart || 0) > 0) {
+          state.inv.tranq_dart -= 1; bonusTorpor += 65; projColor = '#d48aff';
+        } else {
+          state.ammoMode = 'normal'; toast('Hết Đạn Mê — tự chuyển về Đạn Thường!', 'info');
+        }
+      } else if (state.ammoMode === 'emp') {
+        if ((state.inv.emp_cell || 0) > 0) {
+          state.inv.emp_cell -= 1; bonusEmp += 55; projColor = '#2ae8ff';
+        } else {
+          state.ammoMode = 'normal'; toast('Hết Pin EMP — tự chuyển về Đạn Thường!', 'info');
+        }
+      }
+    }
     const subElem = hasSub(wk, 'elem_burn') ? 'fire' : hasSub(wk, 'elem_freeze') ? 'ice' : hasSub(wk, 'elem_shock') ? 'lightning' : hasSub(wk, 'elem_venom') ? 'poison' : w.id === 'acid_gun' ? 'acid' : w.elem;
     const critMult = hasSub(wk, 'crit_dmg') ? 1.28 : 1.0;
 
@@ -912,17 +930,27 @@ window.KNG = window.KNG || {};
       spawnParticles(p.x, p.y - 10, 'shell', 1, '#ffd24d');
       for (let i = 0; i < (w.pellets || 5); i++) {
         const a = ang + (i - 2) * 0.14;
-        state.projectiles.push({ x: p.x, y: p.y - 10, vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed, life: w.range / w.speed, dmg: baseDmg * 0.72, elem: subElem, torpor: bonusTorpor || undefined, color: w.color, radius: 4 });
+        state.projectiles.push({ x: p.x, y: p.y - 10, vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed, life: w.range / w.speed, dmg: baseDmg * 0.72, elem: subElem, torpor: bonusTorpor || undefined, emp: bonusEmp || undefined, color: projColor, radius: 4 });
       }
     } else {
       p.recoil = 1.0;
       spawnParticles(p.x, p.y - 10, 'shell', 1, '#ffd24d');
       state.projectiles.push({
         x: p.x, y: p.y - 10, vx: Math.cos(ang) * w.speed, vy: Math.sin(ang) * w.speed,
-        life: w.range / w.speed, dmg: baseDmg, color: w.color, radius: w.mode === 'harpoon' ? 6 : 5,
-        elem: subElem, torpor: bonusTorpor || undefined, emp: w.emp, crit: w.crit && Math.random() < w.crit, harpoon: w.mode === 'harpoon'
+        life: w.range / w.speed, dmg: baseDmg, color: projColor, radius: w.mode === 'harpoon' ? 6 : 5,
+        elem: subElem, torpor: bonusTorpor || undefined, emp: bonusEmp || undefined, crit: w.crit && Math.random() < w.crit, harpoon: w.mode === 'harpoon'
       });
     }
+  }
+
+  function cycleAmmoMode() {
+    const order = ['normal', 'tranq', 'emp'];
+    const cur = state.ammoMode || 'normal';
+    const next = order[(order.indexOf(cur) + 1) % order.length];
+    state.ammoMode = next;
+    const lbl = next === 'tranq' ? `💤 Đạn Mê (${state.inv.tranq_dart || 0})` : next === 'emp' ? `⚡ Đạn EMP (${state.inv.emp_cell || 0})` : '🎯 Đạn Thường';
+    toast(`Đã chuyển chế độ: ${lbl}`, 'info');
+    updateHUD();
   }
 
   function performMountRoar() {
@@ -1181,10 +1209,16 @@ window.KNG = window.KNG || {};
 
   function selectSpyglassAtWorld(wx, wy) {
     const list = collectSpyglassTargets();
-    let best = null, bd = 76;
+    const R = window.KNG.Render;
+    let best = null, bestScore = Infinity;
     list.forEach(it => {
+      const sp = (it.ref && (it.ref.spec || (it.ref.creatureId && window.KNG.CREATURE_MAP[it.ref.creatureId]))) || null;
+      const touchR = (R && typeof R.getCreatureTouchRadius === 'function' && (it.kind === 'wild' || it.kind === 'pet'))
+        ? R.getCreatureTouchRadius(it.ref, sp)
+        : 28;
+      const hitR = Math.max(46, touchR + 24);
       const d = Math.hypot(it.ref.x - wx, it.ref.y - wy);
-      if (d < bd) { bd = d; best = it; }
+      if (d <= hitR && d < bestScore) { bestScore = d; best = it; }
     });
     if (best) { pinSpyglassTarget(best); return true; }
     return false;
@@ -1299,8 +1333,44 @@ window.KNG = window.KNG || {};
     logChat(`[Sinh tồn] ${state.player.name} gục ngã — hồi sinh sau 5s (giữ nguyên 100% đồ).`, 'sys');
   }
 
+  function findPriorityWildTarget() {
+    const p = state.player, R = window.KNG.Render;
+    let best = null, bestD = Infinity;
+    (state.entities || []).forEach(e => {
+      if (e.dead || (!e.sleeping && !e.hackable && !e.isBaby)) return;
+      const tr = (R && typeof R.getCreatureTouchRadius === 'function') ? R.getCreatureTouchRadius(e, e.spec) : 28;
+      const reach = Math.max(96, tr + 56);
+      const d = Math.hypot(e.x - p.x, e.y - p.y);
+      if (d <= reach && d < bestD) { bestD = d; best = e; }
+    });
+    return best;
+  }
+
   function interactE() {
     const p = state.player, zone = window.KNG.ZONES[state.zoneId];
+    // Strict Mobile Priority: 1. KO/Sleeping/EMP/Baby -> 2. Wild Eggs -> 3. Tamed Pet -> 4. World Props/Structures
+    const prioWild = findPriorityWildTarget();
+    if (prioWild) {
+      if (window.KNG.Taming.interactWild(prioWild, state, {
+        toast, floater, addTamedPet, closeModal,
+        openDinoInv: (ent) => openModal('dino_inv', ent)
+      })) return;
+    }
+    for (let i = state.eggs.length - 1; i >= 0; i--) {
+      const eg = state.eggs[i];
+      if (eg.zoneId === state.zoneId && Math.hypot(eg.x - p.x, eg.y - p.y) < 76) {
+        const sp = window.KNG.CREATURE_MAP[eg.creatureId];
+        const incLv = (state.campLevels && state.campLevels.incubator) || 1;
+        const hatchMs = Math.max(3000, 18000 - (incLv - 1) * 1650);
+        const lv = eg.eggLevel || sp.lvMin || 1;
+        state.eggs.splice(i, 1);
+        state.incubating.push({ creatureId: eg.creatureId, eggLevel: lv, element: eg.element || null, inheritedStats: eg.inheritedStats || null, endsAt: Date.now() + hatchMs });
+        toast(`🥚 Đã trộm Trứng ${sp.name} [Lv.${lv}]! Ấp tại Lồng Ấp/Lửa Trại (${Math.round(hatchMs/1000)}s).`, 'good'); return;
+      }
+    }
+    const nearPet = getNearActivePet();
+    if (nearPet) { openModal('pet_detail', nearPet); return; }
+
     if (state.supplyDrop && state.supplyDrop.zoneId === state.zoneId && !state.supplyDrop.opened && Math.hypot(state.supplyDrop.x - p.x, state.supplyDrop.y - p.y) < 82) {
       const sd = state.supplyDrop; sd.opened = true;
       const rw = window.KNG.WEAPONS[Math.floor(Math.random() * window.KNG.WEAPONS.length)];
@@ -1405,17 +1475,30 @@ window.KNG = window.KNG || {};
     document.getElementById('eq-weapon-icon').textContent = w.icon;
     document.getElementById('eq-weapon-name').textContent = w.name;
     document.getElementById('eq-ammo').textContent = w.ammo ? (state.inv[w.ammo] || 0) : '∞';
+    const bAmmo = document.getElementById('btn-ammo-mode');
+    if (bAmmo) {
+      const showAmmo = w.mode !== 'melee';
+      bAmmo.classList.toggle('hidden', !showAmmo);
+      const am = state.ammoMode || 'normal';
+      bAmmo.classList.toggle('tranq', am === 'tranq');
+      bAmmo.classList.toggle('emp', am === 'emp');
+      const aIc = document.getElementById('ammo-mode-icon');
+      const aLb = document.getElementById('ammo-mode-label');
+      if (aIc) aIc.textContent = am === 'tranq' ? '💤' : am === 'emp' ? '⚡' : '🎯';
+      if (aLb) aLb.textContent = am === 'tranq' ? 'Mê' : am === 'emp' ? 'EMP' : 'Thường';
+    }
     document.getElementById('skill-q-cd').style.height = (p.qCd > 0 ? Math.min(100, (p.qCd / hero.skillCd) * 100) : 0) + '%';
     document.getElementById('btn-mount').classList.toggle('active', !!state.mounted);
+    const msp = state.mounted && state.activePet ? window.KNG.CREATURE_MAP[state.activePet.creatureId] : null;
     const canFly = state.mounted && state.activePet && state.activePet.habitat === 'air';
     document.getElementById('btn-fly').classList.toggle('hidden', !canFly);
     document.getElementById('btn-fly').classList.toggle('active', !!state.flying);
     document.getElementById('btn-grab').classList.toggle('hidden', !(canFly && state.flying));
     document.getElementById('btn-grab').classList.toggle('active', !!state.grabbedEntity);
-    const canDiveNow = !!(state.diving || (zone && zone.canDive && isInWater(zone, p.x, p.y)));
+    const canDiveNow = !!(state.diving || (zone && zone.canDive && isInWater(zone, p.x, p.y) && (!state.mounted || (state.activePet && state.activePet.habitat === 'water'))));
     const bDive = document.getElementById('btn-dive'); if (bDive) { bDive.classList.toggle('hidden', !canDiveNow); bDive.classList.toggle('active', !!state.diving); }
-    const bSit = document.getElementById('btn-sit'); if (bSit) bSit.classList.toggle('active', !!state.sitting);
-    const msp = state.mounted && state.activePet ? window.KNG.CREATURE_MAP[state.activePet.creatureId] : null;
+    const canSitNow = !state.mounted || !!(msp && (msp.stealth || (msp.sizeTier || 2) === 1));
+    const bSit = document.getElementById('btn-sit'); if (bSit) { bSit.classList.toggle('hidden', !canSitNow); bSit.classList.toggle('active', !!state.sitting); }
     const canRoar = !!(msp && window.KNG.getAttackProfile && window.KNG.getAttackProfile(msp).canRoar);
     const bRoar = document.getElementById('btn-roar'); if (bRoar) bRoar.classList.toggle('hidden', !canRoar);
     document.getElementById('btn-autohunt').classList.toggle('active', !!state.autoHunt);
@@ -2857,9 +2940,8 @@ window.KNG = window.KNG || {};
       ePressActive = false;
       if (eHoldTimer) { clearTimeout(eHoldTimer); eHoldTimer = null; }
       if (eHoldFired) return;
-      const pet = getNearActivePet();
-      if (pet) { closeRadialWheel(); openModal('pet_detail', pet); }
-      else { closeRadialWheel(); interactE(); }
+      closeRadialWheel();
+      interactE();
     };
 
     window.addEventListener('keydown', e => {
@@ -2985,6 +3067,8 @@ window.KNG = window.KNG || {};
     document.getElementById('btn-dash').onclick = performDash;
     document.getElementById('btn-weapon').onclick = switchWeapon;
     document.getElementById('equipped-pill').onclick = switchWeapon;
+    const bAmmoMode = document.getElementById('btn-ammo-mode');
+    if (bAmmoMode) bAmmoMode.onclick = cycleAmmoMode;
 
     // Dual Tap/Hold Mobile Interact Button (E)
     const eBtn = document.getElementById('btn-interact');

@@ -458,6 +458,9 @@ body.force-touch #joystick-zone { display: flex !important; }
 .arc-auto.active { background: linear-gradient(180deg, #7f38c2, #461c6e); border-color: #f3d1ff; }
 .arc-sprint { width: 42px; height: 42px; right: 122px; bottom: 106px; border-color: #ffe28a; }
 .arc-sprint.active { background: linear-gradient(180deg, #d18a1f, #7a4b0b); border-color: #fff2b8; }
+.arc-ammo { width: 42px; height: 42px; right: 78px; bottom: 112px; border-color: #c48dff; }
+.arc-ammo.tranq { background: linear-gradient(180deg, #6e2d9e, #3a145c); border-color: #e4b8ff; }
+.arc-ammo.emp { background: linear-gradient(180deg, #1b7fa8, #0f4563); border-color: #79f2ff; }
 #respawn-overlay { position: fixed; inset: 0; z-index: 120; background: rgba(10, 6, 12, 0.82); display: flex; align-items: center; justify-content: center; text-align: center; }
 .respawn-card { padding: 22px 28px; border: 3px solid var(--red); max-width: 340px; }
 .rar-common { border-color: #b8bec9 !important; }
