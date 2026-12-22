@@ -257,3 +257,58 @@ Object.values(window.KNG.BOSSES || {}).forEach(b => {
 });
 window.KNG.canSpeciesClimb = function(spec) { return !!(spec && (spec.canClimb || CLIMBER_IDS.has(spec.id))); };
 window.KNG.canSpeciesFly = function(spec) { return !!(spec && (spec.canFly || FLYER_IDS.has(spec.id) || spec.habitat === 'air')); };
+
+// Balanced Walk/Sprint/Water/Fly Speed Multipliers (relative to player walk = 1.0x)
+const SPECIES_SPEEDS = {
+  giant_turtle:   { walkMult: 0.68, sprintMult: 1.02, waterMult: 1.48 },
+  ankylosaurus:   { walkMult: 0.76, sprintMult: 1.15 },
+  stego:          { walkMult: 0.80, sprintMult: 1.22 },
+  lava_beetle:    { walkMult: 0.82, sprintMult: 1.26 },
+  dodo:           { walkMult: 0.75, sprintMult: 1.15 },
+  parasaur:       { walkMult: 1.15, sprintMult: 1.62 },
+  triceratops:    { walkMult: 0.98, sprintMult: 1.58 },
+  woolly_rhino:   { walkMult: 1.02, sprintMult: 1.65 },
+  mammoth:        { walkMult: 0.92, sprintMult: 1.45 },
+  pachy:          { walkMult: 1.08, sprintMult: 1.60 },
+  giant_beaver:   { walkMult: 0.96, sprintMult: 1.40, waterMult: 1.42 },
+  raptor:         { walkMult: 1.42, sprintMult: 2.05 },
+  deinonychus:    { walkMult: 1.38, sprintMult: 1.98 },
+  sabertooth:     { walkMult: 1.40, sprintMult: 2.00 },
+  elk:            { walkMult: 1.45, sprintMult: 2.10 },
+  terror_bird:    { walkMult: 1.35, sprintMult: 1.92 },
+  chrono_raptor:  { walkMult: 1.52, sprintMult: 2.15 },
+  trex:           { walkMult: 1.06, sprintMult: 1.55 },
+  spinosaurus:    { walkMult: 1.08, sprintMult: 1.56, waterMult: 1.35 },
+  allosaurus:     { walkMult: 1.12, sprintMult: 1.60 },
+  carno:          { walkMult: 1.22, sprintMult: 1.68 },
+  cave_bear:      { walkMult: 1.04, sprintMult: 1.52 },
+  aether_rex:     { walkMult: 1.10, sprintMult: 1.58 },
+  mecha_spino:    { walkMult: 1.10, sprintMult: 1.58, waterMult: 1.38 },
+  aether_trike:   { walkMult: 1.04, sprintMult: 1.64 },
+  mecha_stego:    { walkMult: 0.88, sprintMult: 1.34 },
+  pteranodon:     { walkMult: 1.02, sprintMult: 1.42, flyMult: 1.85 },
+  argentavis:     { walkMult: 0.96, sprintMult: 1.36, flyMult: 1.60 },
+  quetzal:        { walkMult: 0.88, sprintMult: 1.25, flyMult: 1.30 },
+  fire_drake:     { walkMult: 1.04, sprintMult: 1.48, flyMult: 1.72 },
+  ice_wyvern:     { walkMult: 1.04, sprintMult: 1.48, flyMult: 1.72 },
+  recon_drone:    { walkMult: 1.20, sprintMult: 1.62, flyMult: 1.90 },
+  cyber_ptera:    { walkMult: 1.15, sprintMult: 1.55, flyMult: 1.95 },
+  megalodon:      { walkMult: 0.72, sprintMult: 1.00, waterMult: 1.72 },
+  plesiosaur:     { walkMult: 0.78, sprintMult: 1.05, waterMult: 1.65 },
+  tusoteuthis:    { walkMult: 0.70, sprintMult: 0.95, waterMult: 1.55 },
+  electric_ray:   { walkMult: 0.76, sprintMult: 1.05, waterMult: 1.78 },
+  sarco:          { walkMult: 0.88, sprintMult: 1.28, waterMult: 1.60 },
+  coelacanth:     { walkMult: 0.70, sprintMult: 0.95, waterMult: 1.35 },
+  mecha_megalodon:{ walkMult: 0.78, sprintMult: 1.08, waterMult: 1.85 }
+};
+window.KNG.getSpeciesSpeeds = function(spec) {
+  if (!spec) return { walkMult: 1.0, sprintMult: 1.45, waterMult: 1.0, flyMult: 1.45 };
+  const s = SPECIES_SPEEDS[spec.id];
+  if (s) return { walkMult: s.walkMult, sprintMult: s.sprintMult, waterMult: s.waterMult || (spec.habitat === 'water' ? 1.55 : 0.85), flyMult: s.flyMult || (spec.habitat === 'air' ? 1.62 : 1.0) };
+  if (spec.habitat === 'air') return { walkMult: 1.0, sprintMult: 1.4, waterMult: 0.8, flyMult: 1.62 };
+  if (spec.habitat === 'water') return { walkMult: 0.76, sprintMult: 1.05, waterMult: 1.55, flyMult: 1.0 };
+  const tier = spec.sizeTier || 2;
+  return tier === 1 ? { walkMult: 1.12, sprintMult: 1.58, waterMult: 0.85, flyMult: 1.0 }
+    : tier >= 3 ? { walkMult: 1.04, sprintMult: 1.50, waterMult: 0.90, flyMult: 1.0 }
+    : { walkMult: 1.08, sprintMult: 1.55, waterMult: 0.88, flyMult: 1.0 };
+};

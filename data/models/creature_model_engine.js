@@ -532,24 +532,42 @@
     ctx.restore();
   }
 
+  const MODEL_ID_ALIASES = {
+    spinosaurus: 'mecha_spino',
+    t_rex: 'trex',
+    trike: 'triceratops',
+    dino_trex: 'trex'
+  };
+  function resolveModelId(speciesId) {
+    if (!speciesId) return '';
+    if (window.CUSTOM_CREATURE_MODELS[speciesId]) return speciesId;
+    const alt = MODEL_ID_ALIASES[speciesId];
+    return (alt && window.CUSTOM_CREATURE_MODELS[alt]) ? alt : speciesId;
+  }
+
   // ========= API CHÍNH CHO RENDER.JS & TOUCH/ANCHOR =========
   const Engine = {
     px,
     shadeHex,
     mixHex,
     resolvePalette,
+    MODEL_ID_ALIASES,
+    resolveModelId,
 
     hasModel(speciesId) {
-      return !!(speciesId && window.CUSTOM_CREATURE_MODELS[speciesId]);
+      const mid = resolveModelId(speciesId);
+      return !!(mid && window.CUSTOM_CREATURE_MODELS[mid]);
     },
 
     getModel(speciesId) {
-      return speciesId ? window.CUSTOM_CREATURE_MODELS[speciesId] : null;
+      const mid = resolveModelId(speciesId);
+      return mid ? window.CUSTOM_CREATURE_MODELS[mid] : null;
     },
 
     getTouchRadius(entity, spec) {
       const s = spec || (entity && entity.spec);
-      const model = s && window.CUSTOM_CREATURE_MODELS[s.id];
+      const mid = s && resolveModelId(s.id);
+      const model = mid && window.CUSTOM_CREATURE_MODELS[mid];
       const baseR = model ? (model.touchRadius || 32) : 28;
       const eliteMul = entity && entity.isElite ? 1.35 : 1.0;
       const babyMul = entity && entity.isBaby ? 0.78 : 1.0;
@@ -558,7 +576,8 @@
 
     getAnchor(entity, spec, anchorName, dir) {
       const s = spec || (entity && entity.spec);
-      const model = s && window.CUSTOM_CREATURE_MODELS[s.id];
+      const mid = s && resolveModelId(s.id);
+      const model = mid && window.CUSTOM_CREATURE_MODELS[mid];
       const d = dir || (entity && entity.dir) || 'right';
       const sc = (entity && entity.scale ? entity.scale : 1) * (entity && entity.isElite ? 1.35 : 1) * (entity && entity.isBaby ? 0.72 : 1);
       const map = model && model[anchorName];
@@ -572,9 +591,10 @@
     render(ctx, entity, opts) {
       opts = opts || {};
       const spec = opts.spec || (entity && entity.spec);
-      if (!spec || !window.CUSTOM_CREATURE_MODELS[spec.id]) return false;
+      const mid = spec && resolveModelId(spec.id);
+      if (!spec || !mid || !window.CUSTOM_CREATURE_MODELS[mid]) return false;
 
-      const model = window.CUSTOM_CREATURE_MODELS[spec.id];
+      const model = window.CUSTOM_CREATURE_MODELS[mid];
       const t = opts.time || 0;
       const q = opts.quality || 'high';
       const seed = (entity && entity.seed) || ((entity && entity.x ? entity.x * 0.013 : 0));
@@ -719,6 +739,20 @@
       if (!isCorpse) {
         if (palette.elemId && q !== 'low') {
           drawElementalBodyFX(ctx, cx, cy + flyOff + hopY, drawW, drawH, palette.elemId, t, seed, totalScale);
+        }
+        // Mecha EMP crimson electric shock arcs when hit by EMP
+        if (isMecha && entity && entity.emp > 0 && Math.sin(t * 28 + seed * 5) > -0.25) {
+          ctx.save();
+          ctx.strokeStyle = '#ff3b5c';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          const ey0 = cy - drawH * 0.45 + flyOff + hopY;
+          ctx.moveTo(cx - drawW * 0.28, ey0);
+          ctx.lineTo(cx - drawW * 0.08, ey0 - 8 * totalScale);
+          ctx.lineTo(cx + drawW * 0.08, ey0 + 6 * totalScale);
+          ctx.lineTo(cx + drawW * 0.26, ey0 - 4 * totalScale);
+          ctx.stroke();
+          ctx.restore();
         }
         const headPt = Engine.getAnchor({ x: cx, y: cy + flyOff + hopY, scale: baseScale, isElite, isBaby }, spec, 'headAnchor', dir);
         if (isElite && !isKO) {

@@ -2142,6 +2142,38 @@ window.KNG = window.KNG || {};
     logChat(`[Tiếp tế] Hòm Quang Tử [${rar.name}] xuất hiện tại (${Math.round(x)}, ${Math.round(y)})!`, 'sys');
   }
 
+  function applyIncomingDamageToPlayerOrMount(rawDmg, col, attackerRef) {
+    const p = state.player;
+    if (isPlayerImmune()) return;
+    if (state.mounted && state.activePet && state.activePet.hp > 0) {
+      const mt = state.activePet;
+      const saddleRed = mt.saddle ? 0.25 : 0;
+      const mateRed = mt.mateBoost ? 0.15 : 0;
+      const mDmg = Math.max(1, Math.round(rawDmg * (1 - Math.min(0.45, saddleRed + mateRed))));
+      mt.hp -= mDmg;
+      mt.hitFlash = 0.12;
+      if (attackerRef) { mt.lastAttacker = { ref: attackerRef, at: state.time }; state.lastPetAttacker = { ref: attackerRef, at: state.time }; }
+      floater(p.x, p.y - 42, `-${mDmg} 🐾`, col || '#ff8e72');
+      if (mt.hp <= 0) {
+        mt.hp = Math.max(1, Math.round(mt.maxHp * 0.25));
+        mt.zoneId = null; mt.combatTarget = null;
+        state.mounted = false; state.flying = false; state.grabbedEntity = null;
+        state.activePet = null;
+        p.respawnShield = Math.max(p.respawnShield || 0, 0.8);
+        toast(`🛡️ ${mt.name} kiệt sức! Đã tự xuống thú an toàn (miễn nhiễm 0.8s) & thu vào Viên Nang.`, 'bad');
+        updateHUD();
+      }
+      return;
+    }
+    let dmg = Math.max(2, Math.round(rawDmg - Math.floor(p.def * (p.statusEffects && p.statusEffects.acid ? 0.3 : 0.45))));
+    if (p.shield > 0) { const ab = Math.min(p.shield, dmg); p.shield -= ab; dmg -= ab; }
+    p.hp -= dmg; p.hitFlash = 0.12; state.playerHurtTimer = 6;
+    if (attackerRef) state.lastPlayerAttacker = { ref: attackerRef, at: state.time };
+    spawnParticles(p.x, p.y - 10, 'dot', 4, '#ff4757');
+    floater(p.x, p.y - 36, '-' + dmg, col || '#ff5e5e');
+    if (p.hp <= 0) triggerDeathRespawn();
+  }
+
   function triggerDeathRespawn() {
     if (state.gmGodMode) { cleansePlayerStatuses({ refill: true, shield: 0 }); return; }
     if (state.respawnTimer > 0) return;
@@ -2185,13 +2217,33 @@ window.KNG = window.KNG || {};
       const eg = state.eggs[i];
       if (eg.zoneId === state.zoneId && Math.hypot(eg.x - p.x, eg.y - p.y) < 76) {
         const sp = window.KNG.CREATURE_MAP[eg.creatureId];
-        const incLv = (state.campLevels && state.campLevels.incubator) || 1;
-        const bioLv = (state.campLevels && state.campLevels.bio_hatchery) || 1;
-        const hatchMs = Math.max(2000, Math.round((18000 - (incLv - 1) * 1650) / (1 + (bioLv - 1) * 0.15)));
-        const lv = eg.eggLevel || sp.lvMin || 1;
         state.eggs.splice(i, 1);
-        state.incubating.push({ creatureId: eg.creatureId, eggLevel: lv, element: eg.element || null, inheritedStats: eg.inheritedStats || null, endsAt: Date.now() + hatchMs });
-        toast(`🥚 Đã trộm Trứng ${sp.name} [Lv.${lv}]! Ấp tại Lồng Ấp/Lửa Trại (${Math.round(hatchMs/1000)}s).`, 'good'); return;
+        // Wild Egg Theft Aggro: anger all wild creatures of same species within 450px!
+        let angered = 0;
+        (state.entities || []).forEach(e => {
+          if (e.dead || e.sleeping || e.hackable || e.creatureId !== eg.creatureId) return;
+          if (Math.hypot(e.x - eg.x, e.y - eg.y) <= 450) {
+            e.provoked = 25; e.alertT = 2.0; e.aiTarget = { ref: p, kind: 'player' }; angered++;
+            floater(e.x, e.y - 42, '❗ TRỘM TRỨNG!', '#ff4a4a');
+          }
+        });
+        if (eg.fertilized === false) {
+          const itemId = eg.itemId || (window.KNG.Taming.getEggItemId ? window.KNG.Taming.getEggItemId(sp) : 'egg_small');
+          addItem(itemId, 1);
+          const itName = (window.KNG.ITEMS[itemId] && window.KNG.ITEMS[itemId].name) || 'Trứng';
+          toast(`🥚 Đã nhặt ${itName} (Ăn / Nấu Kibble)!${angered ? ` ⚠️ ${angered} thú nổi giận!` : ''}`, angered ? 'bad' : 'good');
+        } else {
+          const timers = window.KNG.Taming.getBreedingTimers ? window.KNG.Taming.getBreedingTimers(sp) : { incubateSec: 60 };
+          const incLv = (state.campLevels && state.campLevels.incubator) || 1;
+          const bioLv = (state.campLevels && state.campLevels.bio_hatchery) || 1;
+          const nearFire = (state.builds[state.zoneId] || []).some(b => b.type === 'campfire' && Math.hypot(b.x - p.x, b.y - p.y) < 160);
+          const accel = 1 + (incLv - 1) * 0.1 + (bioLv - 1) * 0.15 + (nearFire ? 0.25 : 0);
+          const hatchMs = Math.max(8000, Math.round((timers.incubateSec * 1000) / Math.min(2.5, accel)));
+          const lv = eg.eggLevel || (sp && sp.lvMin) || 1;
+          state.incubating.push({ creatureId: eg.creatureId, eggLevel: lv, element: eg.element || null, inheritedStats: eg.inheritedStats || null, endsAt: Date.now() + hatchMs });
+          toast(`🥚 Đã nhặt Trứng Đã Thụ Tinh ${sp ? sp.name : ''} [Lv.${lv}] (${Math.round(hatchMs / 1000)}s)!${angered ? ` ⚠️ ${angered} thú truy đuổi!` : ''}`, angered ? 'bad' : 'good');
+        }
+        return;
       }
     }
     const nearPet = getNearActivePet();
@@ -2275,7 +2327,7 @@ window.KNG = window.KNG || {};
   function updateHUD() {
     const p = state.player;
     const hero = window.KNG.HEROES.find(h => h.id === p.heroId) || window.KNG.HEROES[0];
-    document.getElementById('hud-hero-name').textContent = p.name;
+    const ownerWrap = document.getElementById('bar-owner-hp-wrap');
     document.getElementById('hud-gm-badge').classList.toggle('hidden', !state.isAdmin);
     const gmHudBtn = document.getElementById('btn-gm-hud');
     if (gmHudBtn) gmHudBtn.classList.toggle('hidden', !state.isAdmin);
@@ -2285,27 +2337,45 @@ window.KNG = window.KNG || {};
       netEl.textContent = online ? 'ONLINE' : 'OFFLINE';
       netEl.className = 'net-pill ' + (online ? 'online' : 'offline');
     }
-    document.getElementById('hud-lv').textContent = 'Lv.' + p.lv;
-    document.getElementById('hud-hero-realm').textContent = window.KNG.getRealmName(p.lv);
-    document.getElementById('bar-hp').style.width = Math.max(0, (p.hp / p.maxHp) * 100) + '%';
-    document.getElementById('txt-hp').textContent = `${Math.round(p.hp)}/${p.maxHp}`;
     if (state.mounted && state.activePet) {
-      const mspSta = window.KNG.CREATURE_MAP[state.activePet.creatureId];
-      ensurePetStamina(state.activePet, mspSta);
-      document.getElementById('bar-sta').style.width = Math.max(0, (state.activePet.sta / state.activePet.maxSta) * 100) + '%';
-      document.getElementById('txt-sta').textContent = `🐾 ${Math.round(state.activePet.sta)}/${state.activePet.maxSta}`;
+      const mt = state.activePet;
+      const mspSta = window.KNG.CREATURE_MAP[mt.creatureId];
+      ensurePetStamina(mt, mspSta);
+      const pend = (mt.pendingPts || 0) + (mt.statPts || 0);
+      document.getElementById('hud-hero-name').textContent = `🐎 ${mt.name}`;
+      document.getElementById('hud-lv').textContent = 'Lv.' + mt.lv;
+      document.getElementById('hud-hero-realm').textContent = `ATK ${mt.atk}${pend > 0 ? ' ⬆️' + pend : ''}`;
+      document.getElementById('bar-hp').style.width = Math.max(0, Math.min(100, (mt.hp / Math.max(1, mt.maxHp)) * 100)) + '%';
+      document.getElementById('txt-hp').textContent = `🐾 ${Math.round(mt.hp)}/${mt.maxHp}`;
+      document.getElementById('bar-sta').style.width = Math.max(0, Math.min(100, (mt.sta / Math.max(1, mt.maxSta)) * 100)) + '%';
+      document.getElementById('txt-sta').textContent = `🐾 ${Math.round(mt.sta)}/${mt.maxSta}`;
+      const barExpM = document.getElementById('bar-exp');
+      barExpM.classList.remove('cap-gold');
+      barExpM.style.width = Math.max(0, Math.min(100, (mt.exp / Math.max(1, mt.maxExp || 100)) * 100)) + '%';
+      document.getElementById('txt-exp').textContent = pend > 0 ? `+${pend} ĐIỂM CHỜ [E]` : `${Math.round(mt.exp || 0)}/${mt.maxExp || 100}`;
+      if (ownerWrap) {
+        ownerWrap.classList.remove('hidden');
+        document.getElementById('bar-owner-hp').style.width = Math.max(0, Math.min(100, (p.hp / Math.max(1, p.maxHp)) * 100)) + '%';
+        document.getElementById('txt-owner-hp').textContent = `🧑 Chủ ${Math.round(p.hp)}/${p.maxHp}`;
+      }
     } else {
+      document.getElementById('hud-hero-name').textContent = p.name;
+      document.getElementById('hud-lv').textContent = 'Lv.' + p.lv;
+      document.getElementById('hud-hero-realm').textContent = window.KNG.getRealmName(p.lv);
+      document.getElementById('bar-hp').style.width = Math.max(0, (p.hp / p.maxHp) * 100) + '%';
+      document.getElementById('txt-hp').textContent = `${Math.round(p.hp)}/${p.maxHp}`;
       document.getElementById('bar-sta').style.width = Math.max(0, (p.sta / p.maxSta) * 100) + '%';
       document.getElementById('txt-sta').textContent = `${Math.round(p.sta)}/${p.maxSta}`;
+      const expCap = getPlayerMaxLevel();
+      const atSubCap = p.lv >= expCap && expCap < ABSOLUTE_MAX_LEVEL;
+      const barExp = document.getElementById('bar-exp');
+      barExp.style.width = Math.max(0, Math.min(100, (p.exp / p.maxExp) * 100)) + '%';
+      barExp.classList.toggle('cap-gold', atSubCap);
+      document.getElementById('txt-exp').textContent = atSubCap
+        ? `LV.${p.lv} MAX — HẠ SIÊU BOSS ĐỂ ĐỘT PHÁ!`
+        : `${Math.round(p.exp)}/${p.maxExp}`;
+      if (ownerWrap) ownerWrap.classList.add('hidden');
     }
-    const expCap = getPlayerMaxLevel();
-    const atSubCap = p.lv >= expCap && expCap < ABSOLUTE_MAX_LEVEL;
-    const barExp = document.getElementById('bar-exp');
-    barExp.style.width = Math.max(0, Math.min(100, (p.exp / p.maxExp) * 100)) + '%';
-    barExp.classList.toggle('cap-gold', atSubCap);
-    document.getElementById('txt-exp').textContent = atSubCap
-      ? `LV.${p.lv} MAX — HẠ SIÊU BOSS ĐỂ ĐỘT PHÁ!`
-      : `${Math.round(p.exp)}/${p.maxExp}`;
     document.getElementById('bar-food').style.width = Math.max(0, (p.food / p.maxFood) * 100) + '%';
     document.getElementById('txt-food').textContent = `🍖 ${Math.round(p.food)}/${p.maxFood}`;
     const oxyWrap = document.getElementById('bar-oxy-wrap');
@@ -2643,9 +2713,18 @@ window.KNG = window.KNG || {};
     const sadKey = getActiveSaddleKey();
     const mountSpdSub = (sadKey && hasSub(sadKey, 'mount_spd')) ? 1.18 : 1.0;
     const mountSpecNow = state.mounted && state.activePet ? window.KNG.CREATURE_MAP[state.activePet.creatureId] : null;
+    const spSpd = mountSpecNow && window.KNG.getSpeciesSpeeds ? window.KNG.getSpeciesSpeeds(mountSpecNow) : null;
     const canClimbNow = !!(mountSpecNow && window.KNG.canSpeciesClimb && window.KNG.canSpeciesClimb(mountSpecNow));
     const climbSpdMult = state.climbing ? 0.85 : 1.0;
-    const spd = p.spd * sneakMult * climbSpdMult * frostSlow * swimMult * (state.mounted ? (state.flying ? 1.68 : 1.42) * mountSpdSub : 1) * (p.speedBuff > 0 ? 1.4 : 1) * (sprinting ? 1.55 : 1) * (state.gmSpeed3x ? 3.0 : 1);
+    let mountSpdMult = 1.0;
+    if (state.mounted && spSpd) {
+      if (state.flying) mountSpdMult = spSpd.flyMult * (sprinting ? 1.25 : 1.0) * mountSpdSub;
+      else if (inWaterNow) mountSpdMult = spSpd.waterMult * (sprinting ? 1.25 : 1.0) * mountSpdSub;
+      else mountSpdMult = (sprinting ? spSpd.sprintMult : spSpd.walkMult) * mountSpdSub;
+    } else if (sprinting) {
+      mountSpdMult = 1.55;
+    }
+    const spd = p.spd * sneakMult * climbSpdMult * frostSlow * (state.mounted ? 1 : swimMult) * mountSpdMult * (p.speedBuff > 0 ? 1.4 : 1) * (state.gmSpeed3x ? 3.0 : 1);
     p.vx = ix * spd; p.vy = iy * spd;
     if (len > 0.15) {
       if (Math.abs(ix) >= Math.abs(iy)) { p.dir = ix > 0 ? 'right' : 'left'; p.faceX = ix > 0 ? 1 : -1; }
@@ -2696,9 +2775,11 @@ window.KNG = window.KNG || {};
       state.activePet.zoneId = state.zoneId;
       state.activePet.moving = Math.hypot(p.vx || 0, p.vy || 0) > 6;
     }
-    // One-Way Downhill Ledge Drop Parabola (smooth jump off cliffs, light fall shock only at >= 3 tiers!)
+    // One-Way +1 Step-Up hop & Downhill Ledge Drop Parabola!
     const pElevAfter = getElevationAt(zone, p.x, p.y);
-    if (!state.flying && !state.diving && !p.ledgeDrop && pElevAfter < pElevBefore && pElevBefore >= 1 && state.terrain && !state.terrain.isRamp(p.x, p.y) && !state.terrain.isRamp(prevPX, prevPY)) {
+    if (!state.flying && !state.diving && !p.ledgeDrop && pElevAfter === pElevBefore + 1) {
+      p.ledgeDrop = { t: 0, dur: 0.14, peakZ: 8, drop: 0 };
+    } else if (!state.flying && !state.diving && !p.ledgeDrop && pElevAfter < pElevBefore && pElevBefore >= 1 && state.terrain && !state.terrain.isRamp(p.x, p.y) && !state.terrain.isRamp(prevPX, prevPY)) {
       const drop = pElevBefore - pElevAfter;
       p.ledgeDrop = { t: 0, dur: Math.min(0.35, 0.22 + (drop - 1) * 0.065), peakZ: 14 + drop * 10, drop };
     }
@@ -2928,25 +3009,53 @@ window.KNG = window.KNG || {};
             addItem(res, 2); floater(pet.x, pet.y - 32, `+2 ${window.KNG.ITEMS[res].name}`, '#b5f59d');
           }
         }
-        // Camp Breeding: liveBirth mammals give live babies; reptiles/dinos/birds lay eggs!
+        // Periodic Unfertilized Egg Laying (females of egg-laying species; cap 12/zone, despawn 360s)
+        if (sp && pet.gender === 'female' && window.KNG.Taming.isEggLayer && window.KNG.Taming.isEggLayer(sp)) {
+          const timersE = window.KNG.Taming.getBreedingTimers(sp);
+          if (pet.unfertCd === undefined) pet.unfertCd = timersE.unfertInterval;
+          const mateBoostSpeed = window.KNG.Taming.hasMateBoost(pet, petsHere) ? 1.6 : 1.0;
+          pet.unfertCd -= dt * mateBoostSpeed;
+          if (pet.unfertCd <= 0) {
+            pet.unfertCd = timersE.unfertInterval;
+            const zoneEggs = (state.eggs || []).filter(eg => eg.zoneId === state.zoneId).length;
+            if (zoneEggs < 12) {
+              const itemId = window.KNG.Taming.getEggItemId(sp);
+              state.eggs.push({
+                zoneId: state.zoneId, creatureId: sp.id, fertilized: false, itemId,
+                x: pet.x + (Math.random() - 0.5) * 28, y: pet.y + 18,
+                color: sp.accent || '#e6dfd0', expiresAt: Date.now() + 360000
+              });
+              floater(pet.x, pet.y - 28, '🥚 Đẻ trứng!', '#ffe9b8');
+            }
+          }
+        }
+        // Camp Breeding: Mobile timers (matingSec, cooldownSec, incubateSec, matureSec)
         if (state.zoneId === 'camp') {
-          pet.breedCd = (pet.breedCd || 30) - dt;
-          if (pet.breedCd <= 0) {
-            const mate = petsHere.find(o => o.moveMode === 'wander' && window.KNG.Taming.canBreedPair(pet, o));
-            if (mate) {
-              pet.breedCd = 60; mate.breedCd = 60;
-              spawnParticles((pet.x + mate.x) / 2, Math.min(pet.y, mate.y) - 22, 'heart', 5, '#ff69b4');
-              const bSp = window.KNG.CREATURE_MAP[pet.creatureId];
-              if (bSp && bSp.liveBirth) {
-                const mutated = Math.random() < 0.12;
-                const babyLv = Math.round(((pet.lv || 1) + (mate.lv || 1)) / 2) + (mutated ? 2 : 0);
-                addTamedPet(bSp, babyLv, pet.element || mate.element || null, mutated ? 'Sinh Con Non (Đột biến!)' : 'Sinh Con Non', 1.0, true, { mutated });
-              } else {
-                const incLv = (state.campLevels && state.campLevels.incubator) || 1;
-                const hatchMs = Math.max(3000, 18000 - (incLv - 1) * 1650);
-                const egg = window.KNG.Taming.createBredEgg(pet, mate, hatchMs);
-                state.incubating.push(egg);
-                toast(`🥚 ${pet.name} đẻ thành công Trứng [Lv.${egg.eggLevel}]${egg.mutated ? ' ✨ ĐỘT BIẾN!' : ''}!`, 'good');
+          const nowMs = Date.now();
+          if ((pet.mateCdUntil || 0) <= nowMs) {
+            pet.breedCd = (pet.breedCd || 18) - dt;
+            if (pet.breedCd <= 0) {
+              const mate = petsHere.find(o => o.moveMode === 'wander' && (o.mateCdUntil || 0) <= nowMs && window.KNG.Taming.canBreedPair(pet, o));
+              if (mate) {
+                const bSp = window.KNG.CREATURE_MAP[pet.creatureId];
+                const bt = window.KNG.Taming.getBreedingTimers ? window.KNG.Taming.getBreedingTimers(bSp) : { matingSec: 20, cooldownSec: 180, incubateSec: 60, matureSec: 90 };
+                pet.breedCd = bt.matingSec; mate.breedCd = bt.matingSec;
+                const fem = pet.gender === 'female' ? pet : mate;
+                fem.mateCdUntil = nowMs + bt.cooldownSec * 1000;
+                spawnParticles((pet.x + mate.x) / 2, Math.min(pet.y, mate.y) - 22, 'heart', 5, '#ff69b4');
+                if (bSp && !window.KNG.Taming.isEggLayer(bSp)) {
+                  const mutated = Math.random() < 0.12;
+                  const babyLv = Math.round(((pet.lv || 1) + (mate.lv || 1)) / 2) + (mutated ? 2 : 0);
+                  addTamedPet(bSp, babyLv, pet.element || mate.element || null, mutated ? 'Sinh Con Non (Đột biến!)' : 'Sinh Con Non', 1.0, true, { mutated });
+                } else {
+                  const incLv = (state.campLevels && state.campLevels.incubator) || 1;
+                  const bioLv = (state.campLevels && state.campLevels.bio_hatchery) || 1;
+                  const hatchMs = Math.max(8000, Math.round((bt.incubateSec * 1000) / Math.min(2.5, 1 + (incLv - 1) * 0.1 + (bioLv - 1) * 0.15)));
+                  const egg = window.KNG.Taming.createBredEgg(pet, mate, hatchMs);
+                  egg.fertilized = true; egg.zoneId = state.zoneId; egg.x = fem.x + 22; egg.y = fem.y + 18;
+                  state.eggs.push(egg);
+                  toast(`🥚 ${fem.name} đẻ Trứng Đã Thụ Tinh [Lv.${egg.eggLevel}]${egg.mutated ? ' ✨ ĐỘT BIẾN!' : ''} (Nghỉ phối ${Math.round(bt.cooldownSec / 60)}p)!`, 'good');
+                }
               }
             }
           }
@@ -3243,18 +3352,14 @@ window.KNG = window.KNG || {};
           }
           if (tKind === 'player' && !e.isBoss) {
             if (!isPlayerImmune()) {
-              let dmg = Math.max(2, Math.round(boostAtk * (prof.style === 'ranged' ? 0.85 : 1) - Math.floor(p.def * (p.statusEffects && p.statusEffects.acid ? 0.3 : 0.5))));
-              if (p.shield > 0) { const ab = Math.min(p.shield, dmg); p.shield -= ab; dmg -= ab; }
-              p.hp -= dmg; p.hitFlash = 0.1; state.playerHurtTimer = 6;
-              state.lastPlayerAttacker = { ref: e, at: state.time };
-              spawnParticles(p.x, p.y - 10, 'dot', 4, '#ff4757');
-              floater(p.x, p.y - 36, '-' + dmg, prof.style === 'ranged' ? prof.projColor : '#ff5e5e');
-              if (e.element === 'fire') applyStatus(p, 'burn', 1);
-              else if (e.element === 'ice') applyStatus(p, 'frost', 1);
-              else if (e.element === 'poison' || e.creatureId === 'dilo' || e.creatureId === 'swamp_spider') applyStatus(p, 'poison', 1);
-              else if (e.element === 'lightning' || e.creatureId === 'electric_ray') applyStatus(p, 'shock', 1);
-              else if (prof.style === 'bite' && Math.random() < 0.25) applyStatus(p, 'bleed', 1);
-              if (p.hp <= 0) triggerDeathRespawn();
+              applyIncomingDamageToPlayerOrMount(boostAtk * (prof.style === 'ranged' ? 0.85 : 1), prof.style === 'ranged' ? prof.projColor : '#ff5e5e', e);
+              if (!state.mounted) {
+                if (e.element === 'fire') applyStatus(p, 'burn', 1);
+                else if (e.element === 'ice') applyStatus(p, 'frost', 1);
+                else if (e.element === 'poison' || e.creatureId === 'dilo' || e.creatureId === 'swamp_spider') applyStatus(p, 'poison', 1);
+                else if (e.element === 'lightning' || e.creatureId === 'electric_ray') applyStatus(p, 'shock', 1);
+                else if (prof.style === 'bite' && Math.random() < 0.25) applyStatus(p, 'bleed', 1);
+              }
             }
           } else if (tKind === 'pet') {
             const petDef = tgt.saddle ? 0.25 : 0;
@@ -3286,6 +3391,12 @@ window.KNG = window.KNG || {};
       }
     });
 
+    if (state.eggs && state.eggs.length > 0) {
+      const nowEgg = Date.now();
+      for (let i = state.eggs.length - 1; i >= 0; i--) {
+        if (state.eggs[i].expiresAt && state.eggs[i].expiresAt <= nowEgg) state.eggs.splice(i, 1);
+      }
+    }
     // Tick 0.55s Boss AoE Slam Telegraphs
     for (let i = (state.bossTelegraphs || []).length - 1; i >= 0; i--) {
       const bt = state.bossTelegraphs[i]; bt.timer -= dt;
@@ -3293,9 +3404,7 @@ window.KNG = window.KNG || {};
         state.fx.push({ x: bt.x, y: bt.y, r: bt.r, color: bt.color, lineW: 6, life: 0.3, maxLife: 0.3 });
         state.camShake = Math.max(state.camShake || 0, 0.35);
         if (Math.hypot(p.x - bt.x, p.y - bt.y) <= bt.r && !isPlayerImmune()) {
-          let dmg = Math.max(4, Math.round(bt.dmg - Math.floor(p.def * 0.4)));
-          p.hp -= dmg; p.hitFlash = 0.12; floater(p.x, p.y - 40, `-${dmg}`, '#ff3b5c');
-          if (p.hp <= 0) triggerDeathRespawn();
+          applyIncomingDamageToPlayerOrMount(bt.dmg, '#ff3b5c', bt.attacker);
         }
         (state.pets || []).forEach(pt => {
           if (pt.zoneId === state.zoneId && pt.hp > 0 && Math.hypot(pt.x - bt.x, pt.y - bt.y) <= bt.r) {
@@ -3328,11 +3437,9 @@ window.KNG = window.KNG || {};
           });
         } else if (cb.isWild) {
           if (lineHit(p.x, p.y - 10) && !isPlayerImmune()) {
-            const dmg = Math.max(5, Math.round(cb.dmg - p.def * 0.35));
-            p.hp -= dmg; p.hitFlash = 0.14; floater(p.x, p.y - 38, `⚡-${dmg}`, cb.color);
-            applyStatus(p, 'shock', 1, cb.attackerId);
+            applyIncomingDamageToPlayerOrMount(cb.dmg, cb.color, cb.caster);
+            if (!state.mounted) applyStatus(p, 'shock', 1, cb.attackerId);
             if (cb.knockback) { p.x += Math.cos(cb.ang) * cb.knockback * 0.4; p.y += Math.sin(cb.ang) * cb.knockback * 0.3; }
-            if (p.hp <= 0) triggerDeathRespawn();
           }
           (state.pets || []).forEach(pt => {
             if (pt.zoneId === state.zoneId && pt.hp > 0 && lineHit(pt.x, pt.y - 10)) {
@@ -3369,11 +3476,11 @@ window.KNG = window.KNG || {};
           });
         } else if (bc.isWild) {
           if (inCone(p.x, p.y) && !isPlayerImmune()) {
-            const fd = Math.max(2, Math.round(bc.dmg - p.def * 0.25));
-            p.hp -= fd; p.hitFlash = 0.08; floater(p.x, p.y - 36, '-' + fd, bc.color);
-            if (bc.status) applyStatus(p, bc.status, 1, bc.attackerId);
-            if (bc.status2) applyStatus(p, bc.status2, 1, bc.attackerId);
-            if (p.hp <= 0) triggerDeathRespawn();
+            applyIncomingDamageToPlayerOrMount(bc.dmg, bc.color, bc.caster);
+            if (!state.mounted) {
+              if (bc.status) applyStatus(p, bc.status, 1, bc.attackerId);
+              if (bc.status2) applyStatus(p, bc.status2, 1, bc.attackerId);
+            }
           }
           (state.pets || []).forEach(pt => {
             if (pt.zoneId === state.zoneId && pt.hp > 0 && inCone(pt.x, pt.y)) {
@@ -3407,11 +3514,11 @@ window.KNG = window.KNG || {};
             });
           } else if (pr.fromWild) {
             if (Math.hypot(p.x - pr.x, p.y - pr.y) <= sr && !isPlayerImmune()) {
-              const fd = Math.max(2, Math.round(pr.dmg - Math.floor(p.def * 0.35)));
-              p.hp -= fd; p.hitFlash = 0.12; floater(p.x, p.y - 38, '-' + fd, pr.color || '#ff6a26');
-              if (pr.status) applyStatus(p, pr.status, 1, pr.attackerId);
-              if (pr.status2) applyStatus(p, pr.status2, 1, pr.attackerId);
-              if (p.hp <= 0) triggerDeathRespawn();
+              applyIncomingDamageToPlayerOrMount(pr.dmg, pr.color || '#ff6a26', null);
+              if (!state.mounted) {
+                if (pr.status) applyStatus(p, pr.status, 1, pr.attackerId);
+                if (pr.status2) applyStatus(p, pr.status2, 1, pr.attackerId);
+              }
             }
             (state.pets || []).forEach(pt => {
               if (pt.zoneId === state.zoneId && pt.hp > 0 && Math.hypot(pt.x - pr.x, pt.y - pr.y) <= sr) {
@@ -3432,12 +3539,11 @@ window.KNG = window.KNG || {};
       }
       if (!hit && pr.fromWild) {
         if (Math.hypot(p.x - pr.x, p.y - pr.y) < 22 && !isPlayerImmune()) {
-          let dmg = Math.max(2, Math.round(pr.dmg - Math.floor(p.def * 0.35)));
-          p.hp -= dmg; p.hitFlash = 0.1; state.playerHurtTimer = 6;
-          floater(p.x, p.y - 34, '-' + dmg, pr.color || '#ff5e5e');
-          if (pr.status) applyStatus(p, pr.status, 1, pr.attackerId);
-          if (pr.status2) applyStatus(p, pr.status2, 1, pr.attackerId);
-          if (p.hp <= 0) triggerDeathRespawn();
+          applyIncomingDamageToPlayerOrMount(pr.dmg, pr.color || '#ff5e5e', null);
+          if (!state.mounted) {
+            if (pr.status) applyStatus(p, pr.status, 1, pr.attackerId);
+            if (pr.status2) applyStatus(p, pr.status2, 1, pr.attackerId);
+          }
           hit = true;
         }
         if (!hit) {
@@ -4633,6 +4739,12 @@ window.KNG = window.KNG || {};
           <button class="pixel-btn green" id="gm-t-tame">💚 Thuần Hóa 100%</button>
           <button class="pixel-btn gold" id="gm-t-pts">⬆️ +100 Điểm Thú</button>
           <button class="pixel-btn danger" id="gm-t-kill">💀 Tiêu Diệt</button>
+        </div>
+        <h4 style="margin:8px 0 4px">Test Nhanh Sinh Sản &amp; Ấp Trứng</h4>
+        <div class="form-row">
+          <button class="pixel-btn gold" id="gm-egg-lay">🥚 Đẻ Trứng Ngay</button>
+          <button class="pixel-btn cyan" id="gm-egg-hatch">🐣 Ấp Nở Tức Thì</button>
+          <button class="pixel-btn green" id="gm-mate-reset">💕 Xóa Hồi Chiêu Phối</button>
         </div>`;
       } else {
         content = `<div class="form-row">
@@ -4761,6 +4873,22 @@ window.KNG = window.KNG || {};
         body.querySelector('#gm-t-tame').onclick = () => { const e = findNearWild(); if (e) { e.dead = true; addTamedPet(e.spec, e.lv, e.element, 'GM Thuần Hóa', 1.0, false, { gender: e.gender }); } else toast('Không có quái gần!', 'info'); };
         body.querySelector('#gm-t-pts').onclick = () => { if (state.activePet) { state.activePet.pendingPts = (state.activePet.pendingPts || 0) + 100; toast(`⬆️ ${state.activePet.name} +100 điểm chờ!`, 'good'); saveGame(true); } else toast('Chưa chọn thú cưng!', 'info'); };
         body.querySelector('#gm-t-kill').onclick = () => { const e = findNearWild(); if (e) { damageEntity(e, e.maxHp + 99999, { attackerId: 'player' }); toast(`💀 Đã hạ ${e.name}!`, 'good'); } };
+        body.querySelector('#gm-egg-lay').onclick = () => {
+          const sp = (state.activePet && window.KNG.CREATURE_MAP[state.activePet.creatureId]) || window.KNG.CREATURE_MAP.dodo;
+          const itemId = window.KNG.Taming.getEggItemId(sp);
+          state.eggs.push({ zoneId: state.zoneId, creatureId: sp.id, fertilized: false, itemId, x: state.player.x + 28, y: state.player.y + 18, color: sp.accent || '#e6dfd0', expiresAt: Date.now() + 360000 });
+          state.eggs.push({ zoneId: state.zoneId, creatureId: sp.id, fertilized: true, eggLevel: (state.activePet && state.activePet.lv) || 50, x: state.player.x - 28, y: state.player.y + 18, color: sp.accent || '#ffe4a8', expiresAt: Date.now() + 360000 });
+          toast(`🥚 Đã đẻ 1 Trứng Thường & 1 Trứng Đã Thụ Tinh ${sp.name}!`, 'good'); closeModal();
+        };
+        body.querySelector('#gm-egg-hatch').onclick = () => {
+          const now = Date.now();
+          (state.incubating || []).forEach(eg => { eg.endsAt = now - 1000; });
+          toast(`🐣 Đã rút ngắn thời gian ấp (${(state.incubating || []).length} trứng sẵn sàng nở)!`, 'good');
+        };
+        body.querySelector('#gm-mate-reset').onclick = () => {
+          (state.pets || []).forEach(pt => { pt.mateCdUntil = 0; pt.breedCd = 0; pt.unfertCd = 0; });
+          toast('💕 Đã xóa sạch hồi chiêu phối giống & đẻ trứng toàn bộ đàn thú!', 'good');
+        };
       } else {
         body.querySelector('#gm-campmax').onclick = () => {
           state.campLevels = { tent: 10, forge: 10, workbench: 10, incubator: 10, vault: 10, bio_hatchery: 10, cryo_depot: 10, mecha_foundry: 10, beacon_tower: 10 };

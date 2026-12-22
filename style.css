@@ -320,9 +320,11 @@ html, body {
 .hero-name-row { display: flex; justify-content: space-between; align-items: center; font-size: 9px; font-weight: 800; color: #fff5d6; line-height: 1.1; }
 .realm-tag { font-size: 7px; color: #ffe28a; background: rgba(140,90,17,0.45); border: 1px solid var(--gold-dim); padding: 0 3px; border-radius: 2px; }
 .bar-wrap { position: relative; height: 8px; background: #0d1017; border: 1px solid #48546e; border-radius: 2px; overflow: hidden; }
-.bar-wrap.food, .bar-wrap.oxy { height: 7px; }
+.bar-wrap.food, .bar-wrap.oxy, .bar-wrap.owner-hp { height: 7px; }
+.bar-wrap.owner-hp { height: 9px; border-color: #66b888; }
 .bar-fill { height: 100%; width: 100%; transition: width 0.14s ease; }
 .bar-wrap.hp .bar-fill { background: linear-gradient(90deg, #b82121, #ff5656); }
+.bar-wrap.owner-hp .bar-fill { background: linear-gradient(90deg, #1b8c4e, #4ef095); }
 .bar-wrap.sta .bar-fill { background: linear-gradient(90deg, #1b65b8, #4ec4ff); }
 .bar-wrap.exp .bar-fill { background: linear-gradient(90deg, #6e28bd, #c278ff); }
 .bar-wrap.food .bar-fill { background: linear-gradient(90deg, #b85e16, #ffb347); }

@@ -532,35 +532,45 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
               }
               mctx.restore();
             }
-            // 2.5D Elevation Cliffs & Stepped Natural Ramps (-2..+3, wall height scales w/ tier drop)
+            // 2.5D Elevation Cliffs & Stepped Natural Ramps (-2..+3)
             const eN = getE(gx, gy - 1), eS = getE(gx, gy + 1), eW = getE(gx - 1, gy), eE = getE(gx + 1, gy);
             const rHere = isRampCell(gx, gy);
             if (e > 0) {
+              // Distinct elevation brightness/tint so tiers (+1, +2, +3) read immediately on grass/snow!
+              if (!zone.isCave) {
+                const tierAlpha = e === 1 ? 0.05 : e === 2 ? 0.11 : 0.17;
+                mctx.fillStyle = (zone.terrainStyle === 'volcano' && e >= 3) ? 'rgba(255,140,80,0.14)' : `rgba(255,252,235,${tierAlpha})`;
+                mctx.fillRect(dx, dy, tilePx, tilePx);
+              }
               if (eS < e) {
                 const drop = Math.max(1, Math.min(3, e - Math.max(0, eS)));
                 if (rHere || isRampCell(gx, gy + 1)) {
-                  // Wide stepped natural ramp (warm tan/slate horizontal stair treads!)
                   const rCol = floorKey === 'snow' ? '#dcebf5' : floorKey === 'stone' ? '#8b939e' : '#c9a977';
-                  const rH = Math.min(10, 5 + drop * 2);
+                  const rH = Math.min(11, 5 + drop * 2);
                   mctx.fillStyle = rCol; mctx.fillRect(dx, dy + tilePx - rH, tilePx, rH);
                   mctx.fillStyle = 'rgba(20,16,12,0.28)';
                   for (let ry = tilePx - rH + 2; ry < tilePx; ry += 2) mctx.fillRect(dx, dy + ry, tilePx, 1);
+                } else if (drop === 1) {
+                  // Smooth 1-tier step-up bank: 2px bright lip + 6px sloped earth/grass bank (freely walkable!)
+                  const bankCol = floorKey === 'snow' ? '#9bb9d1' : zone.terrainStyle === 'volcano' ? '#6c4438' : zone.terrainStyle === 'canyon' ? '#a6683a' : floorKey === 'sand' ? '#b8945c' : '#7b6248';
+                  mctx.fillStyle = bankCol; mctx.fillRect(dx, dy + tilePx - 6, tilePx, 6);
+                  mctx.fillStyle = 'rgba(255,255,245,0.26)'; mctx.fillRect(dx, dy + tilePx - 8, tilePx, 2);
+                  mctx.fillStyle = 'rgba(24,18,12,0.18)'; mctx.fillRect(dx, dy + tilePx - 1, tilePx, 1);
                 } else {
-                  // Sheer 2.5D rock cliff face unified with Biome palette (no mismatched black segments!)
-                  const wallH = Math.min(12, 4 + drop * 3);
-                  const cliffCol = floorKey === 'snow' ? '#7294b2'
-                    : zone.terrainStyle === 'volcano' ? '#5c392f'
-                    : zone.terrainStyle === 'canyon' ? '#8c542c'
-                    : floorKey === 'sand' ? '#9c7a48'
-                    : floorKey === 'stone' ? '#616a78'
-                    : '#6e563e';
+                  // Sheer 2.5D rock cliff (>= 2 tiers, 11-14px baked = ~22px world wall, dark strata + 1px bright rim!)
+                  const wallH = Math.min(14, 9 + drop * 2);
+                  const cliffCol = floorKey === 'snow' ? '#5e7e99'
+                    : zone.terrainStyle === 'volcano' ? '#4a2a22'
+                    : zone.terrainStyle === 'canyon' ? '#7a4522'
+                    : floorKey === 'sand' ? '#8c6b3d'
+                    : floorKey === 'stone' ? '#4e5663'
+                    : '#574230';
                   mctx.fillStyle = cliffCol; mctx.fillRect(dx, dy + tilePx - wallH, tilePx, wallH);
-                  mctx.fillStyle = 'rgba(255,255,245,0.20)'; mctx.fillRect(dx, dy + tilePx - wallH, tilePx, 2);
-                  if (drop >= 2) {
-                    mctx.fillStyle = 'rgba(30,22,16,0.18)';
-                    mctx.fillRect(dx, dy + tilePx - Math.floor(wallH * 0.55), tilePx, 1);
-                  }
-                  mctx.fillStyle = 'rgba(22,16,12,0.24)'; mctx.fillRect(dx, dy + tilePx - 2, tilePx, 2);
+                  mctx.fillStyle = 'rgba(255,255,245,0.28)'; mctx.fillRect(dx, dy + tilePx - wallH, tilePx, 1);
+                  mctx.fillStyle = 'rgba(24,16,12,0.26)';
+                  mctx.fillRect(dx, dy + tilePx - Math.floor(wallH * 0.58), tilePx, 1);
+                  mctx.fillRect(dx, dy + tilePx - Math.floor(wallH * 0.30), tilePx, 1);
+                  mctx.fillStyle = 'rgba(18,12,8,0.34)'; mctx.fillRect(dx, dy + tilePx - 2, tilePx, 2);
                 }
               }
               if (eN < e && !rHere) { mctx.fillStyle = floorKey === 'snow' ? 'rgba(255,255,255,0.42)' : 'rgba(255,255,245,0.22)'; mctx.fillRect(dx, dy, tilePx, 2); }
@@ -576,8 +586,6 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
                 if (eS < e && eW < e) { mctx.fillRect(dx, dy + tilePx - 2, 4, 2); mctx.fillRect(dx, dy + tilePx - 4, 2, 2); }
                 if (eS < e && eE < e) { mctx.fillRect(dx + tilePx - 4, dy + tilePx - 2, 4, 2); mctx.fillRect(dx + tilePx - 2, dy + tilePx - 4, 2, 2); }
               }
-              if (e === 2 && !zone.isCave) { mctx.fillStyle = 'rgba(255,255,240,0.08)'; mctx.fillRect(dx, dy, tilePx, tilePx); }
-              else if (e >= 3 && !zone.isCave) { mctx.fillStyle = zone.terrainStyle === 'volcano' ? 'rgba(255,140,80,0.10)' : 'rgba(255,252,235,0.16)'; mctx.fillRect(dx, dy, tilePx, tilePx); }
             }
             // Drop shadow onto lower ground cell right below a sheer cliff
             if (eN > e && !isRampCell(gx, gy - 1) && !rHere) {
@@ -700,8 +708,8 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         const gy1 = Math.max(0, Math.min(rows - 1, Math.floor(y1 / cellH)));
         if (gx0 === gx1 && gy0 === gy1) return false;
         const e0 = elevGrid[gy0 * cols + gx0], e1 = elevGrid[gy1 * cols + gx1];
-        // ONE-WAY CLIFF PHYSICS: NEVER block downhill (e1 < e0)! Block ONLY uphill climbs onto elevated tiers off ramps.
-        if (e1 <= e0 || e1 < 1) return false;
+        // ONE-WAY +1 STEP-UP PHYSICS: allow downhill & +1 tier steps freely! Block ONLY sheer cliffs (>= 2 tiers uphill off ramps).
+        if (e1 - e0 < 2) return false;
         return rampGrid[gy0 * cols + gx0] === 0 && rampGrid[gy1 * cols + gx1] === 0;
       }
     };
@@ -2086,15 +2094,37 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
     });
     (state.eggs || []).forEach(eg => {
       if (eg.zoneId !== state.zoneId) return;
-      const wob = Math.sin(t * 8 + eg.x) * 0.14;
+      const isFert = eg.fertilized !== false;
+      const wob = isFert ? Math.sin(t * 8 + eg.x) * 0.14 : 0;
+      const rx = eg.itemId === 'egg_special' ? 11 : eg.itemId === 'egg_large' ? 10 : eg.itemId === 'egg_small' ? 7 : 8.5;
+      const ry = Math.round(rx * 1.28);
       drawList.push({ y: eg.y, fn: () => {
-        drawShadow(ctx, eg.x, eg.y + 8, 12, 5);
+        drawShadow(ctx, eg.x, eg.y + 8, rx + 3, 5);
         ctx.save(); ctx.translate(eg.x, eg.y - 4); ctx.rotate(wob);
-        if (eg.element && window.KNG.ELEMENTS[eg.element]) { ctx.fillStyle = window.KNG.ELEMENTS[eg.element].glow; ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.fill(); }
-        ctx.fillStyle = eg.color || '#ffe9b8'; ctx.beginPath(); ctx.ellipse(0, 0, 9, 12, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 2; ctx.stroke();
-        ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(-4, -6, 3, 4);
+        if (isFert) {
+          // Warm pulsing golden-orange life aura for Fertilized Eggs!
+          ctx.fillStyle = `rgba(255,130,45,${(0.24 + 0.14 * Math.sin(t * 6 + eg.x)).toFixed(2)})`;
+          ctx.beginPath(); ctx.arc(0, 0, rx + 7, 0, Math.PI * 2); ctx.fill();
+          if (eg.element && window.KNG.ELEMENTS[eg.element]) {
+            ctx.fillStyle = window.KNG.ELEMENTS[eg.element].glow;
+            ctx.beginPath(); ctx.arc(0, 0, rx + 4, 0, Math.PI * 2); ctx.fill();
+          }
+          // Rising warm life embers
+          const ph = ((t * 1.6 + eg.x * 0.05) % 1);
+          px(ctx, -4, -6 - ph * 16, 2, 2, '#ffaa44');
+          px(ctx, 4, -8 - ((ph + 0.5) % 1) * 16, 2, 2, '#ffe066');
+        }
+        ctx.fillStyle = eg.color || (isFert ? '#ffe4a8' : '#e6dfd0');
+        ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = isFert ? '#ff7b29' : '#0b0d12'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(-Math.round(rx * 0.45), -Math.round(ry * 0.5), 3, 4);
         ctx.restore();
+        if (Math.hypot(eg.x - state.player.x, eg.y - state.player.y) < 110) {
+          ctx.font = 'bold 9px Consolas, monospace'; ctx.textAlign = 'center';
+          const lbl = isFert ? `[E] Ấp [Lv.${eg.eggLevel || 1}]` : '[E] Nhặt Trứng';
+          ctx.fillStyle = '#000'; ctx.fillText(lbl, eg.x + 1, eg.y - ry - 11);
+          ctx.fillStyle = isFert ? '#ffb35c' : '#f0ece0'; ctx.fillText(lbl, eg.x, eg.y - ry - 12);
+        }
       } });
     });
 
@@ -2398,17 +2428,48 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         const wAng = p.aimAngle || 0;
         const handX = riderX + Math.cos(wAng) * 10;
         const handY = riderY + 4 + Math.sin(wAng) * 6;
+        // Crisp leather saddle pad directly on the mount's back when riding!
+        if (state.mounted && state.activePet) {
+          ctx.save();
+          ctx.translate(riderX, riderY + 12);
+          px(ctx, -11, -3, 22, 9, '#0b0d12');
+          px(ctx, -9, -1, 18, 6, '#6e4323');
+          px(ctx, -7, 0, 14, 3, '#8f5930');
+          px(ctx, -3, 1, 6, 3, '#b8864b'); // brass buckle
+          ctx.restore();
+        }
         // Draw weapon behind hero when facing up or aiming upward
         if (pDir === 'up' || wAng < 0) drawHeldWeapon(ctx, p, activeWpn, handX, handY);
         ctx.save();
         ctx.translate(riderX, riderY);
-        if (state.mounted) ctx.scale(0.96, 0.88);
+        if (state.mounted) ctx.scale(0.96, 0.90);
         else if (state.sitting) ctx.scale(1.06, 0.82);
         else if (state.sprinting && moving) ctx.rotate((p.faceX || 1) * 0.10);
         if (state.diving) ctx.rotate((pDir === 'left' ? -1.15 : pDir === 'right' ? 1.15 : pDir === 'up' ? 0 : 0.25) + Math.sin(t * 8) * 0.08);
         const ext = hero.spriteKey && R.assets[hero.spriteKey];
         const heroFlash = (p.hitFlash > 0.005) ? Math.min(0.85, (p.hitFlash / 0.12) * 0.85) : 0;
-        if (ext && ext.complete && ext.naturalWidth >= 64) {
+        if (state.mounted) {
+          // Clip lower standing legs & draw L-bent thighs/boots gripping the saddle in all 4 directions!
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(-24, -28, 48, 34);
+          ctx.clip();
+          if (ext && ext.complete && ext.naturalWidth >= 64) {
+            ctx.drawImage(ext, dirCol * 16, frameRow * 16, 16, 16, -24, -26, 48, 48);
+          } else {
+            drawWithHitFlash(ctx, R.bakeHero(hero, pDir, frameRow % 4), -24, -26, 48, 48, heroFlash);
+          }
+          ctx.restore();
+          // Seated L-bent rider legs gripping saddle flanks
+          if (pDir === 'left' || pDir === 'right') {
+            const lx = pDir === 'right' ? 4 : -10;
+            px(ctx, lx, 6, 8, 5, '#0b0d12'); px(ctx, lx + 1, 7, 6, 3, '#3b4a66');
+            px(ctx, lx + (pDir === 'right' ? 3 : 0), 9, 5, 7, '#0b0d12'); px(ctx, lx + (pDir === 'right' ? 4 : 1), 10, 3, 5, '#593720');
+          } else {
+            px(ctx, -11, 7, 5, 8, '#0b0d12'); px(ctx, -10, 8, 3, 6, '#3b4a66'); px(ctx, -10, 12, 3, 3, '#593720');
+            px(ctx, 6, 7, 5, 8, '#0b0d12'); px(ctx, 7, 8, 3, 6, '#3b4a66'); px(ctx, 7, 12, 3, 3, '#593720');
+          }
+        } else if (ext && ext.complete && ext.naturalWidth >= 64) {
           ctx.drawImage(ext, dirCol * 16, frameRow * 16, 16, 16, -24, -26, 48, 48);
           if (heroFlash > 0) {
             ctx.fillStyle = `rgba(255,255,255,${(heroFlash * 0.72).toFixed(2)})`;

@@ -205,6 +205,29 @@ window.KNG = window.KNG || {};
     return { ok: true, msg: `Đã gắn ${window.KNG.ITEMS[need].name} cho ${pet.name}!` };
   };
 
+  const LIVE_BIRTH_IDS = new Set(['sabertooth', 'cave_bear', 'woolly_rhino', 'mammoth', 'elk', 'giant_beaver']);
+  T.isEggLayer = function(spec) {
+    if (!spec || spec.mecha || (spec.id && spec.id.startsWith('boss_'))) return false;
+    return !LIVE_BIRTH_IDS.has(spec.id);
+  };
+  T.getEggItemId = function(spec) {
+    if (!spec) return 'egg_small';
+    if (spec.id === 'fire_drake' || spec.id === 'ice_wyvern' || spec.id === 'quetzal') return 'egg_special';
+    const t = spec.sizeTier || 1;
+    return t >= 3 ? 'egg_large' : t === 2 ? 'egg_med' : 'egg_small';
+  };
+  T.getBreedingTimers = function(spec) {
+    const t = (spec && spec.sizeTier) || 1;
+    const isDodo = spec && spec.id === 'dodo';
+    return {
+      matingSec: t >= 3 ? 45 : t === 2 ? 28 : 18,
+      cooldownSec: t >= 3 ? 480 : t === 2 ? 270 : 150,
+      incubateSec: t >= 3 ? 210 : t === 2 ? 120 : 60,
+      matureSec: t >= 3 ? 270 : t === 2 ? 150 : 75,
+      unfertInterval: isDodo ? (110 + Math.random() * 30) : (t >= 3 ? (360 + Math.random() * 120) : t === 2 ? (270 + Math.random() * 90) : (180 + Math.random() * 60))
+    };
+  };
+
   T.feedSleeping = function(entity, foodId, state, api) {
     const it = window.KNG.ITEMS[foodId];
     if (!it || (state.inv[foodId] || 0) <= 0) return;
@@ -214,18 +237,22 @@ window.KNG = window.KNG || {};
       entity.torpor = Math.min(mT, (entity.torpor || 0) + it.torporFill);
       api.toast(`🧪 Đã bơm Thuốc Gây Mê (+${it.torporFill} Torpor)!`, 'info'); return;
     }
-    const isPref = entity.spec.preferredFood === foodId;
+    const isKibble = !!it.kibbleTier || foodId === 'kibble';
+    const isPref = isKibble || entity.spec.preferredFood === foodId;
     const auraBonus = state.tameAuraTimer > 0 ? 1.25 : 1.0;
     const boostBonus = state.tameBoostTimer > 0 ? 2.0 : 1.0;
     const statBonus = 1 + (state.player.stats.tame || 0) * 0.04;
-    const progAdd = Math.round((it.tamePower || 25) * (isPref ? 1.45 : 0.8) * auraBonus * boostBonus * statBonus);
+    const kibbleMult = isKibble ? 2.0 : 1.0;
+    const progAdd = Math.round((it.tamePower || 25) * (isPref ? 1.45 : 0.8) * kibbleMult * auraBonus * boostBonus * statBonus);
     if (!isPref) entity.tameEff = Math.max(25, (entity.tameEff || 100) - Math.round((1 - (it.effKeep || 0.75)) * 28));
     entity.tameProg = Math.min(100, (entity.tameProg || 0) + progAdd);
     entity.eatT = 0.65;
-    api.floater(entity.x, entity.y - 28, `+${progAdd}% (${isPref ? 'Ưa thích!' : 'Thường'})`, '#8cff9d');
+    api.floater(entity.x, entity.y - 28, `+${progAdd}% (${isKibble ? 'Kibble x2!' : isPref ? 'Ưa thích!' : 'Thường'})`, isKibble ? '#ffe066' : '#8cff9d');
     if (entity.tameProg >= 100) {
       entity.dead = true; api.closeModal();
-      api.addTamedPet(entity.spec, entity.lv, entity.element, `Thuần hóa (${entity.tameEff || 100}% HQ)`, (entity.tameEff || 100) / 100, false, { gender: entity.gender });
+      const effPct = (entity.tameEff || 100);
+      const bonusLv = isKibble ? Math.round(entity.lv * 0.5) : Math.round(entity.lv * 0.25 * (effPct / 100));
+      api.addTamedPet(entity.spec, entity.lv + Math.min(60, bonusLv), entity.element, `Thuần hóa (${effPct}% HQ)`, effPct / 100, false, { gender: entity.gender });
     }
   };
 
