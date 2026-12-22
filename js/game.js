@@ -480,8 +480,8 @@ window.KNG = window.KNG || {};
     let onSoft = false;
     if (!state.diving) {
       for (const pr of (state.props || [])) {
-        if (pr.hp <= 0 || pr.kind === 'tall_grass') continue;
-        const prR = ['rock','alloy','sulfur','vine_rock','moss_log','glow_shroom'].includes(pr.kind) ? 20 : 18;
+        if (pr.hp <= 0 || pr.kind === 'tall_grass' || pr.kind === 'bush') continue;
+        const prR = ['rock','alloy','ruin_scrap','metal_node','crystal_node','obsidian_node','sulfur','vine_rock','moss_log','glow_shroom'].includes(pr.kind) ? 20 : 18;
         if (Math.hypot(x - pr.x, y - pr.y) < prR + r * 0.55) {
           if (!isClimb) return { hit: true, soft: true };
           onSoft = true;
@@ -576,11 +576,19 @@ window.KNG = window.KNG || {};
       if (terrain.isWater(cx, cy) || terrain.isSkyVoid(cx, cy)) continue;
       if (zone.id === 'camp' && Math.hypot(cx - 1100, cy - 1100) < 420) continue;
       if ((zone.portals || []).some(pt => Math.hypot(pt.x - cx, pt.y - cy) < 180)) continue;
-      const isRockCluster = rand() < 0.24 || zone.isCave;
+      const isRockCluster = rand() < 0.28 || zone.isCave;
+      const pickRockKind = () => {
+        if (zone.id === 'steel_ruins' || zone.id === 'cave_core') return rand() < 0.6 ? 'ruin_scrap' : 'metal_node';
+        if (zone.id === 'volcano_ash') { const r = rand(); return r < 0.45 ? 'obsidian_node' : r < 0.8 ? 'sulfur' : 'metal_node'; }
+        if (zone.id === 'snow_peaks' || zone.id === 'cave_ice' || zone.id === 'sky_islands') { const r = rand(); return r < 0.5 ? 'crystal_node' : r < 0.75 ? 'metal_node' : 'rock'; }
+        if (zone.id === 'rocky_mountains' || zone.id === 'cave_mountain' || zone.id === 'red_canyon') { const r = rand(); return r < 0.45 ? 'metal_node' : r < 0.85 ? 'rock' : 'crystal_node'; }
+        const r = rand();
+        return r < 0.7 ? 'rock' : r < 0.9 ? 'metal_node' : 'vine_rock';
+      };
       const baseKind = isRockCluster
-        ? (zone.id === 'steel_ruins' ? 'alloy' : zone.id === 'volcano_ash' ? 'sulfur' : (rand() < 0.45 && !zone.isCave ? 'vine_rock' : 'rock'))
-        : (terrain.isSand(cx, cy) && zone.isOcean ? 'palm' : flora[Math.floor(rand() * flora.length)]);
-      const members = isRockCluster ? 3 + Math.floor(rand() * 3) : 4 + Math.floor(rand() * 4);
+        ? pickRockKind()
+        : (terrain.isSand(cx, cy) && zone.isOcean ? 'palm' : (!zone.isCave && rand() < 0.2 ? 'bush' : flora[Math.floor(rand() * flora.length)]));
+      const members = isRockCluster ? 3 + Math.floor(rand() * 3) : baseKind === 'bush' ? 3 + Math.floor(rand() * 2) : 4 + Math.floor(rand() * 4);
       for (let m2 = 0; m2 < members; m2++) {
         const a = rand() * Math.PI * 2, r = 34 + rand() * 140;
         const x = Math.max(minX, Math.min(maxX, cx + Math.cos(a) * r));
@@ -588,11 +596,11 @@ window.KNG = window.KNG || {};
         if (terrain.isWater(x, y) || terrain.isSkyVoid(x, y)) continue;
         props.push({ x, y, kind: baseKind, hp: 60, maxHp: 60 });
       }
-      // Lush ecological accents around groves (mossy logs, glowing mushrooms, tall grass)
+      // Lush ecological accents around groves (bush, mossy logs, glowing mushrooms, tall grass)
       if (!zone.isOcean && !zone.isSky && rand() < 0.72) {
         const ex = cx + (rand() - 0.5) * 160, ey = cy + (rand() - 0.5) * 160;
         if (!terrain.isWater(ex, ey) && !terrain.isSkyVoid(ex, ey) && (zone.id !== 'camp' || Math.hypot(ex - 1100, ey - 1100) > 400)) {
-          const eco = zone.isCave || zone.id === 'swamp' ? 'glow_shroom' : rand() < 0.36 ? 'moss_log' : rand() < 0.68 ? 'tall_grass' : 'glow_shroom';
+          const eco = zone.isCave || zone.id === 'swamp' ? 'glow_shroom' : rand() < 0.38 ? 'bush' : rand() < 0.65 ? 'moss_log' : rand() < 0.85 ? 'tall_grass' : 'glow_shroom';
           props.push({ x: Math.max(minX, Math.min(maxX, ex)), y: Math.max(minY, Math.min(maxY, ey)), kind: eco, hp: 35, maxHp: 35 });
         }
       }
@@ -601,7 +609,7 @@ window.KNG = window.KNG || {};
     if (!zone.isCave && !zone.isSky && !zone.isOcean) {
       const step = 104;
       const borderKind = () => {
-        if (rand() < 0.32) return zone.id === 'steel_ruins' ? 'alloy' : zone.id === 'volcano_ash' ? 'sulfur' : 'rock';
+        if (rand() < 0.32) return zone.id === 'steel_ruins' ? 'ruin_scrap' : zone.id === 'volcano_ash' ? 'obsidian_node' : 'rock';
         return flora[Math.floor(rand() * flora.length)];
       };
       for (let bx = 48; bx < zone.width - 48; bx += step) {
@@ -938,6 +946,9 @@ window.KNG = window.KNG || {};
       state.player.gold += goldGain;
       floater(ent.x, ent.y - 48, `+${expGain} EXP +${goldGain}G`, '#ffe666');
       Object.entries(ent.spec.drops || {}).forEach(([k, v]) => addItem(k, v));
+      if (!ent.mecha && (ent.isElite || ent.isBoss || (ent.spec.sizeTier || 1) >= 3) && !(ent.spec.drops && ent.spec.drops.prime_meat)) {
+        addItem('prime_meat', ent.isBoss ? 5 : ent.isElite ? 3 : 1);
+      }
       if (ent.element) addItem('element_crystal', 2);
       if (ent.isBoss) {
         toast(`🏆 ĐÃ HẠ GỤC SIÊU BOSS: ${ent.name}!`, 'good');
@@ -963,37 +974,87 @@ window.KNG = window.KNG || {};
   function harvestNearby(reach, dmg) {
     const p = state.player;
     const mountSpec = state.mounted && state.activePet ? window.KNG.CREATURE_MAP[state.activePet.creatureId] : null;
+    const w = getWeapon();
+    const isAxe = w && (w.id === 'stone_axe' || w.id === 'iron_axe');
+    const isPick = w && (w.id === 'stone_pick' || w.id === 'iron_pick');
+    const ORGANIC_NODES = new Set(['pine','oak','autumn','sakura','willow','bamboo','palm','big_green','big_snow','dead_tree','moss_log','bush','tall_grass','glow_shroom']);
+    const BUSH_NODES = new Set(['bush','tall_grass','glow_shroom']);
+    const MINERAL_NODES = new Set(['rock','vine_rock','metal_node','crystal_node','obsidian_node','sulfur','ruin_scrap','alloy']);
+
     for (const pr of state.props) {
       if (pr.hp <= 0 || pr.border) continue;
       if (Math.hypot(pr.x - p.x, pr.y - p.y) < reach) {
-        const isWood = !['rock', 'alloy'].includes(pr.kind);
-        const trikeBoost = (mountSpec && mountSpec.gatherBonus === 'wood_berry' && isWood) ? 3 : 1;
-        const ankyloBoost = (mountSpec && mountSpec.gatherBonus === 'stone_alloy' && !isWood) ? 3 : 1;
+        const k = pr.kind;
+        const isOrg = ORGANIC_NODES.has(k);
+        const isMin = MINERAL_NODES.has(k);
+        const trikeBoost = (mountSpec && mountSpec.gatherBonus === 'wood_berry' && isOrg) ? 3 : 1;
+        const ankyloBoost = (mountSpec && mountSpec.gatherBonus === 'stone_alloy' && isMin) ? 3 : 1;
         const toolLv = getEnh('w:' + state.player.weaponId).lv;
         const toolMult = 1 + toolLv * 0.1;
         const mult = Math.max(1, Math.round(Math.max(trikeBoost, ankyloBoost) * toolMult));
         pr.hp -= dmg;
         pr.shakeT = 0.24;
-        const pCol = pr.kind === 'rock' ? '#cbd5e1' : pr.kind === 'alloy' ? '#38bdf8' : pr.kind === 'sulfur' ? '#fde047' : '#8d6e4c';
+
+        let pCol = '#8d6e4c';
+        if (k === 'ruin_scrap' || k === 'alloy') {
+          pCol = '#38bdf8';
+          const scrap = 2 * mult, al = 1 * mult;
+          addItem('tech_scrap', scrap); addItem('alloy', al);
+          if (Math.random() < 0.40) addItem('chip', 1);
+          if (Math.random() < 0.35) addItem('optic_wire', 1);
+          if ((state.zoneId === 'steel_ruins' || state.zoneId === 'cave_core') && Math.random() < 0.15) addItem('energy_core', 1);
+          floater(pr.x, pr.y - 24, `+${scrap} Linh kiện +${al} Hợp kim`, '#78f4ff');
+        } else if (k === 'metal_node') {
+          pCol = '#ffd27d';
+          const ore = (isPick ? 3 : 2) * mult, st = 1 * mult;
+          addItem('iron_ore', ore); addItem('stone', st);
+          if (Math.random() < 0.12) addItem('gold_ore', 1);
+          floater(pr.x, pr.y - 24, `+${ore} Quặng sắt +${st} Đá`, '#ffd27d');
+        } else if (k === 'crystal_node') {
+          pCol = '#4be0ff';
+          const cr = 2 * mult;
+          addItem('crystal', cr); addItem('stone', 1);
+          if (state.zoneId === 'snow_peaks' || state.zoneId === 'cave_ice') addItem('blue_crystal', 1);
+          else if (state.zoneId === 'volcano_ash' || state.zoneId === 'red_canyon') addItem('red_crystal', 1);
+          else if (state.zoneId.startsWith('cave_')) addItem('amber', 1);
+          floater(pr.x, pr.y - 24, `+${cr} Pha lê`, '#8cf2ff');
+        } else if (k === 'obsidian_node') {
+          pCol = '#9a7ec9';
+          const ob = 2 * mult;
+          addItem('obsidian', ob); addItem('stone', 1);
+          floater(pr.x, pr.y - 24, `+${ob} Hắc diện thạch`, '#c9a8ff');
+        } else if (k === 'sulfur') {
+          pCol = '#fde047';
+          const sf = 2 * mult, lvSt = 1 * mult;
+          addItem('sulfur', sf); addItem('lava_stone', lvSt);
+          floater(pr.x, pr.y - 24, `+${sf} Lưu huỳnh +${lvSt} Đá lửa nham`, '#ffe866');
+        } else if (k === 'rock' || k === 'vine_rock') {
+          // STRICTLY 0% wood & 0% fiber from regular rocks!
+          pCol = '#cbd5e1';
+          const stQty = (isPick ? 1 : isAxe ? 3 : 2) * mult;
+          const flQty = (isPick ? 3 : 1) * mult;
+          addItem('stone', stQty); addItem('flint', flQty);
+          if (Math.random() < 0.15) addItem('limestone', 1);
+          floater(pr.x, pr.y - 24, `+${stQty} Đá +${flQty} Đá lửa`, '#d8e0eb');
+        } else if (BUSH_NODES.has(k)) {
+          // Bushes & Herbs: ONLY fiber + berry (+ small seed chance) — 0% wood, 0% stone!
+          pCol = '#56bd5e';
+          const fib = 2 * mult, ber = 2 * mult;
+          addItem('fiber', fib); addItem('berry', ber);
+          if (Math.random() < 0.25) addItem('seed', 1);
+          floater(pr.x, pr.y - 24, `+${fib} Sợi +${ber} Quả dại`, '#a5f59d');
+        } else {
+          // Trees & Logs: ONLY wood (or bamboo) + thatch (+ occasional resin) — 0% stone/metal!
+          pCol = '#8d6e4c';
+          const wItem = k === 'bamboo' ? 'bamboo' : 'wood';
+          const wQty = (isAxe ? 3 : isPick ? 1 : 2) * mult;
+          const tQty = (isPick ? 3 : 1) * mult;
+          addItem(wItem, wQty); addItem('thatch', tQty);
+          if ((k === 'pine' || k === 'oak') && Math.random() < 0.25) addItem('resin', 1);
+          floater(pr.x, pr.y - 24, `+${wQty} ${k === 'bamboo' ? 'Tre' : 'Gỗ'} +${tQty} Rơm`, '#b5f59d');
+        }
         spawnParticles(pr.x, pr.y - 12, 'dot', 5, pCol);
-        if (pr.kind === 'alloy') { addItem('alloy', 1 * mult); addItem('optic_wire', Math.random() < 0.4 ? 1 : 0); addItem('chip', Math.random() < 0.35 ? 1 : 0); floater(pr.x, pr.y - 24, `+${mult} Hợp kim`, '#78f4ff'); }
-        else if (pr.kind === 'sulfur') { addItem('sulfur', 2 * mult); addItem('lava_stone', 1 * mult); addItem('obsidian', Math.random() < 0.35 ? 1 : 0); floater(pr.x, pr.y - 24, `+${2 * mult} Lưu huỳnh`, '#ffe866'); }
-        else if (pr.kind === 'rock') {
-          addItem('stone', 2 * mult);
-          if (Math.random() < 0.45) addItem('iron_ore', 1 * mult);
-          if (Math.random() < 0.25) addItem('limestone', 1 * mult);
-          if (state.zoneId === 'snow_peaks' && Math.random() < 0.4) addItem('blue_crystal', 1);
-          if (state.zoneId === 'volcano_ash' && Math.random() < 0.4) addItem('red_crystal', 1);
-          if (state.zoneId === 'deep_ocean' && Math.random() < 0.3) addItem('black_pearl', 1);
-          if (state.zoneId.startsWith('cave_') && Math.random() < 0.35) addItem('amber', 1);
-          floater(pr.x, pr.y - 24, `+${2 * mult} Đá`, '#d8e0eb');
-        }
-        else {
-          addItem('wood', 2 * mult); addItem('fiber', 1 * mult);
-          if (Math.random() < 0.35) addItem('resin', 1);
-          if (Math.random() < 0.5) addItem('berry', 1 * mult);
-          floater(pr.x, pr.y - 24, `+${2 * mult} Gỗ +Sợi`, '#b5f59d');
-        }
+
         if (pr.hp <= 0) {
           const tryRespawn = () => {
             if (Math.hypot(state.player.x - pr.x, state.player.y - pr.y) < 44) setTimeout(tryRespawn, 4000);
@@ -1965,7 +2026,7 @@ window.KNG = window.KNG || {};
             if (!state.diving && e.underwaterOnly) return;
             const dPet = Math.hypot(e.x - pet.x, e.y - pet.y);
             const dOwner = moveMode === 'follow' ? Math.hypot(e.x - p.x, e.y - p.y) : Infinity;
-            if ((dPet <= 460 || dOwner <= 460) && dPet < bestED) { bestED = dPet; bestE = e; }
+            if ((dPet <= 480 || dOwner <= 480) && dPet < bestED) { bestED = dPet; bestE = e; }
           });
           if (bestE) pet.combatTarget = bestE;
         }

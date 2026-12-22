@@ -42,24 +42,16 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
   };
 
   // Verified hand-drawn sprite rects in TilesetNature.png (384x336)
+  // ONLY verified complete tree canopies from TilesetNature.png (all rocks, ores, bushes, logs, ruins use clean Offscreen HD Pixel Art!)
   const NATURE_RECTS = {
     pine: { sx: 32, sy: 0, sw: 32, sh: 32 },
     oak: { sx: 0, sy: 0, sw: 32, sh: 32 },
     autumn: { sx: 144, sy: 288, sw: 48, sh: 48 },
     sakura: { sx: 0, sy: 288, sw: 48, sh: 48 },
     willow: { sx: 96, sy: 0, sw: 32, sh: 32 },
-    bamboo: { sx: 176, sy: 112, sw: 16, sh: 48 },
     palm: { sx: 256, sy: 0, sw: 32, sh: 32 },
-    rock: { sx: 288, sy: 224, sw: 32, sh: 32 },
-    vine_rock: { sx: 192, sy: 128, sw: 32, sh: 32 },
-    sulfur: { sx: 0, sy: 224, sw: 16, sh: 16 },
-    alloy: { sx: 16, sy: 224, sw: 16, sh: 16 },
-    moss_log: { sx: 64, sy: 112, sw: 32, sh: 16 },
-    glow_shroom: { sx: 32, sy: 224, sw: 16, sh: 16 },
-    tall_grass: { sx: 0, sy: 144, sw: 16, sh: 16 },
     big_green: { sx: 48, sy: 288, sw: 48, sh: 48 },
-    big_snow: { sx: 96, sy: 288, sw: 48, sh: 48 },
-    dead_tree: { sx: 64, sy: 0, sw: 32, sh: 32 }
+    big_snow: { sx: 96, sy: 288, sw: 48, sh: 48 }
   };
 
   // Verified hand-drawn buildings in TilesetHouse.png (528x368)
@@ -326,14 +318,30 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
             // Clean hand-drawn dirt path center tile
             mctx.drawImage(tsFloor, (fb.bx + 6) * 16, (fb.by + 1) * 16, 16, 16, dx, dy, tilePx, tilePx);
           } else {
-            // Anti-Grid Ground: 75-80% clean restful surface, 20-25% biome-matched tufts/pebbles/wildflowers!
-            const tileCol = fb.bx + (rh > 0.88 ? 2 : 1);
+            // Calm Clean Ground: ~91% restful flat surface, ~9% soft biome-tinted blades/pebbles (NO harsh black-outlined tsDetail spam!)
+            const tileCol = fb.bx + (rh > 0.90 ? 2 : 1);
             mctx.drawImage(tsFloor, tileCol * 16, (fb.by + 5) * 16, 16, 16, dx, dy, tilePx, tilePx);
-            if (isImgReady(tsDetail) && !zone.isCave && !zone.isOcean && rh > 0.78) {
-              // Strict biome rule: NEVER pick snow detail row (row 3) outside snow_peaks!
-              const dr = zone.terrainStyle === 'snow' ? 3 : 2;
-              const dc = Math.floor(hash2(gx + 5, gy + 9, seed) * 6);
-              mctx.drawImage(tsDetail, dc * 16, dr * 16, 16, 16, dx, dy, tilePx, tilePx);
+            if (!zone.isCave && !zone.isOcean && rh > 0.91) {
+              const ox = Math.floor(hash2(gx + 3, gy + 7, seed) * 10) + 2;
+              const oy = Math.floor(hash2(gx + 11, gy + 2, seed) * 10) + 2;
+              const softCol = floorKey === 'snow' ? '#bcd9eb'
+                : floorKey === 'sand' ? '#c9a86c'
+                : floorKey === 'stone' ? '#525a66'
+                : '#4a7d2b';
+              mctx.save();
+              mctx.globalAlpha = 0.42;
+              mctx.fillStyle = softCol;
+              if (hash2(gx, gy, seed + 71) > 0.45 && floorKey !== 'stone') {
+                // Soft 2-3 blade grass tuft
+                mctx.fillRect(dx + ox, dy + oy, 1, 3);
+                mctx.fillRect(dx + ox + 2, dy + oy + 1, 1, 2);
+                mctx.fillRect(dx + ox + 4, dy + oy, 1, 3);
+              } else {
+                // Subtle tiny pebble speck
+                mctx.fillRect(dx + ox, dy + oy, 2, 2);
+                mctx.fillRect(dx + ox + 3, dy + oy + 1, 1, 1);
+              }
+              mctx.restore();
             }
             // Multi-sided 2.5D elevation cliff bevels (N/S/E/W)
             const eN = getE(gx, gy - 1), eS = getE(gx, gy + 1), eW = getE(gx - 1, gy), eE = getE(gx + 1, gy);
@@ -505,26 +513,86 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         px(ctx, 13, 18, 6, 12, '#614229'); px(ctx, 5, 6, 22, 10, '#449e5e'); px(ctx, 8, 4, 16, 6, '#75d47b');
         for (let x = 6; x <= 24; x += 3) px(ctx, x, 13, 2, x % 2 === 0 ? 11 : 14, x % 2 === 0 ? '#5ab86e' : '#3d8f52');
       } else if (kind === 'bamboo') {
-        for (const bx of [8, 15, 22]) { px(ctx, bx, 6, 3, 24, '#47a347'); px(ctx, bx, 6, 1, 24, '#79d962'); px(ctx, bx - 3, 8, 5, 2, '#6ad15a'); }
+        for (const bx of [8, 15, 22]) {
+          px(ctx, bx, 6, 3, 24, '#3d8f40'); px(ctx, bx, 6, 1, 24, '#79d962');
+          px(ctx, bx, 12, 3, 1, '#265c29'); px(ctx, bx, 19, 3, 1, '#265c29');
+          px(ctx, bx - 3, 8, 5, 2, '#6ad15a'); px(ctx, bx + 2, 13, 4, 2, '#57ba4c');
+        }
       } else if (kind === 'palm') {
         px(ctx, 14, 14, 4, 16, '#8f6236'); px(ctx, 4, 8, 12, 4, '#2da847'); px(ctx, 16, 7, 12, 4, '#38bf54'); px(ctx, 13, 13, 3, 3, '#6b4223');
       } else if (kind === 'sulfur') {
-        px(ctx, 6, 16, 20, 12, '#8a7a38'); px(ctx, 9, 10, 14, 8, '#d9c23b'); px(ctx, 11, 11, 6, 4, '#fff078');
-      } else if (kind === 'alloy') {
-        px(ctx, 6, 15, 20, 13, '#4e637a'); px(ctx, 9, 10, 14, 8, '#7593b3'); px(ctx, 11, 12, 4, 4, '#2ae8ff'); px(ctx, 18, 16, 4, 4, '#2ae8ff');
+        // Jagged ochre-amber volcanic sulfur mound
+        px(ctx, 5, 21, 22, 7, '#6b5724'); px(ctx, 7, 17, 18, 6, '#9e852c');
+        px(ctx, 10, 12, 12, 7, '#ccb035'); px(ctx, 12, 9, 7, 5, '#edd447');
+        px(ctx, 14, 10, 3, 3, '#fff59e'); px(ctx, 20, 19, 4, 4, '#edd447'); px(ctx, 9, 20, 4, 3, '#fff59e');
+      } else if (kind === 'metal_node') {
+        // Dark slate boulder cluster with gleaming bronze/silver iron ore veins
+        px(ctx, 4, 21, 9, 7, '#3d4654'); px(ctx, 5, 19, 7, 3, '#586375');
+        px(ctx, 9, 15, 15, 13, '#3d4654'); px(ctx, 11, 11, 11, 6, '#586375'); px(ctx, 14, 9, 7, 3, '#6f7c91');
+        px(ctx, 20, 20, 8, 8, '#46505e'); px(ctx, 22, 18, 5, 3, '#687587');
+        // Diagonal metallic veins
+        px(ctx, 12, 14, 3, 2, '#d49b4b'); px(ctx, 14, 16, 3, 2, '#ffd27d'); px(ctx, 16, 18, 3, 2, '#d49b4b');
+        px(ctx, 18, 12, 3, 2, '#c8dce8'); px(ctx, 19, 14, 2, 2, '#ffd27d'); px(ctx, 8, 22, 3, 2, '#c8dce8');
+        px(ctx, 22, 22, 3, 2, '#ffd27d');
+      } else if (kind === 'crystal_node') {
+        // Sharp pointed faceted crystal cluster rising from dark stone base
+        px(ctx, 6, 22, 20, 6, '#2e3847'); px(ctx, 9, 20, 14, 4, '#435166');
+        // Left spire
+        px(ctx, 7, 15, 4, 8, '#2384a8'); px(ctx, 8, 12, 3, 5, '#4be0ff'); px(ctx, 9, 10, 1, 3, '#e0fcff');
+        // Center main spire
+        px(ctx, 13, 10, 6, 13, '#2a6f9e'); px(ctx, 14, 7, 4, 14, '#4be0ff'); px(ctx, 15, 4, 2, 12, '#a8f7ff'); px(ctx, 15, 3, 1, 4, '#ffffff');
+        // Right spire
+        px(ctx, 20, 14, 4, 9, '#2384a8'); px(ctx, 21, 11, 3, 5, '#4be0ff'); px(ctx, 22, 9, 1, 3, '#e0fcff');
+      } else if (kind === 'obsidian_node') {
+        // Glossy volcanic black-violet obsidian glass shards
+        px(ctx, 6, 22, 20, 6, '#1a1426');
+        px(ctx, 7, 15, 5, 9, '#2f2442'); px(ctx, 8, 12, 3, 4, '#58427a');
+        px(ctx, 12, 9, 8, 15, '#1a1426'); px(ctx, 13, 7, 5, 13, '#2f2442'); px(ctx, 14, 5, 2, 9, '#58427a'); px(ctx, 15, 5, 1, 5, '#9a7ec9');
+        px(ctx, 20, 14, 5, 9, '#2f2442'); px(ctx, 22, 11, 2, 5, '#9a7ec9');
+      } else if (kind === 'ruin_scrap' || kind === 'alloy') {
+        // Angled rusted ancient steel girder + riveted tech crate + cyan circuit strip
+        px(ctx, 5, 19, 22, 9, '#3a4757'); px(ctx, 6, 17, 20, 4, '#495a6e');
+        px(ctx, 8, 12, 15, 6, '#6e849e'); px(ctx, 9, 10, 12, 3, '#89a0ba');
+        // Rusted I-beam diagonal
+        px(ctx, 10, 18, 10, 2, '#7d4329'); px(ctx, 7, 22, 6, 3, '#7d4329'); px(ctx, 19, 19, 5, 4, '#6e3a24');
+        // Rivets & glowing circuit strip
+        px(ctx, 7, 20, 1, 1, '#b8c7d9'); px(ctx, 24, 20, 1, 1, '#b8c7d9');
+        px(ctx, 11, 14, 7, 2, '#132838'); px(ctx, 12, 14, 5, 2, '#2ae8ff');
+      } else if (kind === 'bush') {
+        // Lush rounded berry & fiber bush
+        px(ctx, 6, 17, 20, 10, '#1e5c2c'); px(ctx, 5, 15, 22, 9, '#256e35');
+        px(ctx, 7, 11, 18, 9, '#369647'); px(ctx, 10, 9, 12, 6, '#56bd5e');
+        px(ctx, 9, 16, 3, 3, '#e83845'); px(ctx, 10, 16, 1, 1, '#ff9aa8');
+        px(ctx, 16, 13, 3, 3, '#e83845'); px(ctx, 17, 13, 1, 1, '#ff9aa8');
+        px(ctx, 20, 18, 3, 3, '#d6336c'); px(ctx, 13, 20, 2, 2, '#ff758f');
       } else if (kind === 'moss_log') {
-        px(ctx, 4, 18, 24, 9, '#6b472a'); px(ctx, 5, 19, 22, 3, '#8a5d3b');
-        px(ctx, 6, 16, 9, 4, '#3da852'); px(ctx, 17, 17, 7, 3, '#54c762');
+        // Rounded horizontal fallen mossy log w/ end ring
+        px(ctx, 3, 18, 26, 9, '#4f331c'); px(ctx, 4, 17, 23, 5, '#6e492c'); px(ctx, 5, 17, 21, 2, '#8a5d3b');
+        px(ctx, 24, 19, 4, 6, '#a67953'); px(ctx, 25, 21, 2, 2, '#4a2f1a'); // hollow ring
+        px(ctx, 6, 15, 7, 3, '#3da852'); px(ctx, 15, 16, 6, 2, '#54c762');
       } else if (kind === 'glow_shroom') {
-        px(ctx, 10, 20, 3, 7, '#e8e0cf'); px(ctx, 7, 16, 9, 5, '#4ee6ff'); px(ctx, 9, 17, 2, 2, '#d6fbff');
-        px(ctx, 19, 21, 3, 6, '#e8e0cf'); px(ctx, 17, 18, 7, 4, '#c46bff'); px(ctx, 19, 19, 2, 2, '#f5d9ff');
-      } else if (kind === 'vine_rock') {
-        px(ctx, 6, 15, 20, 13, '#697485'); px(ctx, 9, 11, 14, 8, '#8a96a8');
-        px(ctx, 8, 13, 4, 10, '#369948'); px(ctx, 11, 12, 7, 3, '#52c462'); px(ctx, 18, 14, 4, 9, '#2f8540');
+        px(ctx, 10, 20, 3, 7, '#e8e0cf'); px(ctx, 7, 15, 9, 5, '#29b8d9'); px(ctx, 8, 14, 7, 3, '#4ee6ff'); px(ctx, 9, 15, 2, 2, '#d6fbff');
+        px(ctx, 19, 21, 3, 6, '#e8e0cf'); px(ctx, 17, 17, 7, 4, '#9b4ad9'); px(ctx, 18, 16, 5, 2, '#c46bff'); px(ctx, 19, 17, 2, 2, '#f5d9ff');
+      } else if (kind === 'rock' || kind === 'vine_rock') {
+        // Natural multi-faceted boulder cluster (3 overlapping stones, cracks, subtle moss at BASE ONLY!)
+        px(ctx, 3, 21, 8, 7, '#4f5866'); px(ctx, 4, 19, 6, 3, '#6e798a');
+        px(ctx, 9, 15, 15, 13, '#4f5866'); px(ctx, 10, 12, 13, 10, '#6e798a');
+        px(ctx, 12, 10, 9, 6, '#929eb0'); px(ctx, 13, 11, 5, 3, '#bcc7d6');
+        px(ctx, 21, 20, 8, 8, '#4f5866'); px(ctx, 22, 18, 6, 4, '#6e798a'); px(ctx, 23, 18, 3, 2, '#929eb0');
+        // Diagonal fracture crack
+        px(ctx, 15, 16, 1, 3, '#383f4a'); px(ctx, 16, 19, 1, 3, '#383f4a'); px(ctx, 17, 21, 2, 1, '#383f4a');
+        // Subtle moss flecks ONLY along bottom base (never green spots on top!)
+        if (kind === 'vine_rock') {
+          px(ctx, 8, 25, 4, 3, '#387d43'); px(ctx, 12, 26, 3, 2, '#4ea358'); px(ctx, 21, 26, 4, 2, '#387d43');
+        } else {
+          px(ctx, 9, 26, 3, 2, '#3d5940'); px(ctx, 22, 26, 2, 2, '#3d5940');
+        }
       } else if (kind === 'tall_grass') {
-        px(ctx, 8, 18, 3, 10, '#338c42'); px(ctx, 13, 14, 3, 14, '#46b554'); px(ctx, 18, 17, 3, 11, '#3da14a'); px(ctx, 22, 20, 3, 8, '#66d46c');
+        px(ctx, 9, 21, 2, 7, '#2f7a3c'); px(ctx, 13, 16, 2, 12, '#3fa34d'); px(ctx, 17, 18, 2, 10, '#4bb858'); px(ctx, 21, 22, 2, 6, '#368c43');
+        px(ctx, 12, 15, 2, 2, '#73d970'); px(ctx, 18, 17, 1, 2, '#73d970');
       } else {
-        px(ctx, 6, 16, 20, 12, '#697485'); px(ctx, 9, 11, 14, 8, '#8a96a8'); px(ctx, 11, 12, 8, 4, '#b8c3d4');
+        // Fallback natural boulder
+        px(ctx, 6, 19, 20, 9, '#4f5866'); px(ctx, 9, 13, 14, 9, '#6e798a'); px(ctx, 11, 12, 8, 5, '#929eb0');
       }
     }));
   };
@@ -1392,17 +1460,16 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           ctx.save(); if (occ) ctx.globalAlpha = 0.45;
           const tsNat = R.assets.ts_nature;
           const nr = NATURE_RECTS[p.kind];
-          const isOreRock = ['rock', 'vine_rock', 'alloy', 'sulfur'].includes(p.kind);
           const shakeX = p.shakeT > 0 ? Math.sin(t * 58) * 5 * Math.min(1, p.shakeT * 4) : 0;
           const shakeRot = p.shakeT > 0 ? Math.sin(t * 48) * 0.08 * Math.min(1, p.shakeT * 4) : 0;
-          // Use crisp HD Pixel Art offscreen sprite for rocks/ores (1px outline, 3-4 facet shades, mossy grounded base)
-          if (!isOreRock && isImgReady(tsNat) && nr) {
+          // Use verified TilesetNature full trees ONLY; ALL rocks, ores, crystals, obsidian, ruins, bushes, logs, bamboo, shrooms use complete Offscreen HD Pixel Art!
+          if (isImgReady(tsNat) && nr) {
             const sc = nr.sw >= 48 ? 2.4 : 3.0;
             const dw = Math.round(nr.sw * sc), dh = Math.round(nr.sh * sc);
             if (p.kind !== 'tall_grass') drawShadow(ctx, p.x, p.y, Math.min(42, dw * 0.36), Math.max(7, dh * 0.10), 0.32);
-            const swayable = ['pine','autumn','sakura','willow','bamboo','palm','tall_grass','oak','big_green'].includes(p.kind);
+            const swayable = ['pine','autumn','sakura','willow','palm','oak','big_green'].includes(p.kind);
             if ((swayable && q !== 'low') || p.shakeT > 0) {
-              const sway = (swayable && q !== 'low' ? Math.sin(t * 2.1 + p.x * 0.05) * (p.kind === 'tall_grass' ? 0.14 : 0.04) : 0) + shakeRot;
+              const sway = (swayable && q !== 'low' ? Math.sin(t * 2.1 + p.x * 0.05) * 0.04 : 0) + shakeRot;
               ctx.save();
               ctx.translate(p.x + shakeX, p.y);
               ctx.transform(1, 0, sway, 1, 0, 0);
@@ -1412,8 +1479,8 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
               ctx.drawImage(tsNat, nr.sx, nr.sy, nr.sw, nr.sh, Math.round(p.x + shakeX - dw / 2), Math.round(p.y - dh + 4), dw, dh);
             }
           } else {
-            const isSmall = ['rock','alloy','sulfur','moss_log','glow_shroom','vine_rock','tall_grass'].includes(p.kind);
-            const sz = isSmall ? (p.kind === 'tall_grass' ? 40 : 52) : 74;
+            const isSmall = ['rock','vine_rock','metal_node','crystal_node','obsidian_node','ruin_scrap','alloy','sulfur','moss_log','glow_shroom','bush','tall_grass'].includes(p.kind);
+            const sz = p.kind === 'tall_grass' ? 38 : p.kind === 'bush' ? 44 : isSmall ? 52 : 74;
             if (p.kind !== 'tall_grass') drawShadow(ctx, p.x, p.y, isSmall ? 20 : 22, 8, 0.34);
             ctx.drawImage(R.bakeTree(p.kind), Math.round(p.x + shakeX - sz / 2), Math.round(p.y - sz + 8), sz, sz);
           }
