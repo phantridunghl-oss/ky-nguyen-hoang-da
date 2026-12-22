@@ -336,6 +336,46 @@ window.KNG = window.KNG || {};
     return Math.max(18, Math.min(spSkill.staCost || 30, Math.round(maxS * 0.18)));
   }
 
+  function spawnAnatomicalFX(attacker, spec, ang, tx, ty) {
+    const prof = (window.KNG.getAttackProfile && window.KNG.getAttackProfile(spec)) || { attackStyle: 'bite_crunch', meleeReach: 48, bodyRadius: 20, projColor: '#fff6b8' };
+    const style = prof.attackStyle || (window.KNG.getAttackStyle ? window.KNG.getAttackStyle(spec) : 'bite_crunch');
+    if (attacker) {
+      attacker.lungeT = 1.0;
+      attacker.lungeAng = ang;
+      attacker.attackStyle = style;
+    }
+    const col = prof.projColor || (spec && spec.accent) || '#fff6b8';
+    const fxX = tx !== undefined ? tx : ((attacker ? attacker.x : 0) + Math.cos(ang) * ((prof.bodyRadius || 20) + 18));
+    const fxY = ty !== undefined ? ty : ((attacker ? attacker.y : 0) + Math.sin(ang) * ((prof.bodyRadius || 20) + 14) - 8);
+    if (style === 'bite_crunch') {
+      const mOrig = attacker ? getMouthOrigin(attacker, spec, ang) : { x: fxX, y: fxY };
+      state.fx.push({ kind: 'bite', x: (mOrig.x + fxX) * 0.5, y: (mOrig.y + fxY) * 0.5, color: '#ffffff', life: 0.24, maxLife: 0.24 });
+    } else if (style === 'tail_whip') {
+      state.fx.push({ kind: 'tail_arc', x: attacker.x, y: attacker.y - 6, r: Math.max(58, (prof.meleeReach || 68) + 8), ang, color: col, lineW: 11, life: 0.28, maxLife: 0.28 });
+      if (spec && (spec.id === 'ankylosaurus' || spec.id === 'stego' || spec.id === 'mammoth' || spec.id === 'boss_leviathan')) {
+        state.fx.push({ kind: 'ground_crack', x: fxX, y: fxY + 10, r: 52, color: '#d9c5a0', life: 0.36, maxLife: 0.36 });
+        state.camShake = Math.max(state.camShake || 0, 0.14);
+      }
+    } else if (style === 'horn_ram') {
+      state.fx.push({ kind: 'horn_v', x: fxX, y: fxY, r: 44, ang, color: col, life: 0.25, maxLife: 0.25 });
+      if (attacker && attacker.x !== undefined && !attacker.isStaticMount) {
+        const zone = window.KNG.ZONES[state.zoneId];
+        if (zone) {
+          const mv = moveWithSlide(zone, attacker.x, attacker.y, Math.cos(ang) * 40, Math.sin(ang) * 32, { flying: attacker.habitat === 'air', canClimb: window.KNG.canSpeciesClimb && window.KNG.canSpeciesClimb(spec), radius: 14 });
+          attacker.x = mv.x; attacker.y = mv.y;
+        }
+      }
+    } else if (style === 'claw_smash') {
+      state.fx.push({ kind: 'claw', x: fxX, y: fxY, color: col, life: 0.25, maxLife: 0.25 });
+    } else if (style === 'sting_peck') {
+      const isVenom = !!(spec && (spec.id === 'emperor_scorp' || spec.id === 'boss_arachne' || spec.id === 'swamp_spider'));
+      state.fx.push({ kind: 'sting_jab', x: fxX, y: fxY, r: 44, ang, color: col, venomArc: isVenom, life: 0.22, maxLife: 0.22 });
+    } else if (style === 'mecha_strike') {
+      state.fx.push({ kind: 'mecha_spark', x: fxX, y: fxY, r: 50, ang, color: '#00f7ff', life: 0.24, maxLife: 0.24 });
+    }
+    return style;
+  }
+
   function fireCreatureSpecial(caster, spec, element, ang, opts) {
     opts = opts || {};
     const spSkill = window.KNG.getCreatureSpecial && window.KNG.getCreatureSpecial(spec, element);
@@ -372,12 +412,87 @@ window.KNG = window.KNG || {};
       }
     };
 
+    const chainFromTarget = (srcX, srcY, skipId, baseChainDmg, count, maxDist) => {
+      let prevX = srcX, prevY = srcY, left = count || 2;
+      const seen = new Set([skipId]);
+      while (left > 0) {
+        let best = null, bd = maxDist || 140;
+        if (fromPlayerPet) {
+          (state.entities || []).forEach(o => {
+            if (o.dead || o.sleeping || o.hackable || seen.has(o.id)) return;
+            const d = Math.hypot(o.x - prevX, o.y - prevY);
+            if (d < bd) { bd = d; best = { ref: o, kind: 'wild', id: o.id }; }
+          });
+        } else if (isWild) {
+          (state.pets || []).forEach(pt => {
+            if (pt.zoneId !== state.zoneId || pt.hp <= 0 || seen.has(pt.uid)) return;
+            const d = Math.hypot(pt.x - prevX, pt.y - prevY);
+            if (d < bd) { bd = d; best = { ref: pt, kind: 'pet', id: pt.uid }; }
+          });
+          if (!seen.has('player') && Math.hypot(state.player.x - prevX, state.player.y - prevY) < bd) {
+            best = { ref: state.player, kind: 'player', id: 'player' };
+          }
+        }
+        if (!best) break;
+        seen.add(best.id); left--;
+        state.fx.push({ kind: 'lightning_arc', x: prevX, y: prevY, tx: best.ref.x, ty: best.ref.y - 12, color: col, lineW: 3, life: 0.24, maxLife: 0.24 });
+        hitTargetDirect(best.ref, Math.round(baseChainDmg * 0.65), best.kind);
+        prevX = best.ref.x; prevY = best.ref.y - 12;
+      }
+    };
+
     if (spSkill.pattern === 'railgun') {
       if (!state.chargeBeams) state.chargeBeams = [];
       state.chargeBeams.push({
         caster, spec, x: origin.x, y: origin.y, ang, range: spSkill.range || 400, color: col,
         timer: spSkill.chargeTime || 0.35, maxTimer: spSkill.chargeTime || 0.35,
-        dmg: baseAtk, fromPlayerPet, isWild, attackerId, spSkill
+        dmg: baseAtk, knockback: spSkill.knockback || 65, fromPlayerPet, isWild, attackerId, spSkill
+      });
+      return true;
+    }
+
+    if (spSkill.pattern === 'cone_breath') {
+      if (!state.breathCones) state.breathCones = [];
+      state.breathCones.push({
+        caster, x: origin.x, y: origin.y, ang, range: spSkill.range || 280,
+        halfAngle: spSkill.halfAngle || 0.42, timer: 0.55, maxTimer: 0.55, tickCd: 0,
+        dmg: Math.max(4, Math.round(baseAtk * 0.42)), color: col,
+        status: spSkill.status, status2: spSkill.status2, fromPlayerPet, isWild, attackerId
+      });
+      return true;
+    }
+
+    if (spSkill.pattern === 'physics_charge') {
+      const owner = opts.chargeOwner || caster;
+      owner.chargeState = {
+        ang, speed: spSkill.speed || 460, timer: spSkill.dur || 0.46,
+        dmg: baseAtk, color: col, knockback: spSkill.knockback || 90,
+        stunDur: spSkill.stunDur || 0.8, empBurst: !!spSkill.empBurst,
+        status: spSkill.status, fromPlayerPet, isWild, attackerId, hitIds: []
+      };
+      if (state.mounted && owner === state.player && state.activePet) {
+        state.activePet.attackStyle = 'horn_ram'; state.activePet.lungeT = 1.0; state.activePet.lungeAng = ang;
+      } else {
+        caster.attackStyle = 'horn_ram'; caster.lungeT = 1.0; caster.lungeAng = ang;
+      }
+      state.fx.push({ kind: 'horn_v', x: origin.x, y: origin.y, r: 46, ang, color: col, life: 0.28, maxLife: 0.28 });
+      return true;
+    }
+
+    if (spSkill.pattern === 'parabolic_lob') {
+      const lobDist = Math.min(spSkill.range || 360, opts.targetDist || (spSkill.range || 320) * 0.78);
+      const tx = opts.targetX !== undefined ? opts.targetX : (origin.x + Math.cos(ang) * lobDist);
+      const ty = opts.targetY !== undefined ? opts.targetY : (origin.y + Math.sin(ang) * lobDist);
+      const dist = Math.max(60, Math.hypot(tx - origin.x, ty - origin.y));
+      state.projectiles.push({
+        parabolic: true, startX: origin.x, startY: origin.y, targetX: tx, targetY: ty,
+        x: origin.x, y: origin.y, vx: 0, vy: 0,
+        prog: 0, dur: Math.max(0.45, dist / (spSkill.speed || 420)),
+        peakZ: spSkill.peakZ || 68, zHeight: 0, life: 2.0,
+        dmg: baseAtk, color: col, radius: spSkill.splashR >= 80 ? 11 : 8,
+        elem: spSkill.status === 'burn' ? 'fire' : spSkill.status === 'frost' ? 'ice' : spSkill.status === 'poison' ? 'poison' : undefined,
+        status: spSkill.status, status2: spSkill.status2, slow45: !!spSkill.slow45,
+        splashR: spSkill.splashR || 64, attackerId, fromWild: isWild, fromPlayerPet, blockByObstacles: false
       });
       return true;
     }
@@ -388,10 +503,14 @@ window.KNG = window.KNG || {};
         (state.entities || []).forEach(e => {
           if (!e.dead && !e.sleeping && !e.hackable && Math.hypot(e.x - caster.x, e.y - caster.y) <= (spSkill.range || 220)) {
             hitTargetDirect(e, baseAtk, 'wild');
+            if (spSkill.chainCount && isTargetWet(e.x, e.y)) chainFromTarget(e.x, e.y - 10, e.id, baseAtk, spSkill.chainCount, spSkill.chainRange || 140);
           }
         });
       } else if (isWild) {
-        if (Math.hypot(state.player.x - caster.x, state.player.y - caster.y) <= (spSkill.range || 220)) hitTargetDirect(state.player, baseAtk, 'player');
+        if (Math.hypot(state.player.x - caster.x, state.player.y - caster.y) <= (spSkill.range || 220)) {
+          hitTargetDirect(state.player, baseAtk, 'player');
+          if (spSkill.chainCount && isTargetWet(state.player.x, state.player.y)) chainFromTarget(state.player.x, state.player.y - 10, 'player', baseAtk, spSkill.chainCount, spSkill.chainRange || 140);
+        }
         (state.pets || []).forEach(pt => {
           if (pt.zoneId === state.zoneId && pt.hp > 0 && Math.hypot(pt.x - caster.x, pt.y - caster.y) <= (spSkill.range || 220)) hitTargetDirect(pt, baseAtk, 'pet');
         });
@@ -402,7 +521,7 @@ window.KNG = window.KNG || {};
     if (spSkill.pattern === 'lightning_arc') {
       const tx = origin.x + Math.cos(ang) * (spSkill.range || 340);
       const ty = origin.y + Math.sin(ang) * (spSkill.range || 340);
-      let endX = tx, endY = ty;
+      let endX = tx, endY = ty, hitId = null, wetBoost = false;
       if (fromPlayerPet) {
         let best = null, bd = spSkill.range || 340;
         (state.entities || []).forEach(e => {
@@ -412,12 +531,21 @@ window.KNG = window.KNG || {};
           while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
           if (d <= bd && Math.abs(da) < 0.65) { bd = d; best = e; }
         });
-        if (best) { endX = best.x; endY = best.y - 12; hitTargetDirect(best, baseAtk * (isTargetWet(best.x, best.y) ? 1.4 : 1), 'wild'); }
+        if (best) {
+          endX = best.x; endY = best.y - 12; hitId = best.id; wetBoost = isTargetWet(best.x, best.y);
+          hitTargetDirect(best, baseAtk * (wetBoost ? 1.4 : 1), 'wild');
+        }
       } else if (isWild) {
         const dP = Math.hypot(state.player.x - origin.x, state.player.y - origin.y);
-        if (dP <= (spSkill.range || 340)) { endX = state.player.x; endY = state.player.y - 12; hitTargetDirect(state.player, baseAtk * (isTargetWet(endX, endY) ? 1.35 : 1), 'player'); }
+        if (dP <= (spSkill.range || 340)) {
+          endX = state.player.x; endY = state.player.y - 12; hitId = 'player'; wetBoost = isTargetWet(endX, endY);
+          hitTargetDirect(state.player, baseAtk * (wetBoost ? 1.35 : 1), 'player');
+        }
       }
       state.fx.push({ kind: 'lightning_arc', x: origin.x, y: origin.y, tx: endX, ty: endY, color: col, lineW: 4, life: 0.28, maxLife: 0.28 });
+      if (hitId && (wetBoost || spSkill.chainCount)) {
+        chainFromTarget(endX, endY, hitId, baseAtk, spSkill.chainCount || 2, spSkill.chainRange || 140);
+      }
       return true;
     }
 
@@ -470,7 +598,8 @@ window.KNG = window.KNG || {};
         if (best) aim = Math.atan2(best.y - state.player.y, best.x - state.player.x);
       }
       fireCreatureSpecial({ x: state.player.x, y: state.player.y, dir: state.player.dir, atk: pet.atk, scale: 1, uid: pet.uid }, sp, pet.element, aim, {
-        fromPlayerPet: true, attackerId: pet.uid, dmgScale: (state.tameAuraTimer > 0 ? 1.8 : 1) * (pet.mateBoost ? 1.15 : 1)
+        fromPlayerPet: true, attackerId: pet.uid, chargeOwner: state.player,
+        dmgScale: (state.tameAuraTimer > 0 ? 1.8 : 1) * (pet.mateBoost ? 1.15 : 1)
       });
       toast(`${spSkill.icon} ${pet.name}: ${spSkill.name}! (-${cost}⚡)`, 'good');
       updateHUD();
@@ -1414,22 +1543,30 @@ window.KNG = window.KNG || {};
       const myR = prof.bodyRadius || 24;
       const reach = prof.meleeReach || 52;
       const mAtk = Math.round(state.activePet.atk * (state.tameAuraTimer > 0 ? 2 : 1) * (state.activePet.mateBoost ? 1.15 : 1));
-      state.fx.push({ kind: prof.style === 'aoe' ? 'bite' : 'slash', x: p.x + Math.cos(ang) * (myR * 0.6), y: p.y + Math.sin(ang) * (myR * 0.6), r: reach + myR * 0.55, ang, color: prof.projColor, lineW: prof.style === 'cleave' ? 10 : 8, life: 0.24, maxLife: 0.24 });
+      const mStyle = spawnAnatomicalFX(state.activePet, msp, ang, p.x + Math.cos(ang) * (myR + reach * 0.55), p.y + Math.sin(ang) * (myR + reach * 0.55) - 6);
+      if (mStyle === 'horn_ram' && !state.player.ledgeDrop) {
+        const zNow = window.KNG.ZONES[state.zoneId];
+        if (zNow) {
+          const rMv = moveWithSlide(zNow, p.x, p.y, Math.cos(ang) * 42, Math.sin(ang) * 32, { flying: state.flying, canClimb: window.KNG.canSpeciesClimb && window.KNG.canSpeciesClimb(msp), radius: 14 });
+          p.x = rMv.x; p.y = rMv.y;
+        }
+      }
       let hit = false;
       state.entities.forEach(e => {
         if (e.dead) return;
         const tgtR = getBodyRadius(e, e.spec);
         const effD = getEdgeDist(p, e, myR, tgtR);
         if (effD > reach) return;
-        if (prof.style !== 'aoe') {
+        if (prof.style !== 'aoe' && mStyle !== 'tail_whip') {
           let da = Math.atan2(e.y - p.y, e.x - p.x) - ang;
           while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
           if (Math.abs(da) > prof.arc / 2) return;
         }
         hit = true;
-        damageEntity(e, mAtk, { attackerId: state.activePet.uid, elem: state.activePet.element, bleed: prof.style === 'bite', color: prof.projColor });
+        damageEntity(e, mAtk, { attackerId: state.activePet.uid, elem: state.activePet.element, bleed: mStyle === 'bite_crunch' || mStyle === 'claw_smash', color: prof.projColor });
         const ka = Math.atan2(e.y - p.y, e.x - p.x);
-        e.x += Math.cos(ka) * (prof.knockback || 24) * 0.45; e.y += Math.sin(ka) * (prof.knockback || 24) * 0.45;
+        const kbMult = mStyle === 'horn_ram' ? 0.9 : mStyle === 'tail_whip' ? 0.72 : 0.45;
+        e.x += Math.cos(ka) * (prof.knockback || 24) * kbMult; e.y += Math.sin(ka) * (prof.knockback || 24) * kbMult;
       });
       if (!hit) harvestNearby(Math.min(115, reach + myR), 28);
       return;
@@ -2084,7 +2221,9 @@ window.KNG = window.KNG || {};
 
     const zone = window.KNG.ZONES[state.zoneId];
     document.getElementById('hud-zone-name').textContent = (state.diving ? '🤿 Đáy ' : '') + (zone ? zone.name : '');
-    document.getElementById('hud-elev').textContent = state.diving ? 'Đáy Biển' : `Tầng ${state.flying ? '+2 (Bay)' : getElevationAt(zone, p.x, p.y)}`;
+    const elevNow = getElevationAt(zone, p.x, p.y);
+    const elevLbl = elevNow <= -2 ? '-2 (Vực sâu)' : elevNow === -1 ? '-1 (Nước nông)' : elevNow === 0 ? '0 (Đồng bằng)' : elevNow === 1 ? '+1 (Đồi thấp)' : elevNow === 2 ? '+2 (Cao nguyên)' : '+3 (Đỉnh cao)';
+    document.getElementById('hud-elev').textContent = state.diving ? 'Đáy Biển (-2)' : `Tầng ${state.flying ? '+3 (Bay)' : elevLbl}`;
     document.getElementById('hud-coords').textContent = `${Math.round(p.x)}, ${Math.round(p.y)}`;
     document.getElementById('minimap-zone-tag').textContent = zone ? zone.code : '';
     document.getElementById('hud-fps').textContent = `${curFps}FPS`;
@@ -2430,9 +2569,63 @@ window.KNG = window.KNG || {};
       if (ds.t <= 0) state.dashState = null;
     }
 
-    const mv = moveWithSlide(zone, p.x, p.y, stepDx, stepDy, { flying: state.flying, canClimb: canClimbNow, edgeGuard: !!(state.sitting && !state.flying && !state.diving), radius: 14 });
+    const pElevBefore = getElevationAt(zone, p.x, p.y);
+    const pOnRamp = !!(state.terrain && state.terrain.isRamp && state.terrain.isRamp(p.x, p.y));
+    const aheadX = p.x + Math.cos(p.aimAngle || 0) * 32, aheadY = p.y + Math.sin(p.aimAngle || 0) * 32;
+    const downhillBoost = (pOnRamp && getElevationAt(zone, aheadX, aheadY) < pElevBefore) ? 1.12 : 1.0;
+    const mv = moveWithSlide(zone, p.x, p.y, stepDx * downhillBoost, stepDy * downhillBoost, { flying: state.flying, canClimb: canClimbNow, edgeGuard: !!(state.sitting && !state.flying && !state.diving), radius: 14 });
+    const prevPX = p.x, prevPY = p.y;
     p.x = mv.x; p.y = mv.y;
     state.climbing = !state.flying && !!mv.climbing;
+    // One-Way Downhill Ledge Drop Parabola (smooth jump off cliffs, light fall shock only at >= 3 tiers!)
+    const pElevAfter = getElevationAt(zone, p.x, p.y);
+    if (!state.flying && !state.diving && !p.ledgeDrop && pElevAfter < pElevBefore && pElevBefore >= 1 && state.terrain && !state.terrain.isRamp(p.x, p.y) && !state.terrain.isRamp(prevPX, prevPY)) {
+      const drop = pElevBefore - pElevAfter;
+      p.ledgeDrop = { t: 0, dur: Math.min(0.35, 0.22 + (drop - 1) * 0.065), peakZ: 14 + drop * 10, drop };
+    }
+    if (p.ledgeDrop) {
+      p.ledgeDrop.t += dt;
+      const pr = Math.min(1, p.ledgeDrop.t / p.ledgeDrop.dur);
+      p.dropZ = 4 * p.ledgeDrop.peakZ * pr * (1 - pr);
+      if (pr >= 1) {
+        const dropAmt = p.ledgeDrop.drop;
+        p.dropZ = 0; p.ledgeDrop = null;
+        spawnParticles(p.x, p.y + 8, 'dot', 8, zone.id === 'snow_peaks' ? '#e6f5ff' : '#d6c19e');
+        if (dropAmt >= 3 && !canClimbNow && !state.flying && !isPlayerImmune()) {
+          const fd = Math.max(4, Math.round(p.maxHp * 0.07));
+          p.hp = Math.max(1, p.hp - fd);
+          state.camShake = Math.max(state.camShake || 0, 0.18);
+          floater(p.x, p.y - 40, `-${fd} Chấn động đáp`, '#ffb866');
+        }
+      }
+    } else { p.dropZ = 0; }
+    // Player-mount Physics Charge impulse
+    if (p.chargeState) {
+      const cs = p.chargeState;
+      cs.timer -= dt;
+      const cmv = moveWithSlide(zone, p.x, p.y, Math.cos(cs.ang) * cs.speed * dt, Math.sin(cs.ang) * cs.speed * dt, { flying: state.flying, canClimb: canClimbNow, radius: 16 });
+      const blocked = Math.hypot(cmv.x - p.x, cmv.y - p.y) < cs.speed * dt * 0.25;
+      p.x = cmv.x; p.y = cmv.y;
+      (state.props || []).forEach(pr => {
+        if (pr.hp > 0 && (pr.kind === 'bush' || pr.kind === 'tall_grass') && Math.hypot(pr.x - p.x, pr.y - p.y) < 38) {
+          pr.hp = 0; spawnParticles(pr.x, pr.y, 'dot', 5, '#56bd5e');
+        }
+      });
+      (state.entities || []).forEach(e => {
+        if (e.dead || cs.hitIds.includes(e.id)) return;
+        if (Math.hypot(e.x - p.x, e.y - p.y) <= 44 * (e.scale || 1)) {
+          cs.hitIds.push(e.id);
+          damageEntity(e, cs.dmg, { attackerId: cs.attackerId, color: cs.color });
+          e.stunTimer = Math.max(e.stunTimer || 0, cs.stunDur || 0.8);
+          e.x += Math.cos(cs.ang) * (cs.knockback || 90) * 0.6; e.y += Math.sin(cs.ang) * (cs.knockback || 90) * 0.6;
+          if (cs.empBurst) { applyStatus(e, 'shock', 1, cs.attackerId); state.fx.push({ kind: 'roar', x: e.x, y: e.y, r: 95, color: '#2ae8ff', life: 0.3, maxLife: 0.3 }); }
+        }
+      });
+      if (blocked || cs.timer <= 0) {
+        if (blocked) spawnParticles(p.x, p.y, 'dot', 8, '#e6d8be');
+        p.chargeState = null;
+      }
+    }
 
     // Frame-rate-independent Camera Lerp (identical smoothness at 60Hz, 120Hz & 240Hz!)
     const camAlpha = 1 - Math.pow(0.001, dt);
@@ -2544,9 +2737,8 @@ window.KNG = window.KNG || {};
           pet.x = mvP.x; pet.y = mvP.y; pet.moving = true;
         } else if (pet.atkCd <= 0) {
           pet.atkCd = prof.cd || 0.9;
-          pet.lungeT = 0.25; pet.lungeAng = ang;
           const dmg = Math.round(pet.atk * (state.tameAuraTimer > 0 ? 2 : 1) * (pet.mateBoost ? 1.15 : 1));
-          state.fx.push({ kind: prof.style === 'aoe' ? 'bite' : 'claw', x: tgt.x, y: tgt.y - 10, color: prof.projColor || '#ffe07d', life: 0.22, maxLife: 0.22 });
+          spawnAnatomicalFX(pet, sp, ang, tgt.x, tgt.y - 10);
           damageEntity(tgt, dmg, { attackerId: pet.uid, elem: pet.element, color: prof.projColor || '#7cffb2' });
         }
         return;
@@ -2664,7 +2856,52 @@ window.KNG = window.KNG || {};
       if (e.provoked > 0) e.provoked = Math.max(0, e.provoked - dt);
       if (e.fleeTimer > 0) e.fleeTimer = Math.max(0, e.fleeTimer - dt);
       if (e.trapped > 0) { e.trapped -= dt; return; }
+      if (e.stunTimer > 0) { e.stunTimer = Math.max(0, e.stunTimer - dt); return; }
       if (e.sleeping || e.hackable) return;
+      // Wild Creature Physics Charge tick
+      if (e.chargeState) {
+        const cs = e.chargeState; cs.timer -= dt;
+        const cOpts = { flying: e.habitat === 'air', canClimb: window.KNG.canSpeciesClimb && window.KNG.canSpeciesClimb(e.spec), radius: 16 };
+        const cmv = moveWithSlide(zone, e.x, e.y, Math.cos(cs.ang) * cs.speed * dt, Math.sin(cs.ang) * cs.speed * dt, cOpts);
+        const blocked = Math.hypot(cmv.x - e.x, cmv.y - e.y) < cs.speed * dt * 0.25;
+        e.x = cmv.x; e.y = cmv.y; e.moving = true;
+        (state.props || []).forEach(pr => {
+          if (pr.hp > 0 && (pr.kind === 'bush' || pr.kind === 'tall_grass') && Math.hypot(pr.x - e.x, pr.y - e.y) < 38) {
+            pr.hp = 0; spawnParticles(pr.x, pr.y, 'dot', 5, '#56bd5e');
+          }
+        });
+        if (!cs.hitIds.includes('player') && Math.hypot(p.x - e.x, p.y - e.y) < 36 && !isPlayerImmune()) {
+          cs.hitIds.push('player');
+          const finalD = Math.max(4, Math.round(cs.dmg - Math.floor(p.def * 0.35)));
+          p.hp -= finalD; p.hitFlash = 0.14; state.camShake = Math.max(state.camShake || 0, 0.22);
+          p.x += Math.cos(cs.ang) * 44; p.y += Math.sin(cs.ang) * 32;
+          floater(p.x, p.y - 38, `💥 -${finalD} CHOÁNG!`, cs.color);
+          if (cs.status) applyStatus(p, cs.status, 1, e.id);
+          if (p.hp <= 0) triggerDeathRespawn();
+        }
+        (state.pets || []).forEach(pt => {
+          if (pt.zoneId === state.zoneId && pt.hp > 0 && !cs.hitIds.includes(pt.uid) && Math.hypot(pt.x - e.x, pt.y - e.y) < 38) {
+            cs.hitIds.push(pt.uid);
+            pt.hp -= Math.round(cs.dmg * 0.78); pt.hitFlash = 0.14;
+            pt.x += Math.cos(cs.ang) * 38; pt.y += Math.sin(cs.ang) * 28;
+          }
+        });
+        if (blocked || cs.timer <= 0) {
+          if (blocked) spawnParticles(e.x, e.y, 'dot', 9, '#d8c5a0');
+          e.chargeState = null;
+        }
+        return;
+      }
+      // Wild Creature Ledge Drop Gravity tick
+      if (e.ledgeDrop) {
+        e.ledgeDrop.t += dt;
+        const pr = Math.min(1, e.ledgeDrop.t / e.ledgeDrop.dur);
+        e.dropZ = 4 * e.ledgeDrop.peakZ * pr * (1 - pr);
+        if (pr >= 1) {
+          e.dropZ = 0; e.ledgeDrop = null;
+          spawnParticles(e.x, e.y + 8, 'dot', 5, '#d6c19e');
+        }
+      } else { e.dropZ = 0; }
       // Lazy off-screen AI throttle: distant creatures (>1200px) step every 0.5s for 120FPS mobile!
       if (!e.isBoss && Math.hypot(e.x - p.x, e.y - p.y) > 1200) {
         e.farAiCd = (e.farAiCd || 0) - dt;
@@ -2840,12 +3077,29 @@ window.KNG = window.KNG || {};
           }
         }
 
-        // Wild Creature Special Skill (6-8s AI CD, obstacle-blocked!)
+        // Smart Range AI Decision (Far: lob/railgun/lightning/charge | Mid: cone breath/ranged | Close: anatomical melee; AoE only when >=2 targets)
         e.specialCd = Math.max(0, (e.specialCd || 0) - dt);
         const eSpSkill = window.KNG.getCreatureSpecial && window.KNG.getCreatureSpecial(e.spec, e.element);
-        if (eSpSkill && e.specialCd <= 0 && d >= 95 && d <= (eSpSkill.range || 320)) {
-          e.specialCd = eSpSkill.aiCd || 6.8;
-          fireCreatureSpecial(e, e.spec, e.element, a, { isWild: true, attackerId: e.id });
+        if (eSpSkill && e.specialCd <= 0) {
+          const pat = eSpSkill.pattern;
+          const spMax = eSpSkill.range || 320;
+          const spMin = eSpSkill.minRange !== undefined ? eSpSkill.minRange : 95;
+          let allowUse = false;
+          if (pat === 'aoe_pulse') {
+            let crowd = (Math.hypot(p.x - e.x, p.y - e.y) <= 180 ? 1 : 0);
+            petsHere.forEach(pt => { if (pt.hp > 0 && Math.hypot(pt.x - e.x, pt.y - e.y) <= 180) crowd++; });
+            allowUse = crowd >= 2 && d <= spMax;
+          } else if (pat === 'parabolic_lob' || pat === 'railgun' || pat === 'lightning_arc' || pat === 'physics_charge') {
+            allowUse = d >= Math.max(110, spMin) && d <= Math.min(420, spMax);
+          } else if (pat === 'cone_breath') {
+            allowUse = d >= Math.max(60, spMin) && d <= Math.min(280, spMax);
+          } else {
+            allowUse = d >= 95 && d <= spMax;
+          }
+          if (allowUse) {
+            e.specialCd = eSpSkill.aiCd || 6.5;
+            fireCreatureSpecial(e, e.spec, e.element, a, { isWild: true, attackerId: e.id, targetX: tgt.x, targetY: tgt.y, targetDist: d });
+          }
         }
 
         const effEdgeD = getEdgeDist(e, tgt, getBodyRadius(e, e.spec), getBodyRadius(tgt, tgt.spec));
@@ -2859,8 +3113,7 @@ window.KNG = window.KNG || {};
               timer: prof.bossTelegraph, maxTimer: prof.bossTelegraph, dmg: Math.round(boostAtk * 1.15), color: '#ff3b5c', attacker: e
             });
           } else {
-            e.lungeT = 1.0; e.lungeAng = a;
-            state.fx.push({ kind: prof.style === 'aoe' ? 'bite' : 'claw', x: tgt.x, y: tgt.y - 10, color: '#ffffff', life: 0.24, maxLife: 0.24 });
+            spawnAnatomicalFX(e, e.spec, a, tgt.x, tgt.y - 10);
           }
           if (tKind === 'player' && !e.isBoss) {
             if (!isPlayerImmune()) {
@@ -2944,6 +3197,7 @@ window.KNG = window.KNG || {};
             if (!e.dead && !e.sleeping && !e.hackable && lineHit(e.x, e.y - 10)) {
               damageEntity(e, cb.dmg, { attackerId: cb.attackerId, elem: 'lightning', color: cb.color });
               applyStatus(e, 'shock', 1, cb.attackerId);
+              if (cb.knockback) { e.x += Math.cos(cb.ang) * cb.knockback * 0.45; e.y += Math.sin(cb.ang) * cb.knockback * 0.45; }
             }
           });
         } else if (cb.isWild) {
@@ -2951,6 +3205,7 @@ window.KNG = window.KNG || {};
             const dmg = Math.max(5, Math.round(cb.dmg - p.def * 0.35));
             p.hp -= dmg; p.hitFlash = 0.14; floater(p.x, p.y - 38, `⚡-${dmg}`, cb.color);
             applyStatus(p, 'shock', 1, cb.attackerId);
+            if (cb.knockback) { p.x += Math.cos(cb.ang) * cb.knockback * 0.4; p.y += Math.sin(cb.ang) * cb.knockback * 0.3; }
             if (p.hp <= 0) triggerDeathRespawn();
           }
           (state.pets || []).forEach(pt => {
@@ -2962,8 +3217,87 @@ window.KNG = window.KNG || {};
         state.chargeBeams.splice(i, 1);
       }
     }
+    // Tick Expanding Cone Breath Streams (Dragon fire/ice & Acid fans)
+    for (let i = (state.breathCones || []).length - 1; i >= 0; i--) {
+      const bc = state.breathCones[i];
+      bc.timer -= dt; bc.tickCd -= dt;
+      if (bc.caster && bc.caster.x !== undefined && !bc.caster.dead) {
+        bc.x = bc.caster.x; bc.y = bc.caster.y - 12;
+      }
+      if (bc.tickCd <= 0) {
+        bc.tickCd = 0.14;
+        const inCone = (tx, ty) => {
+          const d = Math.hypot(tx - bc.x, ty - bc.y);
+          if (d > bc.range || d < 10) return false;
+          let da = Math.atan2(ty - bc.y, tx - bc.x) - bc.ang;
+          while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
+          return Math.abs(da) <= bc.halfAngle;
+        };
+        if (bc.fromPlayerPet) {
+          (state.entities || []).forEach(e => {
+            if (!e.dead && !e.sleeping && !e.hackable && inCone(e.x, e.y)) {
+              damageEntity(e, bc.dmg, { attackerId: bc.attackerId, color: bc.color });
+              if (bc.status) applyStatus(e, bc.status, 1, bc.attackerId);
+              if (bc.status2) applyStatus(e, bc.status2, 1, bc.attackerId);
+            }
+          });
+        } else if (bc.isWild) {
+          if (inCone(p.x, p.y) && !isPlayerImmune()) {
+            const fd = Math.max(2, Math.round(bc.dmg - p.def * 0.25));
+            p.hp -= fd; p.hitFlash = 0.08; floater(p.x, p.y - 36, '-' + fd, bc.color);
+            if (bc.status) applyStatus(p, bc.status, 1, bc.attackerId);
+            if (bc.status2) applyStatus(p, bc.status2, 1, bc.attackerId);
+            if (p.hp <= 0) triggerDeathRespawn();
+          }
+          (state.pets || []).forEach(pt => {
+            if (pt.zoneId === state.zoneId && pt.hp > 0 && inCone(pt.x, pt.y)) {
+              pt.hp -= Math.round(bc.dmg * 0.72); pt.hitFlash = 0.08;
+            }
+          });
+        }
+      }
+      if (bc.timer <= 0) state.breathCones.splice(i, 1);
+    }
     for (let i = state.projectiles.length - 1; i >= 0; i--) {
-      const pr = state.projectiles[i]; pr.x += pr.vx * dt; pr.y += pr.vy * dt; pr.life -= dt;
+      const pr = state.projectiles[i];
+      if (pr.parabolic) {
+        pr.prog = Math.min(1, (pr.prog || 0) + dt / Math.max(0.1, pr.dur || 0.6));
+        pr.x = pr.startX + (pr.targetX - pr.startX) * pr.prog;
+        pr.y = pr.startY + (pr.targetY - pr.startY) * pr.prog;
+        pr.zHeight = 4 * (pr.peakZ || 68) * pr.prog * (1 - pr.prog);
+        if (pr.prog >= 1) {
+          const sr = pr.splashR || 64;
+          state.fx.push({ kind: 'ground_crack', x: pr.x, y: pr.y, r: sr, color: pr.color || '#ff6a26', life: 0.34, maxLife: 0.34 });
+          state.fx.push({ x: pr.x, y: pr.y, r: sr, color: pr.color || '#ff6a26', lineW: 5, life: 0.28, maxLife: 0.28 });
+          spawnParticles(pr.x, pr.y, 'dot', 10, pr.color || '#ff6a26');
+          if (pr.fromPlayerPet) {
+            (state.entities || []).forEach(e => {
+              if (!e.dead && !e.sleeping && !e.hackable && Math.hypot(e.x - pr.x, e.y - pr.y) <= sr) {
+                damageEntity(e, pr.dmg, { attackerId: pr.attackerId, elem: pr.elem, color: pr.color });
+                if (pr.status) applyStatus(e, pr.status, 1, pr.attackerId);
+                if (pr.status2) applyStatus(e, pr.status2, 1, pr.attackerId);
+                if (pr.slow45) e.slowTimer = Math.max(e.slowTimer || 0, 3.5);
+              }
+            });
+          } else if (pr.fromWild) {
+            if (Math.hypot(p.x - pr.x, p.y - pr.y) <= sr && !isPlayerImmune()) {
+              const fd = Math.max(2, Math.round(pr.dmg - Math.floor(p.def * 0.35)));
+              p.hp -= fd; p.hitFlash = 0.12; floater(p.x, p.y - 38, '-' + fd, pr.color || '#ff6a26');
+              if (pr.status) applyStatus(p, pr.status, 1, pr.attackerId);
+              if (pr.status2) applyStatus(p, pr.status2, 1, pr.attackerId);
+              if (p.hp <= 0) triggerDeathRespawn();
+            }
+            (state.pets || []).forEach(pt => {
+              if (pt.zoneId === state.zoneId && pt.hp > 0 && Math.hypot(pt.x - pr.x, pt.y - pr.y) <= sr) {
+                pt.hp -= Math.round(pr.dmg * 0.78); pt.hitFlash = 0.12;
+              }
+            });
+          }
+          state.projectiles.splice(i, 1);
+        }
+        continue;
+      }
+      pr.x += pr.vx * dt; pr.y += pr.vy * dt; pr.life -= dt;
       let hit = false;
       // Obstacle blocking for creature special projectiles (rocks/tree trunks/structures)
       if (pr.blockByObstacles && collidesAt(zone, pr.x, pr.y, { flying: false, canClimb: false, radius: 4 }).hit) {

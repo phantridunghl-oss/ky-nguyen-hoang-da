@@ -606,23 +606,24 @@
       const drawW = Math.round((model.displayW || 56) * totalScale);
       const drawH = Math.round((model.displayH || 56) * totalScale);
 
-      const lungeProg = entity && entity.lungeT > 0 ? Math.sin(entity.lungeT * Math.PI) : 0;
-      const lungeX = lungeProg ? Math.cos(entity.lungeAng || 0) * lungeProg * 14 * totalScale : 0;
-      const lungeY = lungeProg ? Math.sin(entity.lungeAng || 0) * lungeProg * 10 * totalScale : 0;
+      const atkTf = Engine.getAnatomicalTransform(entity, spec, totalScale);
+      const dropZ = (entity && entity.dropZ) || 0;
       const flyOff = isFly ? -32 * totalScale + Math.sin(t * 5.2 + seed) * 6 : 0;
       const hopY = (isBaby && entity && entity.imprintHopT > 0) ? -Math.abs(Math.sin(t * 14)) * 10 : 0;
       const walkBounce = (isMoving && !isFly && !inWater) ? -Math.abs(Math.sin(t * 10 + seed)) * 2.5 : 0;
 
-      const cx = (opts.x !== undefined ? opts.x : entity.x) + lungeX;
-      const cy = (opts.y !== undefined ? opts.y : entity.y) + lungeY;
+      const cx = (opts.x !== undefined ? opts.x : entity.x) + atkTf.dx;
+      const cy = (opts.y !== undefined ? opts.y : entity.y) + atkTf.dy;
+      const groundY = opts.y !== undefined ? opts.y : entity.y;
 
-      // 1. Bóng đổ 2.5D (Không vẽ vòng hào quang tròn aura quanh Tinh Anh hay Nguyên tố)
+      // 1. Bóng đổ 2.5D (giữ nguyên trên mặt đất khi dropZ > 0)
       if (!opts.skipShadow) {
-        const srx = (isKO || isCorpse ? 21 : isFly ? 12 : 17) * totalScale;
-        const sry = (isKO || isCorpse ? 8 : isFly ? 5 : 7) * totalScale;
-        ctx.fillStyle = `rgba(0,0,0,${isFly ? 0.17 : isCorpse ? 0.22 : 0.30})`;
+        const dropShrink = Math.max(0.55, 1 - dropZ * 0.008);
+        const srx = (isKO || isCorpse ? 21 : isFly ? 12 : 17) * totalScale * dropShrink;
+        const sry = (isKO || isCorpse ? 8 : isFly ? 5 : 7) * totalScale * dropShrink;
+        ctx.fillStyle = `rgba(0,0,0,${isFly ? 0.17 : isCorpse ? 0.22 : 0.30 * dropShrink})`;
         ctx.beginPath();
-        ctx.ellipse(cx, cy + 12 * totalScale, srx, sry, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx, groundY + 12 * totalScale, srx, sry, 0, 0, Math.PI * 2);
         ctx.fill();
       }
 
@@ -676,10 +677,13 @@
         if (isEating) scaleY *= 0.94 + Math.abs(Math.sin(t * 16)) * 0.08;
         if (entity && entity.hitFlash > 0) rot += (dir === 'left' ? 0.12 : -0.12);
         if (isBaby) { scaleX *= 1.08; scaleY *= 0.96; }
+        scaleX *= atkTf.scaleX;
+        scaleY *= atkTf.scaleY;
+        rot += atkTf.rot;
       }
 
-      // 4. Vẽ Sprite (có clip nửa thân dưới khi thú cạn lội nước)
-      const anchorY = cy + 12 * totalScale + flyOff + hopY + walkBounce;
+      // 4. Vẽ Sprite (có clip nửa thân dưới khi thú cạn lội nước & nâng theo dropZ khi nhảy vách)
+      const anchorY = cy + 12 * totalScale + flyOff + hopY + walkBounce - dropZ;
       ctx.save();
       ctx.imageSmoothingEnabled = false;
       ctx.translate(Math.round(cx + shakeX), Math.round(anchorY));
@@ -730,8 +734,74 @@
       }
 
       return true;
+    },
+
+    getAnatomicalTransform(entity, spec, totalScale) {
+      const sc = totalScale || 1;
+      const out = { dx: 0, dy: 0, rot: 0, scaleX: 1, scaleY: 1 };
+      if (!entity || !(entity.lungeT > 0)) return out;
+      const t = Math.max(0, Math.min(1, entity.lungeT));
+      const ang = entity.lungeAng || 0;
+      const fx = Math.cos(ang) >= 0 ? 1 : -1;
+      const style = entity.attackStyle || (window.KNG.getAttackStyle && window.KNG.getAttackStyle(spec)) || 'bite_crunch';
+      if (style === 'bite_crunch') {
+        if (t > 0.72) {
+          const w = (1 - t) / 0.28;
+          out.dx = -Math.cos(ang) * 6 * w * sc;
+          out.dy = -Math.sin(ang) * 4 * w * sc;
+          out.rot = -0.14 * fx * w;
+        } else {
+          const p = Math.sin((t / 0.72) * Math.PI);
+          out.dx = Math.cos(ang) * 20 * p * sc;
+          out.dy = Math.sin(ang) * 14 * p * sc;
+          out.scaleX = 1 + 0.12 * p;
+          out.scaleY = 1 - 0.04 * p;
+          out.rot = 0.08 * fx * p;
+        }
+      } else if (style === 'tail_whip') {
+        const s = Math.sin(t * Math.PI * 2);
+        const env = Math.sin(t * Math.PI);
+        out.rot = s * 0.42;
+        out.scaleX = 1 + 0.08 * env;
+        out.scaleY = 1 - 0.06 * env;
+      } else if (style === 'horn_ram') {
+        const p = Math.sin(t * Math.PI);
+        out.dx = Math.cos(ang) * 28 * p * sc;
+        out.dy = Math.sin(ang) * 20 * p * sc;
+        out.scaleY = 1 - 0.12 * p;
+        out.scaleX = 1 + 0.10 * p;
+        out.rot = 0.10 * fx * p;
+      } else if (style === 'claw_smash') {
+        if (t > 0.55) {
+          const r = (1 - t) / 0.45;
+          out.dy = -10 * r * sc;
+          out.scaleY = 1 + 0.18 * r;
+          out.scaleX = 1 - 0.06 * r;
+          out.rot = -0.12 * fx * r;
+        } else {
+          const p = Math.sin((t / 0.55) * Math.PI);
+          out.dx = Math.cos(ang) * 10 * p * sc;
+          out.dy = 4 * p * sc;
+          out.scaleY = 1 - 0.12 * p;
+          out.scaleX = 1 + 0.10 * p;
+        }
+      } else if (style === 'sting_peck') {
+        const p = Math.sin(t * Math.PI);
+        out.dx = Math.cos(ang) * 22 * p * sc;
+        out.dy = Math.sin(ang) * 16 * p * sc;
+        out.scaleX = 1 + 0.16 * p;
+        out.scaleY = 1 - 0.06 * p;
+      } else if (style === 'mecha_strike') {
+        const p = Math.sin(t * Math.PI);
+        out.dx = -Math.cos(ang) * 10 * p * sc;
+        out.dy = -Math.sin(ang) * 8 * p * sc;
+        out.scaleX = 1 - 0.06 * p;
+        out.scaleY = 1 + 0.04 * p;
+      }
+      return out;
     }
   };
 
   window.KNG.ModelEngine = Engine;
+  window.KNG.getAnatomicalTransform = Engine.getAnatomicalTransform;
 })();
