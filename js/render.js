@@ -2148,6 +2148,27 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           const climbOff = e.climbing ? -10 : 0;
           const ex = e.x + atkTf.dx, ey = e.y + atkTf.dy;
 
+          // Armored Camp DPS Training Dummy
+          if (e.isDummy) {
+            drawShadow(ctx, e.x, e.y + 4, 18, 7, 0.34);
+            const wob = e.hitFlash > 0 ? Math.sin(t * 50) * 0.14 : 0;
+            ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(wob);
+            px(ctx, -4, -36, 8, 40, '#6e4b2e'); // wooden post
+            px(ctx, -18, -30, 36, 6, '#8f6239'); // crossbeam arms
+            px(ctx, -11, -32, 22, 22, '#c9a659'); // straw torso
+            px(ctx, -9, -30, 18, 16, '#5c6b7a'); // iron plate
+            ctx.fillStyle = '#e84545'; ctx.beginPath(); ctx.arc(0, -22, 6, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, -22, 3, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#e84545'; ctx.beginPath(); ctx.arc(0, -22, 1.5, 0, Math.PI * 2); ctx.fill();
+            px(ctx, -8, -46, 16, 14, '#d9bd7a'); // straw head
+            px(ctx, -9, -48, 18, 4, '#5c6b7a'); // helmet rim
+            ctx.restore();
+            ctx.save(); ctx.font = 'bold 10px Consolas, monospace'; ctx.textAlign = 'center';
+            ctx.fillStyle = 'rgba(12,16,24,0.82)'; ctx.fillRect(e.x - 42, e.y - 68, 84, 16);
+            ctx.fillStyle = '#ffe066'; ctx.fillText(`DPS: ${e.liveDps || 0}`, e.x, e.y - 56);
+            ctx.restore();
+            return;
+          }
           // Wingtip wind trails when flying
           if (isFly && q !== 'low') {
             ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 2;
@@ -2384,6 +2405,19 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
     const p = state.player, hero = window.KNG.HEROES.find(h => h.id === p.heroId) || window.KNG.HEROES[0];
     const activeWpn = (window.KNG.WEAPONS || []).find(w => w.id === p.weaponId) || (window.KNG.WEAPONS || [])[0];
     if (state.qAiming && state.qAiming.active) drawQAimingOverlay(ctx, state, hero, t, false);
+    // Twin-stick 360° attack aim ray & cone under player while dragging #btn-attack
+    if (state.attackAim && state.attackAim.dragged) {
+      const aa = state.attackAim.angle;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,226,120,0.85)'; ctx.fillStyle = 'rgba(255,214,90,0.14)'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(p.x, p.y - 8);
+      ctx.arc(p.x, p.y - 8, 115, aa - 0.34, aa + 0.34);
+      ctx.closePath(); ctx.fill();
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath(); ctx.moveTo(p.x, p.y - 8); ctx.lineTo(p.x + Math.cos(aa) * 210, p.y - 8 + Math.sin(aa) * 210); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
     // 360° Mount Special Skill Aim Arrow (Mobile Hold-and-Drag / PC Preview)
     if (state.mountSkillAim && state.mountSkillAim.active && state.mounted) {
       const msa = state.mountSkillAim;
@@ -2858,6 +2892,12 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
     ctx.restore();
 
     // Subtle Stealth Vignette when Sneak / Crouch-Walk (Z) is active
+    if (state.worldEvent && state.worldEvent.type === 'blood_moon') {
+      ctx.save();
+      ctx.fillStyle = 'rgba(110, 18, 42, 0.14)';
+      ctx.fillRect(0, 0, vw, vh);
+      ctx.restore();
+    }
     if (state.sitting) {
       ctx.save();
       const vg = ctx.createRadialGradient(vw / 2, vh / 2, Math.min(vw, vh) * 0.32, vw / 2, vh / 2, Math.max(vw, vh) * 0.68);
@@ -3005,7 +3045,11 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
     ctx.drawImage(terrain.canvas, 0, 0, w, h);
     const sx = w / zone.width, sy = h / zone.height;
     ctx.fillStyle = '#ffe44a'; (zone.portals || []).forEach(p => ctx.fillRect(p.x * sx - 2, p.y * sy - 2, 5, 5));
-    ctx.fillStyle = '#ff4a4a'; (state.entities || []).forEach(e => { if (!e.dead) ctx.fillRect(e.x * sx - 1, e.y * sy - 1, e.isBoss ? 5 : 2, e.isBoss ? 5 : 2); });
+    ctx.fillStyle = '#ff4a4a'; (state.entities || []).forEach(e => { if (!e.dead && !e.isDummy) ctx.fillRect(e.x * sx - 1, e.y * sy - 1, e.isBoss ? 5 : 2, e.isBoss ? 5 : 2); });
+    if (state.worldEvent && state.worldEvent.type === 'aether_meteor' && state.worldEvent.zoneId === state.zoneId) {
+      ctx.fillStyle = '#2ae8ff'; ctx.fillRect(state.worldEvent.x * sx - 4, state.worldEvent.y * sy - 4, 8, 8);
+      ctx.strokeStyle = '#ffe169'; ctx.lineWidth = 1.5; ctx.strokeRect(state.worldEvent.x * sx - 5, state.worldEvent.y * sy - 5, 10, 10);
+    }
     Object.values(state.peers || {}).forEach(pr => {
       if (pr.zoneId !== state.zoneId) return;
       ctx.fillStyle = window.KNG.MP && window.KNG.MP.isInParty(pr.name) ? '#5be068' : '#2ae8ff';

@@ -46,8 +46,82 @@ window.KNG = window.KNG || {};
   let activeEnhTab = 'upgrade', selectedEnhKey = 'w:fists';
   let adminUnlocked = false, currentModal = null, gmTab = 'player';
   let statAllocMult = 1, showResetConfirm = false;
-  const GAME_VERSION = '1.3.0';
+  const GAME_VERSION = '1.3.1';
   let activeSettingsTab = 'gfx', listeningBindKey = null;
+
+  function getBestiaryBonuses() {
+    const b = (state && state.bestiary) || {};
+    const allIds = [...(window.KNG.CREATURES || []).map(c => c.id), ...Object.keys(window.KNG.BOSSES || {})];
+    const count = allIds.filter(id => b[id] && b[id].tamed > 0).length;
+    return {
+      count,
+      total: allIds.length,
+      weightBonus: (count >= 10 ? 30 : 0) + (count >= 45 ? 50 : 0),
+      staBonus: count >= 25 ? 25 : 0,
+      expMult: count >= 40 ? 1.15 : 1.0,
+      atkMult: count >= 45 ? 1.10 : 1.0,
+      title: count >= 45 ? '🏆 Thợ Săn Huyền Thoại' : ''
+    };
+  }
+
+  function triggerWorldEvent(forcedType) {
+    const type = forcedType || (Math.random() < 0.5 ? 'aether_meteor' : 'blood_moon');
+    if (type === 'aether_meteor') {
+      const pool = Object.values(window.KNG.ZONES).filter(z => !z.safeZone && !z.isCave && !z.isOcean);
+      const z = pool[Math.floor(Math.random() * pool.length)] || window.KNG.ZONES.forest;
+      const mx = Math.round(z.width * (0.28 + Math.random() * 0.44));
+      const my = Math.round(z.height * (0.28 + Math.random() * 0.44));
+      state.worldEvent = { type: 'aether_meteor', name: `☄️ Sao Băng Aether (${z.name})`, zoneId: z.id, x: mx, y: my, spawnedNodes: false, endsAt: state.time + 240 };
+      toast(`☄️ SỰ KIỆN: Sao Băng Khoáng Sản Aether rơi tại ${z.name}!`, 'good');
+      logChat(`[Sự kiện] Sao Băng Aether rơi tại ${z.name} (${mx}, ${my})!`, 'sys');
+      if (state.zoneId === z.id) spawnMeteorNodes(state.worldEvent);
+    } else {
+      state.worldEvent = { type: 'blood_moon', name: '🌕 Đêm Huyết Nguyệt (x1.5 EXP)', endsAt: state.time + 180 };
+      toast('🌕 SỰ KIỆN: Đêm Huyết Nguyệt (3 phút) — x1.5 EXP & tăng thú Nguyên Tố / Tinh Anh!', 'bad');
+      logChat('[Sự kiện] Đêm Huyết Nguyệt bắt đầu (3 phút, x1.5 EXP)!', 'sys');
+    }
+    updateHUD();
+  }
+
+  function spawnMeteorNodes(ev) {
+    if (!ev || ev.spawnedNodes || ev.zoneId !== state.zoneId) return;
+    ev.spawnedNodes = true;
+    const kinds = ['crystal_node', 'crystal_node', 'crystal_node', 'crystal_node', 'metal_node', 'metal_node', 'metal_node', 'obsidian_node'];
+    kinds.forEach((k, i) => {
+      const a = (i / kinds.length) * Math.PI * 2;
+      const r = 40 + (i % 2) * 32;
+      state.props.push({ kind: k, x: ev.x + Math.cos(a) * r, y: ev.y + Math.sin(a) * r, hp: 120, maxHp: 120, seed: Math.random() * 10 });
+    });
+    state.fx.push({ kind: 'roar', x: ev.x, y: ev.y, r: 180, color: '#2ae8ff', life: 0.7, maxLife: 0.7 });
+  }
+
+  function fireGroupWhistle(kind) {
+    const T = window.KNG.Taming;
+    if (!T || !state.pets) return;
+    const p = state.player;
+    if (kind === 'attack') {
+      let tgt = (state.lastHitEntity && !state.lastHitEntity.dead && !state.lastHitEntity.sleeping) ? state.lastHitEntity : null;
+      if (!tgt) {
+        let bestD = 650;
+        (state.entities || []).forEach(e => {
+          if (e.dead || e.sleeping || e.hackable) return;
+          const d = Math.hypot(e.x - p.x, e.y - p.y);
+          if (d < bestD) { bestD = d; tgt = e; }
+        });
+      }
+      if (!tgt) { toast('Không có mục tiêu trong tầm 650px để hội đồng!', 'info'); return; }
+      const n = T.whistleAttackTarget(state.pets, state.zoneId, p.x, p.y, tgt);
+      toast(`📣 Tập trung tấn công ${tgt.name}! (${n} thú)`, 'good');
+    } else if (kind === 'follow') {
+      const n = T.whistleFollowAll(state.pets, state.zoneId, p.x, p.y);
+      toast(`🐾 Toàn quân Theo Tôi & ngừng đánh! (${n} thú)`, 'good');
+    } else if (kind === 'stop') {
+      const n = T.whistleStopPassive(state.pets, state.zoneId, p.x, p.y);
+      toast(`🛑 Toàn quân Đứng Yên / Thụ Động! (${n} thú)`, 'info');
+    }
+    if (window.KNG.Audio) window.KNG.Audio.play('ui');
+    saveGame(true);
+  }
   const KEYBIND_KEY = 'KNG_KEYBINDS';
   const DEFAULT_KEYBINDS = {
     up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', sprint: 'ShiftLeft', sit: 'KeyZ',
@@ -298,11 +372,12 @@ window.KNG = window.KNG || {};
     const sadLv = sadKey ? getEnh(sadKey).lv : 0;
     const oldMax = p.maxHp || 150;
     // PURE MANUAL STAT GAIN: leveling up NEVER auto-increases HP/STA/ATK/DEF!
+    const bb = getBestiaryBonuses();
     p.maxHp = 120 + hero.baseBonus.hp + (p.stats.hp || 0) * 28 + (armor ? Math.round(armor.hp * armMult * armEnh) : 0) + sadLv * 18;
-    p.maxSta = 100 + hero.baseBonus.sta + (p.stats.sta || 0) * 14;
+    p.maxSta = 100 + hero.baseBonus.sta + (p.stats.sta || 0) * 14 + bb.staBonus;
     p.maxFood = 100;
     p.maxOxy = 100;
-    p.atk = 10 + hero.baseBonus.atk + (p.stats.atk || 0) * 5;
+    p.atk = Math.round((10 + hero.baseBonus.atk + (p.stats.atk || 0) * 5) * bb.atkMult);
     p.def = 2 + (armor ? Math.round(armor.def * armMult * armEnh) : 0) + sadLv * 2;
     p.spd = 205 + hero.baseBonus.spd * 7 + (p.stats.spd || 0) * 9 + (armor && armor.spd ? armor.spd : 0);
     if (p.maxHp > oldMax) p.hp += (p.maxHp - oldMax);
@@ -1062,7 +1137,9 @@ window.KNG = window.KNG || {};
   function grantExp(amount, opts) {
     opts = opts || {};
     const ev = window.KNG.MP.getActiveEvent();
-    const total = Math.round(amount * (ev && ev.id === 'x2_exp' ? 2 : 1));
+    const bmMult = (state.worldEvent && state.worldEvent.type === 'blood_moon') ? 1.5 : 1.0;
+    const bbExp = getBestiaryBonuses().expMult;
+    const total = Math.round(amount * (ev && ev.id === 'x2_exp' ? 2 : 1) * bmMult * bbExp);
     const p = state.player;
     const cap = getPlayerMaxLevel();
     if (total > 0) {
@@ -1662,6 +1739,18 @@ window.KNG = window.KNG || {};
         state.worldZonesState[zoneId] = { entities: state.entities, eggs: state.eggs, savedAt: Date.now() };
       }
       state.zoneInitialized = true;
+      // Spawn immortal DPS Training Dummy near Enhancer in Hunter's Camp
+      if (zoneId === 'camp' && !state.entities.some(e => e.isDummy)) {
+        state.entities.push({
+          id: 'training_dummy', creatureId: 'dummy', name: 'Bù Nhìn Tập Luyện',
+          isDummy: true, habitat: 'land', lv: 1, hp: 999999, maxHp: 999999, atk: 0, spd: 0,
+          x: 1200, y: 1290, scale: 1, dead: false, dmgLog: [], liveDps: 0,
+          spec: { id: 'dummy', name: 'Bù Nhìn Tập Luyện', sizeTier: 2, diet: 'passive', habitat: 'land', drops: {}, exp: 0 }
+        });
+      }
+      if (state.worldEvent && state.worldEvent.type === 'aether_meteor' && state.worldEvent.zoneId === zoneId) {
+        spawnMeteorNodes(state.worldEvent);
+      }
 
       state.projectiles = []; state.fx = []; state.floaters = []; state.turrets = []; state.particles = []; state.lightningWarnings = [];
       state.activeBoss = null; state.bossDelayHp = 0; state.pinnedTarget = null;
@@ -1689,6 +1778,21 @@ window.KNG = window.KNG || {};
   function damageEntity(ent, rawDmg, opts) {
     opts = opts || {};
     if (ent.dead) return;
+    // Immortal Camp Training Dummy: records hit + DoT and computes live 4s rolling DPS
+    if (ent.isDummy) {
+      const hitDmg = Math.max(1, Math.round(rawDmg));
+      ent.hitFlash = 0.14;
+      ent.dmgLog = (ent.dmgLog || []).filter(h => state.time - h.t <= 4.0);
+      ent.dmgLog.push({ t: state.time, dmg: hitDmg, isDot: !!opts.isDot });
+      const sum = ent.dmgLog.reduce((s, h) => s + h.dmg, 0);
+      const span = Math.max(1.0, state.time - ent.dmgLog[0].t);
+      ent.liveDps = Math.round(sum / span);
+      ent.hp = ent.maxHp;
+      state.lastHitEntity = ent;
+      floater(ent.x + (Math.random() - 0.5) * 18, ent.y - 42, `${opts.isDot ? '🔥' : '💥'} ${hitDmg} | DPS: ${ent.liveDps}`, opts.color || (opts.isDot ? '#ff9e42' : '#ffe066'));
+      if (window.KNG.Audio && !opts.isDot) window.KNG.Audio.play('hit');
+      return;
+    }
     if (state.gmOneHit && (!opts.attackerId || opts.attackerId === 'player' || (state.activePet && opts.attackerId === state.activePet.uid))) {
       rawDmg = ent.maxHp + 99999;
     }
@@ -2360,6 +2464,7 @@ window.KNG = window.KNG || {};
     state.spyglass = null;
     const sb = document.getElementById('spyglass-hud'); if (sb) sb.classList.add('hidden');
     state.camZoom = 1.0;
+    if (tgt.kind === 'wild' && tgt.ref.creatureId) updateBestiary(tgt.ref.creatureId, 'seen', tgt.ref.element);
     toast(`🎯 Đã ghim mục tiêu: ${tgt.label} (đã tắt kính để tấn công ngay!)`, 'good');
     renderPinnedTargetHUD();
   }
@@ -2923,7 +3028,13 @@ window.KNG = window.KNG || {};
 
     const ev = window.KNG.MP.getActiveEvent();
     const evEl = document.getElementById('hud-event-banner');
-    if (ev) { evEl.classList.remove('hidden'); evEl.textContent = '⚡ ' + ev.name; }
+    if (state.worldEvent && state.worldEvent.endsAt > state.time) {
+      const leftS = Math.ceil(state.worldEvent.endsAt - state.time);
+      evEl.classList.remove('hidden');
+      evEl.textContent = `${state.worldEvent.name} (${leftS}s)`;
+    } else if (ev) {
+      evEl.classList.remove('hidden'); evEl.textContent = '⚡ ' + ev.name;
+    }
 
     renderPinnedTargetHUD();
     updateAutoBossHUD(0);
@@ -3231,7 +3342,7 @@ window.KNG = window.KNG || {};
       }
     }
     if (Math.abs(ix) > 0.1) p.faceX = ix > 0 ? 1 : -1;
-    if (len > 0.15 && !state.autoHunt && !(state.qAiming && state.qAiming.active)) p.aimAngle = Math.atan2(iy, ix);
+    if (len > 0.15 && !state.autoHunt && !(state.qAiming && state.qAiming.active) && !(state.attackAim && state.attackAim.dragged)) p.aimAngle = Math.atan2(iy, ix);
 
     let stepDx = p.vx * dt, stepDy = p.vy * dt;
     // Ease-Out Burst Dash (0.12s fast burst -> 0.08s smooth deceleration + 3 afterimage ghosts!)
@@ -4149,6 +4260,15 @@ window.KNG = window.KNG || {};
       }
     }
     resolveCreatureCollisions(zone);
+    // Dynamic World Event scheduler (every 12-18 min real time)
+    if (state.nextWorldEventAt === undefined) state.nextWorldEventAt = state.time + 720 + Math.random() * 360;
+    if (state.worldEvent && state.time >= state.worldEvent.endsAt) {
+      toast(`Sự kiện ${state.worldEvent.name} đã kết thúc.`, 'info');
+      state.worldEvent = null;
+      state.nextWorldEventAt = state.time + 720 + Math.random() * 360;
+    } else if (!state.worldEvent && state.time >= state.nextWorldEventAt) {
+      triggerWorldEvent();
+    }
     window.KNG.MP.tick(dt, state);
     if (window.KNG.MP.interpolatePeers) window.KNG.MP.interpolatePeers(dt, state);
     // Boss empty-zone reset guard (> 45s with no player within 1100px)
@@ -4627,13 +4747,20 @@ window.KNG = window.KNG || {};
       });
       body.querySelector('#go-up-vault').onclick = () => openModal('camp');
     } else if (type === 'whistle') {
-      title.textContent = '📣 Còi Hiệu Lệnh Cả Đàn Thú (V)';
-      body.innerHTML = `<h4>Chế Độ Di Chuyển (cả đàn)</h4><div class="form-row">` +
+      title.textContent = '📣 Còi Chỉ Huy Cả Đàn Thú (V)';
+      body.innerHTML = `<div class="form-row" style="margin-bottom:8px">
+          <button class="pixel-btn danger" id="gw-atk">📣 Tập trung Tấn công! (Shift+T)</button>
+          <button class="pixel-btn green" id="gw-fol">🐾 Toàn quân Theo Tôi! (Shift+Y)</button>
+          <button class="pixel-btn cyan" id="gw-stp">🛑 Đứng Yên / Thụ Động! (Shift+U)</button>
+        </div><h4>Chế Độ Di Chuyển (cả đàn)</h4><div class="form-row">` +
         window.KNG.Taming.MOVE_MODES.map(m => `<button class="pixel-btn gold" data-fmm="${m.id}">${m.icon} ${m.label}</button>`).join('') +
         `</div><h4>Khoảng Cách Đi Theo</h4><div class="form-row">` +
         window.KNG.Taming.FOLLOW_DISTS.map(f => `<button class="pixel-btn" data-ffd="${f.id}">${f.label}</button>`).join('') +
         `</div><h4>Thái Độ Chiến Đấu (cả đàn)</h4><div class="form-row">` +
         window.KNG.Taming.COMBAT_STANCES.map(c => `<button class="pixel-btn cyan" data-fcs="${c.id}">${c.icon} ${c.label}</button>`).join('') + `</div>`;
+      body.querySelector('#gw-atk').onclick = () => { fireGroupWhistle('attack'); closeModal(); };
+      body.querySelector('#gw-fol').onclick = () => { fireGroupWhistle('follow'); closeModal(); };
+      body.querySelector('#gw-stp').onclick = () => { fireGroupWhistle('stop'); closeModal(); };
       body.querySelectorAll('[data-fmm]').forEach(b => b.onclick = () => { window.KNG.Taming.setFlockBehavior(state.pets, { moveMode: b.dataset.fmm }, state.player.x, state.player.y); toast(`📣 Cả đàn: ${b.textContent}`, 'good'); saveGame(true); });
       body.querySelectorAll('[data-ffd]').forEach(b => b.onclick = () => { window.KNG.Taming.setFlockBehavior(state.pets, { followDist: b.dataset.ffd }); toast(`📣 Khoảng cách: ${b.textContent}`, 'info'); saveGame(true); });
       body.querySelectorAll('[data-fcs]').forEach(b => b.onclick = () => { window.KNG.Taming.setFlockBehavior(state.pets, { combatStance: b.dataset.fcs }); toast(`📣 Chiến đấu: ${b.textContent}`, 'good'); saveGame(true); });
@@ -4920,7 +5047,7 @@ window.KNG = window.KNG || {};
       const gObj = window.KNG.GENDERS && window.KNG.GENDERS[pet.gender || 'male'];
       const zName = pet.zoneId ? ((window.KNG.ZONES[pet.zoneId] && window.KNG.ZONES[pet.zoneId].name) || pet.zoneId) : 'Trong Viên Nang';
       const pdPts = (pet.pendingPts || 0) + (pet.statPts || 0);
-      const pMaxW = window.KNG.Taming.getPlayerMaxWeight(state.player);
+      const pMaxW = window.KNG.Taming.getPlayerMaxWeight(state.player) + getBestiaryBonuses().weightBonus;
       const pCurW = window.KNG.Taming.getInvWeight(state.inv);
       const mMaxW = pet.maxWeight || 300;
       const mCurW = window.KNG.Taming.getInvWeight(pet.inv);
@@ -5038,15 +5165,50 @@ window.KNG = window.KNG || {};
         saveGame(true); openModal('pet_detail', pet);
       };
     } else if (type === 'bestiary') {
-      title.textContent = `🗺 Bản Đồ Thế Giới (13 Khu + 6 Hang) & 📖 Sổ Tay (${window.KNG.CREATURES.length} loài)`;
-      body.innerHTML = `<div style="text-align:center;margin-bottom:10px"><canvas id="worldmap-canvas" width="520" height="270" style="max-width:100%;border:2px solid var(--gold);border-radius:6px;background:#0d2236"></canvas>
-        <div class="card-sub">🟡 Vị trí hiện tại • 🟢 Đất liền • 🔵 Biển/Đảo • ☁️ Đảo Bay • 🟣 Hang động ngầm</div></div><div class="grid-cards">` + window.KNG.CREATURES.map(c => {
-        const b = state.bestiary[c.id] || { seen: 0, killed: 0, tamed: 0, elements: [] };
-        return `<div class="card ${b.seen?'':'locked'}"><div class="card-title">${c.icon} ${c.name}</div>
-          <div class="card-sub"><span class="badge ${c.habitat}">${c.habitat.toUpperCase()}</span> ${c.mecha?'<span class="badge mecha">MECHA</span>':''} • Lv.${c.requiredLevel} (${c.method})</div>
-          <div style="font-size:10px">Gặp:${b.seen} Hạ:${b.killed} Thuần:${b.tamed}<br>NT: ${b.elements.length?b.elements.map(e=>window.KNG.ELEMENTS[e].icon).join(' '):'—'}</div></div>`;
-      }).join('') + `</div>`;
-      setTimeout(() => window.KNG.Render.renderWorldMap(document.getElementById('worldmap-canvas'), state), 30);
+      const bb = getBestiaryBonuses();
+      const allSpecies = [...window.KNG.CREATURES, ...Object.values(window.KNG.BOSSES || {})];
+      const zoneHints = {};
+      Object.values(window.KNG.ZONES).forEach(z => (z.creatures || []).forEach(id => { if (!zoneHints[id]) zoneHints[id] = z.name; }));
+      Object.values(window.KNG.BOSSES || {}).forEach(b => { if (b.zoneId && window.KNG.ZONES[b.zoneId]) zoneHints[b.id] = window.KNG.ZONES[b.zoneId].name; });
+      title.textContent = `📖 Sổ Đồ Giám Sinh Thái (${allSpecies.length} loài) & 🗺 Bản Đồ Thế Giới`;
+      body.innerHTML = `<div style="text-align:center;margin-bottom:8px"><canvas id="worldmap-canvas" width="520" height="240" style="max-width:100%;border:2px solid var(--gold);border-radius:6px;background:#0d2236"></canvas>
+        <div class="card-sub">🟡 Bạn • 🟢 Đất liền • 🔵 Biển/Đảo • ☁️ Đảo Bay • 🟣 Hang động</div></div>
+        <div class="card active" style="margin-bottom:6px">
+          <div class="card-title">🏅 Tiến Độ Thuần Hóa: <b>${bb.count}/${bb.total} loài</b> ${bb.title ? `<span class="badge gold">${bb.title}</span>` : ''}</div>
+          <div class="milestone-strip">
+            <span class="milestone-chip ${bb.count>=10?'done':''}">10 loài: +30kg</span>
+            <span class="milestone-chip ${bb.count>=25?'done':''}">25 loài: +25 STA</span>
+            <span class="milestone-chip ${bb.count>=40?'done':''}">40 loài: +15% EXP</span>
+            <span class="milestone-chip ${bb.count>=45?'done':''}">45 loài: +50kg +10% ATK 🏆</span>
+          </div>
+        </div>
+        <div class="grid-cards">` + allSpecies.map(c => {
+          const b = state.bestiary[c.id] || { seen: 0, killed: 0, tamed: 0, elements: [] };
+          const unlocked = (b.seen || b.killed || b.tamed) > 0;
+          const isBoss = !!c.id.startsWith('boss_');
+          const sk = window.KNG.getCreatureSpecial && window.KNG.getCreatureSpecial(c, null);
+          const prefIt = c.preferredFood && window.KNG.ITEMS[c.preferredFood];
+          return `<div class="card ${unlocked?(isBoss?'active':''):'locked'}">
+            <div style="display:flex;gap:8px;align-items:center">
+              ${unlocked ? `<canvas class="bestiary-portrait" data-bp="${c.id}" width="42" height="42"></canvas>` : `<div class="bestiary-sil">${c.icon||'❓'}</div>`}
+              <div style="min-width:0">
+                <div class="card-title">${unlocked ? c.name : '??? Bí ẩn'} ${isBoss?'<span class="badge red">BOSS</span>':''}</div>
+                <div class="card-sub"><span class="badge ${c.habitat||'land'}">${(c.habitat||'land').toUpperCase()}</span> ${c.mecha?'<span class="badge mecha">MECHA</span>':''}</div>
+              </div>
+            </div>
+            ${unlocked
+              ? `<div style="font-size:9.5px;color:#dbe6f5">HP ${c.hp} • ATK ${c.atk} • SPD ${c.spd}<br>Bắt: <b>${isBoss?'Siêu Boss':c.method||'—'}</b> • Ăn: ${prefIt?prefIt.icon+prefIt.name:'—'}<br>Chiêu: ${sk?sk.icon+' '+sk.name:'Cận chiến'}<br>Gặp:${b.seen} Hạ:${b.killed} Thuần:${b.tamed}</div>`
+              : `<div class="card-sub">📍 Gợi ý: ${zoneHints[c.id] || 'Thế giới hoang dã'}</div>`}
+          </div>`;
+        }).join('') + `</div>`;
+      setTimeout(() => {
+        window.KNG.Render.renderWorldMap(document.getElementById('worldmap-canvas'), state);
+        if (window.KNG.Render.drawPetPortrait) {
+          body.querySelectorAll('[data-bp]').forEach(cv => {
+            window.KNG.Render.drawPetPortrait(cv, { creatureId: cv.dataset.bp, gender: 'male', element: null });
+          });
+        }
+      }, 30);
     } else if (type === 'quests') {
       const today = new Date().toISOString().slice(0, 10), canAtt = state.attendance.lastClaim !== today;
       title.textContent = '📅 Điểm Danh 7 Ngày & 3 Nhiệm Vụ Ngày';
@@ -5644,16 +5806,16 @@ window.KNG = window.KNG || {};
       else if (e.code === getBind('spyglass')) useSpyglass();
       else if (e.code === 'KeyV') openModal('whistle');
       else if (e.code === 'KeyH') openModal('guide');
-      else if (e.code === 'KeyY') useGrapplingHook();
+      else if (e.code === 'KeyY') { if (e.shiftKey) fireGroupWhistle('follow'); else useGrapplingHook(); }
       else if (e.code === 'KeyX') useSmokeBomb();
-      else if (e.code === 'KeyU') { state.autoHunt = !state.autoHunt; updateHUD(); }
+      else if (e.code === 'KeyU') { if (e.shiftKey) fireGroupWhistle('stop'); else { state.autoHunt = !state.autoHunt; updateHUD(); } }
       else if (e.code === 'Tab') { e.preventDefault(); if (state.spyglass && state.spyglass.active) cycleSpyglassTarget(); else switchWeapon(); }
       else if (e.code === getBind('dive')) {
         const z = window.KNG.ZONES[state.zoneId];
         if (state.diving || (z && z.canDive && isInWater(z, state.player.x, state.player.y))) toggleDive();
         else openModal('stats');
       }
-      else if (e.code === getBind('tech')) openModal('tech');
+      else if (e.code === getBind('tech')) { if (e.shiftKey) fireGroupWhistle('attack'); else openModal('tech'); }
       else if (e.code === getBind('bag')) openModal('bag');
       else if (e.code === 'KeyK') openModal('craft');
       else if (e.code === getBind('map')) openModal('bestiary');
@@ -5764,16 +5926,44 @@ window.KNG = window.KNG || {};
     bindTapBtn(document.getElementById('btn-place-gate'), () => deployFieldItem('dino_gate'));
     document.getElementById('modal-close').onclick = closeModal;
 
+    // MOBA Skill Cancel Zone helper
+    const cancelEl = document.getElementById('skill-cancel-zone');
+    const isInCancelZone = (cx, cy) => {
+      if (!cancelEl || cancelEl.classList.contains('hidden')) return false;
+      const r = cancelEl.getBoundingClientRect();
+      return cx >= r.left - 14 && cx <= r.right + 14 && cy >= r.top - 14 && cy <= r.bottom + 14;
+    };
+    const setCancelUI = (show, over) => {
+      if (!cancelEl) return;
+      cancelEl.classList.toggle('hidden', !show);
+      cancelEl.classList.toggle('active', !!(show && over));
+    };
+
+    // Twin-Stick 360° Attack Button (Tap = Auto-Aim, Hold & Drag >12px = 360° Twin-Stick Aim!)
     const atkBtn = document.getElementById('btn-attack');
+    let atkOriginX = 0, atkOriginY = 0, atkDragged = false;
     atkBtn.addEventListener('mousedown', () => { attackHold = true; performAttack(); });
     atkBtn.addEventListener('touchstart', e => {
       e.preventDefault(); e.stopPropagation();
       const t = e.changedTouches[0];
-      if (t) atkTouchId = t.identifier;
+      if (!t || atkTouchId !== null) return;
+      atkTouchId = t.identifier;
+      const br = atkBtn.getBoundingClientRect();
+      atkOriginX = br.left + br.width / 2; atkOriginY = br.top + br.height / 2;
+      atkDragged = false;
+      // Auto-aim to nearest alive enemy within 260px on quick tap
+      let nearE = null, nearD = 260;
+      (state.entities || []).forEach(en => {
+        if (en.dead || en.sleeping || en.hackable) return;
+        const d = Math.hypot(en.x - state.player.x, en.y - state.player.y);
+        if (d < nearD) { nearD = d; nearE = en; }
+      });
+      if (nearE) { state.player.aimAngle = Math.atan2(nearE.y - state.player.y, nearE.x - state.player.x); state.player.faceX = nearE.x >= state.player.x ? 1 : -1; }
+      state.attackAim = { active: true, dragged: false, angle: state.player.aimAngle || 0 };
       attackHold = true; performAttack();
     }, { passive: false });
 
-    // Mobile & PC Hold-Q MOBA Skill Targeting Button (independent touch ID)
+    // Mobile & PC Hold-Q MOBA Skill Targeting Button (independent touch ID + Cancel Zone)
     const qBtn = document.getElementById('btn-skill-q');
     qBtn.addEventListener('mousedown', e => { e.preventDefault(); e.stopPropagation(); startQAim(); });
     qBtn.addEventListener('touchstart', e => {
@@ -5783,7 +5973,7 @@ window.KNG = window.KNG || {};
       qTouchId = t0.identifier; qTouchActive = true;
       const br = qBtn.getBoundingClientRect();
       qOriginX = br.left + br.width / 2; qOriginY = br.top + br.height / 2;
-      startQAim();
+      startQAim(); setCancelUI(true, false);
       if (state.qAiming) {
         const dx = t0.clientX - qOriginX, dy = t0.clientY - qOriginY;
         if (Math.hypot(dx, dy) > 8) updateQAimWorld(state.player.x + dx * 4.2, state.player.y + dy * 4.2);
@@ -5825,7 +6015,7 @@ window.KNG = window.KNG || {};
         e.preventDefault(); e.stopPropagation();
         const t0 = e.changedTouches[0];
         if (!t0 || msTouchId !== null) return;
-        msTouchId = t0.identifier; msTouch = true; startMs();
+        msTouchId = t0.identifier; msTouch = true; startMs(); setCancelUI(true, false);
       }, { passive: false });
     }
 
@@ -5864,6 +6054,7 @@ window.KNG = window.KNG || {};
     bindTapBtn(document.getElementById('btn-tool-spy'), useSpyglass);
     bindTapBtn(document.getElementById('btn-tool-hook'), useGrapplingHook);
     bindTapBtn(document.getElementById('btn-tool-smoke'), useSmokeBomb);
+    bindTapBtn(document.getElementById('btn-whistle-quick'), () => openModal('whistle'));
     bindTapBtn(document.getElementById('btn-toggle-tracker'), () => {
       const b = document.getElementById('tracker-body'); b.classList.toggle('hidden');
       document.getElementById('tracker-arrow').textContent = b.classList.contains('hidden') ? '▸' : '▾';
@@ -5914,9 +6105,22 @@ window.KNG = window.KNG || {};
     window.addEventListener('touchmove', e => {
       const jt = findTouch(e.changedTouches, joyTouchId);
       if (jt) { e.preventDefault(); jMove(jt.clientX, jt.clientY); }
+      const at = findTouch(e.changedTouches, atkTouchId);
+      if (at) {
+        e.preventDefault();
+        const dx = at.clientX - atkOriginX, dy = at.clientY - atkOriginY;
+        if (Math.hypot(dx, dy) > 12) {
+          atkDragged = true;
+          const a = Math.atan2(dy, dx);
+          state.player.aimAngle = a; state.player.faceX = Math.cos(a) >= 0 ? 1 : -1;
+          state.player.dir = Math.abs(Math.cos(a)) >= Math.abs(Math.sin(a)) ? (Math.cos(a) >= 0 ? 'right' : 'left') : (Math.sin(a) >= 0 ? 'down' : 'up');
+          state.attackAim = { active: true, dragged: true, angle: a };
+        }
+      }
       const qt = findTouch(e.changedTouches, qTouchId);
       if (qt && qTouchActive && state.qAiming) {
         e.preventDefault();
+        setCancelUI(true, isInCancelZone(qt.clientX, qt.clientY));
         const dx = qt.clientX - qOriginX, dy = qt.clientY - qOriginY;
         const dist = Math.hypot(dx, dy);
         if (dist > 6) {
@@ -5925,26 +6129,43 @@ window.KNG = window.KNG || {};
         }
       }
       const mst = findTouch(e.changedTouches, msTouchId);
-      if (mst && msTouch) { e.preventDefault(); moveMs(mst.clientX, mst.clientY); }
+      if (mst && msTouch) {
+        e.preventDefault();
+        setCancelUI(true, isInCancelZone(mst.clientX, mst.clientY));
+        moveMs(mst.clientX, mst.clientY);
+      }
     }, { passive: false });
 
     const onGlobalTouchEnd = e => {
       if (findTouch(e.changedTouches, joyTouchId)) {
         joyTouchId = null; joy.active = false; joy.dx = 0; joy.dy = 0; knob.style.transform = 'translate(0,0)';
       }
-      if (findTouch(e.changedTouches, atkTouchId)) { atkTouchId = null; attackHold = false; }
+      if (findTouch(e.changedTouches, atkTouchId)) { atkTouchId = null; atkDragged = false; attackHold = false; state.attackAim = null; }
       if (findTouch(e.changedTouches, sprintTouchId)) { sprintTouchId = null; state.sprintHold = false; }
-      if (findTouch(e.changedTouches, qTouchId)) { qTouchId = null; qTouchActive = false; finishQAim(); }
-      if (findTouch(e.changedTouches, msTouchId)) { msTouchId = null; if (msTouch) endMs(); msTouch = false; }
+      const qtEnd = findTouch(e.changedTouches, qTouchId);
+      if (qtEnd) {
+        const cancelled = isInCancelZone(qtEnd.clientX, qtEnd.clientY);
+        qTouchId = null; qTouchActive = false; setCancelUI(false, false);
+        if (cancelled) { state.qAiming = null; toast('✕ Đã hủy tung chiêu!', 'info'); }
+        else finishQAim();
+      }
+      const mstEnd = findTouch(e.changedTouches, msTouchId);
+      if (mstEnd) {
+        const cancelled = isInCancelZone(mstEnd.clientX, mstEnd.clientY);
+        msTouchId = null; setCancelUI(false, false);
+        if (cancelled) { state.mountSkillAim = null; toast('✕ Đã hủy chiêu thú!', 'info'); }
+        else if (msTouch) endMs();
+        msTouch = false;
+      }
       if (findTouch(e.changedTouches, eTouchId)) { eTouchId = null; eTouchActive = false; endInteractPress(); }
     };
     window.addEventListener('touchend', onGlobalTouchEnd);
     window.addEventListener('touchcancel', e => {
       if (findTouch(e.changedTouches, joyTouchId)) { joyTouchId = null; joy.active = false; joy.dx = 0; joy.dy = 0; knob.style.transform = 'translate(0,0)'; }
-      if (findTouch(e.changedTouches, atkTouchId)) { atkTouchId = null; attackHold = false; }
+      if (findTouch(e.changedTouches, atkTouchId)) { atkTouchId = null; atkDragged = false; attackHold = false; state.attackAim = null; }
       if (findTouch(e.changedTouches, sprintTouchId)) { sprintTouchId = null; state.sprintHold = false; }
-      if (findTouch(e.changedTouches, qTouchId)) { qTouchId = null; qTouchActive = false; state.qAiming = null; }
-      if (findTouch(e.changedTouches, msTouchId)) { msTouchId = null; state.mountSkillAim = null; msTouch = false; }
+      if (findTouch(e.changedTouches, qTouchId)) { qTouchId = null; qTouchActive = false; state.qAiming = null; setCancelUI(false, false); }
+      if (findTouch(e.changedTouches, msTouchId)) { msTouchId = null; state.mountSkillAim = null; msTouch = false; setCancelUI(false, false); }
       if (findTouch(e.changedTouches, eTouchId)) { eTouchId = null; eTouchActive = false; if (eHoldTimer) { clearTimeout(eHoldTimer); eHoldTimer = null; } ePressActive = false; }
     });
   }

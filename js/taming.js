@@ -40,6 +40,40 @@ window.KNG = window.KNG || {};
     });
   };
 
+  // ARK Group Whistles (650px command radius)
+  T.whistleAttackTarget = function(pets, zoneId, px, py, target) {
+    if (!target) return 0;
+    let cnt = 0;
+    (pets || []).forEach(pt => {
+      if (pt.zoneId !== zoneId || pt.hp <= 0) return;
+      if (Math.hypot((pt.x || 0) - px, (pt.y || 0) - py) <= 650) {
+        pt.combatTarget = target; pt.combatStance = 'attack_target'; pt.resting = false; cnt++;
+      }
+    });
+    return cnt;
+  };
+  T.whistleFollowAll = function(pets, zoneId, px, py) {
+    let cnt = 0;
+    (pets || []).forEach(pt => {
+      if (pt.zoneId !== zoneId || pt.hp <= 0) return;
+      if (Math.hypot((pt.x || 0) - px, (pt.y || 0) - py) <= 650) {
+        pt.moveMode = 'follow'; pt.combatTarget = null; pt.combatStance = 'passive'; pt.resting = false; cnt++;
+      }
+    });
+    return cnt;
+  };
+  T.whistleStopPassive = function(pets, zoneId, px, py) {
+    let cnt = 0;
+    (pets || []).forEach(pt => {
+      if (pt.zoneId !== zoneId || pt.hp <= 0) return;
+      if (Math.hypot((pt.x || 0) - px, (pt.y || 0) - py) <= 650) {
+        pt.moveMode = 'stay'; pt.combatTarget = null; pt.combatStance = 'passive';
+        pt.anchorX = pt.x; pt.anchorY = pt.y; cnt++;
+      }
+    });
+    return cnt;
+  };
+
   T.canTame = function(playerLv, spec) {
     const req = spec.requiredLevel || spec.tameLv || 1;
     if (playerLv < req) {
