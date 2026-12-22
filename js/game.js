@@ -2065,13 +2065,30 @@ window.KNG = window.KNG || {};
 
   function toggleMount() {
     if (!state.activePet) { toast('Chưa có thú thuần hóa!', 'bad'); return; }
+    const now = performance.now();
+    if (now < (state.mountLockUntil || 0)) return;
     if (!state.activePet.saddle) {
       const res = window.KNG.Taming.equipSaddle(state.activePet, state);
       toast(res.msg, res.ok ? 'good' : 'bad'); if (!res.ok) return;
     }
+    state.mountLockUntil = now + 400; // 0.4s double-tap guard prevents instant dismount on mobile
     state.mounted = !state.mounted;
-    if (!state.mounted) { state.flying = false; state.grabbedEntity = null; }
-    else advanceTutorial(3);
+    const z = window.KNG.ZONES[state.zoneId];
+    if (!state.mounted) {
+      state.flying = false; state.grabbedEntity = null;
+      if (z) {
+        const safe = resolveFreePosition(z, state.activePet.x + 28, state.activePet.y + 12, { flying: false, canClimb: false });
+        state.player.x = safe.x; state.player.y = safe.y;
+      }
+      state.activePet.moving = false;
+    } else {
+      state.activePet.zoneId = state.zoneId;
+      state.player.x = state.activePet.x; state.player.y = state.activePet.y;
+      state.activePet.dir = state.player.dir || 'right';
+      state.activePet.faceX = state.player.faceX || 1;
+      state.activePet.moving = false;
+      advanceTutorial(3);
+    }
     toast(state.mounted ? `🐎 Đang cưỡi ${state.activePet.name}!` : 'Đã xuống thú.', 'info'); updateHUD();
   }
 
@@ -2461,6 +2478,8 @@ window.KNG = window.KNG || {};
     if (state.activePet) {
       const mspTick = window.KNG.CREATURE_MAP[state.activePet.creatureId];
       ensurePetStamina(state.activePet, mspTick);
+      if (state.activePet.hitFlash > 0) state.activePet.hitFlash = Math.max(0, state.activePet.hitFlash - dt);
+      if (state.activePet.lungeT > 0) state.activePet.lungeT = Math.max(0, state.activePet.lungeT - dt * 4.5);
       if (state.activePet.roarCd > 0) state.activePet.roarCd = Math.max(0, state.activePet.roarCd - dt);
       if (state.activePet.roarT > 0) state.activePet.roarT = Math.max(0, state.activePet.roarT - dt);
       if (state.activePet.specialCd > 0) state.activePet.specialCd = Math.max(0, state.activePet.specialCd - dt);
@@ -2664,10 +2683,19 @@ window.KNG = window.KNG || {};
     const pOnRamp = !!(state.terrain && state.terrain.isRamp && state.terrain.isRamp(p.x, p.y));
     const aheadX = p.x + Math.cos(p.aimAngle || 0) * 32, aheadY = p.y + Math.sin(p.aimAngle || 0) * 32;
     const downhillBoost = (pOnRamp && getElevationAt(zone, aheadX, aheadY) < pElevBefore) ? 1.12 : 1.0;
-    const mv = moveWithSlide(zone, p.x, p.y, stepDx * downhillBoost, stepDy * downhillBoost, { flying: state.flying, canClimb: canClimbNow, edgeGuard: !!(state.sitting && !state.flying && !state.diving), radius: 14 });
+    const mv = moveWithSlide(zone, p.x, p.y, stepDx * downhillBoost, stepDy * downhillBoost, { flying: state.flying, canClimb: canClimbNow, edgeGuard: !!(state.sitting && !state.flying && !state.diving), radius: state.mounted ? 15 : 14 });
     const prevPX = p.x, prevPY = p.y;
     p.x = mv.x; p.y = mv.y;
     state.climbing = !state.flying && !!mv.climbing;
+    // Absolute Hard-Sync: when mounted, player & mount share identical position, facing, elevation & zone!
+    if (state.mounted && state.activePet) {
+      state.activePet.x = p.x;
+      state.activePet.y = p.y;
+      state.activePet.dir = p.dir;
+      state.activePet.faceX = p.faceX;
+      state.activePet.zoneId = state.zoneId;
+      state.activePet.moving = Math.hypot(p.vx || 0, p.vy || 0) > 6;
+    }
     // One-Way Downhill Ledge Drop Parabola (smooth jump off cliffs, light fall shock only at >= 3 tiers!)
     const pElevAfter = getElevationAt(zone, p.x, p.y);
     if (!state.flying && !state.diving && !p.ledgeDrop && pElevAfter < pElevBefore && pElevBefore >= 1 && state.terrain && !state.terrain.isRamp(p.x, p.y) && !state.terrain.isRamp(prevPX, prevPY)) {
@@ -2937,11 +2965,11 @@ window.KNG = window.KNG || {};
 
     // Ecosystem, Mate Boost, Hit-Reaction Temperament & Size Intimidation AI
     state.entities.forEach(e => {
+      if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
+      if (e.lungeT > 0) e.lungeT = Math.max(0, e.lungeT - dt * 4.5);
       if (e.dead || e === state.grabbedEntity) return;
       if (state.diving && e.habitat !== 'water' && !e.underwaterOnly) return;
       if (!state.diving && e.underwaterOnly) return;
-      if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
-      if (e.lungeT > 0) e.lungeT = Math.max(0, e.lungeT - dt * 4.5);
       if (e.roarT > 0) e.roarT = Math.max(0, e.roarT - dt);
       if (e.eatT > 0) e.eatT = Math.max(0, e.eatT - dt);
       if (e.intimidated > 0) e.intimidated = Math.max(0, e.intimidated - dt);

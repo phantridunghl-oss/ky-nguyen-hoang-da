@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kng-hd-pixel-v29';
+const CACHE_NAME = 'kng-hd-pixel-v30';
 const ASSETS = [
   './',
   './index.html',
@@ -116,9 +116,9 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Same-origin static assets: cache-first, populate cache on miss when online
+  // Same-origin static assets: cache-first (ignore ?v= query strings for seamless offline PWA!)
   event.respondWith(
-    caches.match(req).then(cached => {
+    caches.match(req, { ignoreSearch: true }).then(cached => {
       if (cached) return cached;
       return fetch(req).then(res => {
         if (res && res.ok) {

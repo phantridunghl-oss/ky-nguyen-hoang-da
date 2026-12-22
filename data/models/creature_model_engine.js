@@ -690,15 +690,16 @@
       ctx.rotate(rot);
       ctx.scale(scaleX, scaleY);
 
+      const fAlpha = (entity && entity.hitFlash > 0.005) ? Math.min(0.85, (entity.hitFlash / 0.12) * 0.85) : 0;
       if (inWater) {
         ctx.save();
         ctx.beginPath();
         ctx.rect(-drawW, -drawH, drawW * 2, drawH * 0.68);
         ctx.clip();
-        drawSheetCell(ctx, sheetEntry, dir, frameIdx, -drawW / 2, -drawH + 6 * totalScale, drawW, drawH, entity && entity.hitFlash > 0 ? 0.88 : 0, isCorpse);
+        drawSheetCell(ctx, sheetEntry, dir, frameIdx, -drawW / 2, -drawH + 6 * totalScale, drawW, drawH, fAlpha, isCorpse);
         ctx.restore();
       } else {
-        drawSheetCell(ctx, sheetEntry, dir, frameIdx, -drawW / 2, -drawH + 4 * totalScale, drawW, drawH, entity && entity.hitFlash > 0 ? 0.88 : 0, isCorpse);
+        drawSheetCell(ctx, sheetEntry, dir, frameIdx, -drawW / 2, -drawH + 4 * totalScale, drawW, drawH, fAlpha, isCorpse);
       }
       ctx.restore();
 

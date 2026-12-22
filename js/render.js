@@ -466,16 +466,32 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
               }
             }
           } else if (b === 2) {
-            // Smooth damp sand/earth rim shore
-            const sb = FLOOR_BLOCKS.sand;
-            mctx.drawImage(tsFloor, (sb.bx + (rh > 0.85 ? 2 : 1)) * 16, (sb.by + 5) * 16, 16, 16, dx, dy, tilePx, tilePx);
+            // Smooth damp sand/earth rim shore (ZERO repeating tile grid!)
+            const sDv = Math.round((hash2(gx, gy, seed + 503) - 0.5) * 6);
             const nearWater = getB(gx - 1, gy) === 1 || getB(gx + 1, gy) === 1 || getB(gx, gy - 1) === 1 || getB(gx, gy + 1) === 1;
-            if (nearWater) { mctx.fillStyle = 'rgba(85,55,25,0.18)'; mctx.fillRect(dx, dy, tilePx, tilePx); }
+            const dW = nearWater ? -16 : 0;
+            mctx.fillStyle = `rgb(${226 + sDv + dW},${204 + sDv + dW},${148 + sDv + dW})`;
+            mctx.fillRect(dx, dy, tilePx, tilePx);
+            if (rh > 0.90) {
+              const ox = Math.floor(hash2(gx + 5, gy + 2, seed) * 10) + 2;
+              const oy = Math.floor(hash2(gx + 9, gy + 6, seed) * 10) + 2;
+              mctx.fillStyle = 'rgba(176,142,88,0.42)';
+              mctx.fillRect(dx + ox, dy + oy, 2, 1); mctx.fillRect(dx + ox + 3, dy + oy + 2, 2, 1);
+            }
           } else if (b === 3) {
-            // Clean hand-drawn dirt path center tile
-            mctx.drawImage(tsFloor, (fb.bx + 6) * 16, (fb.by + 1) * 16, 16, 16, dx, dy, tilePx, tilePx);
+            // Smooth seamless dirt path (ZERO repeating grass/grid tile!)
+            const pRgb = hexToRgb(zone.pathColor || '#ba9262');
+            const pDv = Math.round((hash2(gx, gy, seed + 613) - 0.5) * 6);
+            mctx.fillStyle = `rgb(${Math.max(0, Math.min(255, pRgb[0] + pDv))},${Math.max(0, Math.min(255, pRgb[1] + pDv))},${Math.max(0, Math.min(255, pRgb[2] + pDv))})`;
+            mctx.fillRect(dx, dy, tilePx, tilePx);
+            if (rh > 0.91) {
+              const ox = Math.floor(hash2(gx + 2, gy + 8, seed) * 10) + 2;
+              const oy = Math.floor(hash2(gx + 7, gy + 3, seed) * 10) + 2;
+              mctx.fillStyle = 'rgba(65,48,32,0.22)';
+              mctx.fillRect(dx + ox, dy + oy, 2, 2);
+            }
           } else {
-            // Seamless Smooth Biome Ground: ~88% calm flat tone (±2% micro-variation, ZERO repeating tile grid!), ~12% non-aligned soft details
+            // Seamless Smooth Biome Ground: ~90% calm flat tone (±2% micro-variation, ZERO repeating tile grid!), ~10% non-aligned soft details
             const baseRgbMap = {
               snow:   [223, 238, 247],
               sand:   [226, 204, 148],
@@ -487,7 +503,7 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
             const dv = Math.round((hash2(gx, gy, seed + 307) - 0.5) * 6); // subtle ±2% tone shift
             mctx.fillStyle = `rgb(${Math.max(0, Math.min(255, baseRgb[0] + dv))},${Math.max(0, Math.min(255, baseRgb[1] + dv))},${Math.max(0, Math.min(255, baseRgb[2] + dv))})`;
             mctx.fillRect(dx, dy, tilePx, tilePx);
-            if (!zone.isCave && !zone.isOcean && rh > 0.88) {
+            if (!zone.isCave && !zone.isOcean && rh > 0.90) {
               const ox = Math.floor(hash2(gx + 3, gy + 7, seed) * 10) + 2;
               const oy = Math.floor(hash2(gx + 11, gy + 2, seed) * 10) + 2;
               mctx.save();
@@ -530,22 +546,36 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
                   mctx.fillStyle = 'rgba(20,16,12,0.28)';
                   for (let ry = tilePx - rH + 2; ry < tilePx; ry += 2) mctx.fillRect(dx, dy + ry, tilePx, 1);
                 } else {
-                  // Sheer 2.5D rock cliff face scaling with tier difference + strata + drop shadow
+                  // Sheer 2.5D rock cliff face unified with Biome palette (no mismatched black segments!)
                   const wallH = Math.min(12, 4 + drop * 3);
-                  const cliffCol = floorKey === 'snow' ? '#4f6e8a' : zone.terrainStyle === 'volcano' ? '#361c18' : e === 3 ? '#594e45' : '#4a433d';
+                  const cliffCol = floorKey === 'snow' ? '#7294b2'
+                    : zone.terrainStyle === 'volcano' ? '#5c392f'
+                    : zone.terrainStyle === 'canyon' ? '#8c542c'
+                    : floorKey === 'sand' ? '#9c7a48'
+                    : floorKey === 'stone' ? '#616a78'
+                    : '#6e563e';
                   mctx.fillStyle = cliffCol; mctx.fillRect(dx, dy + tilePx - wallH, tilePx, wallH);
                   mctx.fillStyle = 'rgba(255,255,245,0.20)'; mctx.fillRect(dx, dy + tilePx - wallH, tilePx, 2);
                   if (drop >= 2) {
-                    mctx.fillStyle = 'rgba(18,14,12,0.28)';
+                    mctx.fillStyle = 'rgba(30,22,16,0.18)';
                     mctx.fillRect(dx, dy + tilePx - Math.floor(wallH * 0.55), tilePx, 1);
                   }
-                  mctx.fillStyle = 'rgba(0,0,0,0.40)'; mctx.fillRect(dx, dy + tilePx - 2, tilePx, 2);
+                  mctx.fillStyle = 'rgba(22,16,12,0.24)'; mctx.fillRect(dx, dy + tilePx - 2, tilePx, 2);
                 }
               }
               if (eN < e && !rHere) { mctx.fillStyle = floorKey === 'snow' ? 'rgba(255,255,255,0.42)' : 'rgba(255,255,245,0.22)'; mctx.fillRect(dx, dy, tilePx, 2); }
-              const sideBevel = floorKey === 'snow' ? 'rgba(92,126,154,0.16)' : 'rgba(24,20,18,0.16)';
+              const sideBevel = floorKey === 'snow' ? 'rgba(92,126,154,0.16)' : 'rgba(42,30,20,0.16)';
               if (eW < e && !rHere) { mctx.fillStyle = sideBevel; mctx.fillRect(dx, dy, 1.5, tilePx); }
               if (eE < e && !rHere) { mctx.fillStyle = sideBevel; mctx.fillRect(dx + tilePx - 1.5, dy, 1.5, tilePx); }
+              // Smooth 45° diagonal pixel bevels on exposed convex cliff corners!
+              if (!rHere) {
+                const cRgb = baseRgbMap[floorKey] || [110, 166, 68];
+                mctx.fillStyle = `rgb(${cRgb[0]},${cRgb[1]},${cRgb[2]})`;
+                if (eN < e && eW < e) { mctx.fillRect(dx, dy, 4, 2); mctx.fillRect(dx, dy + 2, 2, 2); }
+                if (eN < e && eE < e) { mctx.fillRect(dx + tilePx - 4, dy, 4, 2); mctx.fillRect(dx + tilePx - 2, dy + 2, 2, 2); }
+                if (eS < e && eW < e) { mctx.fillRect(dx, dy + tilePx - 2, 4, 2); mctx.fillRect(dx, dy + tilePx - 4, 2, 2); }
+                if (eS < e && eE < e) { mctx.fillRect(dx + tilePx - 4, dy + tilePx - 2, 4, 2); mctx.fillRect(dx + tilePx - 2, dy + tilePx - 4, 2, 2); }
+              }
               if (e === 2 && !zone.isCave) { mctx.fillStyle = 'rgba(255,255,240,0.08)'; mctx.fillRect(dx, dy, tilePx, tilePx); }
               else if (e >= 3 && !zone.isCave) { mctx.fillStyle = zone.terrainStyle === 'volcano' ? 'rgba(255,140,80,0.10)' : 'rgba(255,252,235,0.16)'; mctx.fillRect(dx, dy, tilePx, tilePx); }
             }
@@ -2122,15 +2152,16 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
             if (atkTf.rot) ctx.rotate(atkTf.rot);
             if (e.hitFlash > 0) ctx.rotate((e.faceX || 1) * -0.14);
             else if (e.roarT > 0) ctx.rotate((e.faceX || 1) * -0.16);
+            const eFlash = (e.hitFlash > 0.005) ? Math.min(0.85, (e.hitFlash / 0.12) * 0.85) : 0;
             if (inWaterSurf) {
               ctx.save(); ctx.beginPath(); ctx.rect(-sz, -sz, sz * 2, sz * 1.10); ctx.clip();
-              drawWithHitFlash(ctx, spr, -sz / 2, -sz / 2, sz, sz, e.hitFlash > 0 ? 0.9 : 0);
+              drawWithHitFlash(ctx, spr, -sz / 2, -sz / 2, sz, sz, eFlash);
               ctx.restore();
               ctx.strokeStyle = 'rgba(228,252,255,0.75)'; ctx.lineWidth = 1.8;
               const rr = sz * 0.34 + (t * 16) % 10;
               ctx.beginPath(); ctx.ellipse(0, sz * 0.14, rr, rr * 0.32, 0, 0, Math.PI * 2); ctx.stroke();
             } else {
-              drawWithHitFlash(ctx, spr, -sz / 2, -sz / 2, sz, sz, e.hitFlash > 0 ? 0.9 : 0);
+              drawWithHitFlash(ctx, spr, -sz / 2, -sz / 2, sz, sz, eFlash);
             }
             ctx.restore();
           }
@@ -2230,7 +2261,8 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
             else if (pet.roarT > 0) ctx.scale(1.12, 1.12);
             else ctx.scale(pTf.scaleX, pTf.scaleY);
             if (pTf.rot) ctx.rotate(pTf.rot);
-            drawWithHitFlash(ctx, R.bakeCreature4Dir(sp, dir, fr), -sz / 2, -sz * 0.78, sz, sz, pet.hitFlash > 0 ? 0.9 : 0);
+            const pFlash = (pet.hitFlash > 0.005) ? Math.min(0.85, (pet.hitFlash / 0.12) * 0.85) : 0;
+            drawWithHitFlash(ctx, R.bakeCreature4Dir(sp, dir, fr), -sz / 2, -sz * 0.78, sz, sz, pFlash);
             ctx.restore();
           }
           if (state.interactCandidate && state.interactCandidate === pet) {
@@ -2261,27 +2293,6 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
     const p = state.player, hero = window.KNG.HEROES.find(h => h.id === p.heroId) || window.KNG.HEROES[0];
     const activeWpn = (window.KNG.WEAPONS || []).find(w => w.id === p.weaponId) || (window.KNG.WEAPONS || [])[0];
     if (state.qAiming && state.qAiming.active) drawQAimingOverlay(ctx, state, hero, t, false);
-    // Mounted species attack range/arc preview!
-    if (state.mounted && state.activePet && (state.mountPreviewT > 0 || state.attackHold) && window.KNG.getAttackProfile) {
-      const msp = window.KNG.CREATURE_MAP[state.activePet.creatureId];
-      const prof = window.KNG.getAttackProfile(msp);
-      const a0 = p.aimAngle || 0;
-      ctx.save();
-      ctx.fillStyle = prof.style === 'aoe' ? 'rgba(255,140,45,0.16)' : prof.style === 'ranged' ? 'rgba(42,232,255,0.16)' : 'rgba(255,230,90,0.18)';
-      ctx.strokeStyle = prof.style === 'aoe' ? 'rgba(255,140,45,0.7)' : prof.style === 'ranged' ? 'rgba(42,232,255,0.7)' : 'rgba(255,230,90,0.75)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      const drawR = (prof.meleeReach || 48) + (prof.bodyRadius || 20);
-      if (prof.style === 'aoe') {
-        ctx.arc(p.x, p.y, drawR, 0, Math.PI * 2);
-      } else {
-        ctx.moveTo(p.x, p.y);
-        ctx.arc(p.x, p.y, drawR, a0 - prof.arc / 2, a0 + prof.arc / 2);
-        ctx.closePath();
-      }
-      ctx.fill(); ctx.stroke();
-      ctx.restore();
-    }
     // 360° Mount Special Skill Aim Arrow (Mobile Hold-and-Drag / PC Preview)
     if (state.mountSkillAim && state.mountSkillAim.active && state.mounted) {
       const msa = state.mountSkillAim;
@@ -2333,7 +2344,12 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           const spPulse = moving && !state.flying ? (1 + Math.sin(t * 11) * 0.07) : 1.0;
           const sitWid = state.sitting ? 1.18 : 1.0;
           const dropShrink = Math.max(0.55, 1 - (p.dropZ || 0) * 0.008);
-          drawShadow(ctx, p.x, p.y, (state.flying ? 11 : 15) * spPulse * sitWid * dropShrink, (state.flying ? 4.5 : 6.5) * spPulse * sitWid * dropShrink, (state.flying ? 0.22 : state.sitting ? 0.40 : 0.34) * dropShrink);
+          if (state.mounted && state.activePet) {
+            // Single unified shadow under mount only (NO separate player ground shadow!)
+            drawShadow(ctx, p.x, p.y, (state.flying ? 18 : 24) * spPulse * dropShrink, (state.flying ? 7 : 10) * spPulse * dropShrink, (state.flying ? 0.22 : 0.34) * dropShrink);
+          } else {
+            drawShadow(ctx, p.x, p.y, (state.flying ? 11 : 15) * spPulse * sitWid * dropShrink, (state.flying ? 4.5 : 6.5) * spPulse * sitWid * dropShrink, (state.flying ? 0.22 : state.sitting ? 0.40 : 0.34) * dropShrink);
+          }
         } else {
           drawShadow(ctx, p.x, p.y + 12, 16, 5.5, 0.22);
         }
@@ -2346,6 +2362,10 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         if (state.mounted && state.activePet) {
           const msp = window.KNG.CREATURE_MAP[state.activePet.creatureId];
           if (msp) {
+            // Sync mount coordinates BEFORE saddleAnchor lookup so rider NEVER stays stuck at old spot!
+            state.activePet.x = p.x;
+            state.activePet.y = p.y;
+            state.activePet.dir = pDir;
             const prevDrop = state.activePet.dropZ;
             state.activePet.dropZ = p.dropZ || 0;
             const renderedMount = typeof R.tryDrawCustomCreature === 'function' && R.tryDrawCustomCreature(ctx, state.activePet, {
@@ -2359,8 +2379,11 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
               riderX = sa.x;
               riderY = sa.y + flyOff + dropOff + climbOff + swimBob + eatBob - 6;
             } else {
+              riderX = p.x;
               riderY = p.y - 30 + flyOff + dropOff + climbOff + swimBob + eatBob + sitY;
             }
+            const tallHead = ['trex','spinosaurus','allosaurus','parasaur','mammoth','fire_drake','ice_wyvern','aether_rex','mecha_spino'].includes(msp.id);
+            if (pDir === 'down' && tallHead) riderY -= 4;
             if (!renderedMount) {
               const mfr = moving ? Math.floor(t * 8) % 4 : 0;
               const mspr = R.bakeCreature4Dir(msp, pDir, mfr);
@@ -2379,18 +2402,20 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         if (pDir === 'up' || wAng < 0) drawHeldWeapon(ctx, p, activeWpn, handX, handY);
         ctx.save();
         ctx.translate(riderX, riderY);
-        if (state.sitting) ctx.scale(1.06, 0.82);
+        if (state.mounted) ctx.scale(0.96, 0.88);
+        else if (state.sitting) ctx.scale(1.06, 0.82);
         else if (state.sprinting && moving) ctx.rotate((p.faceX || 1) * 0.10);
         if (state.diving) ctx.rotate((pDir === 'left' ? -1.15 : pDir === 'right' ? 1.15 : pDir === 'up' ? 0 : 0.25) + Math.sin(t * 8) * 0.08);
         const ext = hero.spriteKey && R.assets[hero.spriteKey];
+        const heroFlash = (p.hitFlash > 0.005) ? Math.min(0.85, (p.hitFlash / 0.12) * 0.85) : 0;
         if (ext && ext.complete && ext.naturalWidth >= 64) {
           ctx.drawImage(ext, dirCol * 16, frameRow * 16, 16, 16, -24, -26, 48, 48);
-          if (p.hitFlash > 0) {
-            ctx.fillStyle = 'rgba(255,255,255,0.65)';
+          if (heroFlash > 0) {
+            ctx.fillStyle = `rgba(255,255,255,${(heroFlash * 0.72).toFixed(2)})`;
             ctx.fillRect(-14, -20, 28, 38);
           }
         } else {
-          drawWithHitFlash(ctx, R.bakeHero(hero, pDir, frameRow % 4), -24, -26, 48, 48, p.hitFlash > 0 ? 0.9 : 0);
+          drawWithHitFlash(ctx, R.bakeHero(hero, pDir, frameRow % 4), -24, -26, 48, 48, heroFlash);
         }
         if (state.swimming) {
           ctx.fillStyle = 'rgba(28,145,190,0.42)';
