@@ -82,6 +82,7 @@ window.KNG.ITEMS = {
   ammo: { name: 'Đạn Thường', icon: '🔹', type: 'ammo' },
   tranq_dart: { name: 'Đạn Gây Mê', icon: '💉', type: 'ammo' },
   emp_cell: { name: 'Pin EMP', icon: '⚡', type: 'ammo' },
+  super_emp_cell: { name: 'Đạn Siêu Xung EMP Cao Cấp', icon: '⚡', type: 'ammo', empPower: 145 },
   plasma_cell: { name: 'Pin Plasma', icon: '🔷', type: 'ammo' },
   acid_flask: { name: 'Bình Axit', icon: '🧫', type: 'ammo' },
 
@@ -129,7 +130,14 @@ window.KNG.WEAPONS = [
   { id: 'emp_gun', name: 'Súng Xung Điện EMP', icon: '⚡', era: 'Quang Tử', mode: 'emp', dmg: 32, emp: 62, range: 470, speed: 660, cd: 0.48, ammo: 'emp_cell', color: '#2ae8ff' },
   { id: 'plasma_sword', name: 'Kiếm Quang Tử', icon: '🗡', era: 'Quang Tử', mode: 'melee', dmg: 92, range: 96, cd: 0.26, color: '#00f2ff', elem: 'lightning' },
   { id: 'plasma_rifle', name: 'Súng Plasma', icon: '🔷', era: 'Quang Tử', mode: 'ranged', dmg: 82, range: 580, speed: 860, cd: 0.24, ammo: 'plasma_cell', color: '#38f9ff' },
-  { id: 'ion_cannon', name: 'Đại Bác Ion', icon: '🌠', era: 'Quang Tử', mode: 'ranged', dmg: 145, range: 640, speed: 780, cd: 0.72, ammo: 'plasma_cell', elem: 'lightning', color: '#a8fbff' }
+  { id: 'ion_cannon', name: 'Đại Bác Ion', icon: '🌠', era: 'Quang Tử', mode: 'ranged', dmg: 145, range: 640, speed: 780, cd: 0.72, ammo: 'plasma_cell', elem: 'lightning', color: '#a8fbff' },
+  // 6 Legendary Boss Weapons (Di Vật Boss)
+  { id: 'boss_arachne_bow', name: 'Cung Kép Độc Nha Arachne', icon: '🏹', era: 'Di Vật Boss', mode: 'spread', pellets: 3, dmg: 138, range: 560, speed: 740, cd: 0.34, elem: 'poison', acid: true, color: '#7dff42', bossKey: 'boss_arachne' },
+  { id: 'boss_wendigo_scythe', name: 'Lưỡi Hái Hàn Băng Wendigo', icon: '❄️', era: 'Di Vật Boss', mode: 'melee', dmg: 168, range: 122, cd: 0.32, elem: 'ice', iceWave: true, color: '#5be8ff', bossKey: 'boss_wendigo' },
+  { id: 'boss_ignis_cannon', name: 'Đại Pháo Dung Nham Ignis', icon: '🌋', era: 'Di Vật Boss', mode: 'ranged', dmg: 215, range: 580, speed: 580, cd: 0.72, elem: 'fire', splashR: 92, ammo: 'plasma_cell', color: '#ff6a26', bossKey: 'boss_ignis_rex' },
+  { id: 'boss_ignis_blade', name: 'Đại Kiếm Hỏa Long', icon: '🔥', era: 'Di Vật Boss', mode: 'melee', dmg: 185, range: 118, cd: 0.30, elem: 'fire', color: '#ff9436', bossKey: 'boss_ignis_rex' },
+  { id: 'boss_leviathan_trident', name: 'Đinh Ba Lôi Thủy Leviathan', icon: '🔱', era: 'Di Vật Boss', mode: 'ranged', dmg: 195, range: 560, speed: 720, cd: 0.42, elem: 'lightning', chainLightning: true, infOxy: true, color: '#36f5ff', bossKey: 'boss_leviathan' },
+  { id: 'boss_aether_railgun', name: 'Súng Pháo Từ Trường Railgun Aether', icon: '⚡', era: 'Di Vật Boss', mode: 'ranged', dmg: 290, range: 760, speed: 1150, cd: 0.78, crit: 0.45, armorPierce: true, ammo: 'plasma_cell', elem: 'lightning', color: '#00f7ff', bossKey: 'boss_chronos_prime' }
 ];
 
 // 6 Armor Sets
@@ -140,15 +148,21 @@ window.KNG.ARMORS = [
   { id: 'armor_chitin', name: 'Giáp Vỏ Cứng', icon: '🛡️', def: 24, hp: 145, spd: 2, color: '#7ca39c' },
   { id: 'diving_suit', name: 'Bộ Đồ Lặn Hải Triều', icon: '🤿', def: 28, hp: 165, spd: 4, swimMult: 1.25, waterStaMult: 0.3, diveLight: true, color: '#29b6e6' },
   { id: 'armor_steel', name: 'Giáp Thép', icon: '🦾', def: 36, hp: 210, spd: 0, color: '#9bb2c9' },
-  { id: 'armor_quantum', name: 'Giáp Phản Lực Quang Tử', icon: '💠', def: 52, hp: 310, spd: 18, swimMult: 1.35, waterStaMult: 0.2, diveLight: true, color: '#35f0ff' }
+  { id: 'armor_quantum', name: 'Giáp Phản Lực Quang Tử', icon: '💠', def: 52, hp: 310, spd: 18, swimMult: 1.35, waterStaMult: 0.2, diveLight: true, color: '#35f0ff' },
+  // 4 Legendary Boss Armor Sets
+  { id: 'armor_arachne', name: 'Giáp Tơ Bóng Đêm', icon: '🕸️', def: 46, hp: 260, spd: 14, poisonImmune: true, sneakSpdBonus: 0.15, color: '#7dff42', bossKey: 'boss_arachne' },
+  { id: 'armor_wendigo', name: 'Giáp Lông Bão Tuyết', icon: '❄️', def: 54, hp: 360, spd: 8, frostImmune: true, color: '#8ff0ff', bossKey: 'boss_wendigo' },
+  { id: 'armor_leviathan', name: 'Bộ Giáp Thâm Hải Áp Suất Cao', icon: '🐙', def: 60, hp: 410, spd: 12, swimMult: 1.5, waterStaMult: 0.12, diveLight: true, infOxy: true, color: '#2498d6', bossKey: 'boss_leviathan' },
+  { id: 'armor_aether', name: 'Giáp Cơ Khí Trợ Lực Aether', icon: '⚙️', def: 72, hp: 480, spd: 24, swimMult: 1.4, waterStaMult: 0.15, diveLight: true, infOxy: true, dashCdMult: 0.5, color: '#00f7ff', bossKey: 'boss_chronos_prime' }
 ];
 
-// 4-Tab Node-by-Node Tech Tree (with Era labels & sequential prerequisites)
+// 5-Tab Node-by-Node Tech Tree (incl. Boss Tekgrams!)
 window.KNG.TECH_TABS = [
   { id: 'weapons', name: 'Vũ Khí', icon: '⚔️' },
   { id: 'armor', name: 'Giáp & Phòng Thủ', icon: '🛡️' },
   { id: 'taming', name: 'Thuần Thú & Yên', icon: '🐾' },
-  { id: 'tools', name: 'Dụng Cụ & Tiện Ích', icon: '🧰' }
+  { id: 'tools', name: 'Dụng Cụ & Tiện Ích', icon: '🧰' },
+  { id: 'boss_tek', name: 'Bản Vẽ Boss', icon: '👑' }
 ];
 
 window.KNG.TECH_NODES = [
@@ -197,7 +211,13 @@ window.KNG.TECH_NODES = [
   { id: 'tl_hook', tab: 'tools', era: 'Kim Khí', name: 'Dây Móc Leo Núi', icon: '🪝', reqLv: 42, req: 'tl_flippers', cost: 2 },
   { id: 'tl_grenades', tab: 'tools', era: 'Hỏa Lực', name: 'Bom Khói, Choáng & Pháo Sáng', icon: '💣', reqLv: 65, req: 'tl_hook', cost: 2 },
   { id: 'tl_boosters', tab: 'tools', era: 'Hỏa Lực', name: 'Thuốc Tăng Tốc Thuần & EXP Thú', icon: '💚', reqLv: 90, req: 'tl_grenades', cost: 3 },
-  { id: 'tl_mindwipe', tab: 'tools', era: 'Quang Tử', name: 'Thuốc Tẩy Điểm & Thức Tỉnh', icon: '🔄', reqLv: 132, req: 'tl_boosters', cost: 4 }
+  { id: 'tl_mindwipe', tab: 'tools', era: 'Quang Tử', name: 'Thuốc Tẩy Điểm & Thức Tỉnh', icon: '🔄', reqLv: 132, req: 'tl_boosters', cost: 4 },
+  // TAB 5: BẢN VẼ DI VẬT BOSS (Auto-unlocked FREE upon defeating each Super Boss!)
+  { id: 'tek_arachne', tab: 'boss_tek', era: 'Di Vật Boss', name: 'Di Vật Arachne (Cung Độc & Giáp Tơ)', icon: '🕷️', reqLv: 1, req: null, cost: 0, bossReq: 'boss_arachne', bossName: 'Nữ Hoàng Độc Tơ Arachne' },
+  { id: 'tek_wendigo', tab: 'boss_tek', era: 'Di Vật Boss', name: 'Di Vật Wendigo (Lưỡi Hái & Giáp Băng)', icon: '❄️', reqLv: 1, req: null, cost: 0, bossReq: 'boss_wendigo', bossName: 'Cự Viên Wendigo Titan' },
+  { id: 'tek_ignis', tab: 'boss_tek', era: 'Di Vật Boss', name: 'Di Vật Ignis (Pháo Nham & Đại Kiếm)', icon: '🔥', reqLv: 1, req: null, cost: 0, bossReq: 'boss_ignis_rex', bossName: 'Hỏa Long Vương Ignis Rex' },
+  { id: 'tek_leviathan', tab: 'boss_tek', era: 'Di Vật Boss', name: 'Di Vật Leviathan (Đinh Ba & Giáp Hải)', icon: '🐙', reqLv: 1, req: null, cost: 0, bossReq: 'boss_leviathan', bossName: 'Leviathan Kraken' },
+  { id: 'tek_chronos', tab: 'boss_tek', era: 'Di Vật Boss', name: 'Di Vật Chronos (Railgun, Giáp & Siêu EMP)', icon: '⚡', reqLv: 1, req: null, cost: 0, bossReq: 'boss_chronos_prime', bossName: 'Thần Lõi Chronos Prime' }
 ];
 
 // 5-Step Beginner Tutorial Chain (shown at top of Quest Tracker)
@@ -275,7 +295,19 @@ window.KNG.RECIPES = [
   { out: 'tame_booster', qty: 1, techNode: 'tl_boosters', cost: { berry: 4, amber: 1 } },
   { out: 'pet_exp_potion', qty: 1, techNode: 'tl_boosters', cost: { prime_meat: 2, element_crystal: 1 } },
   { out: 'mindwipe_tonic', qty: 1, techNode: 'tl_mindwipe', cost: { element_crystal: 3, venom: 2 } },
-  { out: 'awakening_elixir', qty: 1, techNode: 'tl_mindwipe', cost: { element_crystal: 4, black_pearl: 1 } }
+  { out: 'awakening_elixir', qty: 1, techNode: 'tl_mindwipe', cost: { element_crystal: 4, black_pearl: 1 } },
+  // 5 Super Boss Blueprint Recipes (Di Vật Boss)
+  { outWeapon: 'boss_arachne_bow', techNode: 'tek_arachne', cost: { chitin: 18, venom: 12, element_crystal: 8, boss_tribute: 1 } },
+  { outArmor: 'armor_arachne', techNode: 'tek_arachne', cost: { chitin: 16, hide: 12, venom: 8, boss_tribute: 1 } },
+  { outWeapon: 'boss_wendigo_scythe', techNode: 'tek_wendigo', cost: { ice_crystal: 14, alloy: 12, element_crystal: 10, boss_tribute: 1 } },
+  { outArmor: 'armor_wendigo', techNode: 'tek_wendigo', cost: { fur: 18, ice_crystal: 12, hide: 10, boss_tribute: 1 } },
+  { outWeapon: 'boss_ignis_cannon', techNode: 'tek_ignis', cost: { lava_stone: 16, alloy: 14, energy_core: 4, boss_tribute: 1 } },
+  { outWeapon: 'boss_ignis_blade', techNode: 'tek_ignis', cost: { lava_stone: 14, iron_ingot: 16, element_crystal: 10, boss_tribute: 1 } },
+  { outWeapon: 'boss_leviathan_trident', techNode: 'tek_leviathan', cost: { black_pearl: 12, pearl: 16, energy_core: 5, boss_tribute: 1 } },
+  { outArmor: 'armor_leviathan', techNode: 'tek_leviathan', cost: { black_pearl: 10, shell: 14, alloy: 12, boss_tribute: 1 } },
+  { outWeapon: 'boss_aether_railgun', techNode: 'tek_chronos', cost: { alloy: 24, chip: 14, energy_core: 8, element_crystal: 16 } },
+  { outArmor: 'armor_aether', techNode: 'tek_chronos', cost: { alloy: 22, chip: 12, energy_core: 7, black_pearl: 6 } },
+  { out: 'super_emp_cell', qty: 5, techNode: 'tek_chronos', cost: { alloy: 4, chip: 3, energy_core: 1 } }
 ];
 
 // 8 Substat Reroll / Elemental Infuse options for Equipment & Saddles

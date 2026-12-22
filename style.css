@@ -415,6 +415,21 @@ html, body {
 .cred-chip.cred-gm { border-color: var(--gold); background: rgba(78,44,18,0.92); color: #ffe699; }
 .cred-chip-del { margin-left: 2px; padding: 0 3px; border: none; background: transparent; color: #f87171; font-size: 12px; font-weight: 900; cursor: pointer; line-height: 1; }
 .cred-chip-del:hover { color: #fff; }
+/* Stat Multiplier Bar, Boss Ascension Badges & Banner */
+.stat-mult-bar { display: flex; align-items: center; gap: 5px; margin: 6px 0; flex-wrap: wrap; }
+.stat-mult-bar .pixel-btn { padding: 3px 9px; font-size: 11px; }
+.boss-badge-strip { display: flex; gap: 5px; flex-wrap: wrap; margin: 6px 0; }
+.boss-seal-badge { font-size: 10px; font-weight: 800; padding: 3px 7px; border-radius: 5px; border: 1.5px solid #475569; background: rgba(15,23,42,0.75); color: #94a3b8; }
+.boss-seal-badge.lit { border-color: #ffd24d; background: rgba(88,58,12,0.88); color: #fff1b8; box-shadow: 0 0 8px rgba(255,210,77,0.45); }
+.reset-confirm-box { margin-top: 8px; padding: 8px; border-radius: 6px; border: 1.5px solid #ff9a36; background: rgba(44,24,12,0.92); }
+.ascension-banner {
+  position: fixed; top: 18%; left: 50%; transform: translateX(-50%); z-index: 130;
+  max-width: 90vw; padding: 12px 20px; border-radius: 8px;
+  border: 3px solid #ffe066; background: linear-gradient(135deg, rgba(64,36,8,0.96), rgba(18,32,56,0.96));
+  color: #fff6c9; font-weight: 900; font-size: 14px; text-align: center;
+  box-shadow: 0 0 28px rgba(255,224,102,0.75); pointer-events: none;
+}
+#bar-exp.cap-gold { background: linear-gradient(90deg, #d99b18, #ffe066) !important; }
 
 .hud-menu-btn { border-color: var(--gold) !important; background: linear-gradient(180deg, #5e441c, #30210b) !important; }
 .gm-hud-btn { border-color: #ffe169 !important; background: linear-gradient(180deg, #b82d2d, #611212) !important; box-shadow: 0 0 8px rgba(255, 200, 70, 0.55); }

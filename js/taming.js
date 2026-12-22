@@ -71,6 +71,7 @@ window.KNG = window.KNG || {};
       lv: lv || 1, exp: 0, maxExp: Math.round(60 * Math.pow(1.07, (lv || 1) - 1)),
       statPts: 0, pendingPts: 0, stats: { hp: 0, atk: 0, def: 0, spd: 0, sta: 0 },
       hp: maxHp, maxHp, atk, spd, sta: 140 + (spec.sizeTier || 2) * 30, maxSta: 140 + (spec.sizeTier || 2) * 30, food: 100, maxFood: 100,
+      baseLv: lv || 1, baseMaxHp: maxHp, baseAtk: atk, baseSpd: spd, baseMaxSta: 140 + (spec.sizeTier || 2) * 30, baseDef: 0, allocatedCount: 0,
       saddle: false, hatched: false, imprinted: false, mutated: !!opts.mutated, eff: Math.round(eff * 100),
       // Tamed Behavior, Zone Persistence & Stances
       zoneId: (opts && opts.zoneId !== undefined) ? opts.zoneId : 'camp',
@@ -135,29 +136,60 @@ window.KNG = window.KNG || {};
     if (gained > 0 && toastFn) toastFn(`⬆️ ${pet.name} đầy EXP (+${gained} điểm chờ — nhấn E cộng chỉ số để tăng cấp)!`, 'good');
   };
 
-  T.allocatePetStat = function(pet, stat) {
-    if (!pet) return false;
-    if ((pet.pendingPts || 0) > 0) {
-      pet.pendingPts -= 1;
-      pet.lv = (pet.lv || 1) + 1;
-    } else if ((pet.statPts || 0) > 0) {
-      pet.statPts -= 1;
-    } else {
-      return false;
+  T.allocatePetStat = function(pet, stat, amount) {
+    if (!pet) return 0;
+    const avail = (pet.pendingPts || 0) + (pet.statPts || 0);
+    if (avail <= 0) return 0;
+    const want = amount === 'max' ? avail : Math.max(1, Number(amount) || 1);
+    let spent = 0;
+    if (!pet.stats) pet.stats = { hp: 0, atk: 0, def: 0, spd: 0, sta: 0 };
+    for (let i = 0; i < want; i++) {
+      if ((pet.pendingPts || 0) > 0) {
+        pet.pendingPts -= 1;
+        pet.lv = (pet.lv || 1) + 1;
+      } else if ((pet.statPts || 0) > 0) {
+        pet.statPts -= 1;
+      } else break;
+      pet.stats[stat] = (pet.stats[stat] || 0) + 1;
+      pet.allocatedCount = (pet.allocatedCount || 0) + 1;
+      if (stat === 'hp') { pet.maxHp += 26; pet.hp += 26; }
+      else if (stat === 'atk') pet.atk += 5;
+      else if (stat === 'spd') pet.spd += 7;
+      else if (stat === 'def') pet.def = (pet.def || 0) + 3;
+      else if (stat === 'sta') { pet.maxSta = (pet.maxSta || 180) + 25; pet.sta = (pet.sta || 180) + 25; }
+      spent += 1;
     }
-    pet.stats[stat] = (pet.stats[stat] || 0) + 1;
-    if (stat === 'hp') { pet.maxHp += 26; pet.hp += 26; }
-    else if (stat === 'atk') pet.atk += 5;
-    else if (stat === 'spd') pet.spd += 7;
-    else if (stat === 'def') pet.def = (pet.def || 0) + 3;
-    else if (stat === 'sta') { pet.maxSta = (pet.maxSta || 180) + 25; pet.sta = (pet.sta || 180) + 25; }
-    return true;
+    return spent;
+  };
+
+  T.resetPetStats = function(pet) {
+    if (!pet || !pet.stats) return { ok: false, msg: 'Thú chưa cộng điểm nào!' };
+    const st = pet.stats;
+    const total = (st.hp || 0) + (st.atk || 0) + (st.def || 0) + (st.spd || 0) + (st.sta || 0);
+    if (total <= 0) return { ok: false, msg: 'Thú chưa cộng điểm nào!' };
+    // Preserve Taming Bonus & Imprint 20%! Restore exact post-tame/imprint base stats
+    pet.maxHp = pet.baseMaxHp !== undefined ? pet.baseMaxHp : Math.max(30, (pet.maxHp || 100) - (st.hp || 0) * 26);
+    pet.atk = pet.baseAtk !== undefined ? pet.baseAtk : Math.max(1, (pet.atk || 10) - (st.atk || 0) * 5);
+    pet.spd = pet.baseSpd !== undefined ? pet.baseSpd : Math.max(40, (pet.spd || 80) - (st.spd || 0) * 7);
+    pet.def = pet.baseDef !== undefined ? pet.baseDef : Math.max(0, (pet.def || 0) - (st.def || 0) * 3);
+    pet.maxSta = pet.baseMaxSta !== undefined ? pet.baseMaxSta : Math.max(60, (pet.maxSta || 180) - (st.sta || 0) * 25);
+    pet.hp = pet.maxHp;
+    pet.sta = pet.maxSta;
+    pet.lv = Math.max(1, (pet.baseLv !== undefined ? pet.baseLv : ((pet.lv || 1) - total)));
+    pet.pendingPts = (pet.pendingPts || 0) + total;
+    pet.stats = { hp: 0, atk: 0, def: 0, spd: 0, sta: 0 };
+    pet.allocatedCount = 0;
+    return { ok: true, refunded: total };
   };
 
   T.imprintPet = function(pet) {
     if (!pet || pet.imprinted) return false;
-    pet.imprinted = true; pet.maxHp = Math.round(pet.maxHp * 1.2); pet.hp = pet.maxHp;
+    pet.imprinted = true;
+    pet.maxHp = Math.round(pet.maxHp * 1.2); pet.hp = pet.maxHp;
     pet.atk = Math.round(pet.atk * 1.2); pet.spd = Math.round(pet.spd * 1.12);
+    if (pet.baseMaxHp !== undefined) pet.baseMaxHp = Math.round(pet.baseMaxHp * 1.2);
+    if (pet.baseAtk !== undefined) pet.baseAtk = Math.round(pet.baseAtk * 1.2);
+    if (pet.baseSpd !== undefined) pet.baseSpd = Math.round(pet.baseSpd * 1.12);
     return true;
   };
 

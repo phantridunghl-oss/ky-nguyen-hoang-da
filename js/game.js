@@ -3,10 +3,35 @@ window.KNG = window.KNG || {};
 (function() {
   let SAVE_KEY = 'kng_save_guest';
   const SAVE_VERSION = 1;
-  const MAX_PLAYER_LEVEL = 200;
+  const BASE_MAX_LEVEL = 200;
+  const ABSOLUTE_MAX_LEVEL = 300;
+  const MAX_PLAYER_LEVEL = ABSOLUTE_MAX_LEVEL;
   const MAX_WILD_LEVEL = 300;
-  window.KNG.MAX_PLAYER_LEVEL = MAX_PLAYER_LEVEL;
+  const BOSS_TEK_MAP = {
+    boss_arachne: { tek: 'tek_arachne', label: 'Cung Độc & Giáp Tơ' },
+    boss_wendigo: { tek: 'tek_wendigo', label: 'Lưỡi Hái & Giáp Băng' },
+    boss_ignis_rex: { tek: 'tek_ignis', label: 'Pháo Nham & Đại Kiếm' },
+    boss_leviathan: { tek: 'tek_leviathan', label: 'Đinh Ba & Giáp Hải' },
+    boss_chronos_prime: { tek: 'tek_chronos', label: 'Railgun, Giáp & Siêu EMP' }
+  };
+  const BOSS_ORDER = ['boss_arachne', 'boss_wendigo', 'boss_ignis_rex', 'boss_leviathan', 'boss_chronos_prime'];
+  function getPlayerMaxLevel() {
+    if (!state || !state.player) return BASE_MAX_LEVEL;
+    const def = Array.isArray(state.player.defeatedBosses) ? state.player.defeatedBosses : [];
+    const uniq = def.filter((v, i, a) => BOSS_TEK_MAP[v] && a.indexOf(v) === i).length;
+    return Math.min(ABSOLUTE_MAX_LEVEL, BASE_MAX_LEVEL + uniq * 20);
+  }
+  function showAscensionBanner(msg) {
+    const old = document.querySelector('.ascension-banner'); if (old) old.remove();
+    const el = document.createElement('div');
+    el.className = 'ascension-banner';
+    el.innerHTML = msg;
+    document.body.appendChild(el);
+    setTimeout(() => { if (el.parentNode) el.remove(); }, 5200);
+  }
+  window.KNG.MAX_PLAYER_LEVEL = ABSOLUTE_MAX_LEVEL;
   window.KNG.MAX_WILD_LEVEL = MAX_WILD_LEVEL;
+  window.KNG.getPlayerMaxLevel = getPlayerMaxLevel;
 
   const canvas = document.getElementById('game-canvas');
   const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true }) || canvas.getContext('2d');
@@ -20,6 +45,7 @@ window.KNG = window.KNG || {};
   let attackHold = false, autoAttackCd = 0, activeTechTab = 'weapons';
   let activeEnhTab = 'upgrade', selectedEnhKey = 'w:fists';
   let adminUnlocked = false, currentModal = null, gmTab = 'player';
+  let statAllocMult = 1, showResetConfirm = false;
   let deferredInstallPrompt = null;
   let pwaInstalled = !!(window.matchMedia && (window.matchMedia('(display-mode: fullscreen)').matches || window.matchMedia('(display-mode: standalone)').matches)) || window.navigator.standalone === true;
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
@@ -497,7 +523,12 @@ window.KNG = window.KNG || {};
   // 6-DoT Status Engine (max 3 stacks per type)
   function applyStatus(target, type, stacks, attackerId) {
     if (!target || !window.KNG.DOT_DEFS || !window.KNG.DOT_DEFS[type]) return;
-    if (target === state.player && isPlayerImmune()) return;
+    if (target === state.player) {
+      if (isPlayerImmune()) return;
+      const armNow = window.KNG.ARMORS.find(a => a.id === state.player.armorId);
+      if (armNow && armNow.poisonImmune && (type === 'poison' || type === 'acid')) return;
+      if (armNow && armNow.frostImmune && type === 'frost') return;
+    }
     const def = window.KNG.DOT_DEFS[type];
     if (!target.statusEffects) target.statusEffects = {};
     const cur = target.statusEffects[type];
@@ -574,9 +605,13 @@ window.KNG = window.KNG || {};
     const ev = window.KNG.MP.getActiveEvent();
     const total = Math.round(amount * (ev && ev.id === 'x2_exp' ? 2 : 1));
     const p = state.player;
-    p.exp += total; p.score += total;
+    const cap = getPlayerMaxLevel();
+    if (total > 0) {
+      p.score += total;
+      p.exp += total;
+    }
     // PURE MANUAL STAT GAIN: leveling up grants ONLY +3 statPts & +1 techPts (no auto HP/STA/ATK gain or refill!)
-    while (p.exp >= p.maxExp && p.lv < MAX_PLAYER_LEVEL) {
+    while (p.exp >= p.maxExp && p.lv < cap) {
       p.exp -= p.maxExp; p.lv += 1;
       p.statPts += 3;
       p.techPts += 1;
@@ -584,9 +619,12 @@ window.KNG = window.KNG || {};
       toast(`🎉 Lên Lv.${p.lv}! (+3 Điểm Tiềm Năng, +1 Học Thức — mở [C] để cộng chỉ số)`, 'good');
       logChat(`[Thế giới] ${p.name} đạt cấp độ Lv.${p.lv}!`, 'sys');
     }
+    if (p.lv >= cap && cap < ABSOLUTE_MAX_LEVEL && p.exp > p.maxExp) {
+      p.exp = p.maxExp;
+    }
     // Pets gain combat EXP strictly via damageContributors (not passive watching!)
-    if (!opts.skipPet && state.activePet) window.KNG.Taming.grantPetExp(state.activePet, Math.round(total * 0.7), toast);
-    if (window.KNG.MP && window.KNG.MP.party.members.length > 0 && !window.KNG._sharingExp) {
+    if (total > 0 && !opts.skipPet && state.activePet) window.KNG.Taming.grantPetExp(state.activePet, Math.round(total * 0.7), toast);
+    if (total > 0 && window.KNG.MP && window.KNG.MP.party.members.length > 0 && !window.KNG._sharingExp) {
       window.KNG.MP.shareExp(total, state.zoneId, p.name);
     }
   }
@@ -1121,8 +1159,12 @@ window.KNG = window.KNG || {};
     }
     if (ent.sleeping) ent.tameEff = Math.max(20, (ent.tameEff || 100) - 18);
     let dmg = Math.max(1, Math.round(rawDmg));
-    if (ent.spec.domeShield && !ent.hackable) dmg = Math.max(1, Math.round(dmg * 0.65));
-    if (ent.mateBoost) dmg = Math.max(1, Math.round(dmg * 0.85));
+    if (opts.armorPierce) {
+      dmg = Math.round(dmg * (ent.spec.domeShield || ent.mecha ? 1.25 : 1.0));
+    } else {
+      if (ent.spec.domeShield && !ent.hackable) dmg = Math.max(1, Math.round(dmg * 0.65));
+      if (ent.mateBoost) dmg = Math.max(1, Math.round(dmg * 0.85));
+    }
     if (ent.statusEffects && ent.statusEffects.acid) dmg = Math.round(dmg * 1.4); // 40% armor shred
     if (ent.intimidated > 0) dmg = Math.round(dmg * 1.15);
     if (opts.crit) dmg = Math.round(dmg * 1.9);
@@ -1227,6 +1269,23 @@ window.KNG = window.KNG || {};
         toast(`🏆 ĐÃ HẠ GỤC SIÊU BOSS: ${ent.name}!`, 'good');
         logChat(`[Chiến công] Hạ gục Siêu Boss ${ent.name}!`, 'sys');
         state.player.score += 1800; state.activeBoss = null;
+        if (!Array.isArray(state.player.defeatedBosses)) state.player.defeatedBosses = [];
+        const bInfo = BOSS_TEK_MAP[ent.creatureId];
+        if (bInfo && !state.player.defeatedBosses.includes(ent.creatureId)) {
+          state.player.defeatedBosses.push(ent.creatureId);
+          if (!state.unlockedTech.includes(bInfo.tek)) state.unlockedTech.push(bInfo.tek);
+          const newCap = getPlayerMaxLevel();
+          state.camShake = 0.45;
+          for (let f = 0; f < 4; f++) {
+            const fxX = ent.x + (Math.random() - 0.5) * 140, fxY = ent.y + (Math.random() - 0.5) * 100;
+            spawnParticles(fxX, fxY, 'dot', 14, f % 2 === 0 ? '#ffe052' : '#4df5ff');
+            state.fx.push({ x: fxX, y: fxY, r: 95 + f * 32, color: f % 2 === 0 ? '#ffe052' : '#4df5ff', lineW: 5, life: 0.75, maxLife: 0.75 });
+          }
+          showAscensionBanner(`👑 ĐỘT PHÁ GIỚI HẠN! Lv.Max ➜ <b>${newCap}</b><br><span style="font-size:12px;color:#fff">Mở khóa miễn phí Bản Vẽ Boss: ${bInfo.label}</span>`);
+          logChat(`[ĐỘT PHÁ] ${state.player.name} hạ ${ent.name} — Giới hạn cấp tăng lên Lv.${newCap} & mở khóa Bản Vẽ ${bInfo.label}!`, 'sys');
+          grantExp(0);
+          saveGame(true);
+        }
       } else {
         if (ent.isElite) {
           const rar = rollRarity(3); // Guaranteed Epic or Legendary!
@@ -1396,7 +1455,9 @@ window.KNG = window.KNG || {};
           state.ammoMode = 'normal'; toast('Hết Đạn Mê — tự chuyển về Đạn Thường!', 'info');
         }
       } else if (state.ammoMode === 'emp') {
-        if ((state.inv.emp_cell || 0) > 0) {
+        if ((state.inv.super_emp_cell || 0) > 0) {
+          state.inv.super_emp_cell -= 1; bonusEmp += 145; projColor = '#00f7ff';
+        } else if ((state.inv.emp_cell || 0) > 0) {
           state.inv.emp_cell -= 1; bonusEmp += 55; projColor = '#2ae8ff';
         } else {
           state.ammoMode = 'normal'; toast('Hết Pin EMP — tự chuyển về Đạn Thường!', 'info');
@@ -1408,29 +1469,62 @@ window.KNG = window.KNG || {};
 
     if (w.mode === 'melee') {
       p.swingT = 1.0;
-      state.fx.push({ kind: 'slash', x: p.x + Math.cos(ang) * 18, y: p.y + Math.sin(ang) * 18, r: Math.min(62, w.range * 0.85), ang, color: w.color, lineW: 8, life: 0.22, maxLife: 0.22 });
+      state.fx.push({ kind: 'slash', x: p.x + Math.cos(ang) * 18, y: p.y + Math.sin(ang) * 18, r: Math.min(82, w.range * 0.85), ang, color: w.color, lineW: w.iceWave ? 10 : 8, life: 0.24, maxLife: 0.24 });
       let hitEnemy = false;
       state.entities.forEach(e => {
         if (!e.dead && Math.hypot(e.x - p.x, e.y - p.y) <= w.range + 22 * (e.scale || 1)) {
-          hitEnemy = true; damageEntity(e, baseDmg * (Math.random() < 0.2 ? critMult : 1), { elem: subElem, bleed: w.id === 'iron_sword' || w.id === 'bone_spear', torpor: bonusTorpor || undefined, color: w.color });
+          hitEnemy = true; damageEntity(e, baseDmg * (Math.random() < 0.2 ? critMult : 1), { elem: subElem, bleed: w.id === 'iron_sword' || w.id === 'bone_spear' || w.id === 'boss_ignis_blade', torpor: bonusTorpor || undefined, color: w.color });
         }
       });
+      if (w.iceWave) {
+        state.projectiles.push({
+          x: p.x + Math.cos(ang) * 26, y: p.y - 8 + Math.sin(ang) * 26,
+          vx: Math.cos(ang) * 520, vy: Math.sin(ang) * 520,
+          life: 0.58, dmg: Math.round(baseDmg * 0.8), color: '#8ff0ff', radius: 14,
+          elem: 'ice', status: 'frost', pierce: true
+        });
+      }
       if (!hitEnemy) harvestNearby(88, 22);
     } else if (w.mode === 'spread') {
       p.recoil = state.sitting ? 0.65 : 1.0;
       const sprStep = state.sitting ? 0.14 * 0.65 : 0.14;
+      const pellets = w.pellets || 5;
+      const mid = (pellets - 1) / 2;
       spawnParticles(p.x, p.y - 10, 'shell', 1, '#ffd24d');
-      for (let i = 0; i < (w.pellets || 5); i++) {
-        const a = ang + (i - 2) * sprStep;
-        state.projectiles.push({ x: p.x, y: p.y - 10, vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed, life: w.range / w.speed, dmg: baseDmg * 0.72, elem: subElem, torpor: bonusTorpor || undefined, emp: bonusEmp || undefined, color: projColor, radius: 4 });
+      for (let i = 0; i < pellets; i++) {
+        const a = ang + (i - mid) * sprStep;
+        state.projectiles.push({
+          x: p.x, y: p.y - 10, vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed,
+          life: w.range / w.speed, dmg: Math.round(baseDmg * (pellets <= 3 ? 0.85 : 0.72)),
+          elem: subElem, status: w.acid ? 'poison' : undefined, status2: w.acid ? 'acid' : undefined,
+          torpor: bonusTorpor || undefined, emp: bonusEmp || undefined, color: projColor, radius: w.acid ? 5 : 4
+        });
       }
+    } else if (w.id === 'boss_aether_railgun') {
+      p.recoil = state.sitting ? 0.65 : 1.0;
+      state.camShake = Math.max(state.camShake || 0, 0.2);
+      const ex = p.x + Math.cos(ang) * w.range, ey = p.y - 10 + Math.sin(ang) * w.range;
+      state.fx.push({ line: true, x: p.x, y: p.y - 10, tx: ex, ty: ey, color: '#00f7ff', lineW: 10, life: 0.24, maxLife: 0.24 });
+      state.fx.push({ line: true, x: p.x, y: p.y - 10, tx: ex, ty: ey, color: '#ffffff', lineW: 3, life: 0.22, maxLife: 0.22 });
+      const dx = ex - p.x, dy = ey - (p.y - 10), l2 = Math.max(1, dx * dx + dy * dy);
+      (state.entities || []).forEach(e => {
+        if (e.dead) return;
+        const t = Math.max(0, Math.min(1, ((e.x - p.x) * dx + (e.y - 10 - (p.y - 10)) * dy) / l2));
+        const px = p.x + dx * t, py = (p.y - 10) + dy * t;
+        if (Math.hypot(e.x - px, (e.y - 10) - py) <= 28 * (e.scale || 1) + 14) {
+          damageEntity(e, baseDmg, { elem: 'lightning', armorPierce: true, emp: bonusEmp || undefined, torpor: bonusTorpor || undefined, crit: Math.random() < (w.crit || 0.45), color: '#00f7ff' });
+          applyStatus(e, 'shock', 1, 'player');
+        }
+      });
     } else {
       p.recoil = state.sitting ? 0.65 : 1.0;
       spawnParticles(p.x, p.y - 10, 'shell', 1, '#ffd24d');
       state.projectiles.push({
         x: p.x, y: p.y - 10, vx: Math.cos(ang) * w.speed, vy: Math.sin(ang) * w.speed,
-        life: w.range / w.speed, dmg: baseDmg, color: projColor, radius: w.mode === 'harpoon' ? 6 : 5,
-        elem: subElem, torpor: bonusTorpor || undefined, emp: bonusEmp || undefined, crit: w.crit && Math.random() < w.crit, harpoon: w.mode === 'harpoon'
+        life: w.range / w.speed, dmg: baseDmg, color: projColor, radius: w.splashR ? 8 : (w.mode === 'harpoon' ? 6 : 5),
+        elem: subElem, status: w.splashR ? 'burn' : (w.chainLightning ? 'shock' : undefined),
+        splashR: w.splashR || 0, chainLightning: !!w.chainLightning, armorPierce: !!w.armorPierce,
+        torpor: bonusTorpor || undefined, emp: bonusEmp || undefined, crit: w.crit && Math.random() < w.crit, harpoon: w.mode === 'harpoon'
       });
     }
   }
@@ -1440,7 +1534,8 @@ window.KNG = window.KNG || {};
     const cur = state.ammoMode || 'normal';
     const next = order[(order.indexOf(cur) + 1) % order.length];
     state.ammoMode = next;
-    const lbl = next === 'tranq' ? `💤 Đạn Mê (${state.inv.tranq_dart || 0})` : next === 'emp' ? `⚡ Đạn EMP (${state.inv.emp_cell || 0})` : '🎯 Đạn Thường';
+    const empTot = (state.inv.emp_cell || 0) + (state.inv.super_emp_cell || 0);
+    const lbl = next === 'tranq' ? `💤 Đạn Mê (${state.inv.tranq_dart || 0})` : next === 'emp' ? `⚡ Đạn EMP (${empTot}${(state.inv.super_emp_cell||0)>0?' • Siêu:'+state.inv.super_emp_cell:''})` : '🎯 Đạn Thường';
     toast(`Đã chuyển chế độ: ${lbl}`, 'info');
     updateHUD();
   }
@@ -1559,8 +1654,9 @@ window.KNG = window.KNG || {};
 
   function performDash() {
     const p = state.player, zone = window.KNG.ZONES[state.zoneId]; if (p.dashCd > 0 || p.sta < 18 || !zone) return;
+    const arm = window.KNG.ARMORS.find(a => a.id === p.armorId);
     state.sitting = false;
-    p.sta -= 18; p.dashCd = 0.85; p.dashIframes = 0.20;
+    p.sta -= 18; p.dashCd = 0.85 * ((arm && arm.dashCdMult) || 1); p.dashIframes = 0.20;
     const ang = p.aimAngle || 0;
     state.dashState = { t: 0.20, maxT: 0.20, ang, ghostCd: 0 };
     // Backward footstep dust burst at launch point
@@ -1965,12 +2061,20 @@ window.KNG = window.KNG || {};
       document.getElementById('bar-sta').style.width = Math.max(0, (p.sta / p.maxSta) * 100) + '%';
       document.getElementById('txt-sta').textContent = `${Math.round(p.sta)}/${p.maxSta}`;
     }
-    document.getElementById('bar-exp').style.width = Math.max(0, (p.exp / p.maxExp) * 100) + '%';
-    document.getElementById('txt-exp').textContent = `${Math.round(p.exp)}/${p.maxExp}`;
+    const expCap = getPlayerMaxLevel();
+    const atSubCap = p.lv >= expCap && expCap < ABSOLUTE_MAX_LEVEL;
+    const barExp = document.getElementById('bar-exp');
+    barExp.style.width = Math.max(0, Math.min(100, (p.exp / p.maxExp) * 100)) + '%';
+    barExp.classList.toggle('cap-gold', atSubCap);
+    document.getElementById('txt-exp').textContent = atSubCap
+      ? `LV.${p.lv} MAX — HẠ SIÊU BOSS ĐỂ ĐỘT PHÁ!`
+      : `${Math.round(p.exp)}/${p.maxExp}`;
     document.getElementById('bar-food').style.width = Math.max(0, (p.food / p.maxFood) * 100) + '%';
     document.getElementById('txt-food').textContent = `🍖 ${Math.round(p.food)}/${p.maxFood}`;
     const oxyWrap = document.getElementById('bar-oxy-wrap');
-    const armInfOxy = p.armorId === 'diving_suit' || p.armorId === 'quantum_armor';
+    const wNow = getWeapon();
+    const armNow = window.KNG.ARMORS.find(a => a.id === p.armorId);
+    const armInfOxy = p.armorId === 'diving_suit' || p.armorId === 'quantum_armor' || !!(armNow && armNow.infOxy) || !!(wNow && wNow.infOxy);
     if (oxyWrap) {
       oxyWrap.classList.toggle('hidden', !state.diving && (p.oxy === undefined || p.oxy >= 99));
       const ov = armInfOxy ? 100 : Math.max(0, p.oxy === undefined ? 100 : p.oxy);
@@ -2002,7 +2106,8 @@ window.KNG = window.KNG || {};
       const aIc = document.getElementById('ammo-mode-icon');
       const aLb = document.getElementById('ammo-mode-label');
       if (aIc) aIc.textContent = am === 'tranq' ? '💤' : am === 'emp' ? '⚡' : '🎯';
-      if (aLb) aLb.textContent = am === 'tranq' ? `Mê(${state.inv.tranq_dart || 0})` : am === 'emp' ? `EMP(${state.inv.emp_cell || 0})` : 'Thường';
+    const empCnt = (state.inv.emp_cell || 0) + (state.inv.super_emp_cell || 0);
+      if (aLb) aLb.textContent = am === 'tranq' ? `Mê(${state.inv.tranq_dart || 0})` : am === 'emp' ? `EMP(${empCnt})` : 'Thường';
     }
     const bWpn = document.getElementById('btn-weapon');
     if (bWpn) bWpn.classList.toggle('hidden', !!state.mounted);
@@ -2179,7 +2284,8 @@ window.KNG = window.KNG || {};
     const waterStaDrain = state.swimming ? (armObj && armObj.waterStaMult ? 10 * armObj.waterStaMult : hasFlippers ? 5 : 11) : 0;
 
     // Deep-Sea Oxygen (O2) management
-    const infOxy = p.armorId === 'diving_suit' || p.armorId === 'quantum_armor';
+    const wOxy = getWeapon();
+    const infOxy = p.armorId === 'diving_suit' || p.armorId === 'quantum_armor' || !!(armObj && armObj.infOxy) || !!(wOxy && wOxy.infOxy);
     if (state.diving) {
       if (Math.random() < 0.08) spawnParticles(p.x + (Math.random() - 0.5) * 14, p.y - 18, 'bubble', 1, '#c8f8ff');
       if (infOxy) p.oxy = 100;
@@ -2283,7 +2389,7 @@ window.KNG = window.KNG || {};
     // ARK/Minecraft Sneak-Walk: Z toggles crouch-walk (55% speed, 360°); Sprint/Dash cancels!
     if (sprinting && len > 0.15 && state.sitting) state.sitting = false;
     state.sprinting = !!(sprinting && len > 0.2 && !state.sitting);
-    const sneakMult = state.sitting ? 0.55 : 1.0;
+    const sneakMult = state.sitting ? (0.55 * (1 + ((armObj && armObj.sneakSpdBonus) || 0))) : 1.0;
     const frostSlow = p.statusEffects && p.statusEffects.frost ? 0.65 : 1.0;
     const sadKey = getActiveSaddleKey();
     const mountSpdSub = (sadKey && hasSub(sadKey, 'mount_spd')) ? 1.18 : 1.0;
@@ -2885,20 +2991,43 @@ window.KNG = window.KNG || {};
       } else if (!hit) {
         for (const e of state.entities) {
           if (!e.dead && (!pr.fromPlayerPet || (!e.sleeping && !e.hackable)) && Math.hypot(e.x - pr.x, e.y - pr.y) < 28 * (e.scale || 1)) {
-            damageEntity(e, pr.dmg, { attackerId: pr.attackerId, elem: pr.elem, torpor: pr.torpor, emp: pr.emp, crit: pr.crit, color: pr.color });
+            if (pr.pierce && pr.hitIds && pr.hitIds.includes(e.id)) continue;
+            damageEntity(e, pr.dmg, { attackerId: pr.attackerId, elem: pr.elem, torpor: pr.torpor, emp: pr.emp, crit: pr.crit, armorPierce: pr.armorPierce, color: pr.color });
             if (pr.status) applyStatus(e, pr.status, 1, pr.attackerId);
             if (pr.status2) applyStatus(e, pr.status2, 1, pr.attackerId);
             if (pr.slow45) e.slowTimer = Math.max(e.slowTimer || 0, 3.5);
             if (pr.harpoon) { e.x += (p.x - e.x) * 0.28; e.y += (p.y - e.y) * 0.28; }
+            if (pr.chainLightning) {
+              let prevX = e.x, prevY = e.y - 10, chained = 0;
+              const seen = new Set([e.id]);
+              while (chained < 2) {
+                let nextT = null, nd = 185;
+                (state.entities || []).forEach(o => {
+                  if (o.dead || seen.has(o.id) || (pr.fromPlayerPet && (o.sleeping || o.hackable))) return;
+                  const d = Math.hypot(o.x - prevX, o.y - prevY);
+                  if (d < nd) { nd = d; nextT = o; }
+                });
+                if (!nextT) break;
+                seen.add(nextT.id); chained++;
+                state.fx.push({ line: true, x: prevX, y: prevY, tx: nextT.x, ty: nextT.y - 10, color: '#5ef2ff', lineW: 4, life: 0.2, maxLife: 0.2 });
+                damageEntity(nextT, Math.round(pr.dmg * 0.6), { attackerId: pr.attackerId, elem: 'lightning', color: '#5ef2ff' });
+                applyStatus(nextT, 'shock', 1, pr.attackerId);
+                prevX = nextT.x; prevY = nextT.y - 10;
+              }
+            }
             if (pr.splashR > 0) {
               state.fx.push({ x: pr.x, y: pr.y, r: pr.splashR, color: pr.color, lineW: 4, life: 0.24, maxLife: 0.24 });
               (state.entities || []).forEach(o => {
                 if (o !== e && !o.dead && (!pr.fromPlayerPet || (!o.sleeping && !o.hackable)) && Math.hypot(o.x - pr.x, o.y - pr.y) <= pr.splashR) {
                   damageEntity(o, Math.round(pr.dmg * 0.55), { attackerId: pr.attackerId, elem: pr.elem, color: pr.color });
+                  if (pr.status) applyStatus(o, pr.status, 1, pr.attackerId);
                 }
               });
             }
-            hit = true; break;
+            if (pr.pierce) {
+              if (!pr.hitIds) pr.hitIds = [];
+              pr.hitIds.push(e.id);
+            } else { hit = true; break; }
           }
         }
       }
@@ -3098,14 +3227,77 @@ window.KNG = window.KNG || {};
       });
     } else if (type === 'stats') {
       const p = state.player;
-      title.textContent = `📊 Chỉ Số Tiềm Năng — ${p.name} [Lv.${p.lv}]`;
+      const cap = getPlayerMaxLevel();
+      const defBosses = Array.isArray(p.defeatedBosses) ? p.defeatedBosses : [];
+      title.textContent = `📊 Chỉ Số Tiềm Năng — ${p.name} [Lv.${p.lv}/${cap}]`;
       const defs = [['hp','Sinh Lực','+28 HP'],['sta','Thể Lực','+14 STA'],['atk','Sát Thương','+5 ATK'],['tame','Thuần Hóa','+4% Tốc độ thuần hóa'],['spd','Tốc Độ','+9 SPD']];
-      body.innerHTML = `<p>Điểm Tiềm Năng: <b style="color:var(--gold)">${p.statPts}</b> | Điểm Học Thức: <b style="color:var(--cyan)">${p.techPts}</b> | Vàng: <b style="color:var(--gold)">${p.gold}G</b></p>` +
-        defs.map(([k,l,d]) => `<div class="stat-row"><span><b>${l}</b> (${p.stats[k]||0}) — <small>${d}</small></span><button class="pixel-btn gold" data-st="${k}" ${p.statPts<=0?'disabled':''}>+1</button></div>`).join('') +
-        `<div class="form-row" style="margin-top:8px"><button class="pixel-btn cyan" id="go-hero">Đổi Tướng (Doanh Trại)</button><button class="pixel-btn" id="go-tech">🧠 Cây Học Thức</button></div>`;
-      body.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { if (p.statPts > 0) { p.statPts--; p.stats[b.dataset.st] = (p.stats[b.dataset.st]||0)+1; recalcStats(); openModal('stats'); saveGame(true); } });
-      body.querySelector('#go-hero').onclick = () => openModal('heroes');
-      body.querySelector('#go-tech').onclick = () => openModal('tech');
+      const bossIcons = { boss_arachne: ['🕷️','Arachne'], boss_wendigo: ['❄️','Wendigo'], boss_ignis_rex: ['🔥','Ignis'], boss_leviathan: ['🐙','Leviathan'], boss_chronos_prime: ['⚡','Chronos'] };
+      const badgesHtml = `<div class="boss-badge-strip">` + BOSS_ORDER.map(bid => {
+        const lit = defBosses.includes(bid);
+        const [ic, nm] = bossIcons[bid];
+        return `<span class="boss-seal-badge ${lit?'lit':''}" title="${lit?'Đã đột phá (+20 Lv Cap)':'Chưa hạ Boss'}">${ic} ${nm} ${lit?'✓':'🔒'}</span>`;
+      }).join('') + `</div>`;
+      const multHtml = `<div class="stat-mult-bar">` + [[1,'x1'],[5,'x5'],[10,'x10'],['max','MAX']].map(([mv, lb]) =>
+        `<button class="pixel-btn ${statAllocMult===mv?'gold':''}" data-smult="${mv}">${lb}</button>`
+      ).join('') + `</div>`;
+      const addLabel = statAllocMult === 'max' ? `+MAX` : `+${statAllocMult}`;
+      const canFreeReset = !!state.isAdmin;
+      const hasTonic = (state.inv.mindwipe_tonic || 0) > 0;
+      const canPayAlt = p.gold >= 1000 && (state.inv.crystal || 0) >= 5;
+      const resetCostTxt = canFreeReset ? 'Miễn phí (GM)' : hasTonic ? '1 Thuốc Tái Thiết' : '1000G + 5 Pha Lê';
+      const resetBox = showResetConfirm ? `<div class="reset-confirm-box">
+        <div style="font-size:11px;margin-bottom:4px"><b>Xác nhận Tẩy Điểm?</b> (${resetCostTxt})<br><small>Hoàn trả 100% điểm theo Lv.${p.lv} — Giữ nguyên vĩnh viễn Bản Vẽ Boss!</small></div>
+        <div class="form-row">
+          <button class="pixel-btn gold" id="rs-only">Chỉ Reset Chỉ Số</button>
+          <button class="pixel-btn cyan" id="rs-both">Reset Chỉ Số + Học Thức</button>
+          <button class="pixel-btn" id="rs-cancel">Hủy</button>
+        </div>
+      </div>` : '';
+      body.innerHTML = `<p>Điểm Tiềm Năng: <b style="color:var(--gold)">${p.statPts}</b> | Học Thức: <b style="color:var(--cyan)">${p.techPts}</b> | Vàng: <b style="color:var(--gold)">${p.gold}G</b></p>` +
+        badgesHtml + multHtml +
+        defs.map(([k,l,d]) => `<div class="stat-row"><span><b>${l}</b> (${p.stats[k]||0}) — <small>${d}</small></span><button class="pixel-btn gold" data-st="${k}" ${p.statPts<=0?'disabled':''}>${addLabel}</button></div>`).join('') +
+        resetBox +
+        `<div class="form-row" style="margin-top:8px">
+          <button class="pixel-btn danger" id="btn-reset-stats">🔄 Reset Điểm</button>
+          <button class="pixel-btn cyan" id="go-hero">Đổi Tướng</button>
+          <button class="pixel-btn" id="go-tech">🧠 Học Thức</button>
+        </div>`;
+      body.querySelectorAll('[data-smult]').forEach(b => b.onclick = () => {
+        statAllocMult = b.dataset.smult === 'max' ? 'max' : Number(b.dataset.smult);
+        openModal('stats');
+      });
+      body.querySelectorAll('[data-st]').forEach(b => b.onclick = () => {
+        if (p.statPts <= 0) return;
+        const n = Math.min(p.statPts, statAllocMult === 'max' ? p.statPts : Number(statAllocMult));
+        p.statPts -= n; p.stats[b.dataset.st] = (p.stats[b.dataset.st] || 0) + n;
+        recalcStats(); openModal('stats'); saveGame(true);
+      });
+      body.querySelector('#btn-reset-stats').onclick = () => { showResetConfirm = !showResetConfirm; openModal('stats'); };
+      if (showResetConfirm) {
+        const doReset = (withTech) => {
+          if (!state.isAdmin) {
+            if ((state.inv.mindwipe_tonic || 0) > 0) state.inv.mindwipe_tonic -= 1;
+            else if (p.gold >= 1000 && (state.inv.crystal || 0) >= 5) { p.gold -= 1000; state.inv.crystal -= 5; }
+            else { toast('Cần 1 Thuốc Tái Thiết (hoặc 1000G + 5 Pha Lê)!', 'bad'); return; }
+          }
+          p.stats = { hp: 0, sta: 0, atk: 0, tame: 0, spd: 0 };
+          p.statPts = Math.max(0, (p.lv - 1) * 3);
+          if (withTech) {
+            const kept = (state.unlockedTech || []).filter(id => id.startsWith('tek_') || id === 'w_stone_tools' || id === 'a_cloth' || id === 'tm_blowpipe' || id === 'tl_campfire');
+            state.unlockedTech = kept;
+            p.techPts = Math.max(0, (p.lv - 1));
+          }
+          showResetConfirm = false;
+          recalcStats(); saveGame(true); updateHUD();
+          toast(withTech ? `🔄 Đã Tẩy Chỉ Số & Cây Học Thức! Hoàn trả ${p.statPts} điểm & ${p.techPts} Học Thức (giữ Bản Vẽ Boss).` : `🔄 Đã Tẩy Chỉ Số! Hoàn trả ${p.statPts} Điểm Tiềm Năng.`, 'good');
+          openModal('stats');
+        };
+        body.querySelector('#rs-only').onclick = () => doReset(false);
+        body.querySelector('#rs-both').onclick = () => doReset(true);
+        body.querySelector('#rs-cancel').onclick = () => { showResetConfirm = false; openModal('stats'); };
+      }
+      body.querySelector('#go-hero').onclick = () => { showResetConfirm = false; openModal('heroes'); };
+      body.querySelector('#go-tech').onclick = () => { showResetConfirm = false; openModal('tech'); };
     } else if (type === 'guide') {
       title.textContent = '❓ Cẩm Nang Sinh Tồn & Hướng Dẫn Tân Thủ (H)';
       body.innerHTML = `<div class="guide-grid">
@@ -3133,8 +3325,19 @@ window.KNG = window.KNG || {};
         `<button class="pixel-btn ${activeTechTab===tb.id?'gold':''}" data-ttab="${tb.id}">${tb.icon} ${tb.name}</button>`
       ).join('');
       const nodes = window.KNG.TECH_NODES.filter(n => n.tab === activeTechTab);
+      const defBosses = Array.isArray(state.player.defeatedBosses) ? state.player.defeatedBosses : [];
       const chainHtml = nodes.map((n, idx) => {
         const done = state.unlockedTech.includes(n.id);
+        if (n.bossReq) {
+          const bossOk = defBosses.includes(n.bossReq) || done;
+          const canUnlock = !done && bossOk;
+          return `<div class="tech-node ${done ? 'unlocked' : bossOk ? 'avail' : 'locked'}">
+            <div><span class="era-badge" style="background:rgba(255,215,94,0.22);color:#ffd75e">${n.era}</span></div>
+            <div class="card-title" style="font-size:11px">${n.icon} ${n.name}</div>
+            <div class="card-sub">${done ? '👑 Đã mở khóa từ Boss' : `🔒 Hạ ${n.bossName}`}</div>
+            <button class="pixel-btn ${done?'green':canUnlock?'gold':''}" data-tnode="${n.id}" ${done||!canUnlock?'disabled':''}>${done?'✓ Vĩnh viễn':canUnlock?'Nhận Miễn Phí':'Chưa hạ Boss'}</button>
+          </div>`;
+        }
         const reqDone = !n.req || state.unlockedTech.includes(n.req);
         const lvOk = state.player.lv >= n.reqLv;
         const can = !done && reqDone && lvOk && state.player.techPts >= n.cost;
@@ -3455,7 +3658,11 @@ window.KNG = window.KNG || {};
     } else if (type === 'pets') {
       title.textContent = `🐾 Quản Lý Thú Thuần Hóa & Hành Vi (${state.pets.length})`;
       if (!state.pets.length) { body.innerHTML = '<p>Chưa có thú nuôi! Dùng 4 cách: Bắt con non (E), Bắn gây mê + Túi đồ thú (E), Trộm trứng + Ấp + Gắn kết Imprint, EMP + Bộ Giải Mã!</p>'; return; }
-      body.innerHTML = `<div class="grid-cards">` + state.pets.map(pet => {
+      const petMultBar = `<div class="stat-mult-bar">` + [[1,'x1'],[5,'x5'],[10,'x10'],['max','MAX']].map(([mv, lb]) =>
+        `<button class="pixel-btn ${statAllocMult===mv?'gold':''}" data-pmult="${mv}">${lb}</button>`
+      ).join('') + `</div>`;
+      const pAddLbl = statAllocMult === 'max' ? 'MAX' : `+${statAllocMult}`;
+      body.innerHTML = petMultBar + `<div class="grid-cards">` + state.pets.map(pet => {
         const act = state.activePet && state.activePet.uid === pet.uid;
         const mm = pet.moveMode || 'follow', cs = pet.combatStance || 'neutral', fd = pet.followDist || 'med';
         const mmObj = window.KNG.Taming.MOVE_MODES.find(x => x.id === mm) || { label: 'Đi theo' };
@@ -3478,7 +3685,8 @@ window.KNG = window.KNG || {};
             ${!pet.saddle?`<button class="pixel-btn gold" data-sp="${pet.uid}">Gắn Yên</button>`:''}
             ${pet.hatched && !pet.imprinted?`<button class="pixel-btn cyan" data-im="${pet.uid}">Gắn kết +20%</button>`:''}
           </div>
-          ${availPts>0?`<div class="form-row"><button class="pixel-btn gold" data-ps="${pet.uid}:hp">+HP (+1Lv)</button><button class="pixel-btn gold" data-ps="${pet.uid}:atk">+ATK (+1Lv)</button><button class="pixel-btn gold" data-ps="${pet.uid}:spd">+SPD (+1Lv)</button></div>`:''}
+          ${availPts>0?`<div class="form-row"><button class="pixel-btn gold" data-ps="${pet.uid}:hp">${pAddLbl} HP</button><button class="pixel-btn gold" data-ps="${pet.uid}:atk">${pAddLbl} ATK</button><button class="pixel-btn gold" data-ps="${pet.uid}:spd">${pAddLbl} SPD</button><button class="pixel-btn gold" data-ps="${pet.uid}:sta">${pAddLbl} STA</button></div>`:''}
+          ${(pet.allocatedCount || 0) > 0 ? `<div class="form-row"><button class="pixel-btn danger" data-prst="${pet.uid}">🔄 Tẩy điểm Thú</button></div>` : ''}
         </div>`;
       }).join('') + `</div>`;
       body.querySelectorAll('[data-pmm]').forEach(s => s.onchange = () => { const pt = state.pets.find(x=>x.uid===s.dataset.pmm); pt.moveMode = s.value; if(s.value==='stay'||s.value==='wander'){ pt.anchorX=pt.x||state.player.x; pt.anchorY=pt.y||state.player.y; } saveGame(true); openModal('pets'); });
@@ -3501,7 +3709,19 @@ window.KNG = window.KNG || {};
       });
       body.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { const r = window.KNG.Taming.equipSaddle(state.pets.find(x => x.uid === b.dataset.sp), state); toast(r.msg, r.ok?'good':'bad'); openModal('pets'); });
       body.querySelectorAll('[data-im]').forEach(b => b.onclick = () => { window.KNG.Taming.imprintPet(state.pets.find(x => x.uid === b.dataset.im)); toast('★ Đã Gắn Kết (Imprint) +20% chỉ số vĩnh viễn!', 'good'); openModal('pets'); });
-      body.querySelectorAll('[data-ps]').forEach(b => b.onclick = () => { const [u, s] = b.dataset.ps.split(':'); window.KNG.Taming.allocatePetStat(state.pets.find(x => x.uid === u), s); openModal('pets'); });
+      body.querySelectorAll('[data-pmult]').forEach(b => b.onclick = () => { statAllocMult = b.dataset.pmult === 'max' ? 'max' : Number(b.dataset.pmult); openModal('pets'); });
+      body.querySelectorAll('[data-ps]').forEach(b => b.onclick = () => { const [u, s] = b.dataset.ps.split(':'); window.KNG.Taming.allocatePetStat(state.pets.find(x => x.uid === u), s, statAllocMult); saveGame(true); openModal('pets'); });
+      body.querySelectorAll('[data-prst]').forEach(b => b.onclick = () => {
+        const pt = state.pets.find(x => x.uid === b.dataset.prst); if (!pt) return;
+        if (!state.isAdmin) {
+          if ((state.inv.mindwipe_tonic || 0) > 0) state.inv.mindwipe_tonic -= 1;
+          else if (state.player.gold >= 300) state.player.gold -= 300;
+          else { toast('Cần 1 Thuốc Tái Thiết (hoặc 300G) để tẩy điểm thú!', 'bad'); return; }
+        }
+        const rf = window.KNG.Taming.resetPetStats(pt);
+        toast(`🔄 Đã tẩy điểm ${pt.name}! Hoàn trả ${rf && rf.refunded !== undefined ? rf.refunded : rf} điểm (giữ Imprint +20% & Taming Bonus).`, 'good');
+        saveGame(true); openModal('pets');
+      });
     } else if (type === 'pet_detail') {
       const pet = extra || state.activePet;
       if (!pet) { closeModal(); return; }
@@ -3529,12 +3749,15 @@ window.KNG = window.KNG || {};
           <button class="pixel-btn" id="pd-all">Danh sách thú (P)</button>
         </div>
         ${pdPts > 0 ? `<h4 style="margin:8px 0 4px">Cộng Điểm Nâng Cấp (+${pdPts} • Mỗi điểm tăng +1 Lv)</h4>
+          <div class="stat-mult-bar">${[[1,'x1'],[5,'x5'],[10,'x10'],['max','MAX']].map(([mv, lb]) => `<button class="pixel-btn ${statAllocMult===mv?'gold':''}" data-pdmult="${mv}">${lb}</button>`).join('')}</div>
           <div class="form-row">
-            <button class="pixel-btn gold" data-pds="hp">+HP (+26 / +1Lv)</button>
-            <button class="pixel-btn gold" data-pds="atk">+ATK (+5 / +1Lv)</button>
-            <button class="pixel-btn gold" data-pds="spd">+SPD (+7 / +1Lv)</button>
-            <button class="pixel-btn gold" data-pds="def">+DEF (+3 / +1Lv)</button>
+            <button class="pixel-btn gold" data-pds="hp">${statAllocMult==='max'?'MAX':'+'+statAllocMult} HP</button>
+            <button class="pixel-btn gold" data-pds="atk">${statAllocMult==='max'?'MAX':'+'+statAllocMult} ATK</button>
+            <button class="pixel-btn gold" data-pds="spd">${statAllocMult==='max'?'MAX':'+'+statAllocMult} SPD</button>
+            <button class="pixel-btn gold" data-pds="def">${statAllocMult==='max'?'MAX':'+'+statAllocMult} DEF</button>
+            <button class="pixel-btn gold" data-pds="sta">${statAllocMult==='max'?'MAX':'+'+statAllocMult} STA</button>
           </div>` : ''}
+        ${(pet.allocatedCount || 0) > 0 ? `<div class="form-row" style="margin-top:6px"><button class="pixel-btn danger" id="pd-reset">🔄 Tẩy điểm Thú (${state.isAdmin?'GM Free':'1 Tái Thiết / 300G'})</button></div>` : ''}
       </div>`;
       body.querySelector('#pd-mm').onchange = e => { pet.moveMode = e.target.value; if (e.target.value === 'stay' || e.target.value === 'wander') { pet.anchorX = pet.x; pet.anchorY = pet.y; } saveGame(true); openModal('pet_detail', pet); };
       body.querySelector('#pd-fd').onchange = e => { pet.followDist = e.target.value; saveGame(true); };
@@ -3544,7 +3767,19 @@ window.KNG = window.KNG || {};
       const pdi = body.querySelector('#pd-imprint'); if (pdi) pdi.onclick = () => { window.KNG.Taming.imprintPet(pet); toast('★ Đã Gắn Kết (Imprint) +20% chỉ số vĩnh viễn!', 'good'); saveGame(true); openModal('pet_detail', pet); };
       body.querySelector('#pd-recall').onclick = () => { pet.zoneId = null; if (state.activePet && state.activePet.uid === pet.uid) { state.activePet = null; state.mounted = false; state.flying = false; } toast(`🔮 Đã thu gọn ${pet.name} vào Viên Nang!`, 'info'); saveGame(true); closeModal(); updateHUD(); };
       body.querySelector('#pd-all').onclick = () => openModal('pets');
-      body.querySelectorAll('[data-pds]').forEach(b => b.onclick = () => { window.KNG.Taming.allocatePetStat(pet, b.dataset.pds); saveGame(true); openModal('pet_detail', pet); });
+      body.querySelectorAll('[data-pdmult]').forEach(b => b.onclick = () => { statAllocMult = b.dataset.pdmult === 'max' ? 'max' : Number(b.dataset.pdmult); openModal('pet_detail', pet); });
+      body.querySelectorAll('[data-pds]').forEach(b => b.onclick = () => { window.KNG.Taming.allocatePetStat(pet, b.dataset.pds, statAllocMult); saveGame(true); openModal('pet_detail', pet); });
+      const pdRst = body.querySelector('#pd-reset');
+      if (pdRst) pdRst.onclick = () => {
+        if (!state.isAdmin) {
+          if ((state.inv.mindwipe_tonic || 0) > 0) state.inv.mindwipe_tonic -= 1;
+          else if (state.player.gold >= 300) state.player.gold -= 300;
+          else { toast('Cần 1 Thuốc Tái Thiết (hoặc 300G) để tẩy điểm thú!', 'bad'); return; }
+        }
+        const rf = window.KNG.Taming.resetPetStats(pet);
+        toast(`🔄 Đã tẩy điểm ${pet.name}! Hoàn trả ${rf && rf.refunded !== undefined ? rf.refunded : rf} điểm (giữ Imprint +20% & Taming Bonus).`, 'good');
+        saveGame(true); openModal('pet_detail', pet);
+      };
     } else if (type === 'bestiary') {
       title.textContent = `🗺 Bản Đồ Thế Giới (13 Khu + 6 Hang) & 📖 Sổ Tay (${window.KNG.CREATURES.length} loài)`;
       body.innerHTML = `<div style="text-align:center;margin-bottom:10px"><canvas id="worldmap-canvas" width="520" height="270" style="max-width:100%;border:2px solid var(--gold);border-radius:6px;background:#0d2236"></canvas>
@@ -3825,10 +4060,11 @@ window.KNG = window.KNG || {};
         </div>
         <div class="form-row" style="margin-top:6px">
           <button class="pixel-btn gold" id="gm-lv50">+50 Lv (+Điểm)</button>
-          <button class="pixel-btn gold" id="gm-lvmax">Max Lv.200</button>
+          <button class="pixel-btn gold" id="gm-lvmax">Max Lv.${getPlayerMaxLevel()}</button>
           <button class="pixel-btn cyan" id="gm-techall">Mở 100% Học Thức</button>
           <button class="pixel-btn green" id="gm-vip">Gói Tài Nguyên VIP</button>
           <button class="pixel-btn gold" id="gm-enh15">✨ Đập VK đang cầm +15</button>
+          <button class="pixel-btn gold" id="gm-boss-unlock">👑 Mở khóa 5 Đột Phá Boss (Lv.300) &amp; Nhận Full Set Thần Khí Boss</button>
         </div>
         <h4 style="margin:8px 0 4px">Chọn Lấy Mọi Vật Phẩm / Vũ Khí / Giáp</h4>
         <div class="form-row">
@@ -3889,14 +4125,34 @@ window.KNG = window.KNG || {};
         body.querySelector('#gm-1h').onclick = () => { state.gmOneHit = !state.gmOneHit; toast(`1-Hit Kill: ${state.gmOneHit?'BẬT':'TẮT'}`, 'good'); openModal('admin'); };
         body.querySelector('#gm-1t').onclick = () => { state.gmOneTorpor = !state.gmOneTorpor; toast(`1-Hit Max Torpor/EMP: ${state.gmOneTorpor?'BẬT':'TẮT'}`, 'good'); openModal('admin'); };
         body.querySelector('#gm-lv50').onclick = () => {
-          const add = Math.min(50, MAX_PLAYER_LEVEL - state.player.lv);
+          const cap = getPlayerMaxLevel();
+          const add = Math.min(50, Math.max(0, cap - state.player.lv));
           state.player.lv += add; state.player.statPts += add * 3; state.player.techPts += add;
           toast(`+${add} Lv (+${add*3} điểm tiềm năng, +${add} Học Thức)!`, 'good'); saveGame(true); updateHUD();
         };
         body.querySelector('#gm-lvmax').onclick = () => {
-          const add = Math.max(0, MAX_PLAYER_LEVEL - state.player.lv);
-          state.player.lv = MAX_PLAYER_LEVEL; state.player.statPts += add * 3; state.player.techPts += add;
-          toast(`Đã đạt Max Lv.${MAX_PLAYER_LEVEL}!`, 'good'); saveGame(true); updateHUD();
+          const cap = getPlayerMaxLevel();
+          const add = Math.max(0, cap - state.player.lv);
+          state.player.lv = cap; state.player.statPts += add * 3; state.player.techPts += add;
+          toast(`Đã đạt Max Lv.${cap}!`, 'good'); saveGame(true); updateHUD();
+        };
+        body.querySelector('#gm-boss-unlock').onclick = () => {
+          state.player.defeatedBosses = BOSS_ORDER.slice();
+          BOSS_ORDER.forEach(bid => {
+            const bi = BOSS_TEK_MAP[bid];
+            if (bi && !state.unlockedTech.includes(bi.tek)) state.unlockedTech.push(bi.tek);
+          });
+          ['boss_arachne_bow','boss_wendigo_scythe','boss_ignis_cannon','boss_ignis_blade','boss_leviathan_trident','boss_aether_railgun'].forEach(wid => {
+            if (!state.ownedWeapons.includes(wid)) state.ownedWeapons.push(wid);
+          });
+          ['armor_arachne','armor_wendigo','armor_leviathan','armor_aether'].forEach(aid => {
+            if (!state.ownedArmors.includes(aid)) state.ownedArmors.push(aid);
+          });
+          addItem('super_emp_cell', 20);
+          addItem('mindwipe_tonic', 5);
+          showAscensionBanner(`👑 ĐỘT PHÁ TOÀN PHẦN! Lv.Max ➜ <b>300</b><br><span style="font-size:12px;color:#fff">Đã nhận Full 6 Vũ Khí + 4 Giáp Huyền Thoại Boss + 20 Pin Siêu EMP</span>`);
+          toast('👑 Đã mở khóa 5 Đột Phá Boss (Lv.300) & cấp Full Set Thần Khí Boss!', 'good');
+          saveGame(true); updateHUD(); openModal('admin');
         };
         body.querySelector('#gm-techall').onclick = () => {
           state.unlockedTech = (window.KNG.TECH_NODES || []).map(n => n.id);
