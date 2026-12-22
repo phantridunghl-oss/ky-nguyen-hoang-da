@@ -68,7 +68,9 @@ window.KNG = window.KNG || {};
     tek_wendigo: 'boss_wendigo_scythe',
     tek_ignis: 'boss_ignis_cannon',
     tek_leviathan: 'boss_leviathan_trident',
-    tek_chronos: 'boss_aether_railgun'
+    tek_chronos: 'boss_aether_railgun',
+    // v1.4.0 aliases
+    protect_charm: 'seal_nham'
   };
 
   // ========= CSS INJECTION FOR CRISP PIXEL ART UI SLOTS =========

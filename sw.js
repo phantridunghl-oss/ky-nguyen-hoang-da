@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kng-cache-v1.3.2';
+const CACHE_NAME = 'kng-cache-v1.4.0';
 const ASSETS = [
   './',
   './index.html',

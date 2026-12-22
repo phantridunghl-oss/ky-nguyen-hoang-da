@@ -684,3 +684,31 @@ table.rpg-table th { background: #283148; color: var(--gold); }
 .auth-grid input { background: #0d121a; color: #fff; border: 2px solid var(--gold-dim); padding: 6px 9px; border-radius: 5px; font-size: 12px; width: 100%; }
 .auth-msg { min-height: 16px; font-size: 11px; font-weight: 700; color: #ffe28a; margin-bottom: 6px; }
 .title-hints { font-size: 10px; color: var(--dim); line-height: 1.4; }
+
+/* ===== v1.4.0: CLEAN 16:9 HUD PADDING, UNIFIED 3-COLUMN ARK UI & CRAFT QUEUE ===== */
+#hud-top-left { padding-left: 4px; padding-top: 2px; }
+#hud-top-right { padding-right: 4px; padding-top: 2px; }
+#hud-bottom-left { left: 14px !important; bottom: 14px !important; }
+#hud-bottom-right { right: 14px !important; bottom: 14px !important; }
+#chat-panel.collapsed { max-width: 170px; opacity: 0.88; }
+.ark-filter-row { display: flex; gap: 3px; flex-wrap: wrap; margin: 3px 0; }
+.ark-filter-row .pixel-btn { font-size: 9px; padding: 2px 5px; }
+.ark-search-input { width: 100%; background: #0d121a; color: #fff; border: 1px solid #596784; border-radius: 4px; padding: 4px 6px; font-size: 10px; margin-bottom: 3px; }
+.ark-item-cell { position: relative; cursor: grab; }
+.ark-item-cell:active { cursor: grabbing; }
+.ark-item-cell.sel { border-color: #2ae8ff !important; box-shadow: 0 0 8px rgba(42,232,255,0.55); }
+.ark-item-cell .wt { position: absolute; top: 1px; left: 2px; font-size: 7px; color: #ffd994; font-weight: 800; text-shadow: 1px 1px 0 #000; }
+.ark-equip-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin: 4px 0; }
+.ark-equip-slot { background: rgba(10,14,22,0.85); border: 1px solid #4d5a78; border-radius: 5px; padding: 5px; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; font-size: 9px; color: #dce8ff; }
+[data-drop-zone].drag-over { outline: 2px dashed #2ae8ff; background: rgba(42,232,255,0.08); }
+.craft-queue-box { background: rgba(10,16,26,0.9); border: 1px solid #3c5d78; border-radius: 5px; padding: 6px; margin-bottom: 5px; }
+.craft-job-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; font-size: 10px; padding: 3px 0; border-bottom: 1px dashed rgba(90,115,150,0.35); }
+.craft-prog-bar { width: 100%; height: 6px; background: #141c2b; border: 1px solid #4d5a78; border-radius: 3px; overflow: hidden; margin-top: 2px; }
+.craft-prog-bar > div { height: 100%; background: linear-gradient(90deg, #2ae8ff, #5be068); transition: width 0.15s linear; }
+.arc-mount-atk2 { right: 98px; bottom: 8px; width: 48px; height: 48px; background: radial-gradient(circle at 35% 30%, #ffbe4d, #8a3f12); border-color: #ffe399; }
+.arc-mount-atk2.low-sta { opacity: 0.45; filter: grayscale(0.4); }
+@media (max-width: 900px) {
+  #hud-bottom-left { left: 10px !important; bottom: 10px !important; }
+  #hud-bottom-right { right: 10px !important; bottom: 10px !important; }
+  .tool-strip { max-width: 310px; }
+}

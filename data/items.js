@@ -73,6 +73,7 @@ window.KNG.ITEMS = {
   kibble_exceptional: { name: 'Kibble Đặc Biệt', icon: '🧁', type: 'food', heal: 100, foodRestore: 100, tamePower: 130, effKeep: 1.0, kibbleTier: 4 },
   heal_potion: { name: 'Thuốc Hồi Máu', icon: '🧪', type: 'food', heal: 150, foodRestore: 10 },
   mindwipe_tonic: { name: 'Thuốc Tẩy Điểm Tiềm Năng', icon: '🔄', type: 'util', desc: 'Hoàn trả toàn bộ Điểm Tiềm Năng nhân vật & thú đang gọi để cộng lại.' },
+  protect_charm: { id: 'protect_charm', name: 'Bùa Bảo Hộ Cường Hóa', icon: '🛡️', type: 'util', weight: 0.2, desc: 'Đảm bảo tỉ lệ thành công 100% khi cường hóa +10 đến +15.' },
   tame_booster: { name: 'Thuốc Tăng Tốc Thuần Hóa', icon: '💚', type: 'util', desc: 'Tăng gấp đôi tốc độ thuần hóa trong 60 giây.' },
   pet_exp_potion: { name: 'Thuốc Tăng EXP Thú', icon: '✨', type: 'util', desc: 'Cộng ngay +800 EXP cho thú đang xuất chiến.' },
   awakening_elixir: { name: 'Thuốc Thức Tỉnh Nguyên Tố', icon: '⚗️', type: 'util', desc: 'Tăng +20% HP & ATK vĩnh viễn cho thú đang gọi (1 lần).' },
@@ -311,6 +312,7 @@ window.KNG.RECIPES = [
   { out: 'tame_booster', qty: 1, techNode: 'tl_boosters', cost: { berry: 4, amber: 1 } },
   { out: 'pet_exp_potion', qty: 1, techNode: 'tl_boosters', cost: { prime_meat: 2, element_crystal: 1 } },
   { out: 'mindwipe_tonic', qty: 1, techNode: 'tl_mindwipe', cost: { element_crystal: 3, venom: 2 } },
+  { out: 'protect_charm', qty: 1, techNode: 'w_elem_xbow', craftTime: 14, cost: { crystal: 4, element_crystal: 3, black_pearl: 1 } },
   { out: 'awakening_elixir', qty: 1, techNode: 'tl_mindwipe', cost: { element_crystal: 4, black_pearl: 1 } },
   // 5 Super Boss Blueprint Recipes (Di Vật Boss)
   { outWeapon: 'boss_arachne_bow', techNode: 'tek_arachne', cost: { chitin: 18, venom: 12, element_crystal: 8, boss_tribute: 1 } },
@@ -347,3 +349,29 @@ window.KNG.ATTENDANCE_REWARDS = [
   { day: 6, label: 'Ngày 6', items: { energy_core: 2, kibble: 4, plasma_cell: 15 }, gold: 500 },
   { day: 7, label: 'Ngày 7', items: { capsule: 8, energy_core: 3, boss_tribute: 2 }, exp: 2000, gold: 800 }
 ];
+
+// Base Crafting Time per Tier (seconds) for Background Crafting Queue
+window.KNG.getRecipeCraftTime = function(recipe) {
+  if (!recipe) return 2.0;
+  if (typeof recipe.craftTime === 'number' && recipe.craftTime > 0) return recipe.craftTime;
+  if (recipe.outPet) return 28.0;
+  const node = (window.KNG.TECH_NODES || []).find(x => x.id === recipe.techNode);
+  const era = node ? node.era : '';
+  if (era === 'Di Vật Boss') return 32.0;
+  if (era === 'Quang Tử') {
+    if (recipe.out === 'plasma_cell' || recipe.out === 'emp_cell' || recipe.out === 'capsule') return 12.0;
+    return 24.0;
+  }
+  if (era === 'Hỏa Lực') {
+    if (recipe.out === 'acid_flask' || recipe.out === 'smoke_bomb' || recipe.out === 'stun_grenade' || recipe.out === 'flare') return 6.0;
+    if (recipe.out && recipe.out.startsWith('kibble')) return 10.5;
+    return 13.0;
+  }
+  if (era === 'Kim Khí') {
+    if (recipe.out === 'iron_ingot' || recipe.out === 'ammo' || recipe.out === 'narcotic') return 4.5;
+    return 6.0;
+  }
+  // Tier 1: Đồ Đá / basic / food
+  if (recipe.out === 'tranq_dart' || recipe.out === 'kibble_basic') return 2.0;
+  return 1.6;
+};

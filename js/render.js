@@ -2485,48 +2485,54 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           lg.addColorStop(0, 'rgba(130,245,255,0.42)'); lg.addColorStop(1, 'rgba(130,245,255,0)');
           ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(p.x, p.y, state.diving ? 250 : 175, 0, Math.PI * 2); ctx.fill();
         }
-        if (state.mounted && state.activePet) {
-          const msp = window.KNG.CREATURE_MAP[state.activePet.creatureId];
-          if (msp) {
-            // Sync mount coordinates BEFORE saddleAnchor lookup so rider NEVER stays stuck at old spot!
-            state.activePet.x = p.x;
-            state.activePet.y = p.y;
-            state.activePet.dir = pDir;
-            const prevDrop = state.activePet.dropZ;
-            state.activePet.dropZ = p.dropZ || 0;
-            const renderedMount = typeof R.tryDrawCustomCreature === 'function' && R.tryDrawCustomCreature(ctx, state.activePet, {
-              spec: msp, x: p.x, y: p.y + 4 + flyOff + climbOff + swimBob, time: t, quality: q, dir: pDir,
-              moving, crouching: !!state.sitting, landed: !state.flying,
-              inWater: !!state.swimming, skipShadow: true
-            });
-            state.activePet.dropZ = prevDrop;
-            if (renderedMount && typeof R.getCreatureAnchor === 'function') {
-              const sa = R.getCreatureAnchor(state.activePet, msp, 'saddleAnchor', pDir);
-              riderX = sa.x;
-              riderY = sa.y + flyOff + dropOff + climbOff + swimBob + eatBob - 6;
-            } else {
-              riderX = p.x;
-              riderY = p.y - 30 + flyOff + dropOff + climbOff + swimBob + eatBob + sitY;
-            }
-            const tallHead = ['trex','spinosaurus','allosaurus','parasaur','mammoth','fire_drake','ice_wyvern','aether_rex','mecha_spino'].includes(msp.id);
-            if (pDir === 'down' && tallHead) riderY -= 4;
-            if (!renderedMount) {
-              const mfr = moving ? Math.floor(t * 8) % 4 : 0;
-              const mspr = R.bakeCreature4Dir(msp, pDir, mfr);
-              const mTf = window.KNG.getAnatomicalTransform ? window.KNG.getAnatomicalTransform(state.activePet, msp, 1) : { dx: 0, dy: 0, rot: 0, scaleX: 1, scaleY: 1 };
-              ctx.save(); ctx.translate(p.x + mTf.dx, p.y - 4 + mTf.dy + flyOff + dropOff + climbOff + swimBob);
-              if (state.activePet.roarT > 0) { ctx.scale(1.12, 1.12); ctx.rotate((p.faceX || 1) * -0.14); }
-              else { ctx.scale(mTf.scaleX, mTf.scaleY); if (mTf.rot) ctx.rotate(mTf.rot); }
-              ctx.drawImage(mspr, -32, -32, 64, 64); ctx.restore();
-            }
+        const renderMountSprite = (msp) => {
+          state.activePet.x = p.x;
+          state.activePet.y = p.y;
+          state.activePet.dir = pDir;
+          const prevDrop = state.activePet.dropZ;
+          state.activePet.dropZ = p.dropZ || 0;
+          const renderedMount = typeof R.tryDrawCustomCreature === 'function' && R.tryDrawCustomCreature(ctx, state.activePet, {
+            spec: msp, x: p.x, y: p.y + 4 + flyOff + climbOff + swimBob, time: t, quality: q, dir: pDir,
+            moving, crouching: !!state.sitting, landed: !state.flying,
+            inWater: !!state.swimming, skipShadow: true
+          });
+          state.activePet.dropZ = prevDrop;
+          if (!renderedMount) {
+            const mfr = moving ? Math.floor(t * 8) % 4 : 0;
+            const mspr = R.bakeCreature4Dir(msp, pDir, mfr);
+            const mTf = window.KNG.getAnatomicalTransform ? window.KNG.getAnatomicalTransform(state.activePet, msp, 1) : { dx: 0, dy: 0, rot: 0, scaleX: 1, scaleY: 1 };
+            ctx.save(); ctx.translate(p.x + mTf.dx, p.y - 4 + mTf.dy + flyOff + dropOff + climbOff + swimBob);
+            if (state.activePet.roarT > 0) { ctx.scale(1.12, 1.12); ctx.rotate((p.faceX || 1) * -0.14); }
+            else { ctx.scale(mTf.scaleX, mTf.scaleY); if (mTf.rot) ctx.rotate(mTf.rot); }
+            ctx.drawImage(mspr, -32, -32, 64, 64); ctx.restore();
           }
+          return renderedMount;
+        };
+        const msp = (state.mounted && state.activePet) ? window.KNG.CREATURE_MAP[state.activePet.creatureId] : null;
+        if (msp) {
+          state.activePet.x = p.x;
+          state.activePet.y = p.y;
+          state.activePet.dir = pDir;
+          const hasCustom = !!(window.KNG.ModelEngine && window.KNG.ModelEngine.hasModel && window.KNG.ModelEngine.hasModel(msp.id));
+          if (hasCustom && typeof R.getCreatureAnchor === 'function') {
+            const sa = R.getCreatureAnchor(state.activePet, msp, 'saddleAnchor', pDir);
+            riderX = sa.x;
+            riderY = sa.y + flyOff + dropOff + climbOff + swimBob + eatBob - 6;
+          } else {
+            riderX = p.x;
+            riderY = p.y - 30 + flyOff + dropOff + climbOff + swimBob + eatBob + sitY;
+          }
+          const tallHead = ['trex','spinosaurus','allosaurus','parasaur','mammoth','fire_drake','ice_wyvern','aether_rex','mecha_spino'].includes(msp.id);
+          if (pDir === 'down') riderY -= tallHead ? 15 : 10;
+          // When facing NOT down, mount renders behind saddle & rider
+          if (pDir !== 'down') renderMountSprite(msp);
         }
         const wAng = p.aimAngle || 0;
         const handX = riderX + Math.cos(wAng) * 10;
         const handY = riderY + 4 + Math.sin(wAng) * 6;
         // Crisp leather/mecha saddle pad directly on the mount's back when riding!
-        if (state.mounted && state.activePet) {
-          const mIsM = !!(window.KNG.CREATURE_MAP[state.activePet.creatureId] && window.KNG.CREATURE_MAP[state.activePet.creatureId].mecha);
+        if (msp) {
+          const mIsM = !!msp.mecha;
           ctx.save();
           ctx.translate(Math.round(riderX), Math.round(riderY + 12));
           px(ctx, -11, -3, 22, 9, '#0b0d12');
@@ -2580,6 +2586,8 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           ctx.fillRect(-18, 4, 36, 18);
         }
         ctx.restore();
+        // When facing DOWN, draw mount OVER rider's lower body/saddle so head/snout overlaps naturally!
+        if (msp && pDir === 'down') renderMountSprite(msp);
         if (pDir !== 'up' && wAng >= 0) drawHeldWeapon(ctx, p, activeWpn, handX, handY);
         if (p.respawnShield > 0) {
           const sa = 0.45 + 0.3 * Math.sin(t * 14);
@@ -2885,6 +2893,54 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       ctx.beginPath(); ctx.arc(lw.x, lw.y, lw.r * prog, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     });
+    // Ground Dropped Loot Bags (300s expiry, [E] pickup label)
+    (state.droppedItems || []).forEach(bag => {
+      if (!bag || (bag.zoneId && bag.zoneId !== state.zoneId)) return;
+      const sx = bag.x, sy = bag.y;
+      const bob = Math.sin(t * 4 + (bag.x || 0) * 0.1) * 1.5;
+      drawShadow(ctx, sx, sy + 2, 12, 5, 0.3);
+      ctx.save();
+      // Draw crisp pixel leather loot sack if icon engine didn't replace single item
+      const items = bag.items || {};
+      const keys = Object.keys(items).filter(k => items[k] > 0);
+      if (keys.length > 0) {
+        const totalQty = keys.reduce((a, k) => a + items[k], 0);
+        if (!bag.itemId || keys.length > 1) {
+          px(ctx, sx - 9, sy - 13 + bob, 18, 14, '#0b0d12');
+          px(ctx, sx - 7, sy - 11 + bob, 14, 10, '#9c6b3b');
+          px(ctx, sx - 5, sy - 15 + bob, 10, 4, '#c79252');
+          px(ctx, sx - 6, sy - 8 + bob, 12, 2, '#ffe169');
+        }
+        ctx.font = 'bold 10px Consolas, monospace'; ctx.textAlign = 'center';
+        ctx.fillStyle = '#0b0d12'; ctx.fillText(`x${totalQty}`, sx + 1, sy - 18 + bob);
+        ctx.fillStyle = '#ffe994'; ctx.fillText(`x${totalQty}`, sx, sy - 19 + bob);
+        if (Math.hypot(p.x - sx, p.y - sy) <= 95) {
+          const pulse = 0.72 + 0.28 * Math.sin(t * 8);
+          ctx.globalAlpha = pulse;
+          ctx.font = 'bold 11px Consolas, monospace';
+          ctx.fillStyle = '#0b0d12'; ctx.fillText('[E] Nhặt', sx + 1, sy + 18);
+          ctx.fillStyle = '#7ef2ff'; ctx.fillText('[E] Nhặt', sx, sy + 17);
+        }
+      }
+      ctx.restore();
+    });
+    // DPS Training Dummy Relocation Ghost Preview
+    if (state.relocatingDummy && state.zoneId === 'camp') {
+      const gx = (state.mouseWorld && state.mouseWorld.x) || (p.x + Math.cos(p.aimAngle || 0) * 70);
+      const gy = (state.mouseWorld && state.mouseWorld.y) || (p.y + Math.sin(p.aimAngle || 0) * 70);
+      ctx.save();
+      ctx.globalAlpha = 0.65 + 0.2 * Math.sin(t * 10);
+      ctx.strokeStyle = '#2ae8ff'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.arc(gx, gy, 24, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      px(ctx, gx - 4, gy - 34, 8, 34, '#2ae8ff');
+      px(ctx, gx - 14, gy - 26, 28, 7, '#7ef2ff');
+      px(ctx, gx - 7, gy - 46, 14, 14, '#ffe169');
+      ctx.font = 'bold 11px Consolas, monospace'; ctx.textAlign = 'center';
+      ctx.fillStyle = '#0b0d12'; ctx.fillText('Nhấn đặt Bù Nhìn (Esc hủy)', gx + 1, gy - 55);
+      ctx.fillStyle = '#7ef2ff'; ctx.fillText('Nhấn đặt Bù Nhìn (Esc hủy)', gx, gy - 56);
+      ctx.restore();
+    }
     (state.floaters || []).forEach(fl => {
       ctx.save(); ctx.globalAlpha = Math.max(0, fl.life / fl.maxLife); ctx.font = 'bold 13px Consolas, monospace'; ctx.textAlign = 'center';
       ctx.fillStyle = '#000'; ctx.fillText(fl.text, fl.x + 1, fl.y + 1); ctx.fillStyle = fl.color || '#fff'; ctx.fillText(fl.text, fl.x, fl.y); ctx.restore();

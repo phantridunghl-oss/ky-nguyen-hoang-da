@@ -103,9 +103,9 @@ window.KNG = window.KNG || {};
       name: (element ? window.KNG.ELEMENTS[element].name + ' ' : '') + spec.name,
       habitat: spec.habitat, mecha: !!spec.mecha, element: element || null, gender,
       lv: lv || 1, exp: 0, maxExp: Math.round(60 * Math.pow(1.07, (lv || 1) - 1)),
-      statPts: 0, pendingPts: 0, stats: { hp: 0, atk: 0, def: 0, spd: 0, sta: 0 },
-      hp: maxHp, maxHp, atk, spd, sta: 140 + (spec.sizeTier || 2) * 30, maxSta: 140 + (spec.sizeTier || 2) * 30, food: 100, maxFood: 100,
-      baseLv: lv || 1, baseMaxHp: maxHp, baseAtk: atk, baseSpd: spd, baseMaxSta: 140 + (spec.sizeTier || 2) * 30, baseDef: 0, allocatedCount: 0,
+      statPts: 0, pendingPts: 0, stats: { hp: 0, sta: 0, oxy: 0, food: 0, weight: 0, atk: 0, spd: 0, def: 0 },
+      hp: maxHp, maxHp, atk, spd, sta: 140 + (spec.sizeTier || 2) * 30, maxSta: 140 + (spec.sizeTier || 2) * 30, oxy: 100, maxOxy: 100, food: 100, maxFood: 100,
+      baseLv: lv || 1, baseMaxHp: maxHp, baseAtk: atk, baseSpd: spd, baseMaxSta: 140 + (spec.sizeTier || 2) * 30, baseMaxOxy: 100, baseMaxFood: 100, baseMaxWeight: Math.round(140 + (spec.sizeTier || 2) * 140 + ((spec.id === 'mammoth' || spec.id === 'ankylosaurus' || spec.id === 'quetzal' || spec.id === 'argentavis') ? 220 : 0)), baseDef: 0, allocatedCount: 0,
       saddle: false, hatched: false, imprinted: false, mutated: !!opts.mutated, eff: Math.round(eff * 100),
       // Tamed Behavior, Zone Persistence & Stances
       zoneId: (opts && opts.zoneId !== undefined) ? opts.zoneId : 'camp',
@@ -126,6 +126,9 @@ window.KNG = window.KNG || {};
   const LIGHT_ITEMS = new Set(['meat', 'cooked_meat', 'prime_meat', 'fish', 'berry', 'fiber', 'thatch', 'hide', 'fur', 'chitin', 'feather', 'flint', 'pearl', 'black_pearl', 'venom', 'shell', 'bone']);
 
   T.getItemWeight = function(itemId) {
+    if (window.KNG.ITEMS && window.KNG.ITEMS[itemId] && typeof window.KNG.ITEMS[itemId].weight === 'number') {
+      return window.KNG.ITEMS[itemId].weight;
+    }
     if (HEAVY_ITEMS.has(itemId)) return 1.5;
     if (MED_ITEMS.has(itemId)) return 1.0;
     if (LIGHT_ITEMS.has(itemId)) return 0.4;
@@ -141,7 +144,8 @@ window.KNG = window.KNG || {};
   };
 
   T.getPlayerMaxWeight = function(player) {
-    return 220 + ((player && player.lv) || 1) * 8;
+    const wPts = (player && player.stats && player.stats.weight) || 0;
+    return 220 + Math.max(0, ((player && player.lv) || 1) - 1) * 4 + wPts * 35;
   };
 
   T.ensurePetInventory = function(pet, spec) {
@@ -271,7 +275,7 @@ window.KNG = window.KNG || {};
     if (avail <= 0) return 0;
     const want = amount === 'max' ? avail : Math.max(1, Number(amount) || 1);
     let spent = 0;
-    if (!pet.stats) pet.stats = { hp: 0, atk: 0, def: 0, spd: 0, sta: 0 };
+    if (!pet.stats) pet.stats = { hp: 0, sta: 0, oxy: 0, food: 0, weight: 0, atk: 0, spd: 0, def: 0 };
     for (let i = 0; i < want; i++) {
       if ((pet.pendingPts || 0) > 0) {
         pet.pendingPts -= 1;
@@ -281,11 +285,14 @@ window.KNG = window.KNG || {};
       } else break;
       pet.stats[stat] = (pet.stats[stat] || 0) + 1;
       pet.allocatedCount = (pet.allocatedCount || 0) + 1;
-      if (stat === 'hp') { pet.maxHp += 26; pet.hp += 26; }
-      else if (stat === 'atk') pet.atk += 5;
-      else if (stat === 'spd') pet.spd += 7;
-      else if (stat === 'def') pet.def = (pet.def || 0) + 3;
+      if (stat === 'hp') { pet.maxHp = (pet.maxHp || 100) + 35; pet.hp = (pet.hp || 100) + 35; }
       else if (stat === 'sta') { pet.maxSta = (pet.maxSta || 180) + 25; pet.sta = (pet.sta || 180) + 25; }
+      else if (stat === 'oxy') { pet.maxOxy = (pet.maxOxy || 100) + 30; pet.oxy = (pet.oxy || 100) + 30; }
+      else if (stat === 'food') { pet.maxFood = (pet.maxFood || 100) + 30; pet.food = (pet.food || 100) + 30; }
+      else if (stat === 'weight') { pet.maxWeight = (pet.maxWeight || 300) + 40; }
+      else if (stat === 'atk') { pet.atk = Math.max((pet.atk || 10) + 4, Math.round((pet.atk || 10) * 1.06)); }
+      else if (stat === 'spd') { pet.spd = Math.min(480, Math.round((pet.spd || 80) + Math.max(4, (pet.spd || 80) * 0.03))); }
+      else if (stat === 'def') { pet.def = (pet.def || 0) + 3; }
       spent += 1;
     }
     return spent;
@@ -294,19 +301,27 @@ window.KNG = window.KNG || {};
   T.resetPetStats = function(pet) {
     if (!pet || !pet.stats) return { ok: false, msg: 'Thú chưa cộng điểm nào!' };
     const st = pet.stats;
-    const total = (st.hp || 0) + (st.atk || 0) + (st.def || 0) + (st.spd || 0) + (st.sta || 0);
+    const total = (st.hp || 0) + (st.sta || 0) + (st.oxy || 0) + (st.food || 0) + (st.weight || 0) + (st.atk || 0) + (st.spd || 0) + (st.def || 0);
     if (total <= 0) return { ok: false, msg: 'Thú chưa cộng điểm nào!' };
     // Preserve Taming Bonus & Imprint 20%! Restore exact post-tame/imprint base stats
-    pet.maxHp = pet.baseMaxHp !== undefined ? pet.baseMaxHp : Math.max(30, (pet.maxHp || 100) - (st.hp || 0) * 26);
-    pet.atk = pet.baseAtk !== undefined ? pet.baseAtk : Math.max(1, (pet.atk || 10) - (st.atk || 0) * 5);
-    pet.spd = pet.baseSpd !== undefined ? pet.baseSpd : Math.max(40, (pet.spd || 80) - (st.spd || 0) * 7);
-    pet.def = pet.baseDef !== undefined ? pet.baseDef : Math.max(0, (pet.def || 0) - (st.def || 0) * 3);
+    pet.maxHp = pet.baseMaxHp !== undefined ? pet.baseMaxHp : Math.max(30, (pet.maxHp || 100) - (st.hp || 0) * 35);
     pet.maxSta = pet.baseMaxSta !== undefined ? pet.baseMaxSta : Math.max(60, (pet.maxSta || 180) - (st.sta || 0) * 25);
+    pet.maxOxy = pet.baseMaxOxy !== undefined ? pet.baseMaxOxy : Math.max(100, (pet.maxOxy || 100) - (st.oxy || 0) * 30);
+    pet.maxFood = pet.baseMaxFood !== undefined ? pet.baseMaxFood : Math.max(100, (pet.maxFood || 100) - (st.food || 0) * 30);
+    const sp = (window.KNG.CREATURE_MAP && window.KNG.CREATURE_MAP[pet.creatureId]) || {};
+    const haulBonus = (sp.id === 'mammoth' || sp.id === 'ankylosaurus' || sp.id === 'quetzal' || sp.id === 'argentavis') ? 220 : 0;
+    const defMaxW = Math.round(140 + (sp.sizeTier || 2) * 140 + haulBonus);
+    pet.maxWeight = pet.baseMaxWeight !== undefined ? pet.baseMaxWeight : Math.max(defMaxW, (pet.maxWeight || defMaxW) - (st.weight || 0) * 40);
+    pet.atk = pet.baseAtk !== undefined ? pet.baseAtk : Math.max(1, (pet.atk || 10) - (st.atk || 0) * 4);
+    pet.spd = pet.baseSpd !== undefined ? pet.baseSpd : Math.max(40, (pet.spd || 80) - (st.spd || 0) * 4);
+    pet.def = pet.baseDef !== undefined ? pet.baseDef : Math.max(0, (pet.def || 0) - (st.def || 0) * 3);
     pet.hp = pet.maxHp;
     pet.sta = pet.maxSta;
+    pet.oxy = pet.maxOxy;
+    pet.food = Math.min(pet.food || pet.maxFood, pet.maxFood);
     pet.lv = Math.max(1, (pet.baseLv !== undefined ? pet.baseLv : ((pet.lv || 1) - total)));
     pet.pendingPts = (pet.pendingPts || 0) + total;
-    pet.stats = { hp: 0, atk: 0, def: 0, spd: 0, sta: 0 };
+    pet.stats = { hp: 0, sta: 0, oxy: 0, food: 0, weight: 0, atk: 0, spd: 0, def: 0 };
     pet.allocatedCount = 0;
     return { ok: true, refunded: total };
   };

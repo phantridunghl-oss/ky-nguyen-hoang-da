@@ -171,6 +171,9 @@
           <button id="btn-mount" class="round-util-btn" title="Cưỡi Thú (R)">
             <span>🐎</span><small>Cưỡi</small>
           </button>
+          <button id="btn-mount-inv" class="round-util-btn hidden" title="Kho Đồ Thú Đang Cưỡi (F)">
+            <span>🎒</span><small>Kho Thú</small>
+          </button>
           <button id="btn-fly" class="round-util-btn hidden" title="Bay / Hạ cánh (F)">
             <span>🪽</span><small>Bay</small>
           </button>
@@ -236,6 +239,12 @@
         <button id="btn-ammo-mode" class="arc-btn arc-ammo hidden" title="Đổi nhanh Đạn Thường / Mê / EMP">
           <span class="arc-icon" id="ammo-mode-icon">🎯</span>
           <span class="arc-key" id="ammo-mode-label">Thường</span>
+        </button>
+        <button id="btn-mount-atk2" class="arc-btn arc-mount-atk2 hidden" title="Đòn Đánh Nặng Thú Cưỡi">
+          <span class="arc-icon" id="mount-atk2-icon">💥</span>
+          <span class="arc-key">Nặng</span>
+          <span class="cd-sec" id="mount-atk2-cd-sec"></span>
+          <div id="mount-atk2-cd" class="cd-overlay"></div>
         </button>
         <button id="btn-mount-skill" class="arc-btn arc-mount-skill hidden" title="Chiêu Đặc Biệt Thú (Chuột phải / R)">
           <span class="arc-icon" id="mount-skill-icon">⚡</span>
@@ -331,86 +340,86 @@
       <div class="title-hints">
         WASD: Đi • Shift: Chạy nhanh • Trái/Z: Đánh &amp; Đấm cây • Q: Kỹ năng • E: Tương tác • R: Cưỡi • F: Bay • G: Quắp • V: Còi thú • H: Cẩm nang • L: Bộ Lạc • T: Học thức • F9: GM
       </div>
-      <div class="version-tag">Phiên bản: v1.3.2</div>
+      <div class="version-tag">Phiên bản: v1.4.0</div>
     </div>
   </div>
 
   <!-- Classic Global Namespace Scripts -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
-  <script src="data/zones.js?v=1.3.2"></script>
-  <script src="data/heroes.js?v=1.3.2"></script>
-  <script src="data/items.js?v=1.3.2"></script>
-  <script src="data/creatures.js?v=1.3.2"></script>
-  <script src="data/models/creature_model_engine.js?v=1.3.2"></script>
-  <script src="data/models/model_aether_rex.js?v=1.3.2"></script>
-  <script src="data/models/model_aether_trike.js?v=1.3.2"></script>
-  <script src="data/models/model_allosaurus.js?v=1.3.2"></script>
-  <script src="data/models/model_ankylosaurus.js?v=1.3.2"></script>
-  <script src="data/models/model_argentavis.js?v=1.3.2"></script>
-  <script src="data/models/model_boss_arachne.js?v=1.3.2"></script>
-  <script src="data/models/model_boss_chronos_prime.js?v=1.3.2"></script>
-  <script src="data/models/model_boss_ignis_rex.js?v=1.3.2"></script>
-  <script src="data/models/model_boss_leviathan.js?v=1.3.2"></script>
-  <script src="data/models/model_boss_wendigo.js?v=1.3.2"></script>
-  <script src="data/models/model_carno.js?v=1.3.2"></script>
-  <script src="data/models/model_cave_bear.js?v=1.3.2"></script>
-  <script src="data/models/model_chrono_raptor.js?v=1.3.2"></script>
-  <script src="data/models/model_coelacanth.js?v=1.3.2"></script>
-  <script src="data/models/model_compy.js?v=1.3.2"></script>
-  <script src="data/models/model_cyber_ptera.js?v=1.3.2"></script>
-  <script src="data/models/model_deinonychus.js?v=1.3.2"></script>
-  <script src="data/models/model_dilo.js?v=1.3.2"></script>
-  <script src="data/models/model_dodo.js?v=1.3.2"></script>
-  <script src="data/models/model_electric_ray.js?v=1.3.2"></script>
-  <script src="data/models/model_elk.js?v=1.3.2"></script>
-  <script src="data/models/model_emperor_scorp.js?v=1.3.2"></script>
-  <script src="data/models/model_fire_drake.js?v=1.3.2"></script>
-  <script src="data/models/model_giant_beaver.js?v=1.3.2"></script>
-  <script src="data/models/model_giant_frog.js?v=1.3.2"></script>
-  <script src="data/models/model_giant_turtle.js?v=1.3.2"></script>
-  <script src="data/models/model_ice_wyvern.js?v=1.3.2"></script>
-  <script src="data/models/model_lava_beetle.js?v=1.3.2"></script>
-  <script src="data/models/model_mammoth.js?v=1.3.2"></script>
-  <script src="data/models/model_mecha_megalodon.js?v=1.3.2"></script>
-  <script src="data/models/model_mecha_spino.js?v=1.3.2"></script>
-  <script src="data/models/model_mecha_stego.js?v=1.3.2"></script>
-  <script src="data/models/model_megalodon.js?v=1.3.2"></script>
-  <script src="data/models/model_pachy.js?v=1.3.2"></script>
-  <script src="data/models/model_parasaur.js?v=1.3.2"></script>
-  <script src="data/models/model_plesiosaur.js?v=1.3.2"></script>
-  <script src="data/models/model_pteranodon.js?v=1.3.2"></script>
-  <script src="data/models/model_quetzal.js?v=1.3.2"></script>
-  <script src="data/models/model_raptor.js?v=1.3.2"></script>
-  <script src="data/models/model_recon_drone.js?v=1.3.2"></script>
-  <script src="data/models/model_sabertooth.js?v=1.3.2"></script>
-  <script src="data/models/model_sarco.js?v=1.3.2"></script>
-  <script src="data/models/model_spinosaurus.js?v=1.3.2"></script>
-  <script src="data/models/model_stego.js?v=1.3.2"></script>
-  <script src="data/models/model_swamp_spider.js?v=1.3.2"></script>
-  <script src="data/models/model_terror_bird.js?v=1.3.2"></script>
-  <script src="data/models/model_trex.js?v=1.3.2"></script>
-  <script src="data/models/model_triceratops.js?v=1.3.2"></script>
-  <script src="data/models/model_tusoteuthis.js?v=1.3.2"></script>
-  <script src="data/models/model_woolly_rhino.js?v=1.3.2"></script>
-  <script src="js/auth.js?v=1.3.2"></script>
-  <script src="js/render.js?v=1.3.2"></script>
-  <script src="data/models/render_hook_patch.js?v=1.3.2"></script>
-  <script src="data/models/hero_weapon_engine.js?v=1.3.2"></script>
-  <script src="data/models/model_hero_1.js?v=1.3.2"></script>
-  <script src="data/models/model_hero_2.js?v=1.3.2"></script>
-  <script src="data/models/model_hero_3.js?v=1.3.2"></script>
-  <script src="data/models/model_hero_4.js?v=1.3.2"></script>
-  <script src="data/models/model_armors.js?v=1.3.2"></script>
-  <script src="data/models/model_weapons.js?v=1.3.2"></script>
-  <script src="data/models/hero_render_hook.js?v=1.3.2"></script>
-  <script src="data/models/item_icon_engine.js?v=1.3.2"></script>
-  <script src="data/models/icons_resources_consumables.js?v=1.3.2"></script>
-  <script src="data/models/icons_weapons_armors_ammo.js?v=1.3.2"></script>
-  <script src="data/models/models_camp_buildings.js?v=1.3.2"></script>
-  <script src="data/models/ui_world_icons_hook.js?v=1.3.2"></script>
-  <script src="js/taming.js?v=1.3.2"></script>
-  <script src="js/multiplayer.js?v=1.3.2"></script>
-  <script src="js/audio.js?v=1.3.2"></script>
-  <script src="js/game.js?v=1.3.2"></script>
+  <script src="data/zones.js?v=1.4.0"></script>
+  <script src="data/heroes.js?v=1.4.0"></script>
+  <script src="data/items.js?v=1.4.0"></script>
+  <script src="data/creatures.js?v=1.4.0"></script>
+  <script src="data/models/creature_model_engine.js?v=1.4.0"></script>
+  <script src="data/models/model_aether_rex.js?v=1.4.0"></script>
+  <script src="data/models/model_aether_trike.js?v=1.4.0"></script>
+  <script src="data/models/model_allosaurus.js?v=1.4.0"></script>
+  <script src="data/models/model_ankylosaurus.js?v=1.4.0"></script>
+  <script src="data/models/model_argentavis.js?v=1.4.0"></script>
+  <script src="data/models/model_boss_arachne.js?v=1.4.0"></script>
+  <script src="data/models/model_boss_chronos_prime.js?v=1.4.0"></script>
+  <script src="data/models/model_boss_ignis_rex.js?v=1.4.0"></script>
+  <script src="data/models/model_boss_leviathan.js?v=1.4.0"></script>
+  <script src="data/models/model_boss_wendigo.js?v=1.4.0"></script>
+  <script src="data/models/model_carno.js?v=1.4.0"></script>
+  <script src="data/models/model_cave_bear.js?v=1.4.0"></script>
+  <script src="data/models/model_chrono_raptor.js?v=1.4.0"></script>
+  <script src="data/models/model_coelacanth.js?v=1.4.0"></script>
+  <script src="data/models/model_compy.js?v=1.4.0"></script>
+  <script src="data/models/model_cyber_ptera.js?v=1.4.0"></script>
+  <script src="data/models/model_deinonychus.js?v=1.4.0"></script>
+  <script src="data/models/model_dilo.js?v=1.4.0"></script>
+  <script src="data/models/model_dodo.js?v=1.4.0"></script>
+  <script src="data/models/model_electric_ray.js?v=1.4.0"></script>
+  <script src="data/models/model_elk.js?v=1.4.0"></script>
+  <script src="data/models/model_emperor_scorp.js?v=1.4.0"></script>
+  <script src="data/models/model_fire_drake.js?v=1.4.0"></script>
+  <script src="data/models/model_giant_beaver.js?v=1.4.0"></script>
+  <script src="data/models/model_giant_frog.js?v=1.4.0"></script>
+  <script src="data/models/model_giant_turtle.js?v=1.4.0"></script>
+  <script src="data/models/model_ice_wyvern.js?v=1.4.0"></script>
+  <script src="data/models/model_lava_beetle.js?v=1.4.0"></script>
+  <script src="data/models/model_mammoth.js?v=1.4.0"></script>
+  <script src="data/models/model_mecha_megalodon.js?v=1.4.0"></script>
+  <script src="data/models/model_mecha_spino.js?v=1.4.0"></script>
+  <script src="data/models/model_mecha_stego.js?v=1.4.0"></script>
+  <script src="data/models/model_megalodon.js?v=1.4.0"></script>
+  <script src="data/models/model_pachy.js?v=1.4.0"></script>
+  <script src="data/models/model_parasaur.js?v=1.4.0"></script>
+  <script src="data/models/model_plesiosaur.js?v=1.4.0"></script>
+  <script src="data/models/model_pteranodon.js?v=1.4.0"></script>
+  <script src="data/models/model_quetzal.js?v=1.4.0"></script>
+  <script src="data/models/model_raptor.js?v=1.4.0"></script>
+  <script src="data/models/model_recon_drone.js?v=1.4.0"></script>
+  <script src="data/models/model_sabertooth.js?v=1.4.0"></script>
+  <script src="data/models/model_sarco.js?v=1.4.0"></script>
+  <script src="data/models/model_spinosaurus.js?v=1.4.0"></script>
+  <script src="data/models/model_stego.js?v=1.4.0"></script>
+  <script src="data/models/model_swamp_spider.js?v=1.4.0"></script>
+  <script src="data/models/model_terror_bird.js?v=1.4.0"></script>
+  <script src="data/models/model_trex.js?v=1.4.0"></script>
+  <script src="data/models/model_triceratops.js?v=1.4.0"></script>
+  <script src="data/models/model_tusoteuthis.js?v=1.4.0"></script>
+  <script src="data/models/model_woolly_rhino.js?v=1.4.0"></script>
+  <script src="js/auth.js?v=1.4.0"></script>
+  <script src="js/render.js?v=1.4.0"></script>
+  <script src="data/models/render_hook_patch.js?v=1.4.0"></script>
+  <script src="data/models/hero_weapon_engine.js?v=1.4.0"></script>
+  <script src="data/models/model_hero_1.js?v=1.4.0"></script>
+  <script src="data/models/model_hero_2.js?v=1.4.0"></script>
+  <script src="data/models/model_hero_3.js?v=1.4.0"></script>
+  <script src="data/models/model_hero_4.js?v=1.4.0"></script>
+  <script src="data/models/model_armors.js?v=1.4.0"></script>
+  <script src="data/models/model_weapons.js?v=1.4.0"></script>
+  <script src="data/models/hero_render_hook.js?v=1.4.0"></script>
+  <script src="data/models/item_icon_engine.js?v=1.4.0"></script>
+  <script src="data/models/icons_resources_consumables.js?v=1.4.0"></script>
+  <script src="data/models/icons_weapons_armors_ammo.js?v=1.4.0"></script>
+  <script src="data/models/models_camp_buildings.js?v=1.4.0"></script>
+  <script src="data/models/ui_world_icons_hook.js?v=1.4.0"></script>
+  <script src="js/taming.js?v=1.4.0"></script>
+  <script src="js/multiplayer.js?v=1.4.0"></script>
+  <script src="js/audio.js?v=1.4.0"></script>
+  <script src="js/game.js?v=1.4.0"></script>
 </body>
 </html>
