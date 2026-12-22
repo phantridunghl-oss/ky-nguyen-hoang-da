@@ -43,7 +43,11 @@ window.KNG.ZONES = {
       { type: 'campfire', x: 1100, y: 1020, label: 'Lửa Trại Chính', interact: 'campfire' },
       { type: 'hero_pedestal', x: 940, y: 1060, label: 'Đài Chuyển Chức Tướng', interact: 'heroes' },
       { type: 'teleporter', x: 1260, y: 1060, label: 'Trạm Dịch Chuyển (12 Khu)', interact: 'teleporter' },
-      { type: 'enhancer', x: 1100, y: 1300, label: 'Bàn Nâng Cấp Chỉ Số', interact: 'enhance' }
+      { type: 'enhancer', x: 1100, y: 1300, label: 'Bàn Nâng Cấp Chỉ Số', interact: 'enhance' },
+      { type: 'bio_hatchery', x: 640, y: 1080, label: 'Lò Ấp Sinh Học', interact: 'bio_hatchery', campId: 'bio_hatchery' },
+      { type: 'cryo_depot', x: 1560, y: 1080, label: 'Kho Đông Lạnh Cryo', interact: 'cryo_depot', campId: 'cryo_depot' },
+      { type: 'mecha_foundry', x: 1540, y: 1340, label: 'Xưởng Lõi Aether', interact: 'mecha_foundry', campId: 'mecha_foundry' },
+      { type: 'beacon_tower', x: 660, y: 1340, label: 'Tháp Radar & Dịch Chuyển', interact: 'beacon_tower', campId: 'beacon_tower' }
     ],
     portals: [],
     creatures: []
@@ -55,6 +59,10 @@ window.KNG.ZONES = {
     neighbors: { north: 'rocky_mountains', south: 'camp', east: 'swamp', west: 'volcano_ash' },
     bg: '#4b9442', bgAlt: '#3f8237', ditherA: '#5ba851', ditherB: '#336b2c', pathColor: '#c9a36f', waterColor: '#24a5cc',
     flora: ['pine', 'sakura', 'autumn', 'bamboo'], weatherBias: 'rain', recommendedLv: 1, wildLvMin: 5, wildLvMax: 80,
+    structures: [
+      { type: 'waypoint', x: 3500, y: 3400, label: 'Trụ Tín Hiệu Rừng Nguyên Sinh', interact: 'waypoint', wpId: 'wp_forest' },
+      { type: 'abandoned_lab', x: 2450, y: 2650, label: 'Trạm Nghiên Cứu Bỏ Hoang', interact: 'ruin_crate', ruinId: 'lab_forest' }
+    ],
     portals: [
       { x: 4960, y: 2240, target: 'cave_moss', tx: 600, ty: 900, label: 'Hang Rêu Cổ', cave: true }
     ],
@@ -67,6 +75,9 @@ window.KNG.ZONES = {
     neighbors: { north: 'swamp', south: 'tropical_islands', east: null, west: 'camp' },
     bg: '#4fa357', bgAlt: '#438f4a', ditherA: '#62b86a', ditherB: '#36783d', pathColor: '#d1b57d', waterColor: '#25b5d9',
     flora: ['willow', 'bamboo', 'sakura', 'pine'], weatherBias: 'rain', recommendedLv: 6, wildLvMin: 5, wildLvMax: 80,
+    structures: [
+      { type: 'waypoint', x: 1900, y: 1600, label: 'Trụ Tín Hiệu Thung Lũng Hồ', interact: 'waypoint', wpId: 'wp_fresh_valley' }
+    ],
     portals: [],
     creatures: ['coelacanth', 'giant_beaver', 'giant_frog', 'giant_turtle', 'parasaur', 'stego', 'deinonychus', 'argentavis']
   },
@@ -77,6 +88,10 @@ window.KNG.ZONES = {
     neighbors: { north: 'snow_peaks', south: 'fresh_valley', east: null, west: 'forest' },
     bg: '#3f7d49', bgAlt: '#33693c', ditherA: '#4e9157', ditherB: '#285430', pathColor: '#8d8258', waterColor: '#1f8a8e',
     flora: ['willow', 'bamboo', 'pine'], elementBias: 'poison', weatherBias: 'toxic_fog', recommendedLv: 14, wildLvMin: 60, wildLvMax: 180,
+    structures: [
+      { type: 'waypoint', x: 2250, y: 2300, label: 'Trụ Tín Hiệu Đầm Lầy', interact: 'waypoint', wpId: 'wp_swamp' },
+      { type: 'abandoned_lab', x: 1420, y: 1850, label: 'Trạm Độc Học Bỏ Hoang', interact: 'ruin_crate', ruinId: 'lab_swamp' }
+    ],
     portals: [
       { x: 3360, y: 2040, target: 'cave_poison', tx: 600, ty: 900, label: 'Hang Độc Chướng', cave: true }
     ],
@@ -89,7 +104,11 @@ window.KNG.ZONES = {
     neighbors: { north: 'volcano_ash', south: 'steel_ruins', east: 'camp', west: null },
     bg: '#b86c39', bgAlt: '#9e592d', ditherA: '#cf7f46', ditherB: '#854923', pathColor: '#d9a870', waterColor: '#2596b8',
     flora: ['autumn', 'sakura', 'pine'], elementBias: 'fire', recommendedLv: 20, wildLvMin: 60, wildLvMax: 180,
-    structures: [{ type: 'ancient_arena', x: 3600, y: 3150, label: 'Đấu Trường Cổ Đại' }],
+    structures: [
+      { type: 'ancient_arena', x: 3600, y: 3150, label: 'Đấu Trường Cổ Đại' },
+      { type: 'waypoint', x: 2950, y: 3300, label: 'Trụ Tín Hiệu Thảo Nguyên', interact: 'waypoint', wpId: 'wp_redwood_steppe' },
+      { type: 'fossil_skeleton', x: 4650, y: 2150, label: 'Hóa Thạch Khổng Lồ' }
+    ],
     portals: [],
     creatures: ['sabertooth', 'carno', 'allosaurus', 'ankylosaurus', 'trex', 'triceratops', 'terror_bird', 'emperor_scorp']
   },
@@ -100,7 +119,11 @@ window.KNG.ZONES = {
     neighbors: { north: null, south: 'forest', east: 'snow_peaks', west: 'sky_islands' },
     bg: '#7d838c', bgAlt: '#6c727a', ditherA: '#9298a1', ditherB: '#595e66', pathColor: '#b5afa2', waterColor: '#2c8db0',
     flora: ['pine', 'autumn'], elementBias: 'lightning', weatherBias: 'storm', recommendedLv: 28, wildLvMin: 60, wildLvMax: 180,
-    structures: [{ type: 'crystal_mine', x: 3100, y: 1750, label: 'Hầm Mỏ Pha Lê Bỏ Hoang' }],
+    structures: [
+      { type: 'crystal_mine', x: 3100, y: 1750, label: 'Hầm Mỏ Pha Lê Bỏ Hoang' },
+      { type: 'waypoint', x: 2350, y: 1850, label: 'Trụ Tín Hiệu Núi Đá', interact: 'waypoint', wpId: 'wp_rocky_mountains' },
+      { type: 'broken_antenna', x: 4050, y: 1480, label: 'Tháp Ăng-ten Thép Gãy' }
+    ],
     portals: [
       { x: 4520, y: 2350, target: 'cave_mountain', tx: 600, ty: 900, label: 'Hang Khoáng Sản', cave: true }
     ],
@@ -113,6 +136,10 @@ window.KNG.ZONES = {
     neighbors: { north: 'camp', south: 'deep_ocean', east: 'tropical_islands', west: 'steel_ruins' },
     bg: '#e6cf95', bgAlt: '#d6be82', ditherA: '#f2dea8', ditherB: '#c4ab70', pathColor: '#f5e8c4', waterColor: '#1d9bc2',
     flora: ['palm', 'bamboo'], weatherBias: 'rain', recommendedLv: 10, wildLvMin: 5, wildLvMax: 80,
+    structures: [
+      { type: 'waypoint', x: 3200, y: 1550, label: 'Trụ Tín Hiệu Bờ Biển', interact: 'waypoint', wpId: 'wp_beach' },
+      { type: 'fossil_skeleton', x: 1850, y: 1720, label: 'Hóa Thạch Cá Voi Cổ' }
+    ],
     underwaterStructures: [{ type: 'sunken_ship', x: 3300, y: 2550, label: 'Xác Tàu Cổ Mắc Cạn' }],
     portals: [],
     creatures: ['dodo', 'coelacanth', 'giant_turtle', 'giant_beaver', 'pteranodon', 'parasaur', 'sarco']
@@ -124,6 +151,10 @@ window.KNG.ZONES = {
     neighbors: { north: 'fresh_valley', south: null, east: null, west: 'beach' },
     bg: '#1c8db8', bgAlt: '#177da3', ditherA: '#28a3cf', ditherB: '#136b8c', pathColor: '#ebd498', waterColor: '#126e94',
     flora: ['palm', 'sakura'], elementBias: 'lightning', weatherBias: 'storm', recommendedLv: 22, wildLvMin: 60, wildLvMax: 180,
+    structures: [
+      { type: 'waypoint', x: 3100, y: 1950, label: 'Trụ Tín Hiệu Quần Đảo', interact: 'waypoint', wpId: 'wp_tropical_islands' },
+      { type: 'abandoned_lab', x: 2050, y: 2350, label: 'Trạm Khí Tượng Đảo', interact: 'ruin_crate', ruinId: 'lab_tropical' }
+    ],
     underwaterStructures: [{ type: 'sunken_city', x: 2980, y: 2200, label: 'Thành Phố Cổ Đắm' }],
     portals: [
       { x: 4520, y: 1620, target: 'cave_coral', tx: 600, ty: 900, label: 'Hang San Hô', cave: true }
@@ -137,6 +168,9 @@ window.KNG.ZONES = {
     neighbors: { north: 'beach', south: null, east: null, west: null },
     bg: '#10496b', bgAlt: '#0c3a57', ditherA: '#175a82', ditherB: '#082c42', pathColor: '#257091', waterColor: '#09344f',
     flora: ['rock'], elementBias: 'ice', weatherBias: 'storm', recommendedLv: 38, wildLvMin: 180, wildLvMax: 300,
+    structures: [
+      { type: 'waypoint', x: 3700, y: 1350, label: 'Phao Tín Hiệu Biển Sâu', interact: 'waypoint', wpId: 'wp_deep_ocean' }
+    ],
     underwaterStructures: [{ type: 'abyss_temple', x: 3700, y: 3400, label: 'Đền Thờ San Hô Vực Thẳm', interact: 'kraken_altar' }],
     portals: [],
     creatures: ['megalodon', 'plesiosaur', 'tusoteuthis', 'electric_ray', 'sarco', 'mecha_megalodon', 'mecha_spino']
@@ -148,6 +182,10 @@ window.KNG.ZONES = {
     neighbors: { north: null, south: 'swamp', east: null, west: 'rocky_mountains' },
     bg: '#bdd9ed', bgAlt: '#a8cbe3', ditherA: '#d9ecf7', ditherB: '#90b6d1', pathColor: '#e8f4fc', waterColor: '#2f82b8',
     flora: ['pine', 'sakura'], elementBias: 'ice', weatherBias: 'blizzard', recommendedLv: 36, wildLvMin: 180, wildLvMax: 300,
+    structures: [
+      { type: 'waypoint', x: 3400, y: 3400, label: 'Trụ Tín Hiệu Đỉnh Tuyết', interact: 'waypoint', wpId: 'wp_snow_peaks' },
+      { type: 'abandoned_lab', x: 2350, y: 2950, label: 'Trạm Cực Quang Bỏ Hoang', interact: 'ruin_crate', ruinId: 'lab_snow' }
+    ],
     portals: [
       { x: 4880, y: 1960, target: 'cave_ice', tx: 600, ty: 900, label: 'Hang Băng Tâm', cave: true }
     ],
@@ -160,6 +198,10 @@ window.KNG.ZONES = {
     neighbors: { north: 'sky_islands', south: 'redwood_steppe', east: 'forest', west: null },
     bg: '#4d3733', bgAlt: '#3e2b28', ditherA: '#634742', ditherB: '#2e1f1d', pathColor: '#73544b', waterColor: '#e04f16', isLava: true,
     flora: ['sulfur', 'autumn'], elementBias: 'fire', weatherBias: 'ash', recommendedLv: 46, wildLvMin: 180, wildLvMax: 300,
+    structures: [
+      { type: 'waypoint', x: 2400, y: 2400, label: 'Trụ Tín Hiệu Núi Lửa', interact: 'waypoint', wpId: 'wp_volcano_ash' },
+      { type: 'fossil_skeleton', x: 1620, y: 2050, label: 'Xương Cổ Long Tro Tàn' }
+    ],
     portals: [],
     creatures: ['lava_beetle', 'carno', 'allosaurus', 'trex', 'ankylosaurus', 'fire_drake', 'spinosaurus']
   },
@@ -170,6 +212,11 @@ window.KNG.ZONES = {
     neighbors: { north: 'redwood_steppe', south: null, east: 'beach', west: null },
     bg: '#4b5769', bgAlt: '#3f4959', ditherA: '#5f6f85', ditherB: '#323a47', pathColor: '#7a8ba3', waterColor: '#1d6f8a',
     flora: ['alloy', 'autumn'], elementBias: 'lightning', weatherBias: 'storm', recommendedLv: 58, wildLvMin: 180, wildLvMax: 300,
+    structures: [
+      { type: 'waypoint', x: 3800, y: 3500, label: 'Trụ Tín Hiệu Kỷ Nguyên Thép', interact: 'waypoint', wpId: 'wp_steel_ruins' },
+      { type: 'broken_antenna', x: 2700, y: 2800, label: 'Tháp Ăng-ten Cổ' },
+      { type: 'abandoned_lab', x: 4550, y: 2550, label: 'Xưởng Linh Kiện Bỏ Hoang', interact: 'ruin_crate', ruinId: 'lab_steel' }
+    ],
     portals: [
       { x: 5620, y: 3120, target: 'cave_core', tx: 600, ty: 900, label: 'Hầm Lõi Thép', cave: true }
     ],
@@ -182,7 +229,11 @@ window.KNG.ZONES = {
     neighbors: { north: null, south: 'volcano_ash', east: 'rocky_mountains', west: null },
     bg: '#4b8fe2', bgAlt: '#3b7acc', ditherA: '#64a5f2', ditherB: '#2d68bd', pathColor: '#f2e4c4', waterColor: '#8ec8ff',
     flora: ['sakura', 'willow'], elementBias: 'lightning', weatherBias: 'storm', recommendedLv: 50, wildLvMin: 180, wildLvMax: 300,
-    structures: [{ type: 'sky_observatory', x: 2500, y: 2150, label: 'Đài Thiên Văn Đảo Bay' }],
+    structures: [
+      { type: 'sky_observatory', x: 2500, y: 2150, label: 'Đài Thiên Văn Đảo Bay' },
+      { type: 'waypoint', x: 2500, y: 2550, label: 'Trụ Tín Hiệu Đảo Bay', interact: 'waypoint', wpId: 'wp_sky_islands' },
+      { type: 'abandoned_lab', x: 3180, y: 2150, label: 'Trạm Aether Trên Mây', interact: 'ruin_crate', ruinId: 'lab_sky' }
+    ],
     portals: [],
     creatures: ['pteranodon', 'argentavis', 'quetzal', 'fire_drake', 'ice_wyvern', 'cyber_ptera', 'recon_drone']
   },
@@ -233,7 +284,11 @@ window.KNG.CAMP_BUILDINGS = [
   { id: 'forge', name: 'Lò Rèn Cổ', icon: '🔥', maxLv: 10, desc: 'Tăng tỉ lệ rèn trang bị phẩm chất hiếm & siêu cấp.' },
   { id: 'workbench', name: 'Bàn Chế Tạo', icon: '⚒', maxLv: 10, desc: 'Mở rộng cấp công thức & hoàn trả nguyên liệu thừa.' },
   { id: 'incubator', name: 'Lồng Ấp Trứng', icon: '🥚', maxLv: 10, desc: 'Rút ngắn thời gian ấp trứng (18s ở Lv.1 → 3s ở Lv.10).' },
-  { id: 'vault', name: 'Rương Tổng', icon: '🧰', maxLv: 10, desc: 'Mở rộng sức chứa kho đồ (20 → 200 ô vật phẩm).' }
+  { id: 'vault', name: 'Rương Tổng', icon: '🧰', maxLv: 10, desc: 'Mở rộng sức chứa kho đồ (20 → 200 ô vật phẩm).' },
+  { id: 'bio_hatchery', name: 'Lò Ấp Sinh Học & Lai Tạo', icon: '🧬', maxLv: 10, desc: 'Tăng tốc ấp trứng & trưởng thành (+15%/cấp), giữ ấm & tăng Imprint.' },
+  { id: 'cryo_depot', name: 'Kho Đông Lạnh Cryo', icon: '❄️', maxLv: 10, desc: 'Chế/nhận Viên Nang Cryopod cất thú vào Balo, mở rộng kho thú dự phòng.' },
+  { id: 'mecha_foundry', name: 'Xưởng Lõi Cơ Khí Aether', icon: '⚡', maxLv: 10, desc: 'Sửa chữa nhanh Thú Cơ Khí, rèn Đồ Lặn, EMP & Bản Vẽ Boss.' },
+  { id: 'beacon_tower', name: 'Tháp Radar & Dịch Chuyển', icon: '🗼', maxLv: 10, desc: 'Quét thú Lv.280+/Tinh Anh & Dịch chuyển 2 chiều tới Trụ Tín Hiệu.' }
 ];
 
 window.KNG.FIELD_DEPLOYABLES = [

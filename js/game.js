@@ -122,7 +122,8 @@ window.KNG = window.KNG || {};
       petStance: 'follow', // follow | stay | aggressive | passive
       bedSpawn: null, // { zoneId, x, y }
       pets: [], activePetUid: null, incubating: [], tribe: null,
-      campLevels: { tent: 1, forge: 1, workbench: 1, incubator: 1, vault: 1 },
+      campLevels: { tent: 1, forge: 1, workbench: 1, incubator: 1, vault: 1, bio_hatchery: 1, cryo_depot: 1, mecha_foundry: 1, beacon_tower: 1 },
+      activatedWaypoints: {}, ruinCrateCd: {},
       vaultStorage: {},
       builds: {}, openedChests: {}, bestiary: {}, redeemedCodes: [],
       attendance: { day: 0, lastClaim: '' }, dailyQuests: null,
@@ -158,6 +159,8 @@ window.KNG = window.KNG || {};
       if (!window.KNG.HEROES.some(h => h.id === merged.player.heroId)) merged.player.heroId = 'hunter';
       merged.inv = Object.assign({}, base.inv, parsed.inv || {});
       merged.campLevels = Object.assign(base.campLevels, parsed.campLevels || {});
+      merged.activatedWaypoints = Object.assign({}, parsed.activatedWaypoints || {});
+      merged.ruinCrateCd = Object.assign({}, parsed.ruinCrateCd || {});
       merged.vaultStorage = Object.assign({}, parsed.vaultStorage || {});
       merged.enhancements = Object.assign({}, parsed.enhancements || {});
       merged.settings = Object.assign(base.settings, parsed.settings || {});
@@ -185,7 +188,8 @@ window.KNG = window.KNG || {};
         petStance: state.petStance || 'follow', bedSpawn: state.bedSpawn || null,
         inv: state.inv, pets: state.pets, activePetUid: state.activePet ? state.activePet.uid : null,
         incubating: state.incubating, tribe: state.tribe || null,
-        campLevels: state.campLevels || { tent: 1, forge: 1, workbench: 1, incubator: 1, vault: 1 },
+        campLevels: state.campLevels || { tent: 1, forge: 1, workbench: 1, incubator: 1, vault: 1, bio_hatchery: 1, cryo_depot: 1, mecha_foundry: 1, beacon_tower: 1 },
+        activatedWaypoints: state.activatedWaypoints || {}, ruinCrateCd: state.ruinCrateCd || {},
         vaultStorage: state.vaultStorage || {},
         enhancements: state.enhancements || {},
         builds: state.builds, openedChests: state.openedChests,
@@ -818,7 +822,60 @@ window.KNG = window.KNG || {};
     };
   };
   // Layered Sliding Collision: hard (buildings/cave walls) vs soft (trees/rocks — climbable/flyable)
-  const HARD_STRUCTS = new Set(['tent', 'forge', 'workbench', 'vault', 'incubator', 'enhancer', 'crystal_mine', 'sky_observatory']);
+  const HARD_STRUCTS = new Set(['tent', 'forge', 'workbench', 'vault', 'incubator', 'enhancer', 'crystal_mine', 'sky_observatory', 'bio_hatchery', 'cryo_depot', 'mecha_foundry', 'beacon_tower', 'waypoint', 'abandoned_lab', 'broken_antenna']);
+  const TREE_BULLDOZER_IDS = new Set(['trex', 'spinosaurus', 'allosaurus', 'mammoth', 'woolly_rhino', 'triceratops', 'stego', 'ankylosaurus', 'quetzal', 'fire_drake', 'ice_wyvern', 'aether_trike', 'mecha_stego', 'mecha_spino', 'aether_rex']);
+  const ROCK_BREAKER_IDS = new Set(['ankylosaurus', 'woolly_rhino', 'mammoth', 'triceratops', 'pachy', 'mecha_stego', 'mecha_spino', 'aether_rex']);
+  const DESTRUCT_TREES = new Set(['pine', 'oak', 'autumn', 'sakura', 'willow', 'bamboo', 'palm', 'big_green', 'big_snow', 'dead_tree', 'moss_log', 'bush', 'tall_grass', 'glow_shroom']);
+  const DESTRUCT_ROCKS = new Set(['rock', 'vine_rock']); // precious ores/crystals/obsidian stay protected!
+
+  function tryDestroyEnvProps(actor, spec, opts) {
+    if (!actor || state.diving) return 0;
+    opts = opts || {};
+    const cid = (spec && spec.id) || actor.creatureId || '';
+    const isBoss = !!actor.isBoss;
+    const canTree = isBoss || TREE_BULLDOZER_IDS.has(cid);
+    const canRock = isBoss || ROCK_BREAKER_IDS.has(cid);
+    if (!canTree && !canRock) return 0;
+    const radius = opts.radius || (isBoss ? 78 : 52);
+    const active = !!opts.active || isBoss;
+    let broke = 0;
+    for (const pr of (state.props || [])) {
+      if (pr.hp <= 0 || pr.border || pr.falling) continue;
+      if (Math.hypot(pr.x - actor.x, pr.y - actor.y) > radius) continue;
+      const isTr = DESTRUCT_TREES.has(pr.kind);
+      const isRk = DESTRUCT_ROCKS.has(pr.kind);
+      if (!isTr && !isRk) continue;
+      if (!active) {
+        if (isTr && !pr.shakeT) pr.shakeT = 0.25;
+        continue;
+      }
+      if ((isTr && canTree) || (isRk && canRock)) {
+        pr.hp = 0;
+        pr.falling = { t: 0, dur: 0.25, dir: actor.x <= pr.x ? 1 : -1 };
+        pr.regrowAt = state.time + 95 + Math.random() * 25;
+        broke++;
+        const chipCol = isRk ? '#9aa5b4' : (pr.kind === 'bush' || pr.kind === 'tall_grass') ? '#4caf50' : '#8d6e4c';
+        spawnParticles(pr.x, pr.y - 12, 'dot', isRk ? 7 : 6, chipCol);
+        if (Math.hypot(pr.x - state.player.x, pr.y - state.player.y) < 380) {
+          state.camShake = Math.max(state.camShake || 0, isBoss ? 0.14 : 0.08);
+        }
+        if (opts.fromPlayerMount) {
+          if (isRk) {
+            addItem('stone', 3); addItem('flint', 2);
+            floater(pr.x, pr.y - 26, '+3 Đá +2 Đá lửa', '#d8e0eb');
+          } else if (pr.kind === 'bush' || pr.kind === 'tall_grass') {
+            addItem('fiber', 3); addItem('berry', 2);
+            floater(pr.x, pr.y - 26, '+3 Sợi +2 Quả', '#a5f59d');
+          } else {
+            const wi = pr.kind === 'bamboo' ? 'bamboo' : 'wood';
+            addItem(wi, 3); addItem('thatch', 2);
+            floater(pr.x, pr.y - 26, `+3 ${wi === 'bamboo' ? 'Tre' : 'Gỗ'} +2 Rơm`, '#b5f59d');
+          }
+        }
+      }
+    }
+    return broke;
+  }
   function collidesAt(z, x, y, opts) {
     opts = opts || {};
     const isFly = !!opts.flying;
@@ -1552,6 +1609,7 @@ window.KNG = window.KNG || {};
         }
       }
       let hit = false;
+      tryDestroyEnvProps(p, msp, { active: true, fromPlayerMount: true, radius: reach + myR * 0.7 });
       state.entities.forEach(e => {
         if (e.dead) return;
         const tgtR = getBodyRadius(e, e.spec);
@@ -2111,7 +2169,8 @@ window.KNG = window.KNG || {};
       if (eg.zoneId === state.zoneId && Math.hypot(eg.x - p.x, eg.y - p.y) < 76) {
         const sp = window.KNG.CREATURE_MAP[eg.creatureId];
         const incLv = (state.campLevels && state.campLevels.incubator) || 1;
-        const hatchMs = Math.max(3000, 18000 - (incLv - 1) * 1650);
+        const bioLv = (state.campLevels && state.campLevels.bio_hatchery) || 1;
+        const hatchMs = Math.max(2000, Math.round((18000 - (incLv - 1) * 1650) / (1 + (bioLv - 1) * 0.15)));
         const lv = eg.eggLevel || sp.lvMin || 1;
         state.eggs.splice(i, 1);
         state.incubating.push({ creatureId: eg.creatureId, eggLevel: lv, element: eg.element || null, inheritedStats: eg.inheritedStats || null, endsAt: Date.now() + hatchMs });
@@ -2134,6 +2193,30 @@ window.KNG = window.KNG || {};
       if (st.interact && Math.hypot(st.x - p.x, st.y - p.y) < 115) {
         if (st.interact === 'kraken_altar') {
           summonBoss('boss_leviathan'); return;
+        }
+        if (st.interact === 'waypoint') {
+          if (!state.activatedWaypoints) state.activatedWaypoints = {};
+          if (!state.activatedWaypoints[st.wpId]) {
+            state.activatedWaypoints[st.wpId] = true;
+            spawnParticles(st.x, st.y - 44, 'dot', 14, '#2ae8ff');
+            state.fx.push({ kind: 'roar', x: st.x, y: st.y, r: 120, color: '#2ae8ff', life: 0.45, maxLife: 0.45 });
+            toast(`🗼 Đã kích hoạt ${st.label}! Mở khóa Dịch chuyển 2 chiều.`, 'good');
+            saveGame(true);
+          }
+          openModal('beacon_tower'); return;
+        }
+        if (st.interact === 'ruin_crate') {
+          if (!state.ruinCrateCd) state.ruinCrateCd = {};
+          const now = Date.now(), cdEnd = state.ruinCrateCd[st.ruinId] || 0;
+          if (cdEnd > now) {
+            toast(`⏳ Hòm Linh Kiện đang hồi lại (${Math.ceil((cdEnd - now) / 1000)}s).`, 'info');
+            return;
+          }
+          state.ruinCrateCd[st.ruinId] = now + 300000; // 5 minutes
+          addItem('alloy', 6); addItem('chip', 3); addItem('kibble', 2); addItem('tranq_dart', 8); addItem('element_crystal', 3);
+          spawnParticles(st.x + 26, st.y - 4, 'dot', 10, '#ffd866');
+          toast('📦 Lục soát Trạm Bỏ Hoang: +6 Hợp Kim, +3 Chip, +2 Kibble, +8 Đạn Mê, +3 Pha Lê!', 'good');
+          saveGame(true); return;
         }
         openModal(st.interact); return;
       }
@@ -2389,7 +2472,15 @@ window.KNG = window.KNG || {};
         state.activePet.sta = Math.min(state.activePet.maxSta, state.activePet.sta + 22 * dt);
       }
     }
-    (state.props || []).forEach(pr => { if (pr.shakeT > 0) pr.shakeT = Math.max(0, pr.shakeT - dt); });
+    (state.props || []).forEach(pr => {
+      if (pr.shakeT > 0) pr.shakeT = Math.max(0, pr.shakeT - dt);
+      if (pr.falling) {
+        pr.falling.t += dt;
+        if (pr.falling.t >= (pr.falling.dur || 0.25)) pr.falling = null;
+      } else if (pr.hp <= 0 && pr.regrowAt && state.time >= pr.regrowAt && Math.hypot(pr.x - p.x, pr.y - p.y) > 950) {
+        pr.hp = pr.maxHp || 60; pr.regrowAt = 0;
+      }
+    });
     state.attackHold = attackHold;
 
     if (state.respawnTimer > 0) {
@@ -2599,6 +2690,11 @@ window.KNG = window.KNG || {};
         }
       }
     } else { p.dropZ = 0; }
+    // Mounted Apex/Boss environment bulldozing (active on sprint/charge, rustle on calm walk)
+    if (state.mounted && state.activePet && !state.flying) {
+      const mSpNow = window.KNG.CREATURE_MAP[state.activePet.creatureId];
+      tryDestroyEnvProps(p, mSpNow, { active: !!(state.sprinting || p.chargeState), fromPlayerMount: true, radius: p.chargeState ? 62 : 46 });
+    }
     // Player-mount Physics Charge impulse
     if (p.chargeState) {
       const cs = p.chargeState;
@@ -3051,6 +3147,7 @@ window.KNG = window.KNG || {};
           } else {
             e.x = mvE.x; e.y = mvE.y; e.climbing = !!mvE.climbing;
           }
+          tryDestroyEnvProps(e, e.spec, { active: true, radius: e.isBoss ? 82 : 50 });
         }
         e.atkCd -= dt;
         const boostAtk = e.atk * (e.mateBoost ? 1.15 : 1) * (e.intimidated > 0 ? 0.85 : 1);
@@ -3106,6 +3203,7 @@ window.KNG = window.KNG || {};
         const inHitRange = effEdgeD <= (prof.meleeReach || 48);
         if (inHitRange && e.atkCd <= 0) {
           e.atkCd = e.isBoss ? 1.45 : prof.cd;
+          tryDestroyEnvProps(e, e.spec, { active: true, radius: e.isBoss ? 92 : 60 });
           if (e.isBoss && prof.bossTelegraph) {
             if (!state.bossTelegraphs) state.bossTelegraphs = [];
             state.bossTelegraphs.push({
@@ -3749,6 +3847,84 @@ window.KNG = window.KNG || {};
         state.campLevels[id] = lv + 1;
         toast(`🎉 Đã nâng cấp công trình lên Lv.${lv + 1}!`, 'good');
         saveGame(true); openModal('camp');
+      });
+    } else if (type === 'bio_hatchery') {
+      const lv = (state.campLevels && state.campLevels.bio_hatchery) || 1;
+      const spdPct = (lv - 1) * 15;
+      title.textContent = `🧬 Lò Ấp Sinh Học & Trạm Lai Tạo [Lv.${lv}/10]`;
+      const eggHtml = (state.incubating || []).length
+        ? state.incubating.map(eg => {
+            const sp = window.KNG.CREATURE_MAP[eg.creatureId];
+            const rem = Math.max(0, Math.ceil((eg.endsAt - Date.now()) / 1000));
+            return `<div class="stat-row"><span>🥚 ${sp ? sp.name : eg.creatureId} [Lv.${eg.eggLevel || 1}]</span><b>${rem > 0 ? rem + 's' : 'Sẵn sàng nở!'}</b></div>`;
+          }).join('')
+        : '<p class="card-sub">Chưa có trứng đang ấp. Trộm trứng ngoài tự nhiên hoặc cho 2 thú đi dạo gần nhau tại Doanh Trại!</p>';
+      body.innerHTML = `<p>Tăng tốc ấp trứng: <b style="color:var(--green)">+${spdPct}%</b> • Giữ ấm tự động: <b>BẬT</b> • Thưởng Imprint: <b>+${20 + Math.min(10, lv - 1)}%</b></p>${eggHtml}<div class="form-row" style="margin-top:8px"><button class="pixel-btn gold" id="bh-up">⛺ Nâng Cấp Lò Ấp</button><button class="pixel-btn cyan" id="bh-camp">🔥 Mở Lửa/Ấp Nhanh</button></div>`;
+      body.querySelector('#bh-up').onclick = () => openModal('camp');
+      body.querySelector('#bh-camp').onclick = () => openModal('campfire');
+    } else if (type === 'cryo_depot') {
+      const lv = (state.campLevels && state.campLevels.cryo_depot) || 1;
+      const cap = 10 + lv * 5;
+      const pods = state.inv.cryopod || 0;
+      title.textContent = `❄️ Kho Đông Lạnh Cryo [Lv.${lv}/10] — Cryopod: ${pods}`;
+      body.innerHTML = `<p>Sức chứa thú dự phòng: <b>${state.pets.length}/${cap}</b> • Mang thú gọn nhẹ trong Balo thả ra mọi nơi!</p>
+        <div class="form-row"><button class="pixel-btn cyan" id="cryo-buy">❄️ Nhận 1 Cryopod (3 Hợp Kim + 2 Tinh Thể Băng + 1 Lõi NL)</button><button class="pixel-btn gold" id="cryo-up">⛺ Nâng Cấp Kho</button></div>
+        <div class="grid-cards" style="margin-top:8px">` +
+        state.pets.map(pt => `<div class="card"><div class="card-title">[Lv.${pt.lv}] ${pt.name}</div><div class="card-sub">${pt.zoneId ? 'Ngoài bãi: ' + pt.zoneId : '❄️ Trong Viên Nang'}</div><button class="pixel-btn ${pt.zoneId ? 'danger' : 'green'}" data-cryop="${pt.uid}">${pt.zoneId ? 'Thu Đông Lạnh' : 'Thả Ra Cạnh Chủ'}</button></div>`).join('') + `</div>`;
+      body.querySelector('#cryo-buy').onclick = () => {
+        if ((state.inv.alloy || 0) >= 3 && (state.inv.ice_crystal || 0) >= 2 && (state.inv.energy_core || 0) >= 1) {
+          state.inv.alloy -= 3; state.inv.ice_crystal -= 2; state.inv.energy_core -= 1; addItem('cryopod', 1);
+          toast('❄️ Đã chế tạo 1 Viên Nang Đông Lạnh Cryopod!', 'good'); saveGame(true); openModal('cryo_depot');
+        } else toast('Thiếu nguyên liệu (3 Hợp Kim, 2 Tinh Thể Băng, 1 Lõi NL)!', 'bad');
+      };
+      body.querySelector('#cryo-up').onclick = () => openModal('camp');
+      body.querySelectorAll('[data-cryop]').forEach(b => b.onclick = () => {
+        const pt = state.pets.find(x => x.uid === b.dataset.cryop); if (!pt) return;
+        if (pt.zoneId) { pt.zoneId = null; if (state.activePet && state.activePet.uid === pt.uid) { state.activePet = null; state.mounted = false; state.flying = false; } toast(`❄️ Đã cất ${pt.name} vào Cryopod!`, 'info'); }
+        else { pt.zoneId = state.zoneId; pt.x = state.player.x + 38; pt.y = state.player.y + 18; pt.anchorX = pt.x; pt.anchorY = pt.y; toast(`🐾 Đã thả ${pt.name} ra bên cạnh!`, 'good'); }
+        saveGame(true); openModal('cryo_depot');
+      });
+    } else if (type === 'mecha_foundry') {
+      const lv = (state.campLevels && state.campLevels.mecha_foundry) || 1;
+      const mechaPets = state.pets.filter(pt => pt.mecha);
+      title.textContent = `⚡ Xưởng Lõi Cơ Khí Aether [Lv.${lv}/10]`;
+      body.innerHTML = `<p>Hiệu suất sửa chữa Thú Cơ Khí: <b style="color:var(--cyan)">100% HP/STA</b> • Chế tạo EMP, Đồ Lặn &amp; Bản Vẽ Di Vật Boss!</p>
+        <div class="form-row">
+          <button class="pixel-btn green" id="mf-repair">🔧 Sửa Chữa Full ${mechaPets.length} Thú Cơ Khí</button>
+          <button class="pixel-btn cyan" id="mf-craft">⚒ Chế Đồ / EMP</button>
+          <button class="pixel-btn gold" id="mf-tek">👑 Bản Vẽ Boss</button>
+          <button class="pixel-btn" id="mf-up">⛺ Nâng Cấp Xưởng</button>
+        </div>`;
+      body.querySelector('#mf-repair').onclick = () => {
+        mechaPets.forEach(pt => { pt.hp = pt.maxHp; pt.sta = pt.maxSta || 200; });
+        toast(mechaPets.length ? `⚡ Đã sửa chữa & nạp đầy năng lượng cho ${mechaPets.length} Thú Cơ Khí!` : 'Chưa có Thú Cơ Khí nào.', mechaPets.length ? 'good' : 'info');
+        saveGame(true);
+      };
+      body.querySelector('#mf-craft').onclick = () => openModal('craft');
+      body.querySelector('#mf-tek').onclick = () => { activeTechTab = 'boss_tek'; openModal('tech'); };
+      body.querySelector('#mf-up').onclick = () => openModal('camp');
+    } else if (type === 'beacon_tower') {
+      const lv = (state.campLevels && state.campLevels.beacon_tower) || 1;
+      const wpMap = state.activatedWaypoints || {};
+      const rares = (state.entities || []).filter(e => !e.dead && (e.lv >= 280 || e.element || e.isElite || e.isBoss));
+      title.textContent = `🗼 Tháp Radar & Dịch Chuyển [Lv.${lv}/10]`;
+      const wpCards = `<div class="card"><div class="card-title">⛺ Doanh Trại Thợ Săn</div><button class="pixel-btn gold" data-wptp="camp">Về Doanh Trại</button></div>` +
+        Object.values(window.KNG.ZONES).filter(z => !z.isCave && z.id !== 'camp').map(z => {
+          const wpSt = (z.structures || []).find(s => s.type === 'waypoint');
+          const lit = wpSt && wpMap[wpSt.wpId];
+          return `<div class="card ${lit ? 'active' : ''}"><div class="card-title">${lit ? '🗼' : '🔒'} ${z.name}</div><div class="card-sub">${lit ? 'Đã kích hoạt tín hiệu' : 'Chưa kích hoạt tại khu vực'}</div><button class="pixel-btn ${lit ? 'cyan' : ''}" data-wptp="${z.id}" ${lit ? '' : 'disabled'}>${lit ? 'Dịch Chuyển' : 'Chưa mở'}</button></div>`;
+        }).join('');
+      const radarHtml = rares.length
+        ? rares.slice(0, 8).map(e => `<div class="stat-row"><span>${e.isBoss ? '👑' : e.isElite ? '★' : '⚡'} [Lv.${e.lv}] ${e.name}</span><small>(${Math.round(e.x)}, ${Math.round(e.y)})</small></div>`).join('')
+        : '<small>Không phát hiện thú Lv.280+ / Tinh Anh / Nguyên Tố trong khu này.</small>';
+      body.innerHTML = `<h4 style="margin:4px 0">📡 Quét Radar Khu Hiện Tại (${rares.length} mục tiêu quý)</h4>${radarHtml}<h4 style="margin:10px 0 4px">🌀 Dịch Chuyển 2 Chiều (Trụ Tín Hiệu Đã Mở)</h4><div class="grid-cards">${wpCards}</div>`;
+      body.querySelectorAll('[data-wptp]').forEach(b => b.onclick = () => {
+        const zId = b.dataset.wptp;
+        const tz = window.KNG.ZONES[zId];
+        const wpSt = tz && (tz.structures || []).find(s => s.type === 'waypoint');
+        closeModal();
+        if (wpSt) enterZone(zId, wpSt.x, wpSt.y + 72);
+        else enterZone(zId);
       });
     } else if (type === 'vault') {
       const vLv = (state.campLevels && state.campLevels.vault) || 1;
@@ -4559,8 +4735,8 @@ window.KNG = window.KNG || {};
         body.querySelector('#gm-t-kill').onclick = () => { const e = findNearWild(); if (e) { damageEntity(e, e.maxHp + 99999, { attackerId: 'player' }); toast(`💀 Đã hạ ${e.name}!`, 'good'); } };
       } else {
         body.querySelector('#gm-campmax').onclick = () => {
-          state.campLevels = { tent: 10, forge: 10, workbench: 10, incubator: 10, vault: 10 };
-          toast('🏰 Đã nâng Max Lv.10 toàn bộ Doanh Trại!', 'good'); saveGame(true);
+          state.campLevels = { tent: 10, forge: 10, workbench: 10, incubator: 10, vault: 10, bio_hatchery: 10, cryo_depot: 10, mecha_foundry: 10, beacon_tower: 10 };
+          toast('🏰 Đã nâng Max Lv.10 toàn bộ 9 công trình Doanh Trại!', 'good'); saveGame(true);
         };
         body.querySelector('#gm-daynight').onclick = () => { state.isNight = !state.isNight; toast(state.isNight ? '🌙 Đã chuyển Ban Đêm!' : '☀ Đã chuyển Ban Ngày!', 'info'); openModal('admin'); };
         body.querySelector('#gm-weather').onchange = e => { state.weather = e.target.value; toast(`Thời tiết: ${state.weather}`, 'info'); };

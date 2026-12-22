@@ -71,6 +71,7 @@ window.KNG.ITEMS = {
   // === ARK TOOLS & TACTICAL ===
   narcotic: { name: 'Thuốc Gây Mê Đậm Đặc', icon: '💉', type: 'tame', torporFill: 75 },
   capsule: { name: 'Viên Nang Thu Thú', icon: '🔮', type: 'tame' },
+  cryopod: { name: 'Viên Nang Đông Lạnh Cryopod', icon: '❄️', type: 'utility', desc: 'Thu gọn thú cưng cất vào Balo mang đi xa rồi thả ra bất cứ đâu.' },
   smoke_bomb: { name: 'Bom Khói', icon: '💨', type: 'util', desc: 'Tạo màn khói khiến quái mất mục tiêu 5 giây.' },
   stun_grenade: { name: 'Lựu Đạn Choáng', icon: '💣', type: 'util', desc: 'Làm choáng mọi quái xung quanh trong 4 giây.' },
   spyglass: { name: 'Ống Nhòm (Spyglass)', icon: '🔭', type: 'tool' },
@@ -280,6 +281,7 @@ window.KNG.RECIPES = [
   { outWeapon: 'emp_gun', techNode: 'tm_emp_hacker', cost: { alloy: 6, chip: 4, energy_core: 1 } },
   { out: 'hacker_tool', qty: 1, techNode: 'tm_emp_hacker', cost: { alloy: 4, optic_wire: 2, energy_core: 1 } },
   { out: 'capsule', qty: 2, techNode: 'tm_capsule', cost: { alloy: 2, crystal: 2 } },
+  { out: 'cryopod', qty: 1, techNode: 'tm_capsule', cost: { alloy: 3, ice_crystal: 2, energy_core: 1 } },
   { out: 'saddle_quantum', qty: 1, techNode: 'tm_saddle_q', cost: { alloy: 8, black_pearl: 2, energy_core: 2 } },
   { outPet: 'recon_drone', techNode: 'tm_saddle_q', cost: { alloy: 6, chip: 3, energy_core: 1 } },
   { outPet: 'chrono_raptor', techNode: 'tm_saddle_q', cost: { alloy: 10, chip: 4, energy_core: 2 } },

@@ -595,8 +595,46 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       }
     }
 
+    // Populate lightweight pre-baked Biome Decorative Props (35-55 non-colliding) & Ambient Wildlife (12-18)
+    const decos = [], wildlife = [];
+    const decoPool = zone.isCave ? ['stalagmite', 'quartz_cluster']
+      : zone.terrainStyle === 'snow' ? ['ice_spire']
+      : zone.terrainStyle === 'volcano' ? ['geo_vent', 'dino_bones']
+      : (zone.terrainStyle === 'canyon' || zone.terrainStyle === 'beach') ? ['dino_bones', 'wildflowers']
+      : zone.terrainStyle === 'swamp' ? ['shroom_stump', 'reeds']
+      : (zone.terrainStyle === 'camp' || zone.terrainStyle === 'valley' || zone.terrainStyle === 'lake') ? ['wildflowers', 'shroom_stump', 'reeds']
+      : zone.terrainStyle === 'ruins' ? ['quartz_cluster', 'geo_vent']
+      : ['wildflowers'];
+    const decoTarget = zone.isOcean ? 10 : Math.min(54, Math.max(28, Math.round(zone.width / 120)));
+    for (let i = 0; i < decoTarget * 3 && decos.length < decoTarget; i++) {
+      const rx = hash2(i, 17, seed + 55), ry = hash2(i, 31, seed + 89);
+      const wx = 180 + rx * Math.max(200, zone.width - 360);
+      const wy = 180 + ry * Math.max(200, zone.height - 360);
+      const gx = Math.max(0, Math.min(cols - 1, Math.floor(wx / cellW)));
+      const gy = Math.max(0, Math.min(rows - 1, Math.floor(wy / cellH)));
+      const b = biomeGrid[gy * cols + gx];
+      if (b === 1) continue;
+      let kind = decoPool[Math.floor(hash2(i, 47, seed + 13) * decoPool.length)];
+      if (kind === 'reeds') {
+        const nearW = getB(gx - 1, gy) === 1 || getB(gx + 1, gy) === 1 || getB(gx, gy - 1) === 1 || getB(gx, gy + 1) === 1 || b === 2;
+        if (!nearW) kind = zone.terrainStyle === 'swamp' ? 'shroom_stump' : 'wildflowers';
+      }
+      decos.push({ kind, x: Math.round(wx), y: Math.round(wy), ph: rx * 6.28 });
+    }
+    if (!zone.isCave && !zone.isOcean && zone.terrainStyle !== 'snow' && zone.terrainStyle !== 'volcano') {
+      const wildCount = 15;
+      for (let i = 0; i < wildCount; i++) {
+        const rx = hash2(i + 7, 73, seed + 313), ry = hash2(i + 13, 97, seed + 419);
+        const wx = 260 + rx * Math.max(200, zone.width - 520);
+        const wy = 260 + ry * Math.max(200, zone.height - 520);
+        const isSwamp = zone.terrainStyle === 'swamp';
+        const kind = isSwamp ? 'firefly' : (i % 3 === 0 ? 'bird' : i % 3 === 1 ? 'butterfly' : 'firefly');
+        wildlife.push({ kind, x: wx, y: wy, homeX: wx, homeY: wy, ph: rx * 6.28, flyT: 0, flyVx: 0, flyVy: 0, color: i % 2 === 0 ? '#ffe066' : '#ff8be6' });
+      }
+    }
+
     const terrain = {
-      canvas: mapC, cols, rows, cellW, cellH, elevGrid, biomeGrid, rampGrid, lilyPads, waterGlints,
+      canvas: mapC, cols, rows, cellW, cellH, elevGrid, biomeGrid, rampGrid, lilyPads, waterGlints, decos, wildlife,
       isWater(wx, wy) {
         if (zone.isSky) return false;
         const gx = Math.max(0, Math.min(cols - 1, Math.floor(wx / cellW)));
@@ -687,7 +725,25 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       const ky = ((seed * 53 + i * 251) % (zone.height - 400)) + 200;
       kelp.push({ x: kx, y: ky, h: 46 + (i % 4) * 14, col: i % 2 === 0 ? '#1e8449' : '#27ae60', ph: i * 0.7 });
     }
-    const out = { canvas: c, kelp };
+    const uwDecos = [], fish = [];
+    const uwKinds = ['coral_reef', 'anemone', 'ship_debris'];
+    for (let i = 0; i < 36; i++) {
+      uwDecos.push({
+        kind: uwKinds[i % 10 === 0 ? 2 : i % 2],
+        x: ((seed * 29 + i * 271) % Math.max(400, zone.width - 440)) + 220,
+        y: ((seed * 37 + i * 223) % Math.max(400, zone.height - 440)) + 220,
+        ph: i * 0.9
+      });
+    }
+    for (let i = 0; i < 20; i++) {
+      fish.push({
+        x: ((seed * 19 + i * 293) % Math.max(400, zone.width - 400)) + 200,
+        y: ((seed * 43 + i * 241) % Math.max(400, zone.height - 400)) + 200,
+        spd: 26 + (i % 4) * 10, dir: i % 2 === 0 ? 1 : -1, ph: i * 0.8,
+        col: i % 3 === 0 ? '#ffd24d' : i % 3 === 1 ? '#5ef2ff' : '#ff8a65'
+      });
+    }
+    const out = { canvas: c, kelp, uwDecos, fish };
     R.underwaterCache[zone.id] = out;
     return out;
   };
@@ -1087,7 +1143,56 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
     ctx.restore();
   }
 
-  function drawStructure(ctx, st, t, campLevels) {
+  const _decoCache = {};
+  R.bakeDeco = function(kind) {
+    if (_decoCache[kind]) return _decoCache[kind];
+    const c = makeCanvas32(ctx => {
+      if (kind === 'wildflowers') {
+        px(ctx, 8, 22, 2, 5, '#3b8c3b'); px(ctx, 7, 19, 4, 4, '#ffe066'); px(ctx, 8, 20, 2, 2, '#ff9800');
+        px(ctx, 16, 20, 2, 7, '#3b8c3b'); px(ctx, 14, 17, 6, 4, '#ff77aa'); px(ctx, 16, 18, 2, 2, '#fff5a0');
+        px(ctx, 23, 23, 2, 4, '#3b8c3b'); px(ctx, 21, 20, 5, 4, '#7cd8ff'); px(ctx, 23, 21, 2, 2, '#ffffff');
+      } else if (kind === 'shroom_stump') {
+        px(ctx, 8, 18, 16, 9, '#5e3d24'); px(ctx, 9, 16, 14, 4, '#8f623d');
+        px(ctx, 6, 15, 6, 4, '#4ee6ff'); px(ctx, 19, 14, 7, 4, '#c46bff'); px(ctx, 12, 22, 4, 3, '#ff6b81');
+      } else if (kind === 'reeds') {
+        for (const ox of [8, 14, 20, 24]) {
+          px(ctx, ox, 9 + (ox % 3) * 2, 2, 18 - (ox % 3) * 2, '#5e8c45');
+          px(ctx, ox - 1, 8 + (ox % 3) * 2, 4, 5, '#7a4b2a');
+        }
+      } else if (kind === 'stalagmite') {
+        px(ctx, 11, 10, 10, 18, '#4a4e59'); px(ctx, 13, 6, 6, 18, '#656c7a'); px(ctx, 15, 4, 2, 12, '#8b94a6');
+        px(ctx, 6, 19, 6, 9, '#3e424d'); px(ctx, 20, 18, 6, 10, '#3e424d');
+      } else if (kind === 'quartz_cluster') {
+        px(ctx, 10, 12, 7, 15, '#5ad2f4'); px(ctx, 11, 10, 4, 12, '#b8f5ff');
+        px(ctx, 18, 16, 6, 11, '#b16dff'); px(ctx, 19, 14, 3, 8, '#edd6ff');
+        px(ctx, 6, 20, 5, 7, '#35a9db');
+      } else if (kind === 'dino_bones') {
+        px(ctx, 4, 20, 24, 3, '#e8e2d5');
+        for (const ox of [7, 12, 17, 22]) { px(ctx, ox, 13, 2, 8, '#dcd4c4'); px(ctx, ox + 1, 12, 2, 2, '#f5f1e6'); }
+        px(ctx, 21, 16, 7, 6, '#e8e2d5'); px(ctx, 25, 18, 2, 2, '#3b362e');
+      } else if (kind === 'geo_vent') {
+        px(ctx, 6, 19, 20, 8, '#362320'); px(ctx, 8, 16, 16, 6, '#4f2f29');
+        px(ctx, 11, 17, 10, 4, '#ff5e1a'); px(ctx, 13, 18, 6, 2, '#ffe066');
+      } else if (kind === 'ice_spire') {
+        px(ctx, 12, 6, 8, 22, '#62c4f0'); px(ctx, 14, 4, 4, 16, '#ccf4ff');
+        px(ctx, 7, 16, 6, 12, '#4ea9d6'); px(ctx, 20, 14, 6, 14, '#7fd6ff');
+      } else if (kind === 'coral_reef') {
+        px(ctx, 8, 15, 7, 12, '#ff6b81'); px(ctx, 6, 12, 5, 8, '#ff9aa8');
+        px(ctx, 16, 13, 8, 14, '#ff9f43'); px(ctx, 19, 10, 5, 8, '#ffe066');
+        px(ctx, 12, 20, 6, 7, '#c56cf0');
+      } else if (kind === 'anemone') {
+        px(ctx, 9, 21, 14, 6, '#7b4397');
+        for (const ox of [9, 13, 17, 21]) { px(ctx, ox, 13 + (ox % 2) * 2, 2, 9, '#f368e0'); px(ctx, ox, 12 + (ox % 2) * 2, 2, 2, '#ffeaa7'); }
+      } else if (kind === 'ship_debris') {
+        px(ctx, 4, 20, 24, 6, '#5e422c'); px(ctx, 6, 18, 18, 3, '#78563a');
+        px(ctx, 15, 10, 3, 12, '#47301e'); px(ctx, 11, 12, 11, 2, '#99a8b8');
+      }
+    });
+    _decoCache[kind] = c;
+    return c;
+  };
+
+  function drawStructure(ctx, st, t, campLevels, state) {
     const x = st.x, y = st.y;
     const tsHouse = R.assets.ts_house;
     const tsElem = R.assets.ts_element;
@@ -1176,6 +1281,67 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       ctx.fillStyle = `rgba(54,245,255,${0.35 + 0.25 * Math.sin(t * 4)})`;
       ctx.beginPath(); ctx.arc(x, y - 20, 28, 0, Math.PI * 2); ctx.fill();
       px(ctx, x - 12, y - 82, 24, 22, '#ff6b81'); px(ctx, x - 52, y - 74, 14, 16, '#c56cf0'); px(ctx, x + 38, y - 74, 14, 16, '#32ff7e');
+    } else if (st.type === 'bio_hatchery') {
+      drawShadow(ctx, x, y + 16, 46, 14, 0.28);
+      px(ctx, x - 34, y - 40, 68, 52, '#2d594e'); px(ctx, x - 38, y - 46, 76, 12, '#4fd1a5');
+      ctx.fillStyle = `rgba(125,255,190,${0.5 + 0.25 * Math.sin(t * 4)})`;
+      ctx.fillRect(x - 20, y - 28, 40, 28);
+      ctx.fillStyle = '#f5f0e0'; ctx.beginPath(); ctx.ellipse(x, y - 14 + Math.sin(t * 5) * 2, 10, 12, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 2; ctx.strokeRect(x - 34, y - 40, 68, 52);
+    } else if (st.type === 'cryo_depot') {
+      drawShadow(ctx, x, y + 16, 46, 14, 0.28);
+      px(ctx, x - 34, y - 42, 68, 54, '#24486b'); px(ctx, x - 38, y - 48, 76, 12, '#9ce8ff');
+      px(ctx, x - 22, y - 26, 44, 30, '#4bb9e6'); px(ctx, x - 12, y - 18, 24, 14, '#e6faff');
+      ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 2; ctx.strokeRect(x - 34, y - 42, 68, 54);
+    } else if (st.type === 'mecha_foundry') {
+      drawShadow(ctx, x, y + 16, 48, 15, 0.30);
+      px(ctx, x - 36, y - 44, 72, 56, '#2b3447'); px(ctx, x - 40, y - 50, 80, 10, '#f5a623');
+      ctx.fillStyle = `rgba(0,247,255,${0.55 + 0.3 * Math.sin(t * 6)})`;
+      ctx.fillRect(x - 24, y - 24, 48, 12); px(ctx, x - 10, y - 34, 20, 12, '#00f7ff');
+      ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 2; ctx.strokeRect(x - 36, y - 44, 72, 56);
+    } else if (st.type === 'beacon_tower') {
+      drawShadow(ctx, x, y + 16, 38, 12, 0.30);
+      px(ctx, x - 24, y - 12, 48, 24, '#3d4c63'); px(ctx, x - 12, y - 68, 24, 58, '#5e738f');
+      px(ctx, x - 18, y - 72, 36, 8, '#2ae8ff');
+      const rRad = 12 + (t * 28) % 34;
+      ctx.strokeStyle = `rgba(42,232,255,${Math.max(0.1, 1 - rRad / 46)})`; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(x, y - 76, rRad, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#e8fbff'; ctx.beginPath(); ctx.arc(x, y - 76, 8, 0, Math.PI * 2); ctx.fill();
+    } else if (st.type === 'waypoint') {
+      const lit = !!(state && state.activatedWaypoints && state.activatedWaypoints[st.wpId]);
+      drawShadow(ctx, x, y + 14, 30, 11, 0.30);
+      px(ctx, x - 20, y - 6, 40, 18, '#55606e'); px(ctx, x - 11, y - 54, 22, 50, '#6e7c8f');
+      ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 2; ctx.strokeRect(x - 11, y - 54, 22, 50);
+      const bob = Math.sin(t * 4.5) * 3;
+      ctx.fillStyle = lit ? '#2ae8ff' : '#4a5568';
+      ctx.beginPath(); ctx.moveTo(x, y - 78 + bob); ctx.lineTo(x - 10, y - 62 + bob); ctx.lineTo(x, y - 48 + bob); ctx.lineTo(x + 10, y - 62 + bob); ctx.closePath(); ctx.fill();
+      if (lit) {
+        const rr = 18 + (t * 20) % 24;
+        ctx.strokeStyle = `rgba(42,232,255,${Math.max(0.1, 1 - rr / 42)})`; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(x, y + 4, rr, rr * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+    } else if (st.type === 'fossil_skeleton') {
+      drawShadow(ctx, x, y + 12, 74, 20, 0.25);
+      px(ctx, x - 64, y - 4, 128, 8, '#dfd8c8');
+      for (const ox of [-48, -32, -16, 0, 16, 32]) { px(ctx, x + ox, y - 30, 6, 28, '#ede7d9'); px(ctx, x + ox + 4, y - 34, 8, 6, '#f5f1e6'); }
+      px(ctx, x + 36, y - 26, 28, 20, '#ede7d9'); px(ctx, x + 52, y - 20, 6, 6, '#2e2924');
+    } else if (st.type === 'broken_antenna') {
+      drawShadow(ctx, x, y + 14, 42, 12, 0.28);
+      px(ctx, x - 18, y - 10, 36, 22, '#3a4659');
+      ctx.save(); ctx.translate(x, y - 8); ctx.rotate(0.45);
+      px(ctx, -6, -68, 12, 70, '#6a7a91'); px(ctx, -20, -54, 40, 5, '#8c9fb8'); px(ctx, -14, -36, 28, 5, '#8c9fb8');
+      ctx.restore();
+    } else if (st.type === 'abandoned_lab') {
+      drawShadow(ctx, x, y + 16, 52, 15, 0.30);
+      px(ctx, x - 40, y - 38, 80, 50, '#445263'); px(ctx, x - 44, y - 44, 88, 10, '#6b7c91');
+      px(ctx, x - 16, y - 22, 32, 34, '#242e3b');
+      const ready = !(state && state.ruinCrateCd && state.ruinCrateCd[st.ruinId] > Date.now());
+      px(ctx, x + 18, y - 8, 18, 14, ready ? '#f5b942' : '#4a5568');
+      if (ready) {
+        ctx.fillStyle = `rgba(255,224,102,${0.35 + 0.25 * Math.sin(t * 5)})`;
+        ctx.beginPath(); ctx.arc(x + 27, y - 2, 14, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 2; ctx.strokeRect(x - 40, y - 38, 80, 50);
     }
     if (st.label) {
       const lvTxt = st.campId && campLevels && campLevels[st.campId] ? ` [Lv.${campLevels[st.campId]}]` : '';
@@ -1552,12 +1718,27 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         const dw = (ex - sx) / uw.canvas.width * zone.width, dh = (ey - sy) / uw.canvas.height * zone.height;
         ctx.drawImage(uw.canvas, sx, sy, ex - sx, ey - sy, dx, dy, dw, dh);
       }
-      // Swaying kelp forests
+      // Swaying kelp forests, underwater reefs/debris & swimming fish schools
       for (const kp of uw.kelp) {
         if (Math.abs(kp.x - camX) > vw * 0.65 || Math.abs(kp.y - camY) > vh * 0.65) continue;
         const sw = Math.sin(t * 2.2 + kp.ph) * 10;
         ctx.strokeStyle = kp.col; ctx.lineWidth = 5;
         ctx.beginPath(); ctx.moveTo(kp.x, kp.y); ctx.quadraticCurveTo(kp.x + sw, kp.y - kp.h * 0.5, kp.x + sw * 1.4, kp.y - kp.h); ctx.stroke();
+      }
+      if (q !== 'low' && uw.uwDecos) {
+        for (const dc of uw.uwDecos) {
+          if (Math.abs(dc.x - camX) > vw * 0.65 || Math.abs(dc.y - camY) > vh * 0.65) continue;
+          ctx.drawImage(R.bakeDeco(dc.kind), Math.round(dc.x - 20), Math.round(dc.y - 34), 40, 40);
+        }
+      }
+      if (q !== 'low' && uw.fish) {
+        for (const f of uw.fish) {
+          const fx = ((f.x + t * f.spd * f.dir) % zone.width + zone.width) % zone.width;
+          const fy = f.y + Math.sin(t * 2.4 + f.ph) * 18;
+          if (Math.abs(fx - camX) > vw * 0.65 || Math.abs(fy - camY) > vh * 0.65) continue;
+          ctx.fillStyle = f.col; ctx.fillRect(fx - 4, fy - 2, 8, 4);
+          ctx.fillRect(fx - f.dir * 6, fy - 3, 2, 6);
+        }
       }
     } else {
       const sx = Math.max(0, Math.floor((camX - effVw / 2) / zone.width * terrain.canvas.width));
@@ -1591,6 +1772,55 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
 
     // Layer 1: Cool sky-blue ground cloud shadows across terrain/water (never dark muddy grey, off in caves & underwater!)
     drawOrganicCloudLayer(ctx, state, zone, camX, camY, effVw, effVh, t, q, 'ground_shadow');
+
+    // Pre-baked Biome Decorative Props (zero collision, gentle breeze sway!)
+    if (!state.diving && q !== 'low' && terrain.decos) {
+      for (const dc of terrain.decos) {
+        if (Math.abs(dc.x - camX) > vw * 0.65 || Math.abs(dc.y - camY) > vh * 0.65) continue;
+        const sw = (dc.kind === 'reeds' || dc.kind === 'wildflowers') ? Math.sin(t * 2.2 + dc.ph) * 1.8 : 0;
+        ctx.drawImage(R.bakeDeco(dc.kind), Math.round(dc.x - 18 + sw), Math.round(dc.y - 30), 36, 36);
+        if (dc.kind === 'geo_vent' && Math.sin(t * 4 + dc.ph) > 0.2) {
+          ctx.fillStyle = 'rgba(255,160,60,0.45)'; ctx.fillRect(dc.x - 2 + Math.sin(t * 5 + dc.ph) * 4, dc.y - 26 - ((t * 18 + dc.ph * 10) % 18), 3, 3);
+        }
+      }
+    }
+    // Ambient Wildlife: butterflies, startling birds & night fireflies
+    if (!state.diving && q !== 'low' && terrain.wildlife) {
+      const pRef = state.player;
+      for (const w of terrain.wildlife) {
+        if (w.kind === 'firefly') {
+          if (!state.isNight && zone.terrainStyle !== 'swamp') continue;
+          const wx = w.homeX + Math.sin(t * 0.8 + w.ph) * 34;
+          const wy = w.homeY + Math.cos(t * 1.1 + w.ph) * 26;
+          if (Math.abs(wx - camX) > vw * 0.65 || Math.abs(wy - camY) > vh * 0.65) continue;
+          const al = 0.35 + 0.55 * Math.sin(t * 4.5 + w.ph);
+          ctx.fillStyle = `rgba(186,255,102,${Math.max(0, al).toFixed(2)})`;
+          ctx.fillRect(wx - 2, wy - 2, 4, 4);
+        } else if (w.kind === 'butterfly') {
+          const wx = w.homeX + Math.sin(t * 1.4 + w.ph) * 42;
+          const wy = w.homeY + Math.cos(t * 2.1 + w.ph) * 24 - 12;
+          if (Math.abs(wx - camX) > vw * 0.65 || Math.abs(wy - camY) > vh * 0.65) continue;
+          const flap = Math.abs(Math.sin(t * 14 + w.ph)) > 0.4 ? 4 : 2;
+          ctx.fillStyle = w.color;
+          ctx.fillRect(wx - flap, wy, flap, 3); ctx.fillRect(wx + 1, wy, flap, 3);
+        } else if (w.kind === 'bird') {
+          if (w.flyT > 0) {
+            w.x += w.flyVx * 0.016; w.y += w.flyVy * 0.016; w.flyT -= 0.016;
+            if (w.flyT <= 0) { w.x = w.homeX; w.y = w.homeY; }
+          } else if (Math.hypot(pRef.x - w.x, pRef.y - w.y) < 110) {
+            w.flyT = 2.8; w.flyVx = (w.x >= pRef.x ? 1 : -1) * 145; w.flyVy = -180;
+          }
+          if (Math.abs(w.x - camX) > vw * 0.65 || Math.abs(w.y - camY) > vh * 0.65) continue;
+          ctx.fillStyle = '#5c4b3b';
+          if (w.flyT > 0) {
+            const wf = Math.sin(t * 20) * 5;
+            ctx.fillRect(w.x - 6, w.y - wf, 5, 2); ctx.fillRect(w.x + 1, w.y - wf, 5, 2);
+          } else {
+            ctx.fillRect(w.x - 3, w.y - 4, 6, 4); ctx.fillStyle = '#f5b942'; ctx.fillRect(w.x + 3, w.y - 3, 2, 2);
+          }
+        }
+      }
+    }
 
     // Wildflower clusters swaying in gentle breeze (surface only, viewport-culled)
     if (!state.diving && zone.flowers && q !== 'low') {
@@ -1702,25 +1932,34 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
     drawList.length = 0;
     const plRef = state.player;
     if (state.diving) {
-      (zone.underwaterStructures || []).forEach(st => drawList.push({ y: st.y, fn: () => drawStructure(ctx, st, t, state.campLevels) }));
+      (zone.underwaterStructures || []).forEach(st => drawList.push({ y: st.y, fn: () => drawStructure(ctx, st, t, state.campLevels, state) }));
     } else {
       (zone.structures || []).forEach(st => drawList.push({ y: st.y, fn: () => {
-        const tall = ['tent','forge','workbench','vault','incubator','stone_gate','ancient_arena','crystal_mine','sky_observatory'].includes(st.type);
+        const tall = ['tent','forge','workbench','vault','incubator','stone_gate','ancient_arena','crystal_mine','sky_observatory','bio_hatchery','cryo_depot','mecha_foundry','beacon_tower','abandoned_lab','broken_antenna'].includes(st.type);
         const occ = tall && !state.flying && plRef.y < st.y && plRef.y > st.y - 125 && Math.abs(plRef.x - st.x) < 68;
         ctx.save(); if (occ) ctx.globalAlpha = 0.45;
-        drawStructure(ctx, st, t, state.campLevels);
+        drawStructure(ctx, st, t, state.campLevels, state);
         ctx.restore();
       } }));
     }
 
     (state.diving ? [] : (state.props || [])).forEach(p => {
-      if (p.hp <= 0 || Math.abs(p.x - camX) > vw * 0.68 || Math.abs(p.y - camY) > vh * 0.68) return;
+      if ((p.hp <= 0 && !p.falling) || Math.abs(p.x - camX) > vw * 0.68 || Math.abs(p.y - camY) > vh * 0.68) return;
       drawList.push({
         y: p.y,
         fn: () => {
           const isTallTree = ['pine','oak','autumn','sakura','willow','bamboo','palm','big_green','big_snow','dead_tree'].includes(p.kind);
           const occ = isTallTree && !state.flying && plRef.y < p.y && plRef.y > p.y - 110 && Math.abs(plRef.x - p.x) < 48;
-          ctx.save(); if (occ) ctx.globalAlpha = 0.45;
+          ctx.save();
+          if (p.falling) {
+            const fp = Math.min(1, p.falling.t / (p.falling.dur || 0.25));
+            ctx.globalAlpha = Math.max(0, 1 - fp * 0.85);
+            ctx.translate(p.x, p.y);
+            ctx.rotate((p.falling.dir || 1) * fp * 1.45);
+            ctx.translate(-p.x, -p.y);
+          } else if (occ) {
+            ctx.globalAlpha = 0.45;
+          }
           const tsNat = R.assets.ts_nature;
           const nr = NATURE_RECTS[p.kind];
           const shakeX = p.shakeT > 0 ? Math.sin(t * 58) * 5 * Math.min(1, p.shakeT * 4) : 0;
@@ -1778,10 +2017,21 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       drawList.push({
         y: sd.y,
         fn: () => {
-          const grad = ctx.createLinearGradient(sd.x, sd.y - 360, sd.x, sd.y);
-          grad.addColorStop(0, 'rgba(255,220,80,0)'); grad.addColorStop(1, sd.color || '#2ae8ff');
-          ctx.fillStyle = grad; ctx.fillRect(sd.x - 16, sd.y - 360, 32, 360);
-          px(ctx, sd.x - 18, sd.y - 26, 36, 28, '#2b4c6e'); ctx.strokeStyle = sd.color || '#2ae8ff'; ctx.lineWidth = 2.5; ctx.strokeRect(sd.x - 18, sd.y - 26, 36, 28);
+          const bCol = sd.color || '#2ae8ff';
+          const pulse = 0.72 + 0.28 * Math.sin(t * 5);
+          const grad = ctx.createLinearGradient(sd.x, sd.y - 420, sd.x, sd.y);
+          grad.addColorStop(0, 'rgba(255,255,255,0)');
+          grad.addColorStop(0.7, bCol);
+          grad.addColorStop(1, '#ffffff');
+          ctx.save();
+          ctx.globalAlpha = 0.55 * pulse;
+          ctx.fillStyle = grad; ctx.fillRect(sd.x - 18, sd.y - 420, 36, 420);
+          ctx.globalAlpha = 0.35; ctx.fillRect(sd.x - 32, sd.y - 420, 64, 420);
+          ctx.restore();
+          const rr = 24 + (t * 24) % 26;
+          ctx.strokeStyle = bCol; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.ellipse(sd.x, sd.y + 4, rr, rr * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
+          px(ctx, sd.x - 18, sd.y - 26, 36, 28, '#2b4c6e'); ctx.strokeStyle = bCol; ctx.lineWidth = 2.5; ctx.strokeRect(sd.x - 18, sd.y - 26, 36, 28);
           ctx.font = 'bold 10px Consolas, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffe875'; ctx.fillText('[E] Hòm Tiếp Tế ' + sd.rarityName, sd.x, sd.y - 34);
         }
       });
