@@ -684,13 +684,16 @@ window.KNG = window.KNG || {};
     return { hit: false, soft: onSoft };
   }
   function moveWithSlide(z, x, y, dx, dy, opts) {
+    opts = opts || {};
     const cX = clampToPlayable(z, x + dx, y);
+    const cliffX = !opts.flying && !state.diving && state.terrain && state.terrain.isCliffBlocked && state.terrain.isCliffBlocked(x, y, cX.x, y);
     const resX = collidesAt(z, cX.x, y, opts);
-    const nx = resX.hit ? x : cX.x;
+    const nx = (resX.hit || (cliffX && !opts.canClimb)) ? x : cX.x;
     const cY = clampToPlayable(z, nx, y + dy);
+    const cliffY = !opts.flying && !state.diving && state.terrain && state.terrain.isCliffBlocked && state.terrain.isCliffBlocked(nx, y, nx, cY.y);
     const resY = collidesAt(z, nx, cY.y, opts);
-    const ny = resY.hit ? y : cY.y;
-    return { x: nx, y: ny, climbing: !!(resX.soft || resY.soft) };
+    const ny = (resY.hit || (cliffY && !opts.canClimb)) ? y : cY.y;
+    return { x: nx, y: ny, climbing: !!(resX.soft || resY.soft || (cliffX && opts.canClimb) || (cliffY && opts.canClimb)) };
   }
   function resolveFreePosition(z, x, y, opts) {
     const c0 = clampToPlayable(z, x, y);
@@ -762,21 +765,28 @@ window.KNG = window.KNG || {};
     const maxX = nb.east ? zone.width - 120 : zone.width - m - 40;
     const minY = nb.north ? 120 : m + 40;
     const maxY = nb.south ? zone.height - 120 : zone.height - m - 40;
-    const numClusters = zone.isCave ? 6 : zone.id === 'camp' ? 8 : 28;
+    const areaScale = (zone.width * zone.height) / (5000 * 5000);
+    const numClusters = zone.isCave ? 6 : zone.id === 'camp' ? 8 : Math.min(56, Math.max(18, Math.round(28 * areaScale)));
     for (let c = 0; c < numClusters; c++) {
       const cx = minX + rand() * Math.max(100, maxX - minX);
       const cy = minY + rand() * Math.max(100, maxY - minY);
       if (terrain.isWater(cx, cy) || terrain.isSkyVoid(cx, cy)) continue;
       if (zone.id === 'camp' && Math.hypot(cx - 1100, cy - 1100) < 420) continue;
       if ((zone.portals || []).some(pt => Math.hypot(pt.x - cx, pt.y - cy) < 180)) continue;
-      const isRockCluster = rand() < 0.28 || zone.isCave;
+      const elev = terrain.getElev(cx, cy);
+      const nearCave = (zone.portals || []).some(pt => pt.cave && Math.hypot(pt.x - cx, pt.y - cy) < 620);
+      // Elevation-based resource distribution: lowlands=trees/bushes/rock, highlands/caves=rich ores!
+      const rockChance = zone.isCave ? 1.0 : (elev >= 2 || nearCave) ? 0.55 : elev === 1 ? 0.42 : 0.20;
+      const isRockCluster = rand() < rockChance;
       const pickRockKind = () => {
-        if (zone.id === 'steel_ruins' || zone.id === 'cave_core') return rand() < 0.6 ? 'ruin_scrap' : 'metal_node';
-        if (zone.id === 'volcano_ash') { const r = rand(); return r < 0.45 ? 'obsidian_node' : r < 0.8 ? 'sulfur' : 'metal_node'; }
-        if (zone.id === 'snow_peaks' || zone.id === 'cave_ice' || zone.id === 'sky_islands') { const r = rand(); return r < 0.5 ? 'crystal_node' : r < 0.75 ? 'metal_node' : 'rock'; }
-        if (zone.id === 'rocky_mountains' || zone.id === 'cave_mountain' || zone.id === 'red_canyon') { const r = rand(); return r < 0.45 ? 'metal_node' : r < 0.85 ? 'rock' : 'crystal_node'; }
+        const highBonus = elev >= 1 || nearCave;
+        if (zone.id === 'steel_ruins' || zone.id === 'cave_core') return rand() < (highBonus ? 0.68 : 0.55) ? 'ruin_scrap' : 'metal_node';
+        if (zone.id === 'volcano_ash') { const r = rand(); return r < (highBonus ? 0.55 : 0.40) ? 'obsidian_node' : r < 0.82 ? 'sulfur' : 'metal_node'; }
+        if (zone.id === 'snow_peaks' || zone.id === 'cave_ice' || zone.id === 'sky_islands') { const r = rand(); return r < (highBonus ? 0.62 : 0.42) ? 'crystal_node' : r < 0.82 ? 'metal_node' : 'rock'; }
+        if (zone.id === 'rocky_mountains' || zone.id === 'cave_mountain' || zone.id === 'redwood_steppe') { const r = rand(); return r < (highBonus ? 0.52 : 0.36) ? 'metal_node' : r < 0.78 ? 'rock' : 'crystal_node'; }
         const r = rand();
-        return r < 0.7 ? 'rock' : r < 0.9 ? 'metal_node' : 'vine_rock';
+        if (highBonus) return r < 0.48 ? 'metal_node' : r < 0.85 ? 'rock' : 'crystal_node';
+        return r < 0.78 ? 'rock' : r < 0.90 ? 'metal_node' : 'vine_rock';
       };
       const baseKind = isRockCluster
         ? pickRockKind()
@@ -829,51 +839,91 @@ window.KNG = window.KNG || {};
     return props;
   }
 
-  function spawnEntitiesForZone(zone, maxSpawnOverride) {
+  function getZoneTargetPop(zone) {
+    if (!zone || !zone.creatures || !zone.creatures.length) return 0;
+    if (zone.targetPop) return zone.targetPop;
+    return zone.isCave ? 10 : Math.min(62, Math.max(28, Math.round((zone.width * zone.height) / 820000)));
+  }
+
+  function isInSafeEntryBuffer(zone, x, y) {
+    const BUF = 450;
+    if (zone.portals && zone.portals.some(pt => Math.hypot(pt.x - x, pt.y - y) < BUF)) return true;
+    const nb = zone.neighbors || {};
+    if (nb.north && y < BUF && Math.abs(x - zone.width / 2) < 900) return true;
+    if (nb.south && y > zone.height - BUF && Math.abs(x - zone.width / 2) < 900) return true;
+    if (nb.west && x < BUF && Math.abs(y - zone.height / 2) < 900) return true;
+    if (nb.east && x > zone.width - BUF && Math.abs(y - zone.height / 2) < 900) return true;
+    return false;
+  }
+
+  function spawnEntitiesForZone(zone, maxSpawnOverride, spawnOpts) {
+    spawnOpts = spawnOpts || {};
     const ents = [], eggs = [];
     if (!zone.creatures || !zone.creatures.length) return { ents, eggs };
     const ev = window.KNG.MP.getActiveEvent();
-    const elemChance = (ev && ev.id === 'elem_storm') ? 0.5 : 0.22;
     const terrain = state.terrain || window.KNG.Render.buildZoneTerrain(zone);
     const sm = getMargin(zone) + 60;
     const wMin = zone.wildLvMin || 5;
     const wMax = Math.min(MAX_WILD_LEVEL, zone.wildLvMax || 80);
-    const apexPositions = [];
-    const highlandIds = new Set(['argentavis', 'quetzal', 'fire_drake', 'ice_wyvern', 'elk', 'cave_bear', 'woolly_rhino']);
+    const targetTotal = maxSpawnOverride !== undefined ? maxSpawnOverride : getZoneTargetPop(zone);
+    const maxSpecials = maxSpawnOverride !== undefined ? 0 : (zone.scaleClass === 'grand' ? 3 : zone.isCave ? 1 : 2);
+    let specialsSpawned = 0;
 
-    const pickEcoPos = (spec) => {
+    // Seed Apex positions from any existing alive entities (for off-screen respawns)
+    const apexPositions = [];
+    (spawnOpts.existingEntities || []).forEach(e => {
+      if (!e.dead && (e.spec.sizeTier || 2) >= 3 && (e.spec.diet === 'carn' || e.spec.diet === 'mecha')) {
+        apexPositions.push({ x: e.x, y: e.y });
+      }
+    });
+
+    const specList = zone.creatures.map(id => window.KNG.CREATURE_MAP[id]).filter(Boolean);
+    const tier1Pool = specList.filter(s => (s.sizeTier || 1) <= 1 || s.diet === 'passive');
+    const tier2Pool = specList.filter(s => (s.sizeTier || 2) === 2 && s.diet !== 'passive');
+    const tier3Pool = specList.filter(s => (s.sizeTier || 2) >= 3 && (s.diet === 'carn' || s.diet === 'mecha' || s.diet === 'herb'));
+    const pickFrom = (arr) => arr.length ? arr[Math.floor(Math.random() * arr.length)] : specList[Math.floor(Math.random() * specList.length)];
+
+    const pickEcoPos = (spec, tierClass, requireHigh) => {
       const wantWater = spec.habitat === 'water' || spec.id === 'spinosaurus';
-      const wantHigh = highlandIds.has(spec.id);
-      const isApex = (spec.sizeTier || 2) === 3 && (spec.diet === 'carn' || spec.diet === 'mecha');
-      for (let attempt = 0; attempt < 36; attempt++) {
+      const isAggro = spec.diet === 'carn' || spec.diet === 'mecha';
+      const isApex = (spec.sizeTier || 2) >= 3 && isAggro;
+      const minP = spawnOpts.minDistFromPlayer || 0;
+      for (let attempt = 0; attempt < 48; attempt++) {
         const x = sm + Math.random() * Math.max(100, zone.width - sm * 2);
         const y = sm + Math.random() * Math.max(100, zone.height - sm * 2);
+        if (minP > 0 && Math.hypot(x - state.player.x, y - state.player.y) < minP) continue;
+        if ((isAggro || isApex || tierClass === 'special') && isInSafeEntryBuffer(zone, x, y)) continue;
         const inW = terrain.isWater(x, y);
         const el = terrain.getElev(x, y);
         if (wantWater && !zone.isSky && !inW) continue;
         if (!wantWater && spec.habitat === 'land' && (inW || terrain.isSkyVoid(x, y))) continue;
-        if (wantHigh && attempt < 22 && el < 1) continue;
-        if (isApex && apexPositions.some(ap => Math.hypot(ap.x - x, ap.y - y) < 900)) continue;
+        if (requireHigh && attempt < 28 && el < 1) continue;
+        if (tierClass === 't1' && attempt < 20 && el > 0 && spec.habitat === 'land') continue;
+        if (isApex && apexPositions.some(ap => Math.hypot(ap.x - x, ap.y - y) < 1100)) continue;
         if (isApex) apexPositions.push({ x, y });
-        return { x, y };
+        return { x, y, el };
       }
       return {
         x: Math.max(sm, Math.min(zone.width - sm, zone.width / 2 + (Math.random() - 0.5) * 600)),
-        y: Math.max(sm, Math.min(zone.height - sm, zone.height / 2 + (Math.random() - 0.5) * 600))
+        y: Math.max(sm, Math.min(zone.height - sm, zone.height / 2 + (Math.random() - 0.5) * 600)),
+        el: 0
       };
     };
 
-    const spawnOne = (spec, x, y, forceBaby, idxTag) => {
-      // Scale level mildly higher further from zone center / south entry
-      const distRatio = Math.min(1, Math.hypot(x - zone.width / 2, y - zone.height / 2) / (zone.width * 0.45));
-      let lv = Math.round(wMin + (wMax - wMin) * Math.min(1, 0.25 * Math.random() + 0.75 * (Math.random() * 0.65 + distRatio * 0.35)));
-      const isBaby = forceBaby !== undefined ? forceBaby : (spec.method === 'baby' && Math.random() < 0.38);
-      const isElite = !isBaby && Math.random() < 0.10;
-      let element = null;
-      if (Math.random() < elemChance) {
-        const ek = Object.keys(window.KNG.ELEMENTS);
-        element = (zone.elementBias && Math.random() < 0.65) ? zone.elementBias : ek[Math.floor(Math.random() * ek.length)];
-        if (wMax >= 300 || Math.random() < 0.25) lv = Math.round(300 + Math.random() * 60);
+    const spawnOne = (spec, x, y, el, forceBaby, forceSpecial, idxTag) => {
+      const distRatio = Math.min(1, Math.hypot(x - zone.width / 2, y - zone.height / 2) / (Math.max(zone.width, zone.height) * 0.45));
+      const elevBoost = el >= 2 ? 0.25 : el === 1 ? 0.12 : 0;
+      let lv = Math.round(wMin + (wMax - wMin) * Math.min(1, Math.random() * 0.52 + distRatio * 0.23 + elevBoost));
+      const isBaby = forceBaby !== undefined ? forceBaby : false;
+      let isElite = false, element = null;
+      if (forceSpecial && specialsSpawned < maxSpecials) {
+        specialsSpawned++;
+        if (Math.random() < 0.45) isElite = true;
+        else {
+          const ek = Object.keys(window.KNG.ELEMENTS);
+          element = (zone.elementBias && Math.random() < 0.7) ? zone.elementBias : ek[Math.floor(Math.random() * ek.length)];
+          if (wMax >= 180 || (ev && ev.id === 'elem_storm')) lv = Math.round(300 + Math.random() * 60);
+        }
       }
       const elemMult = element ? 1.5 : 1.0;
       const eliteMult = isElite ? 2.5 : 1.0;
@@ -895,7 +945,7 @@ window.KNG = window.KNG || {};
       };
       ents.push(ent);
       updateBestiary(spec.id, 'seen', element);
-      if (spec.method === 'egg' && !isBaby && eggs.length < 4 && Math.random() < 0.52) {
+      if (spec.method === 'egg' && !isBaby && eggs.length < 4 && Math.random() < 0.45) {
         eggs.push({
           zoneId: zone.id, creatureId: spec.id, eggLevel: lv, element,
           inheritedStats: { hp: maxHp, atk: ent.atk, spd: ent.spd },
@@ -904,23 +954,45 @@ window.KNG = window.KNG || {};
       }
     };
 
-    const targetTotal = maxSpawnOverride !== undefined ? maxSpawnOverride : (zone.isCave ? 9 : 22);
+    // Ecological Pyramid Budget: ~50% T1 Herds, ~34% T2 Pairs/Solo, ~12% T3 Apex Solo (1100px spacing), ~4% Special Rare (1-3 max)
+    const nSpecial = maxSpecials > 0 ? Math.min(maxSpecials, Math.max(1, Math.round(targetTotal * 0.04))) : 0;
+    const nApex = tier3Pool.length ? Math.round(targetTotal * 0.12) : 0;
+    const nT2 = tier2Pool.length ? Math.round(targetTotal * 0.34) : 0;
     let count = 0;
-    let ci = 0;
-    while (count < targetTotal && ci < 40) {
-      const cid = zone.creatures[ci % zone.creatures.length]; ci++;
-      const spec = window.KNG.CREATURE_MAP[cid]; if (!spec) continue;
-      const pos = pickEcoPos(spec);
-      // Herbivores/passive creatures spawn in natural herds of 3–4 (with chance of 1 baby calf)
-      if ((spec.diet === 'herb' || spec.diet === 'passive') && spec.habitat === 'land' && !zone.isCave && count + 3 <= targetTotal) {
-        const herdSize = 3 + (Math.random() < 0.4 ? 1 : 0);
-        for (let k = 0; k < herdSize && count < targetTotal; k++) {
-          const hx = Math.max(sm, Math.min(zone.width - sm, pos.x + (Math.random() - 0.5) * 180));
-          const hy = Math.max(sm, Math.min(zone.height - sm, pos.y + (Math.random() - 0.5) * 180));
-          spawnOne(spec, hx, hy, k === herdSize - 1 && Math.random() < 0.55, count++);
-        }
-      } else {
-        spawnOne(spec, pos.x, pos.y, undefined, count++);
+
+    // 1. Specials (1-3 capped, on highlands/deep core)
+    for (let i = 0; i < nSpecial && count < targetTotal; i++) {
+      const spec = pickFrom(tier3Pool.length ? tier3Pool : tier2Pool.length ? tier2Pool : specList);
+      const pos = pickEcoPos(spec, 'special', true);
+      spawnOne(spec, pos.x, pos.y, pos.el, false, true, count++);
+    }
+    // 2. Apex Tier 3 (solo, rarely pair 15%, >= 1100px apart!)
+    for (let i = 0; i < nApex && count < targetTotal; i++) {
+      const spec = pickFrom(tier3Pool);
+      const pos = pickEcoPos(spec, 'apex', true);
+      spawnOne(spec, pos.x, pos.y, pos.el, false, false, count++);
+    }
+    // 3. Tier 2 Mid-tier (solo or Male+Female pair w/ Mate Boost)
+    while (count < Math.min(targetTotal, nSpecial + nApex + nT2)) {
+      const spec = pickFrom(tier2Pool);
+      const pos = pickEcoPos(spec, 't2', Math.random() < 0.55);
+      const pair = Math.random() < 0.45 && count + 2 <= targetTotal;
+      spawnOne(spec, pos.x, pos.y, pos.el, false, false, count++);
+      if (pair) {
+        const px = Math.max(sm, Math.min(zone.width - sm, pos.x + (Math.random() - 0.5) * 140));
+        const py = Math.max(sm, Math.min(zone.height - sm, pos.y + (Math.random() - 0.5) * 140));
+        spawnOne(spec, px, py, pos.el, false, false, count++);
+      }
+    }
+    // 4. Tier 1 Peaceful & Small Herbivores (~50% remaining, herds of 2-4 w/ 15% baby chance, lowlands)
+    while (count < targetTotal) {
+      const spec = pickFrom(tier1Pool);
+      const pos = pickEcoPos(spec, 't1', false);
+      const herdSize = zone.isCave ? 1 : Math.min(targetTotal - count, 2 + Math.floor(Math.random() * 3));
+      for (let k = 0; k < herdSize; k++) {
+        const hx = Math.max(sm, Math.min(zone.width - sm, pos.x + (Math.random() - 0.5) * 160));
+        const hy = Math.max(sm, Math.min(zone.height - sm, pos.y + (Math.random() - 0.5) * 160));
+        spawnOne(spec, hx, hy, pos.el, k === herdSize - 1 && Math.random() < 0.15, false, count++);
       }
     }
     return { ents, eggs };
@@ -975,11 +1047,11 @@ window.KNG = window.KNG || {};
         state.entities = restored;
         state.eggs = (cached.eggs || []).slice();
         if (zone.creatures && zone.creatures.length) {
-          const minCount = zone.isCave ? 6 : 14;
-          const maxCount = zone.isCave ? 9 : 22;
+          const cap = getZoneTargetPop(zone);
+          const minCount = Math.round(cap * 0.72);
           if (state.entities.length < minCount) {
-            const refill = Math.min(4, maxCount - state.entities.length);
-            const sp = spawnEntitiesForZone(zone, refill);
+            const refill = Math.min(6, cap - state.entities.length);
+            const sp = spawnEntitiesForZone(zone, refill, { minDistFromPlayer: 900, existingEntities: state.entities });
             state.entities.push(...sp.ents);
             const eggSlots = Math.max(0, 4 - state.eggs.length);
             if (eggSlots > 0) state.eggs.push(...sp.eggs.slice(0, eggSlots));
@@ -2797,6 +2869,19 @@ window.KNG = window.KNG || {};
     });
     if (state.portalCooldown > 0) state.portalCooldown = Math.max(0, state.portalCooldown - dt);
     if (state.petWheelTarget) positionRadialWheel(state.petWheelTarget);
+    // Gentle off-screen ecological respawn every 16-20s (never pops in near camera!)
+    if (!zone.safeZone && !zone.isCave && zone.creatures && zone.creatures.length) {
+      state.ecoRespawnCd = (state.ecoRespawnCd === undefined ? 18 : state.ecoRespawnCd) - dt;
+      if (state.ecoRespawnCd <= 0) {
+        state.ecoRespawnCd = 16 + Math.random() * 4;
+        const aliveCnt = (state.entities || []).filter(e => !e.dead).length;
+        const cap = getZoneTargetPop(zone);
+        if (aliveCnt < Math.floor(cap * 0.85)) {
+          const sp = spawnEntitiesForZone(zone, Math.min(2, cap - aliveCnt), { minDistFromPlayer: 1100, existingEntities: state.entities });
+          state.entities.push(...sp.ents);
+        }
+      }
+    }
     window.KNG.MP.tick(dt, state);
   }
 

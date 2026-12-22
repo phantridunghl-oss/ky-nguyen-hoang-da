@@ -119,10 +119,12 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
   R.buildZoneTerrain = function(zone) {
     if (R.terrainCache[zone.id]) return R.terrainCache[zone.id];
     const seed = zone.id.split('').reduce((a, c) => a * 31 + c.charCodeAt(0), 7) & 65535;
-    const cols = 128, rows = 128;
+    const cols = Math.min(168, Math.max(96, Math.round(zone.width / 46)));
+    const rows = Math.min(168, Math.max(96, Math.round(zone.height / 46)));
     const cellW = zone.width / cols, cellH = zone.height / rows;
     const elevGrid = new Int8Array(cols * rows);
     const biomeGrid = new Uint8Array(cols * rows); // 0=ground, 1=water/void, 2=sand/shore, 3=path
+    const rampGrid = new Uint8Array(cols * rows);  // 1=walkable stepped natural ramp between elevations
     const nb = zone.neighbors || {};
     const closedPx = zone.isCave ? 120 : (window.KNG.CLOSED_EDGE_MARGIN || 140);
 
@@ -221,6 +223,20 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
 
     const getB = (x, y) => biomeGrid[Math.max(0, Math.min(rows - 1, y)) * cols + Math.max(0, Math.min(cols - 1, x))];
     const getE = (x, y) => elevGrid[Math.max(0, Math.min(rows - 1, y)) * cols + Math.max(0, Math.min(cols - 1, x))];
+    // Carve wide walkable natural ramps (~180-240px = 4-5 cells) on paths & periodic hillside gaps
+    for (let gy = 0; gy < rows; gy++) {
+      for (let gx = 0; gx < cols; gx++) {
+        const idx = gy * cols + gx;
+        const b = biomeGrid[idx], e = elevGrid[idx];
+        if (b === 1) continue;
+        if (b === 3) { rampGrid[idx] = 1; continue; }
+        const onStep = getE(gx, gy - 1) !== e || getE(gx, gy + 1) !== e || getE(gx - 1, gy) !== e || getE(gx + 1, gy) !== e;
+        if (onStep && Math.abs(Math.sin(gx * 0.14 + gy * 0.08 + seed * 0.1)) < 0.24) {
+          rampGrid[idx] = 1;
+        }
+      }
+    }
+    const isRampCell = (x, y) => rampGrid[Math.max(0, Math.min(rows - 1, y)) * cols + Math.max(0, Math.min(cols - 1, x))] === 1;
     const lilyPads = [], waterGlints = [];
 
     const floorKey = zone.terrainStyle === 'beach' ? 'sand'
@@ -343,19 +359,56 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
               }
               mctx.restore();
             }
-            // Multi-sided 2.5D elevation cliff bevels (N/S/E/W)
+            // 2.5D Elevation Cliffs & Stepped Natural Ramps (0 -> +1 -> +2)
             const eN = getE(gx, gy - 1), eS = getE(gx, gy + 1), eW = getE(gx - 1, gy), eE = getE(gx + 1, gy);
+            const rHere = isRampCell(gx, gy);
             if (e > 0) {
-              if (eS < e) { mctx.fillStyle = 'rgba(18,14,12,0.30)'; mctx.fillRect(dx, dy + tilePx - 4, tilePx, 4); }
-              if (eN < e) { mctx.fillStyle = 'rgba(255,255,245,0.18)'; mctx.fillRect(dx, dy, tilePx, 2); }
-              if (eW < e) { mctx.fillStyle = 'rgba(0,0,0,0.16)'; mctx.fillRect(dx, dy, 2, tilePx); }
-              if (eE < e) { mctx.fillStyle = 'rgba(0,0,0,0.16)'; mctx.fillRect(dx + tilePx - 2, dy, 2, tilePx); }
-              if (e === 2 && !zone.isCave) { mctx.fillStyle = 'rgba(255,255,255,0.08)'; mctx.fillRect(dx, dy, tilePx, tilePx); }
+              if (eS < e) {
+                if (rHere || isRampCell(gx, gy + 1)) {
+                  // Stepped natural ramp (warm tan/slate horizontal stair treads!)
+                  const rCol = floorKey === 'snow' ? '#dcebf5' : floorKey === 'stone' ? '#8b939e' : '#c9a977';
+                  mctx.fillStyle = rCol; mctx.fillRect(dx, dy + tilePx - 6, tilePx, 6);
+                  mctx.fillStyle = 'rgba(20,16,12,0.28)';
+                  mctx.fillRect(dx, dy + tilePx - 4, tilePx, 1);
+                  mctx.fillRect(dx, dy + tilePx - 2, tilePx, 1);
+                } else {
+                  // Sheer 2.5D rock cliff face + strata + drop shadow
+                  const cliffCol = floorKey === 'snow' ? '#587894' : zone.terrainStyle === 'volcano' ? '#361f1c' : '#4a433d';
+                  mctx.fillStyle = cliffCol; mctx.fillRect(dx, dy + tilePx - 7, tilePx, 7);
+                  mctx.fillStyle = 'rgba(255,255,245,0.16)'; mctx.fillRect(dx, dy + tilePx - 7, tilePx, 2);
+                  mctx.fillStyle = 'rgba(0,0,0,0.34)'; mctx.fillRect(dx, dy + tilePx - 2, tilePx, 2);
+                }
+              }
+              if (eN < e && !rHere) { mctx.fillStyle = 'rgba(255,255,245,0.22)'; mctx.fillRect(dx, dy, tilePx, 2); }
+              if (eW < e && !rHere) { mctx.fillStyle = 'rgba(18,16,18,0.26)'; mctx.fillRect(dx, dy, 3, tilePx); }
+              if (eE < e && !rHere) { mctx.fillStyle = 'rgba(18,16,18,0.26)'; mctx.fillRect(dx + tilePx - 3, dy, 3, tilePx); }
+              if (e === 2 && !zone.isCave) { mctx.fillStyle = 'rgba(255,255,240,0.09)'; mctx.fillRect(dx, dy, tilePx, tilePx); }
+            }
+            // Drop shadow onto lower ground cell right below a sheer cliff
+            if (eN > e && !isRampCell(gx, gy - 1) && !rHere) {
+              mctx.fillStyle = 'rgba(10,12,18,0.22)';
+              mctx.fillRect(dx, dy, tilePx, 4);
             }
           }
           if (glaze && !(zone.isSky && b === 1) && !(b === 1 && zone.isLava)) {
             mctx.fillStyle = glaze;
             mctx.fillRect(dx, dy, tilePx, tilePx);
+          }
+          // Smooth Neighbor Biome Color Blending within 6 cells of open edges
+          if (!zone.isCave && !zone.isSky && b !== 1) {
+            const blendEdge = (dist, nbId) => {
+              if (!nbId || dist >= 6) return;
+              const nz = window.KNG.ZONES[nbId];
+              if (!nz || !nz.bg) return;
+              const nRgb = hexToRgb(nz.bg);
+              const al = ((6 - dist) / 6) * 0.28;
+              mctx.fillStyle = `rgba(${nRgb[0]},${nRgb[1]},${nRgb[2]},${al.toFixed(2)})`;
+              mctx.fillRect(dx, dy, tilePx, tilePx);
+            };
+            if (nb.north) blendEdge(gy, nb.north);
+            if (nb.south) blendEdge(rows - 1 - gy, nb.south);
+            if (nb.west) blendEdge(gx, nb.west);
+            if (nb.east) blendEdge(cols - 1 - gx, nb.east);
           }
         }
       }
@@ -373,7 +426,7 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
     }
 
     const terrain = {
-      canvas: mapC, cols, rows, cellW, cellH, elevGrid, biomeGrid, lilyPads, waterGlints,
+      canvas: mapC, cols, rows, cellW, cellH, elevGrid, biomeGrid, rampGrid, lilyPads, waterGlints,
       isWater(wx, wy) {
         if (zone.isSky) return false;
         const gx = Math.max(0, Math.min(cols - 1, Math.floor(wx / cellW)));
@@ -395,6 +448,22 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         const gx = Math.max(0, Math.min(cols - 1, Math.floor(wx / cellW)));
         const gy = Math.max(0, Math.min(rows - 1, Math.floor(wy / cellH)));
         return elevGrid[gy * cols + gx];
+      },
+      isRamp(wx, wy) {
+        const gx = Math.max(0, Math.min(cols - 1, Math.floor(wx / cellW)));
+        const gy = Math.max(0, Math.min(rows - 1, Math.floor(wy / cellH)));
+        return rampGrid[gy * cols + gx] === 1;
+      },
+      isCliffBlocked(x0, y0, x1, y1) {
+        if (zone.isSky || zone.isCave) return false;
+        const gx0 = Math.max(0, Math.min(cols - 1, Math.floor(x0 / cellW)));
+        const gy0 = Math.max(0, Math.min(rows - 1, Math.floor(y0 / cellH)));
+        const gx1 = Math.max(0, Math.min(cols - 1, Math.floor(x1 / cellW)));
+        const gy1 = Math.max(0, Math.min(rows - 1, Math.floor(y1 / cellH)));
+        if (gx0 === gx1 && gy0 === gy1) return false;
+        const e0 = elevGrid[gy0 * cols + gx0], e1 = elevGrid[gy1 * cols + gx1];
+        if (e0 === e1 || e0 < 0 || e1 < 0) return false;
+        return rampGrid[gy0 * cols + gx0] === 0 && rampGrid[gy1 * cols + gx1] === 0;
       }
     };
     R.terrainCache[zone.id] = terrain;
