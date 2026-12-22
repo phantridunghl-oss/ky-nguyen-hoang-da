@@ -568,9 +568,10 @@
       const mid = s && resolveModelId(s.id);
       const model = mid && window.CUSTOM_CREATURE_MODELS[mid];
       const baseR = model ? (model.touchRadius || 32) : 28;
-      const eliteMul = entity && entity.isElite ? 1.35 : 1.0;
-      const babyMul = entity && entity.isBaby ? 0.78 : 1.0;
-      return Math.round(baseR * (entity && entity.scale ? entity.scale : 1) * eliteMul * babyMul);
+      const normSc = (window.KNG.getSpeciesNormalizedScale && s) ? window.KNG.getSpeciesNormalizedScale(s, (model && model.displayH) || 56) : ((entity && entity.scale) || 1);
+      const eliteMul = entity && entity.isElite ? 1.25 : 1.0;
+      const babyMul = entity && entity.isBaby ? 0.72 : 1.0;
+      return Math.round(baseR * normSc * eliteMul * babyMul);
     },
 
     getAnchor(entity, spec, anchorName, dir) {
@@ -578,7 +579,8 @@
       const mid = s && resolveModelId(s.id);
       const model = mid && window.CUSTOM_CREATURE_MODELS[mid];
       const d = dir || (entity && entity.dir) || 'right';
-      const sc = (entity && entity.scale ? entity.scale : 1) * (entity && entity.isElite ? 1.35 : 1) * (entity && entity.isBaby ? 0.72 : 1);
+      const normSc = (window.KNG.getSpeciesNormalizedScale && s) ? window.KNG.getSpeciesNormalizedScale(s, (model && model.displayH) || 56) : ((entity && entity.scale) || 1);
+      const sc = normSc * (entity && entity.isElite ? 1.25 : 1) * (entity && entity.isBaby ? 0.72 : 1);
       const map = model && model[anchorName];
       const pt = (map && (map[d] || map.right)) || { x: 0, y: -16 };
       return {
@@ -618,9 +620,9 @@
       const empRatio = entity && entity.emp > 0 ? entity.emp / 100 : 0;
       const isDizzy = !isCorpse && !isKO && (torporRatio > 0.75 || empRatio > 0.75);
 
-      const baseScale = (entity && entity.scale) || 1;
-      const eliteScale = isElite ? 1.35 : 1.0;
-      const babyScale = isBaby ? 0.74 : 1.0;
+      const baseScale = window.KNG.getSpeciesNormalizedScale ? window.KNG.getSpeciesNormalizedScale(spec, model.displayH || 56) : ((entity && entity.scale) || 1);
+      const eliteScale = isElite ? 1.25 : 1.0;
+      const babyScale = isBaby ? 0.70 : 1.0;
       const totalScale = baseScale * eliteScale * babyScale;
       const drawW = Math.round((model.displayW || 56) * totalScale);
       const drawH = Math.round((model.displayH || 56) * totalScale);

@@ -9,12 +9,13 @@ window.KNG = window.KNG || {};
   'use strict';
 
   const PREF_KEY = 'KNG_AUDIO_PREFS';
-  const prefs = { muted: false, sfxVol: 0.72, ambVol: 0.35 };
+  const prefs = { muted: false, masterVol: 0.90, sfxVol: 0.72, ambVol: 0.35 };
   try {
     const raw = typeof localStorage !== 'undefined' && localStorage.getItem(PREF_KEY);
     if (raw) {
       const saved = JSON.parse(raw);
       if (typeof saved.muted === 'boolean') prefs.muted = saved.muted;
+      if (typeof saved.masterVol === 'number') prefs.masterVol = Math.max(0, Math.min(1, saved.masterVol));
       if (typeof saved.sfxVol === 'number') prefs.sfxVol = Math.max(0, Math.min(1, saved.sfxVol));
       if (typeof saved.ambVol === 'number') prefs.ambVol = Math.max(0, Math.min(1, saved.ambVol));
     }
@@ -61,7 +62,7 @@ window.KNG = window.KNG || {};
   function updateAmbGain() {
     if (!ambGain || !ctx) return;
     const hidden = typeof document !== 'undefined' && document.hidden;
-    const target = (prefs.muted || hidden) ? 0 : prefs.ambVol * (curRain ? 0.14 : 0.055);
+    const target = (prefs.muted || hidden) ? 0 : prefs.masterVol * prefs.ambVol * (curRain ? 0.14 : 0.055);
     try { ambGain.gain.setTargetAtTime(target, ctx.currentTime, 0.25); } catch (_) {}
   }
 
@@ -115,7 +116,7 @@ window.KNG = window.KNG || {};
       o.type = type;
       o.frequency.setValueAtTime(Math.max(20, f0), t0);
       if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t0 + dur);
-      const peak = Math.max(0.0002, (vol || 0.25) * prefs.sfxVol);
+      const peak = Math.max(0.0002, (vol || 0.25) * prefs.sfxVol * prefs.masterVol);
       g.gain.setValueAtTime(peak, t0);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
       o.connect(g); g.connect(ac.destination);
@@ -135,7 +136,7 @@ window.KNG = window.KNG || {};
       flt.frequency.value = freq || 800;
       if (q) flt.Q.value = q;
       const g = ac.createGain();
-      const peak = Math.max(0.0002, (vol || 0.2) * prefs.sfxVol);
+      const peak = Math.max(0.0002, (vol || 0.2) * prefs.sfxVol * prefs.masterVol);
       g.gain.setValueAtTime(peak, t0);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
       src.connect(flt); flt.connect(g); g.connect(ac.destination);
@@ -150,7 +151,13 @@ window.KNG = window.KNG || {};
     },
 
     getPrefs() {
-      return { muted: prefs.muted, sfxVol: prefs.sfxVol, ambVol: prefs.ambVol };
+      return { muted: prefs.muted, masterVol: prefs.masterVol, sfxVol: prefs.sfxVol, ambVol: prefs.ambVol };
+    },
+
+    setMasterVol(v) {
+      prefs.masterVol = Math.max(0, Math.min(1, Number(v)));
+      savePrefs();
+      updateAmbGain();
     },
 
     setMuted(m) {

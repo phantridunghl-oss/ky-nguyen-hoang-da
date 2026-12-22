@@ -2295,6 +2295,30 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
             drawWithHitFlash(ctx, R.bakeCreature4Dir(sp, dir, fr), -sz / 2, -sz * 0.78, sz, sz, pFlash);
             ctx.restore();
           }
+          // Visual Saddle Overlay (4-dir HD Pixel Art: leather+brass OR mecha cyan) even when unmounted!
+          if (pet.saddle && !pet.resting) {
+            let sx = pet.x, sy = pet.y - sz * 0.36 + bob - (pet.dropZ || 0);
+            if (renderedPet && typeof R.getCreatureAnchor === 'function') {
+              const saU = R.getCreatureAnchor(pet, sp, 'saddleAnchor', dir);
+              sx = saU.x; sy = saU.y + bob - (pet.dropZ || 0) + 4;
+            }
+            const isM = !!sp.mecha;
+            const side = dir === 'left' || dir === 'right';
+            const sw = side ? 20 : 22, sh = side ? 9 : 8;
+            ctx.save();
+            ctx.translate(Math.round(sx), Math.round(sy));
+            px(ctx, -sw / 2 - 1, -sh / 2 - 1, sw + 2, sh + 2, '#0b0d12');
+            px(ctx, -sw / 2, -sh / 2, sw, sh, isM ? '#2b3e52' : '#6e4323');
+            px(ctx, -sw / 2 + 2, -sh / 2 + 1, sw - 4, 3, isM ? '#486685' : '#8f5930');
+            if (side) {
+              px(ctx, dir === 'left' ? 3 : -6, -sh / 2 - 2, 3, 3, isM ? '#2ae8ff' : '#c9974c');
+              px(ctx, -2, 1, 4, 4, isM ? '#00f7ff' : '#b8864b');
+            } else {
+              px(ctx, -3, 0, 6, 3, isM ? '#2ae8ff' : '#c9974c');
+            }
+            if (isM) px(ctx, -2, -1, 4, 2, '#9ef8ff');
+            ctx.restore();
+          }
           if (state.interactCandidate && state.interactCandidate === pet) {
             ctx.save();
             ctx.strokeStyle = 'rgba(255,224,102,0.88)';
@@ -2466,14 +2490,15 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         const wAng = p.aimAngle || 0;
         const handX = riderX + Math.cos(wAng) * 10;
         const handY = riderY + 4 + Math.sin(wAng) * 6;
-        // Crisp leather saddle pad directly on the mount's back when riding!
+        // Crisp leather/mecha saddle pad directly on the mount's back when riding!
         if (state.mounted && state.activePet) {
+          const mIsM = !!(window.KNG.CREATURE_MAP[state.activePet.creatureId] && window.KNG.CREATURE_MAP[state.activePet.creatureId].mecha);
           ctx.save();
-          ctx.translate(riderX, riderY + 12);
+          ctx.translate(Math.round(riderX), Math.round(riderY + 12));
           px(ctx, -11, -3, 22, 9, '#0b0d12');
-          px(ctx, -9, -1, 18, 6, '#6e4323');
-          px(ctx, -7, 0, 14, 3, '#8f5930');
-          px(ctx, -3, 1, 6, 3, '#b8864b'); // brass buckle
+          px(ctx, -9, -1, 18, 6, mIsM ? '#2b3e52' : '#6e4323');
+          px(ctx, -7, 0, 14, 3, mIsM ? '#486685' : '#8f5930');
+          px(ctx, -3, 1, 6, 3, mIsM ? '#2ae8ff' : '#c9974c');
           ctx.restore();
         }
         // Draw weapon behind hero when facing up or aiming upward

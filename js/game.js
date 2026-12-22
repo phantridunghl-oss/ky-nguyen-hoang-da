@@ -46,6 +46,72 @@ window.KNG = window.KNG || {};
   let activeEnhTab = 'upgrade', selectedEnhKey = 'w:fists';
   let adminUnlocked = false, currentModal = null, gmTab = 'player';
   let statAllocMult = 1, showResetConfirm = false;
+  const GAME_VERSION = '1.3.0';
+  let activeSettingsTab = 'gfx', listeningBindKey = null;
+  const KEYBIND_KEY = 'KNG_KEYBINDS';
+  const DEFAULT_KEYBINDS = {
+    up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', sprint: 'ShiftLeft', sit: 'KeyZ',
+    dash: 'Space', fly: 'KeyF', dive: 'KeyC', interact: 'KeyE', skillQ: 'KeyQ', mountSkill: 'KeyR',
+    grab: 'KeyG', ammo: 'KeyB', spyglass: 'KeyN', bag: 'KeyI', tech: 'KeyT', tribe: 'KeyL', map: 'KeyM'
+  };
+  let customKeybinds = Object.assign({}, DEFAULT_KEYBINDS);
+  try {
+    const rawKb = typeof localStorage !== 'undefined' && localStorage.getItem(KEYBIND_KEY);
+    if (rawKb) customKeybinds = Object.assign({}, DEFAULT_KEYBINDS, JSON.parse(rawKb));
+  } catch (_) {}
+  const getBind = (act) => customKeybinds[act] || DEFAULT_KEYBINDS[act];
+  const saveKeybinds = () => { try { localStorage.setItem(KEYBIND_KEY, JSON.stringify(customKeybinds)); } catch (_) {} };
+  const fmtKey = (code) => (code || '').replace(/^Key/, '').replace(/^Digit/, '').replace('ShiftLeft', 'Shift').replace('Arrow', '↑');
+  function applyHudScale() {
+    const sc = Math.max(0.8, Math.min(1.2, (state && state.settings && state.settings.hudScale) || 1.0));
+    const bl = document.getElementById('hud-bottom-left'), br = document.getElementById('hud-bottom-right');
+    if (bl) { bl.style.transformOrigin = 'bottom left'; bl.style.transform = `scale(${sc})`; }
+    if (br) { br.style.transformOrigin = 'bottom right'; br.style.transform = `scale(${sc})`; }
+  }
+  function resolveCreatureCollisions(zone) {
+    if (!zone) return;
+    const bodies = [];
+    (state.pets || []).forEach(pt => {
+      if (pt.zoneId !== state.zoneId || pt.hp <= 0 || (state.mounted && state.activePet && state.activePet.uid === pt.uid)) return;
+      const sp = window.KNG.CREATURE_MAP[pt.creatureId] || {};
+      const layer = (sp.habitat === 'air' && !pt.resting) ? 'air' : (sp.habitat === 'water' ? 'water' : 'ground');
+      const immobile = !!pt.resting;
+      const mass = Math.max(1, (sp.sizeTier || 2));
+      bodies.push({ ref: pt, r: Math.max(12, getBodyRadius(pt, sp) * 0.72), layer, invMass: immobile ? 0 : 1 / mass });
+    });
+    (state.entities || []).forEach(e => {
+      if (e.dead || e === state.grabbedEntity) return;
+      const sp = e.spec || {};
+      const layer = (e.habitat === 'air' && !e.sleeping && !e.hackable) ? 'air' : (e.habitat === 'water' ? 'water' : 'ground');
+      const immobile = !!(e.sleeping || e.hackable);
+      const mass = Math.max(1, (sp.sizeTier || 2) * (e.isBoss ? 6 : 1));
+      bodies.push({ ref: e, r: Math.max(12, getBodyRadius(e, sp) * 0.72), layer, invMass: immobile ? 0 : 1 / mass });
+    });
+    for (let i = 0; i < bodies.length; i++) {
+      const a = bodies[i];
+      for (let j = i + 1; j < bodies.length; j++) {
+        const b = bodies[j];
+        if (a.layer !== b.layer) continue;
+        const totInv = a.invMass + b.invMass;
+        if (totInv <= 0) continue;
+        const dx = b.ref.x - a.ref.x, dy = b.ref.y - a.ref.y;
+        const dist = Math.hypot(dx, dy);
+        const minDist = a.r + b.r;
+        if (dist >= minDist) continue;
+        const nx = dist > 0.01 ? dx / dist : 1, ny = dist > 0.01 ? dy / dist : 0;
+        const overlap = minDist - dist;
+        const pushA = overlap * (a.invMass / totInv), pushB = overlap * (b.invMass / totInv);
+        if (a.invMass > 0) {
+          a.ref.x = Math.max(40, Math.min(zone.width - 40, a.ref.x - nx * pushA));
+          a.ref.y = Math.max(40, Math.min(zone.height - 40, a.ref.y - ny * pushA));
+        }
+        if (b.invMass > 0) {
+          b.ref.x = Math.max(40, Math.min(zone.width - 40, b.ref.x + nx * pushB));
+          b.ref.y = Math.max(40, Math.min(zone.height - 40, b.ref.y + ny * pushB));
+        }
+      }
+    }
+  }
   let deferredInstallPrompt = null;
   let pwaInstalled = !!(window.matchMedia && (window.matchMedia('(display-mode: fullscreen)').matches || window.matchMedia('(display-mode: standalone)').matches)) || window.navigator.standalone === true;
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
@@ -2406,6 +2472,10 @@ window.KNG = window.KNG || {};
     if (!state.activePet) { toast('Chưa có thú thuần hóa!', 'bad'); return; }
     const now = performance.now();
     if (now < (state.mountLockUntil || 0)) return;
+    const mspChk = window.KNG.CREATURE_MAP[state.activePet.creatureId];
+    if (window.KNG.canSpeciesRide && !window.KNG.canSpeciesRide(mspChk, state.activePet)) {
+      toast('Loài này quá nhỏ để cưỡi!', 'info'); return;
+    }
     if (!state.activePet.saddle) {
       const res = window.KNG.Taming.equipSaddle(state.activePet, state);
       toast(res.msg, res.ok ? 'good' : 'bad'); if (!res.ok) return;
@@ -2586,7 +2656,16 @@ window.KNG = window.KNG || {};
       }
     }
     const nearPet = getNearActivePet();
-    if (nearPet) { openModal('pet_detail', nearPet); return; }
+    if (nearPet) {
+      const nsp = window.KNG.CREATURE_MAP[nearPet.creatureId];
+      if (window.KNG.canSpeciesRide && window.KNG.canSpeciesRide(nsp, nearPet) && nearPet.saddle) {
+        state.activePet = nearPet;
+        toggleMount();
+      } else {
+        openModal('pet_detail', nearPet);
+      }
+      return;
+    }
 
     if (state.supplyDrop && state.supplyDrop.zoneId === state.zoneId && !state.supplyDrop.opened && Math.hypot(state.supplyDrop.x - p.x, state.supplyDrop.y - p.y) < 82) {
       const sd = state.supplyDrop; sd.opened = true;
@@ -2948,7 +3027,7 @@ window.KNG = window.KNG || {};
       state.afterimages[i].life -= dt;
       if (state.afterimages[i].life <= 0) state.afterimages.splice(i, 1);
     }
-    if (state.camShake > 0) state.camShake = Math.max(0, state.camShake - dt);
+    if (state.camShake > 0) state.camShake = state.settings.screenShake === false ? 0 : Math.max(0, state.camShake - dt);
     if (state.mountPreviewT > 0) state.mountPreviewT = Math.max(0, state.mountPreviewT - dt);
     if (state.smokeTimer > 0) state.smokeTimer = Math.max(0, state.smokeTimer - dt);
     if (state.tameAuraTimer > 0) state.tameAuraTimer = Math.max(0, state.tameAuraTimer - dt);
@@ -3102,10 +3181,10 @@ window.KNG = window.KNG || {};
     }
 
     let ix = 0, iy = 0;
-    if (keys['KeyW'] || keys['ArrowUp']) iy -= 1;
-    if (keys['KeyS'] || keys['ArrowDown']) iy += 1;
-    if (keys['KeyA'] || keys['ArrowLeft']) ix -= 1;
-    if (keys['KeyD'] || keys['ArrowRight']) ix += 1;
+    if (keys[getBind('up')] || keys['ArrowUp']) iy -= 1;
+    if (keys[getBind('down')] || keys['ArrowDown']) iy += 1;
+    if (keys[getBind('left')] || keys['ArrowLeft']) ix -= 1;
+    if (keys[getBind('right')] || keys['ArrowRight']) ix += 1;
     if (joy.active) { ix = joy.dx; iy = joy.dy; }
 
     if (state.autoHunt && Math.abs(ix) < 0.05 && Math.abs(iy) < 0.05) {
@@ -4069,6 +4148,7 @@ window.KNG = window.KNG || {};
         }
       }
     }
+    resolveCreatureCollisions(zone);
     window.KNG.MP.tick(dt, state);
     if (window.KNG.MP.interpolatePeers) window.KNG.MP.interpolatePeers(dt, state);
     // Boss empty-zone reset guard (> 45s with no player within 1100px)
@@ -4882,8 +4962,9 @@ window.KNG = window.KNG || {};
             <select id="pd-cs">${window.KNG.Taming.COMBAT_STANCES.map(x=>`<option value="${x.id}" ${cs===x.id?'selected':''}>${x.icon} ${x.label}</option>`).join('')}</select>
           </div>
           <div class="ark-btn-row">
-            <button class="pixel-btn green" id="pd-mount">🐎 ${pet.saddle ? 'Lên Cưỡi' : 'Lắp Yên & Cưỡi'}</button>
-            ${!pet.saddle ? '<button class="pixel-btn gold" id="pd-saddle">Gắn Yên</button>' : ''}
+            ${(window.KNG.canSpeciesRide ? window.KNG.canSpeciesRide(sp, pet) : true)
+              ? `<button class="pixel-btn green" id="pd-mount">🐎 ${pet.saddle ? 'Lên Cưỡi' : 'Lắp Yên & Cưỡi'}</button>${!pet.saddle ? '<button class="pixel-btn gold" id="pd-saddle">Gắn Yên</button>' : ''}`
+              : '<span class="badge red">🐾 Thú nhỏ (Không cưỡi)</span>'}
             ${pet.hatched && !pet.imprinted ? '<button class="pixel-btn cyan" id="pd-imprint">★ Gắn kết</button>' : ''}
             <button class="pixel-btn danger" id="pd-recall">🔮 Thu Nang</button>
             <button class="pixel-btn" id="pd-all">Đàn Thú</button>
@@ -4938,7 +5019,7 @@ window.KNG = window.KNG || {};
       body.querySelector('#pd-mm').onchange = e => { pet.moveMode = e.target.value; if (e.target.value === 'stay' || e.target.value === 'wander') { pet.anchorX = pet.x; pet.anchorY = pet.y; } saveGame(true); openModal('pet_detail', pet); };
       body.querySelector('#pd-fd').onchange = e => { pet.followDist = e.target.value; saveGame(true); };
       body.querySelector('#pd-cs').onchange = e => { pet.combatStance = e.target.value; saveGame(true); openModal('pet_detail', pet); };
-      body.querySelector('#pd-mount').onclick = () => { state.activePet = pet; closeModal(); toggleMount(); };
+      const pdMt = body.querySelector('#pd-mount'); if (pdMt) pdMt.onclick = () => { state.activePet = pet; closeModal(); toggleMount(); };
       const pds = body.querySelector('#pd-saddle'); if (pds) pds.onclick = () => { const r = window.KNG.Taming.equipSaddle(pet, state); toast(r.msg, r.ok ? 'good' : 'bad'); saveGame(true); openModal('pet_detail', pet); };
       const pdi = body.querySelector('#pd-imprint'); if (pdi) pdi.onclick = () => { window.KNG.Taming.imprintPet(pet); toast('★ Đã Gắn Kết (Imprint) +20% chỉ số vĩnh viễn!', 'good'); saveGame(true); openModal('pet_detail', pet); };
       body.querySelector('#pd-recall').onclick = () => { pet.zoneId = null; if (state.activePet && state.activePet.uid === pet.uid) { state.activePet = null; state.mounted = false; state.flying = false; } toast(`🔮 Đã thu gọn ${pet.name} vào Viên Nang!`, 'info'); saveGame(true); closeModal(); updateHUD(); };
@@ -5172,61 +5253,106 @@ window.KNG = window.KNG || {};
       };
     } else if (type === 'settings') {
       const acc = window.KNG.Auth.current || { username: 'guest', isGuest: true };
-      title.textContent = '⚙ Cài Đặt, Tài Khoản, Đồ Họa & Save';
+      const aPrefs = window.KNG.Audio ? window.KNG.Audio.getPrefs() : { muted: false, masterVol: 0.9, sfxVol: 0.72, ambVol: 0.35 };
       const qLabel = { low: 'Thấp', medium: 'Trung', high: 'Cao (HD)' };
-      body.innerHTML = `<div class="card active" style="margin-bottom:8px">
-          <div class="card-title">👤 Tài Khoản: ${acc.isGM ? '[GM] ' : ''}${acc.username} ${acc.isGuest ? '(Khách Offline)' : ''}</div>
-          <div class="card-sub">${acc.email ? `Email: ${acc.email} • Mã khôi phục 6 số: <b>${acc.recoveryPin}</b>` : 'Chưa liên kết Email — có thể nâng cấp giữ nguyên dữ liệu Save.'}</div>
-          ${acc.isGuest ? `<div class="form-row" style="margin-top:6px">
-            <input id="up-u" placeholder="Tên TK mới"><input id="up-p" type="password" placeholder="Mật khẩu"><input id="up-e" type="email" placeholder="Email">
-            <button class="pixel-btn gold" id="up-go">Liên kết &amp; Nâng cấp</button></div>` : ''}
-          <button class="pixel-btn danger" id="btn-logout" style="margin-top:4px">🚪 Đăng xuất / Đổi tài khoản</button>
-        </div>
-        <div class="stat-row"><span>Chất lượng đồ họa</span><button class="pixel-btn" id="sq">${qLabel[state.settings.quality]}</button></div>
-        <div class="stat-row"><span>Tốc độ khung hình (FPS)</span><button class="pixel-btn cyan" id="sf">${(state.settings.fpsMode||'max')==='max'?'Max Hz (120+ FPS)':state.settings.fpsMode==='60'?'60 FPS (Pin)':'30 FPS (Siêu tiết kiệm)'}</button></div>
-        <div class="stat-row"><span>Hiện bộ đếm FPS góc trên</span><button class="pixel-btn ${state.settings.showFps!==false?'active':''}" id="sfps">${state.settings.showFps!==false?'BẬT':'TẮT'}</button></div>
-        <div class="stat-row"><span>Hiện Joystick cảm ứng trên PC</span><button class="pixel-btn" id="sj">Bật/Tắt</button></div>
-        <div class="card" style="margin:6px 0">
-          <div class="card-title">🔊 Âm Thanh Sinh Thái (Web Audio 0MB)</div>
-          <div class="stat-row"><span>Bật / Tắt Âm Thanh</span><button class="pixel-btn ${(window.KNG.Audio&&!window.KNG.Audio.getPrefs().muted)?'green':''}" id="sa-mute">${(window.KNG.Audio&&window.KNG.Audio.getPrefs().muted)?'🔇 ĐÃ TẮT':'🔊 ĐANG BẬT'}</button></div>
-          <div class="stat-row"><span>Hiệu ứng (SFX)</span><input type="range" id="sa-sfx" min="0" max="100" value="${window.KNG.Audio?Math.round(window.KNG.Audio.getPrefs().sfxVol*100):72}"></div>
-          <div class="stat-row"><span>Môi trường / Nhạc nền</span><input type="range" id="sa-amb" min="0" max="100" value="${window.KNG.Audio?Math.round(window.KNG.Audio.getPrefs().ambVol*100):35}"></div>
-        </div>
-        <div class="card ${pwaInstalled?'active':''}" style="margin:8px 0">
-          <div class="card-title">📲 Cài Đặt App Về Máy (Chơi Offline)</div>
-          ${pwaInstalled
-            ? '<div class="card-sub" style="color:var(--green)">✅ Đã cài App trên máy — sẵn sàng mở chơi Offline toàn màn hình!</div>'
-            : `<button class="pixel-btn green" id="btn-settings-install" style="margin-top:4px">📲 Tải Game Về Máy (Chơi Offline)</button>
-               <div class="card-sub" style="margin-top:4px">🍎 <b>iOS Safari:</b> bấm <b>Chia sẻ (⬆️)</b> → chọn <b>"Thêm vào MH chính"</b>.</div>`}
-        </div>
-        <div class="form-row" style="margin-top:8px"><button class="pixel-btn green" id="ss">💾 Lưu Ngay</button><button class="pixel-btn cyan" id="se">📤 Xuất .json</button><label class="pixel-btn">📥 Nhập .json <input id="si" type="file" accept=".json" style="display:none"></label></div>`;
+      const fpsMode = state.settings.fpsMode || (state.settings.fps30 ? '30' : 'max');
+      const hudPct = Math.round(((state.settings.hudScale || 1.0)) * 100);
+      title.textContent = `⚙ Cài Đặt & Cẩm Nang — v${GAME_VERSION}`;
+      const tabBar = `<div class="settings-tabs">
+        ${[['gfx','🖥 Đồ họa & HUD'],['audio','🔊 Âm thanh'],['ctrl','🎮 Điều khiển'],['acct','👤 Tài khoản & Save'],['guide','📖 Cẩm nang']].map(([id, lb]) =>
+          `<button class="pixel-btn ${activeSettingsTab===id?'gold':''}" data-stab="${id}">${lb}</button>`).join('')}
+      </div>`;
+      let tabHtml = '';
+      if (activeSettingsTab === 'gfx') {
+        tabHtml = `
+          <div class="stat-row"><span>Tốc độ khung hình (FPS)</span><button class="pixel-btn cyan" id="sf">${fpsMode==='max'?'Tối đa 120+ FPS':fpsMode==='60'?'60 FPS (Pin)':'30 FPS (Tiết kiệm)'}</button></div>
+          <div class="stat-row"><span>Hiện bộ đếm FPS góc trên</span><button class="pixel-btn ${state.settings.showFps!==false?'green':''}" id="sfps">${state.settings.showFps!==false?'BẬT':'TẮT'}</button></div>
+          <div class="stat-row"><span>Chất lượng hiệu ứng</span><button class="pixel-btn" id="sq">${qLabel[state.settings.quality]||'Cao (HD)'}</button></div>
+          <div class="stat-row"><span>Rung màn hình khi đòn mạnh</span><button class="pixel-btn ${state.settings.screenShake!==false?'green':''}" id="sshk">${state.settings.screenShake!==false?'BẬT':'TẮT'}</button></div>
+          <div class="stat-row"><span>Kích thước nút Mobile (${hudPct}%)</span><input type="range" id="shud" min="80" max="120" value="${hudPct}"></div>
+          <div class="stat-row"><span>Toàn màn hình &amp; Xoay ngang</span><button class="pixel-btn gold" id="sfs">⛶ Toàn Màn Hình</button></div>
+          <div class="stat-row"><span>Hiện Joystick cảm ứng trên PC</span><button class="pixel-btn" id="sj">Bật/Tắt</button></div>`;
+      } else if (activeSettingsTab === 'audio') {
+        tabHtml = `
+          <div class="stat-row"><span>Tắt / Bật nhanh Âm Thanh</span><button class="pixel-btn ${!aPrefs.muted?'green':'danger'}" id="sa-mute">${aPrefs.muted?'🔇 ĐÃ TẮT':'🔊 ĐANG BẬT'}</button></div>
+          <div class="stat-row"><span>Âm lượng Tổng (${Math.round(aPrefs.masterVol*100)}%)</span><input type="range" id="sa-master" min="0" max="100" value="${Math.round(aPrefs.masterVol*100)}"></div>
+          <div class="stat-row"><span>Hiệu ứng Chiến đấu / Tiếng thú (${Math.round(aPrefs.sfxVol*100)}%)</span><input type="range" id="sa-sfx" min="0" max="100" value="${Math.round(aPrefs.sfxVol*100)}"></div>
+          <div class="stat-row"><span>Môi trường / Nhạc nền (${Math.round(aPrefs.ambVol*100)}%)</span><input type="range" id="sa-amb" min="0" max="100" value="${Math.round(aPrefs.ambVol*100)}"></div>`;
+      } else if (activeSettingsTab === 'ctrl') {
+        const kbLabels = [
+          ['up','Đi lên'],['down','Đi xuống'],['left','Đi trái'],['right','Đi phải'],
+          ['sprint','Chạy nhanh'],['sit','Ngồi rình mồi'],['dash','Lướt né'],['fly','Bay / Đáp'],
+          ['dive','Lặn / Nổi'],['interact','Tương tác / Cưỡi'],['skillQ','Kỹ năng Tướng'],['mountSkill','Chiêu Thú'],
+          ['grab','Quắp thú nhỏ'],['ammo','Đổi đạn'],['spyglass','Ống nhòm'],['bag','Túi đồ'],
+          ['tech','Học thức'],['tribe','Bộ lạc'],['map','Bản đồ']
+        ];
+        tabHtml = `
+          <div class="stat-row"><span>Cảm ứng Mobile: Joystick</span><button class="pixel-btn cyan" id="sjoy">${state.settings.dynamicJoy?'Động (theo tay)':'Cố định góc trái'}</button></div>
+          <div class="stat-row"><span>Hỗ trợ khóa mục tiêu (Auto-Aim Assist)</span><button class="pixel-btn ${state.settings.autoAim!==false?'green':''}" id="saim">${state.settings.autoAim!==false?'BẬT':'TẮT'}</button></div>
+          <div class="card-title" style="margin:6px 0 4px;display:flex;justify-content:space-between;align-items:center">
+            <span>⌨ Đổi Phím PC (bấm rồi nhấn phím mới)</span>
+            <button class="pixel-btn danger" id="kb-reset" style="font-size:10px">↺ Mặc định</button>
+          </div>
+          <div class="keybind-grid">${kbLabels.map(([k, lb]) =>
+            `<div class="keybind-row"><span>${lb}</span><button class="pixel-btn keybind-btn ${listeningBindKey===k?'listening':''}" data-kb="${k}">${listeningBindKey===k?'Nhấn phím...':fmtKey(getBind(k))}</button></div>`).join('')}</div>`;
+      } else if (activeSettingsTab === 'acct') {
+        tabHtml = `<div class="card active" style="margin-bottom:8px">
+            <div class="card-title">👤 Tài Khoản: ${acc.isGM ? '[GM] ' : ''}${acc.username} ${acc.isGuest ? '(Khách Offline)' : ''}</div>
+            <div class="card-sub">${acc.email ? `Email: ${acc.email} • Mã khôi phục 6 số: <b>${acc.recoveryPin}</b>` : 'Chưa liên kết Email — có thể nâng cấp giữ nguyên dữ liệu Save.'}</div>
+            ${acc.isGuest ? `<div class="form-row" style="margin-top:6px">
+              <input id="up-u" placeholder="Tên TK mới"><input id="up-p" type="password" placeholder="Mật khẩu"><input id="up-e" type="email" placeholder="Email">
+              <button class="pixel-btn gold" id="up-go">Liên kết &amp; Nâng cấp</button></div>` : ''}
+            <button class="pixel-btn danger" id="btn-logout" style="margin-top:4px">🚪 Đăng xuất / Đổi tài khoản</button>
+          </div>
+          <div class="card ${pwaInstalled?'active':''}" style="margin:6px 0">
+            <div class="card-title">📲 Cài Đặt App Về Máy (Chơi Offline)</div>
+            ${pwaInstalled
+              ? '<div class="card-sub" style="color:var(--green)">✅ Đã cài App trên máy — mở chơi Offline toàn màn hình!</div>'
+              : `<button class="pixel-btn green" id="btn-settings-install" style="margin-top:4px">📲 Tải Game Về Máy (Chơi Offline)</button>
+                 <div class="card-sub" style="margin-top:4px">🍎 <b>iOS Safari:</b> Chia sẻ (⬆️) → <b>"Thêm vào MH chính"</b>.</div>`}
+          </div>
+          <div class="form-row" style="margin-top:8px"><button class="pixel-btn green" id="ss">💾 Lưu Ngay</button><button class="pixel-btn cyan" id="se">📤 Xuất .json</button><label class="pixel-btn">📥 Nhập .json <input id="si" type="file" accept=".json" style="display:none"></label></div>`;
+      } else {
+        tabHtml = `<div class="card" style="margin-bottom:6px"><div class="card-title">🏕 1. Sinh Tồn &amp; Cộng Điểm [+]</div><div class="card-sub">Thu hoạch gỗ/đá/quặng để chế công cụ &amp; vũ khí. Khi lên cấp nhân vật chỉ nhận <b>+3 Điểm Tiềm Năng</b> &amp; <b>+1 Học Thức</b> — mở <b>[C]</b> để cộng <b>[x1][x5][x10][MAX]</b>. Thú cưng cũng chỉ tăng Lv khi bạn bấm <b>[+]</b> nâng chỉ số cho thú!</div></div>
+          <div class="card" style="margin-bottom:6px"><div class="card-title">🦖 2. 4 Cách Thuần Hóa, Yên Cưỡi &amp; Ấp Trứng/Kibble</div><div class="card-sub">• <b>Con non:</b> Viên Nang Thu Thú (E)<br>• <b>Bắn gây mê:</b> Cung/Súng mê → xỉu → cho ăn/Kibble (Kibble tăng x2 tốc độ thuần!)<br>• <b>Trộm trứng:</b> Nhặt trứng đã thụ tinh → Lồng ấp → Gắn kết <b>Imprint +20%</b><br>• <b>Mecha:</b> Bắn EMP → Bộ Giải Mã.<br>Lắp Yên xong sẽ hiện ngay trên lưng thú — chạm trực tiếp thú gần <b>≤90px</b> để <b>Lên Cưỡi 1 chạm</b>! (8 loài tí hon &amp; con non không cưỡi được.)</div></div>
+          <div class="card" style="margin-bottom:6px"><div class="card-title">🔥 3. 6 Loại DoT &amp; Đột Phá 5 Siêu Boss (Lv.200 → 300)</div><div class="card-sub">Cháy, Độc, Xuất huyết, Tê cóng, Axit phá giáp, Điện giật. Hạ lần lượt <b>5 Siêu Boss</b> để đột phá giới hạn cấp độ <b>Lv.200 → Lv.300</b> (+20 Lv/Boss) và mở khóa miễn phí <b>Bản Vẽ Huyền Thoại</b>!</div></div>
+          <div class="card"><div class="card-title">🏰 4. Doanh Trại, Cryopod &amp; Giao Dịch Online P2P</div><div class="card-sub">Nâng cấp 9 công trình Doanh Trại để mở rộng kho &amp; ấp trứng nhanh hơn. Cất thú an toàn trong <b>Cryopod</b>. Khi Online ` + '`KNG-WORLD-01`' + `, mở <b>[L]</b> để vào Tổ Đội, Bộ Lạc hoặc <b>Giao dịch P2P 2 bước</b> (vật phẩm, đồ +15, Trứng &amp; Thú cưng).</div></div>`;
+      }
+      body.innerHTML = tabBar + tabHtml + `<div class="settings-footer"><span><b>Phiên bản: v${GAME_VERSION}</b></span><button class="pixel-btn cyan" id="btn-check-update">🔄 Kiểm tra &amp; Tải bản cập nhật mới</button></div>`;
+      body.querySelectorAll('[data-stab]').forEach(b => b.onclick = () => { listeningBindKey = null; activeSettingsTab = b.dataset.stab; openModal('settings'); });
+      const btnUpd = body.querySelector('#btn-check-update');
+      if (btnUpd) btnUpd.onclick = async () => {
+        saveGame(true);
+        try { if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } } catch (_) {}
+        toast('🔄 Đang xóa cache cũ & tải bản mới nhất...', 'good');
+        setTimeout(() => location.reload(true), 450);
+      };
+      const sfEl = body.querySelector('#sf'); if (sfEl) sfEl.onclick = () => { const ord = ['max','60','30']; state.settings.fpsMode = ord[(ord.indexOf(fpsMode)+1)%3]; state.settings.fps30 = state.settings.fpsMode === '30'; saveGame(true); openModal('settings'); };
+      const sfpsEl = body.querySelector('#sfps'); if (sfpsEl) sfpsEl.onclick = () => { state.settings.showFps = state.settings.showFps === false; saveGame(true); openModal('settings'); };
+      const sqEl = body.querySelector('#sq'); if (sqEl) sqEl.onclick = () => { const ord = ['low','medium','high']; state.settings.quality = ord[(ord.indexOf(state.settings.quality)+1)%3]; saveGame(true); openModal('settings'); };
+      const sshkEl = body.querySelector('#sshk'); if (sshkEl) sshkEl.onclick = () => { state.settings.screenShake = state.settings.screenShake === false; saveGame(true); openModal('settings'); };
+      const shudEl = body.querySelector('#shud'); if (shudEl) shudEl.oninput = e => { state.settings.hudScale = Number(e.target.value) / 100; applyHudScale(); saveGame(true); };
+      const sfsEl = body.querySelector('#sfs'); if (sfsEl) sfsEl.onclick = () => { try { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(()=>{}); } catch(_){} };
+      const sjEl = body.querySelector('#sj'); if (sjEl) sjEl.onclick = () => { document.body.classList.toggle('force-touch'); };
+      const saM = body.querySelector('#sa-mute'); if (saM && window.KNG.Audio) saM.onclick = () => { const muted = window.KNG.Audio.toggleMute(); const hb = document.getElementById('btn-audio-mute'); if (hb) hb.textContent = muted ? '🔇' : '🔊'; openModal('settings'); };
+      const saMas = body.querySelector('#sa-master'); if (saMas && window.KNG.Audio) saMas.oninput = e => window.KNG.Audio.setMasterVol(Number(e.target.value) / 100);
+      const saSfx = body.querySelector('#sa-sfx'); if (saSfx && window.KNG.Audio) saSfx.oninput = e => window.KNG.Audio.setSfxVol(Number(e.target.value) / 100);
+      const saAmb = body.querySelector('#sa-amb'); if (saAmb && window.KNG.Audio) saAmb.oninput = e => window.KNG.Audio.setAmbVol(Number(e.target.value) / 100);
+      const sjoyEl = body.querySelector('#sjoy'); if (sjoyEl) sjoyEl.onclick = () => { state.settings.dynamicJoy = !state.settings.dynamicJoy; saveGame(true); openModal('settings'); };
+      const saimEl = body.querySelector('#saim'); if (saimEl) saimEl.onclick = () => { state.settings.autoAim = state.settings.autoAim === false; saveGame(true); openModal('settings'); };
+      const kbRst = body.querySelector('#kb-reset'); if (kbRst) kbRst.onclick = () => { customKeybinds = Object.assign({}, DEFAULT_KEYBINDS); listeningBindKey = null; saveKeybinds(); toast('↺ Đã đặt lại toàn bộ phím mặc định!', 'good'); openModal('settings'); };
+      body.querySelectorAll('[data-kb]').forEach(b => b.onclick = () => { listeningBindKey = b.dataset.kb; openModal('settings'); });
       const ug = body.querySelector('#up-go');
       if (ug) ug.onclick = () => {
         const res = window.KNG.Auth.upgradeGuest(body.querySelector('#up-u').value, body.querySelector('#up-p').value, body.querySelector('#up-e').value);
         toast(res.msg, res.ok ? 'good' : 'bad');
         if (res.ok) { SAVE_KEY = window.KNG.Auth.getSaveKey(res.account.username); state.player.name = res.account.username; saveGame(true); openModal('settings'); }
       };
-      body.querySelector('#btn-logout').onclick = () => { saveGame(true); window.KNG.Auth.logout(); location.reload(); };
-      body.querySelector('#sq').onclick = () => { const ord = ['low','medium','high']; state.settings.quality = ord[(ord.indexOf(state.settings.quality)+1)%3]; saveGame(true); openModal('settings'); };
-      body.querySelector('#sf').onclick = () => {
-        const ord = ['max','60','30'];
-        const cur = state.settings.fpsMode || (state.settings.fps30 ? '30' : 'max');
-        state.settings.fpsMode = ord[(ord.indexOf(cur)+1)%3];
-        state.settings.fps30 = state.settings.fpsMode === '30';
-        saveGame(true); openModal('settings');
-      };
-      body.querySelector('#sfps').onclick = () => { state.settings.showFps = state.settings.showFps === false; saveGame(true); openModal('settings'); };
-      body.querySelector('#sj').onclick = () => { document.body.classList.toggle('force-touch'); };
-      const saM = body.querySelector('#sa-mute');
-      if (saM && window.KNG.Audio) saM.onclick = () => { const muted = window.KNG.Audio.toggleMute(); const hb = document.getElementById('btn-audio-mute'); if (hb) hb.textContent = muted ? '🔇' : '🔊'; openModal('settings'); };
-      const saSfx = body.querySelector('#sa-sfx');
-      if (saSfx && window.KNG.Audio) saSfx.oninput = e => window.KNG.Audio.setSfxVol(Number(e.target.value) / 100);
-      const saAmb = body.querySelector('#sa-amb');
-      if (saAmb && window.KNG.Audio) saAmb.oninput = e => window.KNG.Audio.setAmbVol(Number(e.target.value) / 100);
+      const bl = body.querySelector('#btn-logout'); if (bl) bl.onclick = () => { saveGame(true); window.KNG.Auth.logout(); location.reload(); };
       const btnInst = body.querySelector('#btn-settings-install'); if (btnInst) btnInst.onclick = triggerPwaInstall;
-      body.querySelector('#ss').onclick = () => saveGame(false);
-      body.querySelector('#se').onclick = () => { saveGame(true); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([localStorage.getItem(SAVE_KEY)||'{}'],{type:'application/json'})); a.download = 'ky-nguyen-hoang-da-save.json'; a.click(); };
-      body.querySelector('#si').onchange = (e) => {
+      const ssEl = body.querySelector('#ss'); if (ssEl) ssEl.onclick = () => saveGame(false);
+      const seEl = body.querySelector('#se'); if (seEl) seEl.onclick = () => { saveGame(true); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([localStorage.getItem(SAVE_KEY)||'{}'],{type:'application/json'})); a.download = 'ky-nguyen-hoang-da-save.json'; a.click(); };
+      const siEl = body.querySelector('#si'); if (siEl) siEl.onchange = (e) => {
         const f = e.target.files[0]; if (!f) return; const rd = new FileReader();
         rd.onload = () => { try { JSON.parse(rd.result); localStorage.setItem(SAVE_KEY, rd.result); toast('Đã nhập Save! Đang tải lại...', 'good'); setTimeout(()=>location.reload(), 500); } catch { toast('File lỗi!', 'bad'); } };
         rd.readAsText(f);
@@ -5494,44 +5620,53 @@ window.KNG = window.KNG || {};
 
     window.addEventListener('keydown', e => {
       if (e.target.tagName === 'INPUT') return;
+      if (listeningBindKey) {
+        e.preventDefault();
+        if (e.code !== 'Escape') { customKeybinds[listeningBindKey] = e.code; saveKeybinds(); }
+        listeningBindKey = null;
+        if (currentModal === 'settings') openModal('settings');
+        return;
+      }
       keys[e.code] = true;
-      if (e.code === 'KeyQ') { if (!e.repeat) startQAim(); }
-      else if (e.code === 'Space') { e.preventDefault(); performDash(); }
-      else if (e.code === 'KeyE') { if (!e.repeat) beginInteractPress(); }
-      else if (e.code === 'KeyZ') { state.sitting = !state.sitting; toast(state.sitting ? '🧘 Đang ngồi nghỉ (x2 hồi STA, giảm 50% bị phát hiện)!' : 'Đã đứng dậy.', 'info'); updateHUD(); }
-      else if (e.code === 'KeyR') {
+      if (e.code === getBind('skillQ')) { if (!e.repeat) startQAim(); }
+      else if (e.code === getBind('dash')) { e.preventDefault(); performDash(); }
+      else if (e.code === getBind('interact')) { if (!e.repeat) beginInteractPress(); }
+      else if (e.code === getBind('sit')) { state.sitting = !state.sitting; toast(state.sitting ? '🧘 Đang ngồi nghỉ (x2 hồi STA, giảm 50% bị phát hiện)!' : 'Đã đứng dậy.', 'info'); updateHUD(); }
+      else if (e.code === getBind('mountSkill')) {
         if (state.mounted && state.activePet) {
           if (e.shiftKey) triggerMountBioSkill(state.player.aimAngle);
           else triggerMountSpecial(state.player.aimAngle);
         } else toggleMount();
       }
-      else if (e.code === 'KeyF') toggleFly();
-      else if (e.code === 'KeyG') toggleGrab();
+      else if (e.code === getBind('fly')) toggleFly();
+      else if (e.code === getBind('grab')) toggleGrab();
+      else if (e.code === getBind('ammo')) cycleAmmoMode();
+      else if (e.code === getBind('spyglass')) useSpyglass();
       else if (e.code === 'KeyV') openModal('whistle');
       else if (e.code === 'KeyH') openModal('guide');
       else if (e.code === 'KeyY') useGrapplingHook();
       else if (e.code === 'KeyX') useSmokeBomb();
       else if (e.code === 'KeyU') { state.autoHunt = !state.autoHunt; updateHUD(); }
       else if (e.code === 'Tab') { e.preventDefault(); if (state.spyglass && state.spyglass.active) cycleSpyglassTarget(); else switchWeapon(); }
-      else if (e.code === 'KeyC') {
+      else if (e.code === getBind('dive')) {
         const z = window.KNG.ZONES[state.zoneId];
         if (state.diving || (z && z.canDive && isInWater(z, state.player.x, state.player.y))) toggleDive();
         else openModal('stats');
       }
-      else if (e.code === 'KeyT') openModal('tech');
-      else if (e.code === 'KeyI') openModal('bag');
+      else if (e.code === getBind('tech')) openModal('tech');
+      else if (e.code === getBind('bag')) openModal('bag');
       else if (e.code === 'KeyK') openModal('craft');
-      else if (e.code === 'KeyM') openModal('bestiary');
+      else if (e.code === getBind('map')) openModal('bestiary');
       else if (e.code === 'KeyP') openModal('pets');
       else if (e.code === 'KeyJ') openModal('quests');
-      else if (e.code === 'KeyL') openModal('tribe');
+      else if (e.code === getBind('tribe')) openModal('tribe');
       else if (e.code === 'F9') { e.preventDefault(); if (state.isAdmin) openModal('admin'); }
       else if (e.code === 'Escape') { closeRadialWheel(); state.qAiming = null; closeModal(); }
     });
     window.addEventListener('keyup', e => {
       keys[e.code] = false;
-      if (e.code === 'KeyQ') finishQAim();
-      else if (e.code === 'KeyE') endInteractPress();
+      if (e.code === getBind('skillQ')) finishQAim();
+      else if (e.code === getBind('interact')) endInteractPress();
     });
 
     canvas.addEventListener('mousemove', e => {
@@ -5592,12 +5727,28 @@ window.KNG = window.KNG || {};
       const inLeftJoy = t0.clientX < window.innerWidth * 0.42 && t0.clientY > window.innerHeight * 0.45;
       const inRightBtns = t0.clientX > window.innerWidth * 0.62 && t0.clientY > window.innerHeight * 0.45;
       if (inLeftJoy || inRightBtns) return;
-      if (!(state.spyglass && state.spyglass.active)) return;
       const r = canvas.getBoundingClientRect();
       const z = state.camZoom || 1.0;
       const wx = (t0.clientX - r.left - viewW / 2) / z + state.camX;
       const wy = (t0.clientY - r.top - viewH / 2) / z + state.camY;
-      selectSpyglassAtWorld(wx, wy);
+      if (state.spyglass && state.spyglass.active) { selectSpyglassAtWorld(wx, wy); return; }
+      // Smart 1-Tap-to-Ride on nearby tamed pets (<= 90px from player)
+      if (!state.mounted) {
+        const tappedPet = (state.pets || []).find(pt => {
+          if (pt.zoneId !== state.zoneId) return false;
+          const sp = window.KNG.CREATURE_MAP[pt.creatureId];
+          const tr = (window.KNG.ModelEngine && window.KNG.ModelEngine.getTouchRadius) ? window.KNG.ModelEngine.getTouchRadius(pt, sp) : 32;
+          return Math.hypot(pt.x - wx, pt.y - wy) <= tr && Math.hypot(pt.x - state.player.x, pt.y - state.player.y) <= 90;
+        });
+        if (tappedPet) {
+          const tsp = window.KNG.CREATURE_MAP[tappedPet.creatureId];
+          if (window.KNG.canSpeciesRide && window.KNG.canSpeciesRide(tsp, tappedPet) && tappedPet.saddle) {
+            state.activePet = tappedPet; toggleMount();
+          } else {
+            openModal('pet_detail', tappedPet);
+          }
+        }
+      }
     }, { passive: true });
     window.addEventListener('mouseup', () => {
       attackHold = false;

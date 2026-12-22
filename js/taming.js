@@ -289,6 +289,11 @@ window.KNG = window.KNG || {};
   };
 
   T.equipSaddle = function(pet, state) {
+    if (!pet) return { ok: false, msg: 'Chưa chọn thú!' };
+    const sp = window.KNG.CREATURE_MAP && window.KNG.CREATURE_MAP[pet.creatureId];
+    if (window.KNG.canSpeciesRide && !window.KNG.canSpeciesRide(sp, pet)) {
+      return { ok: false, msg: 'Loài này quá nhỏ để cưỡi!' };
+    }
     if (pet.saddle) return { ok: false, msg: 'Thú đã có yên cưỡi!' };
     const need = pet.habitat === 'air' ? 'saddle_air' : pet.habitat === 'water' ? 'saddle_water' : 'saddle_land';
     if ((state.inv.saddle_quantum || 0) > 0) {

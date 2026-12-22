@@ -372,6 +372,36 @@ Object.values(window.KNG.BOSSES || {}).forEach(b => {
 window.KNG.canSpeciesClimb = function(spec) { return !!(spec && (spec.canClimb || CLIMBER_IDS.has(spec.id))); };
 window.KNG.canSpeciesFly = function(spec) { return !!(spec && (spec.canFly || FLYER_IDS.has(spec.id) || spec.habitat === 'air')); };
 
+// Unrideable small species (+ all babies) — locked from saddle crafting/equip/mount
+const UNRIDEABLE_IDS = new Set(['dodo', 'compy', 'coelacanth', 'giant_frog', 'swamp_spider', 'recon_drone', 'lava_beetle', 'dilo']);
+window.KNG.CREATURES.forEach(c => { c.rideable = !UNRIDEABLE_IDS.has(c.id); });
+window.KNG.canSpeciesRide = function(spec, ent) {
+  return !!(spec && spec.rideable !== false && !UNRIDEABLE_IDS.has(spec.id) && !(ent && ent.isBaby));
+};
+
+// Realistic visual height ratio relative to 48px hero across all 50 species
+const SPECIES_HERO_RATIO = {
+  // Tiny / Small (0.55x - 0.80x)
+  compy: 0.60, dodo: 0.68, coelacanth: 0.62, dilo: 0.80, giant_frog: 0.76, swamp_spider: 0.78, recon_drone: 0.75, lava_beetle: 0.76,
+  // Medium Mounts (1.05x - 1.35x)
+  raptor: 1.12, deinonychus: 1.15, sabertooth: 1.22, pachy: 1.08, parasaur: 1.28, elk: 1.28, giant_beaver: 1.08,
+  emperor_scorp: 1.22, terror_bird: 1.15, pteranodon: 1.28, chrono_raptor: 1.20, cyber_ptera: 1.32,
+  // Heavy / Armored (1.45x - 1.75x)
+  triceratops: 1.56, stego: 1.58, ankylosaurus: 1.48, woolly_rhino: 1.62, cave_bear: 1.52, sarco: 1.55,
+  giant_turtle: 1.46, argentavis: 1.56, carno: 1.60, allosaurus: 1.70, aether_trike: 1.66, mecha_stego: 1.66,
+  // Giant Apex (1.90x - 2.35x)
+  trex: 2.15, spinosaurus: 2.20, mammoth: 2.10, quetzal: 2.25, fire_drake: 2.22, ice_wyvern: 2.22,
+  megalodon: 2.12, plesiosaur: 2.08, tusoteuthis: 2.25, mecha_spino: 2.25, mecha_megalodon: 2.18, aether_rex: 2.30,
+  // 5 Super Bosses (2.50x - 3.00x)
+  boss_arachne: 2.55, boss_wendigo: 2.65, boss_ignis_rex: 2.75, boss_leviathan: 2.85, boss_chronos_prime: 2.95
+};
+window.KNG.SPECIES_HERO_RATIO = SPECIES_HERO_RATIO;
+window.KNG.getSpeciesNormalizedScale = function(spec, modelDisplayH) {
+  if (!spec) return 1;
+  const ratio = SPECIES_HERO_RATIO[spec.id] || ((spec.sizeTier || 2) >= 3 ? 2.05 : (spec.sizeTier || 2) === 1 ? 0.72 : 1.25);
+  return (48 * ratio) / Math.max(32, modelDisplayH || 56);
+};
+
 // Balanced Walk/Sprint/Water/Fly Speed Multipliers (relative to player walk = 1.0x)
 const SPECIES_SPEEDS = {
   giant_turtle:   { walkMult: 0.68, sprintMult: 1.02, waterMult: 1.48 },
