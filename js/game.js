@@ -46,7 +46,8 @@ window.KNG = window.KNG || {};
   let activeEnhTab = 'upgrade', selectedEnhKey = 'w:fists';
   let adminUnlocked = false, currentModal = null, gmTab = 'player';
   let statAllocMult = 1, showResetConfirm = false;
-  const GAME_VERSION = '1.4.4';
+  const GAME_VERSION = '1.4.5';
+  const _p2 = window.KNG.PatchPart2V144 || null;
   const _p1 = window.KNG.PatchPart1V144 || null;
   const _u143 = window.KNG.UnifiedV143 || null;
   let petCenterTab = 'pet', arkSortMode = 'cat', petLongPressTimer = null;
@@ -2323,6 +2324,12 @@ window.KNG = window.KNG || {};
       if (state.mounted && state.activePet && atkKind === 'player') {
         ent.damageContributors[state.activePet.uid] = true;
       }
+      if (_p2 && _p2.CreatureCombatAIFixer && ent.hp > 0 && !ent.sleeping && !ent.hackable) {
+        _p2.CreatureCombatAIFixer.onCreatureDamaged(ent, atkRef);
+        if (ent.aiState === 'chase_attack') {
+          ent.aiTarget = { ref: atkRef, kind: atkKind };
+        }
+      }
       if (rawAid !== 'env') {
         if (!ent.threatMap) ent.threatMap = {};
         const prevTh = ent.threatMap[atkKey];
@@ -2469,6 +2476,18 @@ window.KNG = window.KNG || {};
       if (pr.hp <= 0 || pr.border) continue;
       if (Math.hypot(pr.x - p.x, pr.y - p.y) < reach) {
         const k = pr.kind;
+        if (_p2 && _p2.HarvestValidator) {
+          const chk = _p2.HarvestValidator.checkCanHarvest(k, w, mountSpec);
+          if (!chk.ok) {
+            floater(pr.x, pr.y - 24, '🔒 Cần công cụ!', '#ff7675');
+            if (state.time - (state._lastHarvestLockToast || -9) > 1.8) {
+              state._lastHarvestLockToast = state.time;
+              toast(chk.lockMessage, 'bad');
+            }
+            if (window.KNG.Audio) window.KNG.Audio.play('click');
+            return true;
+          }
+        }
         const isOrg = ORGANIC_NODES.has(k);
         const isMin = MINERAL_NODES.has(k);
         const trikeBoost = (mountSpec && mountSpec.gatherBonus === 'wood_berry' && isOrg) ? 3 : 1;
@@ -4143,7 +4162,11 @@ window.KNG = window.KNG || {};
           });
         }
         const pOpts = { flying: pet.habitat === 'air', canClimb: !!(window.KNG.canSpeciesClimb && window.KNG.canSpeciesClimb(sp)), radius: 14 };
-        if (effD > (prof.meleeReach || 48) * 0.88) {
+        if (_p2 && _p2.CreatureCombatAIFixer) _p2.CreatureCombatAIFixer.sanitizeCreatureCombatState(pet);
+        const pEdgeOk = _p2 && _p2.CreatureCombatAIFixer
+          ? _p2.CreatureCombatAIFixer.isWithinEdgeReach(pet, tgt, getBodyRadius(pet, sp), getBodyRadius(tgt, tgt.spec), prof.meleeReach || 48)
+          : effD <= (prof.meleeReach || 48) * 0.88;
+        if (!pEdgeOk && effD > (prof.meleeReach || 48) * 0.88) {
           const chaseSpd = Math.max(120, pet.spd * 1.15);
           const sep = computeSeparation(pet, petsHere, 56);
           const aimAng = steerAroundObstacles(zone, pet.x, pet.y, Math.atan2(dy + sep.y * 42, dx + sep.x * 42), chaseSpd * dt, pOpts);
@@ -4563,9 +4586,13 @@ window.KNG = window.KNG || {};
           }
         }
 
+        if (_p2 && _p2.CreatureCombatAIFixer) _p2.CreatureCombatAIFixer.sanitizeCreatureCombatState(e);
         const wStrikeAng = a;
         const eStrike = getMeleeStrikeOrigin(e, e.spec, wStrikeAng, (e.isBoss && prof.bossTelegraph) ? null : (window.KNG.getMeleeComboMove ? window.KNG.getMeleeComboMove(e.spec, e.comboStep || 0, false) : null));
-        const inHitRange = Math.hypot(tgt.x - eStrike.x, tgt.y - eStrike.y) <= (prof.meleeReach || 48) * 0.92 + getBodyRadius(tgt, tgt.spec);
+        const eEdgeOk = _p2 && _p2.CreatureCombatAIFixer
+          ? _p2.CreatureCombatAIFixer.isWithinEdgeReach(e, tgt, getBodyRadius(e, e.spec), getBodyRadius(tgt, tgt.spec), prof.meleeReach || 48)
+          : false;
+        const inHitRange = eEdgeOk || Math.hypot(tgt.x - eStrike.x, tgt.y - eStrike.y) <= (prof.meleeReach || 48) * 0.92 + getBodyRadius(tgt, tgt.spec);
         if (inHitRange && e.atkCd <= 0) {
           e.atkCd = (e.isBoss ? 1.45 : prof.cd) * ((e.frenzyTimer || 0) > 0 ? 0.80 : 1);
           if (state.time - (e.lastComboAt || -99) > 2.4) e.comboStep = 0;
