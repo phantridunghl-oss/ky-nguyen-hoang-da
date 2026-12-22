@@ -46,7 +46,8 @@ window.KNG = window.KNG || {};
   let activeEnhTab = 'upgrade', selectedEnhKey = 'w:fists';
   let adminUnlocked = false, currentModal = null, gmTab = 'player';
   let statAllocMult = 1, showResetConfirm = false;
-  const GAME_VERSION = '1.4.6';
+  const GAME_VERSION = '1.4.7';
+  const _arkWS = window.KNG.ArkWeightStats || null;
   const _p3 = window.KNG.PatchPart3V144 || null;
   const _p2 = window.KNG.PatchPart2V144 || null;
   const _p1 = window.KNG.PatchPart1V144 || null;
@@ -3904,15 +3905,18 @@ window.KNG = window.KNG || {};
       }
     }
 
-    // ===== v1.4.3: COMBINED ENCUMBRANCE (Player + Pet when mounted) & STAMINA EXHAUSTION =====
-    const pCurW = window.KNG.Taming.getInvWeight(state.inv);
+    // ===== v1.4.7: FULL RIDER WEIGHT (INV + GEAR) ON MOUNT & ARK ENCUMBRANCE =====
+    const pCurW = _arkWS ? _arkWS.getPlayerTotalWeightARK(p, state.inv) : window.KNG.Taming.getInvWeight(state.inv);
     const pMaxW = window.KNG.Taming.getPlayerMaxWeight(p) + getBestiaryBonuses().weightBonus;
     let enc = { level: 'normal', ratio: 0, speedMult: 1.0, canSprint: true, canFly: true, label: '' };
     if (_u143 && _u143.getEncumbranceState) {
       if (state.mounted && state.activePet) {
-        const mCurW = window.KNG.Taming.getInvWeight(state.activePet.inv, state.activePet.creatureId) + pCurW;
-        enc = _u143.getEncumbranceState(mCurW, state.activePet.maxWeight || 300);
+        const wb = _arkWS ? _arkWS.getMountWeightBreakdownARK(state.activePet, p, state.inv, true)
+          : { totalWeight: window.KNG.Taming.getInvWeight(state.activePet.inv, state.activePet.creatureId) + pCurW, maxWeight: state.activePet.maxWeight || 300 };
+        state.mountWeightInfo = wb;
+        enc = _u143.getEncumbranceState(wb.totalWeight, wb.maxWeight);
       } else {
+        state.mountWeightInfo = null;
         enc = _u143.getEncumbranceState(pCurW, pMaxW);
       }
     }
@@ -5801,14 +5805,21 @@ window.KNG = window.KNG || {};
       if (!pet) { closeModal(); return; }
       const sp = window.KNG.CREATURE_MAP[pet.creatureId] || {};
       window.KNG.Taming.ensurePetInventory(pet, sp);
+      if (_arkWS && _arkWS.ensureArkBaseStats) _arkWS.ensureArkBaseStats(pet);
       const mm = pet.moveMode || 'follow', cs = pet.combatStance || 'neutral', fd = pet.followDist || 'med';
       const gObj = window.KNG.GENDERS && window.KNG.GENDERS[pet.gender || 'male'];
       const zName = pet.zoneId ? ((window.KNG.ZONES[pet.zoneId] && window.KNG.ZONES[pet.zoneId].name) || pet.zoneId) : 'Trong Viên Nang';
       const pdPts = (pet.pendingPts || 0) + (pet.statPts || 0);
       const pMaxW = window.KNG.Taming.getPlayerMaxWeight(state.player) + getBestiaryBonuses().weightBonus;
       const pCurW = window.KNG.Taming.getInvWeight(state.inv);
-      const mMaxW = pet.maxWeight || 300;
-      const mCurW = window.KNG.Taming.getInvWeight(pet.inv, pet.creatureId);
+      const isRidingThis = !!(state.mounted && state.activePet && state.activePet.uid === pet.uid);
+      const wbInfo = _arkWS ? _arkWS.getMountWeightBreakdownARK(pet, state.player, state.inv, isRidingThis) : null;
+      const mMaxW = wbInfo ? wbInfo.maxWeight : (pet.maxWeight || 300);
+      const mCurW = wbInfo ? wbInfo.totalWeight : window.KNG.Taming.getInvWeight(pet.inv, pet.creatureId);
+      const mWLabel = (wbInfo && isRidingThis)
+        ? `Thú ${wbInfo.petInvWeight} + Chủ ${wbInfo.riderWeight} = ${mCurW}/${mMaxW} kg`
+        : `${mCurW}/${mMaxW} kg`;
+      const maxDomCap = (_arkWS && _arkWS.getCreatureMaxDomesticCap) ? _arkWS.getCreatureMaxDomesticCap(pet) : 200;
       const pPct = Math.min(100, Math.round((pCurW / Math.max(1, pMaxW)) * 100));
       const mPct = Math.min(100, Math.round((mCurW / Math.max(1, mMaxW)) * 100));
       const fmtCell = (invObj, attr) => {
@@ -5840,7 +5851,7 @@ window.KNG = window.KNG || {};
             <div style="font-size:10px;line-height:1.3">
               <div>${pet.saddle ? '<span class="badge gold">✅ Yên</span>' : '<span class="badge red">Chưa Yên</span>'} <span class="badge ${pet.habitat}">${pet.habitat.toUpperCase()}</span></div>
               <div style="color:#ffe28a">📍 ${zName}</div>
-              <div>Lv.<b>${pet.lv}</b> • EXP ${Math.round(pet.exp)}/${pet.maxExp}</div>
+              <div>Lv.<b>${pet.lv}</b> • Gốc <b>${pet.tamedBaseLevel||pet.lv}</b> • Cày <b>+${pet.domesticLevel||0}/${maxDomCap}</b></div>
             </div>
           </div>
           <div class="form-row" style="margin:2px 0">
@@ -5867,7 +5878,7 @@ window.KNG = window.KNG || {};
         </div>
         <div class="ark-col" data-drop-zone="target">
           <div class="ark-col-head"><span>📦 KHO ĐỒ THÚ</span><button class="ark-sort-btn" data-ark-sort="target">⇅</button></div>
-          <div class="ark-weight-bar"><div class="wfill ${mPct>=95?'over':''}" style="width:${mPct}%"></div><span>${mCurW}/${mMaxW} kg</span></div>
+          <div class="ark-weight-bar"><div class="wfill ${mPct>=95?'over':''}" style="width:${mPct}%"></div><span>${mWLabel}</span></div>
           <div class="ark-btn-row">
             <button class="pixel-btn cyan" id="ark-take-all">« Lấy Hết</button>
             <button class="pixel-btn green" id="ark-pet-eat">🍖 Cho Ăn</button>

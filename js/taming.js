@@ -97,7 +97,7 @@ window.KNG = window.KNG || {};
       ? Math.round(opts.inheritedStats.spd * (opts.mutated ? 1.05 : 1.0))
       : spec.spd;
     const gender = opts.gender || (window.KNG.rollGender ? window.KNG.rollGender(spec) : 'male');
-    return {
+    const rec = {
       uid: 'pet_' + Date.now() + '_' + Math.floor(Math.random() * 9999),
       creatureId: spec.id,
       name: (element ? window.KNG.ELEMENTS[element].name + ' ' : '') + spec.name,
@@ -118,6 +118,10 @@ window.KNG = window.KNG || {};
       inv: {},
       maxWeight: Math.round(140 + (spec.sizeTier || 2) * 140 + ((spec.id === 'mammoth' || spec.id === 'ankylosaurus' || spec.id === 'quetzal' || spec.id === 'argentavis') ? 220 : 0))
     };
+    if (window.KNG.ArkWeightStats && window.KNG.ArkWeightStats.initNewlyTamedCreatureARK) {
+      window.KNG.ArkWeightStats.initNewlyTamedCreatureARK(rec, rec.lv);
+    }
+    return rec;
   };
 
   // ===== Separate ARK Pet Inventory, Weight & Auto-Eat =====
@@ -263,9 +267,14 @@ window.KNG = window.KNG || {};
     return false;
   };
 
-  // Stat-Driven Pet Level Up: EXP grants pendingPts ONLY; pet.lv & stats increase when player allocates [+]!
+  // Stat-Driven Pet Level Up: Separate tamedBaseLevel vs domesticLevel (200+ cap!)
   T.grantPetExp = function(pet, amount, toastFn) {
     if (!pet) return;
+    if (window.KNG.ArkWeightStats && window.KNG.ArkWeightStats.grantCreatureDomesticExpARK) {
+      const res = window.KNG.ArkWeightStats.grantCreatureDomesticExpARK(pet, amount);
+      if (res.leveledUp && toastFn) toastFn(`⬆️ ${pet.name} +${res.levelsGained} điểm chờ! (Cấp cày +${res.domesticLevel}/${res.maxCap})`, 'good');
+      return;
+    }
     pet.exp += amount;
     let gained = 0;
     while (pet.exp >= pet.maxExp && (pet.lv + (pet.pendingPts || 0)) < 450) {
@@ -279,6 +288,10 @@ window.KNG = window.KNG || {};
 
   T.allocatePetStat = function(pet, stat, amount) {
     if (!pet) return 0;
+    if (window.KNG.ArkWeightStats && window.KNG.ArkWeightStats.allocateCreatureStatARK) {
+      const sp = (window.KNG.CREATURE_MAP && window.KNG.CREATURE_MAP[pet.creatureId]) || null;
+      return window.KNG.ArkWeightStats.allocateCreatureStatARK(pet, stat, amount, sp);
+    }
     const avail = (pet.pendingPts || 0) + (pet.statPts || 0);
     if (avail <= 0) return 0;
     const want = amount === 'max' ? avail : Math.max(1, Number(amount) || 1);
@@ -307,6 +320,10 @@ window.KNG = window.KNG || {};
   };
 
   T.resetPetStats = function(pet) {
+    if (window.KNG.ArkWeightStats && window.KNG.ArkWeightStats.resetCreatureStatsARK) {
+      const sp = (window.KNG.CREATURE_MAP && window.KNG.CREATURE_MAP[pet && pet.creatureId]) || null;
+      return window.KNG.ArkWeightStats.resetCreatureStatsARK(pet, sp);
+    }
     if (!pet || !pet.stats) return { ok: false, msg: 'Thú chưa cộng điểm nào!' };
     const st = pet.stats;
     const total = (st.hp || 0) + (st.sta || 0) + (st.oxy || 0) + (st.food || 0) + (st.weight || 0) + (st.atk || 0) + (st.spd || 0) + (st.def || 0);
