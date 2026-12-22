@@ -135,10 +135,14 @@ window.KNG = window.KNG || {};
     return 0.6;
   };
 
-  T.getInvWeight = function(inv) {
+  T.getInvWeight = function(inv, creatureId) {
+    const U = window.KNG.UnifiedV143;
     let total = 0;
     Object.entries(inv || {}).forEach(([id, q]) => {
-      if (q > 0) total += q * T.getItemWeight(id);
+      if (q > 0) {
+        const factor = (creatureId && U && U.getPetWeightFactor) ? U.getPetWeightFactor(creatureId, id) : 1.0;
+        total += q * T.getItemWeight(id) * factor;
+      }
     });
     return Math.round(total * 10) / 10;
   };
@@ -162,8 +166,10 @@ window.KNG = window.KNG || {};
     T.ensurePetInventory(pet, spec);
     const req = Math.max(0, Math.floor(qty || 1));
     if (req <= 0) return { added: 0, full: false };
-    const unitW = T.getItemWeight(itemId);
-    const curW = T.getInvWeight(pet.inv);
+    const U = window.KNG.UnifiedV143;
+    const factor = (U && U.getPetWeightFactor) ? U.getPetWeightFactor(pet.creatureId, itemId) : 1.0;
+    const unitW = T.getItemWeight(itemId) * factor;
+    const curW = T.getInvWeight(pet.inv, pet.creatureId);
     const rem = Math.max(0, pet.maxWeight - curW);
     const canFit = unitW > 0 ? Math.floor((rem + 0.001) / unitW) : req;
     const added = Math.min(req, Math.max(0, canFit));
@@ -171,15 +177,17 @@ window.KNG = window.KNG || {};
     return { added, full: added < req };
   };
 
-  T.transferItem = function(fromInv, toInv, itemId, qty, targetMaxWeight) {
+  T.transferItem = function(fromInv, toInv, itemId, qty, targetMaxWeight, targetCreatureId) {
     if (!fromInv || !toInv) return { moved: 0, full: false };
     const avail = Math.max(0, Math.floor(fromInv[itemId] || 0));
     const want = qty === 'all' ? avail : Math.min(avail, Math.max(0, Math.floor(qty || 1)));
     if (want <= 0) return { moved: 0, full: false };
     let moved = want;
     if (targetMaxWeight !== undefined && targetMaxWeight !== null) {
-      const unitW = T.getItemWeight(itemId);
-      const curW = T.getInvWeight(toInv);
+      const U = window.KNG.UnifiedV143;
+      const factor = (targetCreatureId && U && U.getPetWeightFactor) ? U.getPetWeightFactor(targetCreatureId, itemId) : 1.0;
+      const unitW = T.getItemWeight(itemId) * factor;
+      const curW = T.getInvWeight(toInv, targetCreatureId);
       const rem = Math.max(0, targetMaxWeight - curW);
       const canFit = unitW > 0 ? Math.floor((rem + 0.001) / unitW) : want;
       moved = Math.min(want, Math.max(0, canFit));

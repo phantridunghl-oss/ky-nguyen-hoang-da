@@ -46,7 +46,9 @@ window.KNG = window.KNG || {};
   let activeEnhTab = 'upgrade', selectedEnhKey = 'w:fists';
   let adminUnlocked = false, currentModal = null, gmTab = 'player';
   let statAllocMult = 1, showResetConfirm = false;
-  const GAME_VERSION = '1.4.1';
+  const GAME_VERSION = '1.4.3';
+  const _u143 = window.KNG.UnifiedV143 || null;
+  let petCenterTab = 'pet', arkSortMode = 'cat', petLongPressTimer = null;
   const _c141 = window.KNG.CombatV141 || null;
   const weaponCtrl = _c141 ? new _c141.WeaponCombatController() : null;
   const touchNav = _c141 ? new _c141.TouchNavigationController() : null;
@@ -1367,7 +1369,7 @@ window.KNG = window.KNG || {};
     if (it.type === 'saddle' || it.type === 'gear' || it.type === 'tool') return 'eq';
     return 'mat';
   }
-  function renderInvCells(invObj, srcTag, clickAttr) {
+  function renderInvCells(invObj, srcTag, clickAttr, creatureId) {
     const entries = Object.entries(invObj || {}).filter(([id, q]) => {
       if (q <= 0 || !window.KNG.ITEMS[id]) return false;
       if (arkFilter !== 'all' && getItemCat(id) !== arkFilter) return false;
@@ -1380,9 +1382,11 @@ window.KNG = window.KNG || {};
     if (!entries.length) return '<div class="ark-empty">Trống</div>';
     return entries.map(([id, q]) => {
       const it = window.KNG.ITEMS[id];
-      const wt = Math.round(q * window.KNG.Taming.getItemWeight(id) * 10) / 10;
+      const fac = (creatureId && _u143 && _u143.getPetWeightFactor) ? _u143.getPetWeightFactor(creatureId, id) : 1.0;
+      const wt = Math.round(q * window.KNG.Taming.getItemWeight(id) * fac * 10) / 10;
+      const redTag = fac < 1.0 ? ` (-${Math.round((1 - fac) * 100)}%)` : '';
       const sel = (arkSelectedItem === id && arkSelectedSrc === srcTag) ? 'sel' : '';
-      return `<div class="ark-item-cell ${sel}" draggable="true" data-drag-src="${srcTag}" data-drag-id="${id}" ${clickAttr}="${id}" title="${it.name} x${q} (${wt} kg)">
+      return `<div class="ark-item-cell ${sel}" draggable="true" data-drag-src="${srcTag}" data-drag-id="${id}" ${clickAttr}="${id}" title="${it.name} x${q} (${wt} kg${redTag})">
         <span class="wt">${wt}kg</span>
         <span class="ic">${hdIcon(id, it.icon, 26)}</span>
         <span class="qt">x${q}</span>
@@ -1394,8 +1398,9 @@ window.KNG = window.KNG || {};
     const pMaxW = window.KNG.Taming.getPlayerMaxWeight(state.player) + getBestiaryBonuses().weightBonus;
     const pCurW = window.KNG.Taming.getInvWeight(state.inv);
     const pPct = Math.min(100, Math.round((pCurW / Math.max(1, pMaxW)) * 100));
+    const sortLbl = arkSortMode === 'weight' ? 'kg' : arkSortMode === 'az' ? 'A-Z' : 'Loại';
     return `<div class="ark-col" data-drop-zone="player">
-      <div class="ark-col-head"><span>🎒 TÚI ĐỒ NGƯỜI CHƠI</span><span class="badge gold">${state.player.gold}G</span></div>
+      <div class="ark-col-head"><span>🎒 TÚI NGƯỜI</span><button class="ark-sort-btn" data-ark-sort="player" title="Sắp xếp">⇅ ${sortLbl}</button></div>
       <div class="ark-weight-bar"><div class="wfill ${pPct>=95?'over':''}" style="width:${pPct}%"></div><span>${pCurW}/${pMaxW} kg</span></div>
       <div class="ark-filter-row">
         ${[['all','Tất cả'],['eq','Trang bị'],['use','Tiêu hao'],['mat','Nguyên liệu']].map(([k, lb]) => `<button class="pixel-btn ${arkFilter===k?'gold':''}" data-arkf="${k}">${lb}</button>`).join('')}
@@ -1412,7 +1417,21 @@ window.KNG = window.KNG || {};
       </div>
     </div>`;
   }
-  function bindPlayerInvPane(body, refreshFn, getTargetInvFn, targetMaxW) {
+  function bindPlayerInvPane(body, refreshFn, getTargetInvFn, targetMaxW, targetCreatureId) {
+    body.querySelectorAll('[data-ark-sort]').forEach(b => b.onclick = () => {
+      const ord = ['cat', 'weight', 'az'];
+      arkSortMode = ord[(ord.indexOf(arkSortMode) + 1) % ord.length];
+      if (_u143 && _u143.sortInventoryKeys) {
+        if (b.dataset.arkSort === 'player') state.inv = _u143.sortInventoryKeys(state.inv, arkSortMode);
+        else if (getTargetInvFn) {
+          const tInv = getTargetInvFn();
+          const sorted = _u143.sortInventoryKeys(tInv, arkSortMode, targetCreatureId);
+          Object.keys(tInv).forEach(k => delete tInv[k]);
+          Object.assign(tInv, sorted);
+        }
+      }
+      saveGame(true); refreshFn();
+    });
     body.querySelectorAll('[data-arkf]').forEach(b => b.onclick = () => { arkFilter = b.dataset.arkf; refreshFn(); });
     const srch = body.querySelector('#ark-search');
     if (srch) srch.oninput = () => { arkSearch = srch.value; refreshFn(); const ns = document.getElementById('ark-search'); if (ns) { ns.focus(); ns.setSelectionRange(ns.value.length, ns.value.length); } };
@@ -1441,7 +1460,7 @@ window.KNG = window.KNG || {};
         arkSelectedItem = id; arkSelectedSrc = 'player';
         if (getTargetInvFn) {
           const tInv = getTargetInvFn();
-          const res = window.KNG.Taming.transferItem(state.inv, tInv, id, arkTransferMult, targetMaxW);
+          const res = window.KNG.Taming.transferItem(state.inv, tInv, id, arkTransferMult, targetMaxW, targetCreatureId);
           if (res.full) toast('Kho đích không đủ tải trọng!', 'bad');
           saveGame(true);
         }
@@ -3427,7 +3446,8 @@ window.KNG = window.KNG || {};
     document.getElementById('hud-zone-name').textContent = (state.diving ? '🤿 Đáy ' : '') + (zone ? zone.name : '');
     const elevNow = getElevationAt(zone, p.x, p.y);
     const elevLbl = elevNow <= -2 ? '-2 (Vực sâu)' : elevNow === -1 ? '-1 (Nước nông)' : elevNow === 0 ? '0 (Đồng bằng)' : elevNow === 1 ? '+1 (Đồi thấp)' : elevNow === 2 ? '+2 (Cao nguyên)' : '+3 (Đỉnh cao)';
-    document.getElementById('hud-elev').textContent = state.diving ? 'Đáy Biển (-2)' : `Tầng ${state.flying ? '+3 (Bay)' : elevLbl}`;
+    const encLbl = (state.encumbrance && state.encumbrance.label) ? ` • ${state.encumbrance.label}` : (state.windedTimer > 0 ? ' • 😮‍💨 Hụt hơi' : '');
+    document.getElementById('hud-elev').textContent = (state.diving ? 'Đáy Biển (-2)' : `Tầng ${state.flying ? '+3 (Bay)' : elevLbl}`) + encLbl;
     document.getElementById('hud-coords').textContent = `${Math.round(p.x)}, ${Math.round(p.y)}`;
     document.getElementById('minimap-zone-tag').textContent = zone ? zone.code : '';
     document.getElementById('hud-fps').textContent = `${curFps}FPS`;
@@ -3859,10 +3879,39 @@ window.KNG = window.KNG || {};
       }
     }
 
+    // ===== v1.4.3: COMBINED ENCUMBRANCE (Player + Pet when mounted) & STAMINA EXHAUSTION =====
+    const pCurW = window.KNG.Taming.getInvWeight(state.inv);
+    const pMaxW = window.KNG.Taming.getPlayerMaxWeight(p) + getBestiaryBonuses().weightBonus;
+    let enc = { level: 'normal', ratio: 0, speedMult: 1.0, canSprint: true, canFly: true, label: '' };
+    if (_u143 && _u143.getEncumbranceState) {
+      if (state.mounted && state.activePet) {
+        const mCurW = window.KNG.Taming.getInvWeight(state.activePet.inv, state.activePet.creatureId) + pCurW;
+        enc = _u143.getEncumbranceState(mCurW, state.activePet.maxWeight || 300);
+      } else {
+        enc = _u143.getEncumbranceState(pCurW, pMaxW);
+      }
+    }
+    state.encumbrance = enc;
+    if (state.flying && !enc.canFly) {
+      state.flying = false;
+      toast('⚖️ Quá tải — Thú bay không thể giữ độ cao!', 'bad');
+    }
+    if (state.windedTimer > 0) state.windedTimer = Math.max(0, state.windedTimer - dt);
+    const curStaCheck = (state.mounted && state.activePet) ? (state.activePet.sta || 0) : p.sta;
+    if (curStaCheck <= 0 && (state.windedTimer || 0) <= 0) {
+      state.windedTimer = 2.5;
+      floater(p.x, p.y - 46, '😮‍💨 Hụt hơi!', '#ffd37a');
+      if (state.flying) {
+        state.flying = false;
+        toast('🪽 Thú bay cạn Thể lực — Đang hạ cánh khẩn cấp!', 'bad');
+      }
+    }
+    const windedMult = (state.windedTimer > 0) ? 0.65 : 1.0;
     const len = Math.hypot(ix, iy); if (len > 1) { ix /= len; iy /= len; }
     // ARK/Minecraft Sneak-Walk: Z toggles crouch-walk (55% speed, 360°); Sprint/Dash cancels!
-    if (sprinting && len > 0.15 && state.sitting) state.sitting = false;
-    state.sprinting = !!(sprinting && len > 0.2 && !state.sitting);
+    const effSprint = !!(sprinting && enc.canSprint && !(state.windedTimer > 0));
+    if (effSprint && len > 0.15 && state.sitting) state.sitting = false;
+    state.sprinting = !!(effSprint && len > 0.2 && !state.sitting);
     const sneakMult = state.sitting ? (0.55 * (1 + ((armObj && armObj.sneakSpdBonus) || 0))) : 1.0;
     const frostSlow = p.statusEffects && p.statusEffects.frost ? 0.65 : 1.0;
     const sadKey = getActiveSaddleKey();
@@ -3879,7 +3928,7 @@ window.KNG = window.KNG || {};
     } else if (sprinting) {
       mountSpdMult = 1.55;
     }
-    const spd = p.spd * sneakMult * climbSpdMult * frostSlow * (state.mounted ? 1 : swimMult) * mountSpdMult * (p.speedBuff > 0 ? 1.4 : 1) * (state.gmSpeed3x ? 3.0 : 1);
+    const spd = p.spd * sneakMult * climbSpdMult * frostSlow * enc.speedMult * windedMult * (state.mounted ? 1 : swimMult) * mountSpdMult * (p.speedBuff > 0 ? 1.4 : 1) * (state.gmSpeed3x ? 3.0 : 1);
     p.vx = ix * spd; p.vy = iy * spd;
     if (len > 0.15) {
       if (Math.abs(ix) >= Math.abs(iy)) { p.dir = ix > 0 ? 'right' : 'left'; p.faceX = ix > 0 ? 1 : -1; }
@@ -4889,6 +4938,7 @@ window.KNG = window.KNG || {};
 
     const actions = [
       { id: 'mount', icon: '🐎', label: 'Lên cưỡi', cls: '' },
+      { id: 'inv', icon: '🎒', label: 'Kho Đồ', cls: '' },
       { id: 'follow', icon: '🐾', label: 'Đi theo', cls: mm === 'follow' ? 'active' : '' },
       { id: 'stay', icon: '⚓', label: 'Đứng yên', cls: mm === 'stay' ? 'active' : '' },
       { id: 'wander', icon: '👣', label: 'Đi dạo', cls: mm === 'wander' ? 'active' : '' },
@@ -4918,6 +4968,7 @@ window.KNG = window.KNG || {};
         ev.stopPropagation();
         const act = btn.dataset.rad;
         if (act === 'mount') { state.activePet = pet; closeRadialWheel(); toggleMount(); }
+        else if (act === 'inv') { closeRadialWheel(); openModal('pet_detail', pet); }
         else if (act === 'follow' || act === 'stay' || act === 'wander') {
           pet.moveMode = act;
           if (act === 'stay' || act === 'wander') { pet.anchorX = pet.x; pet.anchorY = pet.y; }
@@ -5324,7 +5375,7 @@ window.KNG = window.KNG || {};
           </div>
         </div>
         <div class="ark-col" data-drop-zone="target">
-          <div class="ark-col-head"><span>📦 TRONG RƯƠNG TỔNG</span></div>
+          <div class="ark-col-head"><span>📦 TRONG RƯƠNG TỔNG</span><button class="ark-sort-btn" data-ark-sort="target">⇅</button></div>
           <div class="ark-item-grid">${renderInvCells(state.vaultStorage, 'target', 'data-vget')}</div>
         </div>
       </div>`;
@@ -5419,19 +5470,27 @@ window.KNG = window.KNG || {};
         else if (r.outWeapon) { const w = window.KNG.WEAPONS.find(x => x.id === r.outWeapon); label = `${hdIcon(w.id, w.icon, 20)} ${w.name}`; sub = w.era + ' • DMG ' + w.dmg; }
         else if (r.outArmor) { const a = window.KNG.ARMORS.find(x => x.id === r.outArmor); label = `${hdIcon(a.id, a.icon, 20)} ${a.name}`; sub = `DEF+${a.def} HP+${a.hp}`; }
         else if (r.outPet) { const c = window.KNG.CREATURE_MAP[r.outPet]; label = `🤖 Lắp ${c.name}`; sub = `Lv.${c.requiredLevel}`; }
-        const costStr = Object.entries(r.cost).map(([k, v]) => `${hdIcon(k, (window.KNG.ITEMS[k]||{}).icon||'📦', 14)}${v}(${getAvailMat(k,'workbench')})`).join(' ');
-        const can = unlocked && Object.entries(r.cost).every(([k, v]) => getAvailMat(k, 'workbench') >= v);
+        const costStr = Object.entries(r.cost).map(([k, v]) => {
+          const have = getAvailMat(k, 'workbench');
+          const miss = have < v ? 'recipe-ing-missing' : '';
+          return `<span class="${miss}">${hdIcon(k, (window.KNG.ITEMS[k]||{}).icon||'📦', 14)}${v}(${have})</span>`;
+        }).join(' ');
+        const reqSt = (_u143 && _u143.getRecipeRequiredStation) ? _u143.getRecipeRequiredStation(r) : null;
+        const stLvNow = (reqSt && reqSt.campKey) ? ((state.campLevels && state.campLevels[reqSt.campKey]) || 1) : 1;
+        const stLocked = !!(reqSt && reqSt.campKey && stLvNow < reqSt.minLv);
+        const can = unlocked && !stLocked && Object.entries(r.cost).every(([k, v]) => getAvailMat(k, 'workbench') >= v);
         const estT = state.gmInstantCraft ? 0.1 : Math.max(0.2, (window.KNG.getRecipeCraftTime ? window.KNG.getRecipeCraftTime(r) : 2) / spdMult);
-        return `<div class="card ${unlocked?'':'locked'}"><div class="card-title">${label}</div><div class="card-sub">${unlocked?`${sub} • ⏱ ${estT.toFixed(1)}s`:`🔒 Học "${nodeObj?nodeObj.name:r.techNode}" [T]`}</div>
+        return `<div class="card ${unlocked && !stLocked?'':'locked'}"><div class="card-title">${label}</div><div class="card-sub">${unlocked?`${reqSt?reqSt.icon+' '+reqSt.name+' • ':''}${sub} • ⏱ ${estT.toFixed(1)}s`:`🔒 Học "${nodeObj?nodeObj.name:r.techNode}" [T]`}</div>
+          ${stLocked?`<div class="recipe-station-lock-badge">🔒 Cần ${reqSt.name} Lv.${reqSt.minLv}</div>`:''}
           <div style="font-size:10px">${costStr}</div><button class="pixel-btn ${can?'gold':''}" data-cr="${i}" ${can?'':'disabled'}>Chế ${arkCraftQty==='max'?'Max':'x'+arkCraftQty}</button></div>`;
       }).join('') + `</div>`;
       body.innerHTML = `<div class="ark-split-grid">
         ${renderPlayerInvPane('')}
         <div class="ark-col ark-center">${qtyBar}${recHtml}</div>
         <div class="ark-col" data-drop-zone="target">
-          <div class="ark-col-head"><span>📦 KHO TRẠM &amp; HÀNG ĐỢI</span></div>
+          <div class="ark-col-head"><span>📦 KHO TRẠM &amp; HÀNG ĐỢI</span><button class="ark-sort-btn" data-ark-sort="target">⇅</button></div>
           ${queueHtml}
-          <div class="ark-btn-row"><button class="pixel-btn cyan" id="st-take-all">« Lấy Hết Đồ Trạm</button></div>
+          <div class="ark-btn-row"><button class="ark-deposit-mat-btn" id="st-dep-mats">📥 Đổ NL Chế</button><button class="pixel-btn cyan" id="st-take-all">« Lấy Hết</button></div>
           <div class="ark-item-grid">${renderInvCells(stInv, 'target', 'data-stget')}</div>
         </div>
       </div>`;
@@ -5441,6 +5500,15 @@ window.KNG = window.KNG || {};
       body.querySelectorAll('[data-cjcancel]').forEach(b => b.onclick = () => { cancelCraftJob(b.dataset.cjcancel); openModal('craft'); });
       body.querySelectorAll('[data-stget]').forEach(b => b.onclick = () => { window.KNG.Taming.transferItem(stInv, state.inv, b.dataset.stget, arkTransferMult, null); saveGame(true); openModal('craft'); });
       body.querySelector('#st-take-all').onclick = () => { Object.keys(stInv).forEach(k => window.KNG.Taming.transferItem(stInv, state.inv, k, 'all', null)); saveGame(true); openModal('craft'); };
+      const depBtn = body.querySelector('#st-dep-mats');
+      if (depBtn) depBtn.onclick = () => {
+        let moved = 0;
+        Object.keys(state.inv).forEach(k => {
+          if (getItemCat(k) === 'mat' && (state.inv[k] || 0) > 0) moved += window.KNG.Taming.transferItem(state.inv, stInv, k, 'all', null).moved;
+        });
+        toast(moved > 0 ? `📥 Đã đổ ${moved} nguyên liệu vào Kho Trạm!` : 'Không còn nguyên liệu trong túi.', moved > 0 ? 'good' : 'info');
+        saveGame(true); openModal('craft');
+      };
     } else if (type === 'enhance') {
       title.textContent = '✨ Bàn Nâng Cấp Chỉ Số (Cường Hóa +1→+15 • Tinh Luyện • Tiềm Năng)';
       const tabs = `<div class="tech-tabs">
@@ -5697,7 +5765,7 @@ window.KNG = window.KNG || {};
       const pMaxW = window.KNG.Taming.getPlayerMaxWeight(state.player) + getBestiaryBonuses().weightBonus;
       const pCurW = window.KNG.Taming.getInvWeight(state.inv);
       const mMaxW = pet.maxWeight || 300;
-      const mCurW = window.KNG.Taming.getInvWeight(pet.inv);
+      const mCurW = window.KNG.Taming.getInvWeight(pet.inv, pet.creatureId);
       const pPct = Math.min(100, Math.round((pCurW / Math.max(1, pMaxW)) * 100));
       const mPct = Math.min(100, Math.round((mCurW / Math.max(1, mMaxW)) * 100));
       const fmtCell = (invObj, attr) => {
@@ -5712,7 +5780,18 @@ window.KNG = window.KNG || {};
       body.innerHTML = `<div class="ark-split-grid">
         ${renderPlayerInvPane('<button class="pixel-btn green" id="ark-send-food">🍖 Gửi Thức Ăn »</button>')}
         <div class="ark-col ark-center">
-          <div class="ark-col-head"><span>🐾 ${pet.name}</span><button class="pixel-btn" id="pd-rename" style="font-size:9px;padding:1px 5px">✏️ Đổi tên</button></div>
+          <div class="ark-center-switch-bar">
+            <button class="ark-tab-btn ${petCenterTab==='pet'?'is-active':''}" data-pct="pet">🦖 Thú Cưỡi</button>
+            <button class="ark-tab-btn ${petCenterTab==='player'?'is-active':''}" data-pct="player">🧑 Thợ Săn</button>
+          </div>
+          ${petCenterTab === 'player' ? (() => {
+            const p = state.player;
+            const addLbl = statAllocMult === 'max' ? '+MAX' : `+${statAllocMult}`;
+            const pDefs = [['hp','❤️ HP',Math.round(p.maxHp)],['sta','⚡ STA',Math.round(p.maxSta)],['food','🍖 Đói',Math.round(p.maxFood)],['oxy','🫧 O₂',Math.round(p.maxOxy||100)],['weight','⚖️ Tải',pMaxW+'kg'],['atk','⚔️ ATK',p.atk],['spd','🏃 SPD',p.spd],['craft','🔨 Chế',Math.round((p.craftSpeedMult||1)*100)+'%']];
+            return `<div class="ark-col-head"><span>🧑 ${p.name} [Lv.${p.lv}]</span><span class="badge gold">Điểm: ${p.statPts}</span></div>
+              <div class="ark-btn-row">${[[1,'x1'],[5,'x5'],[10,'x10'],['max','MAX']].map(([mv, lb]) => `<button class="pixel-btn ${statAllocMult===mv?'gold':''}" data-pdmult="${mv}">${lb}</button>`).join('')}</div>
+              ${pDefs.map(([k, lb, vl]) => `<div class="stat-row" style="padding:2px 4px;font-size:10px"><span><b>${lb}</b>: ${vl}</span><button class="pixel-btn gold" style="font-size:9px;padding:1px 6px" data-pdps="${k}" ${p.statPts<=0?'disabled':''}>${addLbl}</button></div>`).join('')}`;
+          })() : `<div class="ark-col-head"><span>🐾 ${pet.name}</span><button class="pixel-btn" id="pd-rename" style="font-size:9px;padding:1px 5px">✏️ Đổi tên</button></div>
           <div class="ark-portrait-row">
             <canvas id="pd-portrait" width="60" height="60"></canvas>
             <div style="font-size:10px;line-height:1.3">
@@ -5741,23 +5820,30 @@ window.KNG = window.KNG || {};
           ${[['hp','❤️ HP',`${Math.round(pet.hp)}/${pet.maxHp}`],['sta','⚡ STA',`${Math.round(pet.sta||0)}/${pet.maxSta||180}`],['oxy','🫧 O₂',`${Math.round(pet.oxy||100)}/${pet.maxOxy||100}`],['food','🍖 Đói',`${Math.round(pet.food||100)}/${pet.maxFood||100}`],['weight','⚖️ Tải',`${mCurW}/${mMaxW}kg`],['atk','⚔️ ATK',pet.atk],['spd','🏃 SPD',Math.round(pet.spd)]].map(([st, lb, vl]) =>
             `<div class="stat-row" style="padding:2px 4px;font-size:10px"><span><b>${lb}</b>: ${vl}</span><button class="pixel-btn gold" style="font-size:9px;padding:1px 6px" data-pds="${st}" ${pdPts<=0?'disabled':''}>${statAllocMult==='max'?'MAX':'+'+statAllocMult}</button></div>`
           ).join('')}
-          ${(pet.allocatedCount || 0) > 0 ? `<div class="ark-btn-row"><button class="pixel-btn danger" id="pd-reset">🔄 Tẩy điểm (${state.isAdmin?'Free':'1 Tái Thiết/300G'})</button></div>` : ''}
+          ${(pet.allocatedCount || 0) > 0 ? `<div class="ark-btn-row"><button class="pixel-btn danger" id="pd-reset">🔄 Tẩy điểm (${state.isAdmin?'Free':'1 Tái Thiết/300G'})</button></div>` : ''}`}
         </div>
         <div class="ark-col" data-drop-zone="target">
-          <div class="ark-col-head"><span>📦 KHO ĐỒ THÚ</span></div>
+          <div class="ark-col-head"><span>📦 KHO ĐỒ THÚ</span><button class="ark-sort-btn" data-ark-sort="target">⇅</button></div>
           <div class="ark-weight-bar"><div class="wfill ${mPct>=95?'over':''}" style="width:${mPct}%"></div><span>${mCurW}/${mMaxW} kg</span></div>
           <div class="ark-btn-row">
             <button class="pixel-btn cyan" id="ark-take-all">« Lấy Hết</button>
             <button class="pixel-btn green" id="ark-pet-eat">🍖 Cho Ăn</button>
           </div>
-          <div class="ark-item-grid">${renderInvCells(pet.inv, 'target', 'data-from-pet')}</div>
+          <div class="ark-item-grid">${renderInvCells(pet.inv, 'target', 'data-from-pet', pet.creatureId)}</div>
         </div>
       </div>`;
+      body.querySelectorAll('[data-pct]').forEach(b => b.onclick = () => { petCenterTab = b.dataset.pct; openModal('pet_detail', pet); });
+      body.querySelectorAll('[data-pdps]').forEach(b => b.onclick = () => {
+        if (state.player.statPts <= 0) return;
+        const n = Math.min(state.player.statPts, statAllocMult === 'max' ? state.player.statPts : Number(statAllocMult));
+        state.player.statPts -= n; state.player.stats[b.dataset.pdps] = (state.player.stats[b.dataset.pdps] || 0) + n;
+        recalcStats(); saveGame(true); openModal('pet_detail', pet);
+      });
       const pCv = body.querySelector('#pd-portrait');
       if (pCv && window.KNG.Render && window.KNG.Render.drawPetPortrait) window.KNG.Render.drawPetPortrait(pCv, pet);
       const pdRen = body.querySelector('#pd-rename');
       if (pdRen) pdRen.onclick = () => { const nn = prompt('Nhập tên mới cho thú:', pet.name); if (nn && nn.trim()) { pet.name = nn.trim().slice(0, 22); saveGame(true); updateHUD(); openModal('pet_detail', pet); } };
-      bindPlayerInvPane(body, () => openModal('pet_detail', pet), () => pet.inv, mMaxW);
+      bindPlayerInvPane(body, () => openModal('pet_detail', pet), () => pet.inv, mMaxW, pet.creatureId);
       body.querySelectorAll('[data-from-pet]').forEach(el => el.onclick = () => {
         arkSelectedItem = el.dataset.fromPet; arkSelectedSrc = 'target';
         window.KNG.Taming.transferItem(pet.inv, state.inv, el.dataset.fromPet, arkTransferMult, null);
@@ -6110,7 +6196,7 @@ window.KNG = window.KNG || {};
               : `<button class="pixel-btn green" id="btn-settings-install" style="margin-top:4px">📲 Tải Game Về Máy (Chơi Offline)</button>
                  <div class="card-sub" style="margin-top:4px">🍎 <b>iOS Safari:</b> Chia sẻ (⬆️) → <b>"Thêm vào MH chính"</b>.</div>`}
           </div>
-          <div class="form-row" style="margin-top:8px"><button class="pixel-btn green" id="ss">💾 Lưu Ngay</button><button class="pixel-btn cyan" id="se">📤 Xuất .json</button><label class="pixel-btn">📥 Nhập .json <input id="si" type="file" accept=".json,application/json,text/plain" style="display:none"></label></div>`;
+          <div class="form-row" style="margin-top:8px"><button class="pixel-btn green" id="ss">💾 Lưu Ngay</button><button class="pixel-btn cyan" id="se">📤 Xuất .json</button><label class="pixel-btn">📥 Nhập .json <input id="si" type="file" accept=".json,application/json,text/plain" style="display:none"></label><button class="pixel-btn gold" id="btn-hud-editor">🎛️ Chỉnh HUD</button></div>`;
       } else {
         tabHtml = `<div class="card" style="margin-bottom:6px"><div class="card-title">🏕 1. Sinh Tồn &amp; Cộng Điểm [+]</div><div class="card-sub">Thu hoạch gỗ/đá/quặng để chế công cụ &amp; vũ khí. Khi lên cấp nhân vật chỉ nhận <b>+3 Điểm Tiềm Năng</b> &amp; <b>+1 Học Thức</b> — mở <b>[C]</b> để cộng <b>[x1][x5][x10][MAX]</b>. Thú cưng cũng chỉ tăng Lv khi bạn bấm <b>[+]</b> nâng chỉ số cho thú!</div></div>
           <div class="card" style="margin-bottom:6px"><div class="card-title">🦖 2. 4 Cách Thuần Hóa, Yên Cưỡi &amp; Ấp Trứng/Kibble</div><div class="card-sub">• <b>Con non:</b> Viên Nang Thu Thú (E)<br>• <b>Bắn gây mê:</b> Cung/Súng mê → xỉu → cho ăn/Kibble (Kibble tăng x2 tốc độ thuần!)<br>• <b>Trộm trứng:</b> Nhặt trứng đã thụ tinh → Lồng ấp → Gắn kết <b>Imprint +20%</b><br>• <b>Mecha:</b> Bắn EMP → Bộ Giải Mã.<br>Lắp Yên xong sẽ hiện ngay trên lưng thú — chạm trực tiếp thú gần <b>≤90px</b> để <b>Lên Cưỡi 1 chạm</b>! (8 loài tí hon &amp; con non không cưỡi được.)</div></div>
@@ -6149,6 +6235,7 @@ window.KNG = window.KNG || {};
       };
       const bl = body.querySelector('#btn-logout'); if (bl) bl.onclick = () => { saveGame(true); window.KNG.Auth.logout(); location.reload(); };
       const btnInst = body.querySelector('#btn-settings-install'); if (btnInst) btnInst.onclick = triggerPwaInstall;
+      const btnHe = body.querySelector('#btn-hud-editor'); if (btnHe && _u143 && _u143.HudLayoutEditor) btnHe.onclick = () => { closeModal(); _u143.HudLayoutEditor.toggleEditor(); };
       const ssEl = body.querySelector('#ss'); if (ssEl) ssEl.onclick = () => saveGame(false);
       const seEl = body.querySelector('#se'); if (seEl) seEl.onclick = () => {
         saveGame(true);
@@ -6597,21 +6684,49 @@ window.KNG = window.KNG || {};
         return;
       }
       if (state.spyglass && state.spyglass.active) { selectSpyglassAtWorld(wx, wy); return; }
-      // Smart 1-Tap-to-Ride on nearby tamed pets (<= 90px from player)
+      // Smart Tap vs Long-Press on nearby tamed pets (<= 95px from player)
       if (!state.mounted) {
         const tappedPet = (state.pets || []).find(pt => {
           if (pt.zoneId !== state.zoneId) return false;
           const sp = window.KNG.CREATURE_MAP[pt.creatureId];
           const tr = (window.KNG.ModelEngine && window.KNG.ModelEngine.getTouchRadius) ? window.KNG.ModelEngine.getTouchRadius(pt, sp) : 32;
-          return Math.hypot(pt.x - wx, pt.y - wy) <= tr && Math.hypot(pt.x - state.player.x, pt.y - state.player.y) <= 90;
+          return Math.hypot(pt.x - wx, pt.y - wy) <= tr && Math.hypot(pt.x - state.player.x, pt.y - state.player.y) <= 95;
         });
         if (tappedPet) {
-          const tsp = window.KNG.CREATURE_MAP[tappedPet.creatureId];
-          if (window.KNG.canSpeciesRide && window.KNG.canSpeciesRide(tsp, tappedPet) && tappedPet.saddle) {
-            state.activePet = tappedPet; toggleMount();
-          } else {
-            openModal('pet_detail', tappedPet);
-          }
+          let holdFired = false;
+          const lpId = t0.identifier, sx = t0.clientX, sy = t0.clientY;
+          clearTimeout(petLongPressTimer);
+          petLongPressTimer = setTimeout(() => {
+            holdFired = true;
+            openRadialWheel(tappedPet);
+          }, 380);
+          const cancelLp = (ev) => {
+            const mt = findTouch(ev.changedTouches, lpId);
+            if (mt && Math.hypot(mt.clientX - sx, mt.clientY - sy) > 12) {
+              clearTimeout(petLongPressTimer); petLongPressTimer = null;
+              canvas.removeEventListener('touchmove', cancelLp);
+              canvas.removeEventListener('touchend', endLp);
+              canvas.removeEventListener('touchcancel', endLp);
+            }
+          };
+          const endLp = (ev) => {
+            if (!findTouch(ev.changedTouches, lpId)) return;
+            clearTimeout(petLongPressTimer); petLongPressTimer = null;
+            canvas.removeEventListener('touchmove', cancelLp);
+            canvas.removeEventListener('touchend', endLp);
+            canvas.removeEventListener('touchcancel', endLp);
+            if (!holdFired) {
+              const tsp = window.KNG.CREATURE_MAP[tappedPet.creatureId];
+              if (window.KNG.canSpeciesRide && window.KNG.canSpeciesRide(tsp, tappedPet) && tappedPet.saddle) {
+                state.activePet = tappedPet; toggleMount();
+              } else {
+                openModal('pet_detail', tappedPet);
+              }
+            }
+          };
+          canvas.addEventListener('touchmove', cancelLp, { passive: true });
+          canvas.addEventListener('touchend', endLp, { passive: true });
+          canvas.addEventListener('touchcancel', endLp, { passive: true });
           return;
         }
       }
@@ -6980,6 +7095,10 @@ window.KNG = window.KNG || {};
   }
 
   function init() {
+    if (_u143) {
+      if (_u143.BootAndViewport) _u143.BootAndViewport.init();
+      if (_u143.HudLayoutEditor) { _u143.HudLayoutEditor.applySavedLayout(); _u143.HudLayoutEditor.bindQuick6LongPress(); }
+    }
     window.KNG.Render.loadAssets();
     const saved = loadSave(); ensureDailyQuests(saved);
     state = Object.assign(saved, {
