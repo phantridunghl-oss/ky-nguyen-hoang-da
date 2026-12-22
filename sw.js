@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kng-cache-v1.4.3';
+const CACHE_NAME = 'kng-cache-v1.4.4';
 const ASSETS = [
   './',
   './index.html',
@@ -74,6 +74,7 @@ const ASSETS = [
   './data/models/models_camp_buildings.js',
   './data/models/ui_world_icons_hook.js',
   './data/models/knhd_unified_patch_v143.js',
+  './data/models/knhd_patch_part1_mount_water_tp.js',
   './js/auth.js',
   './js/render.js',
   './js/taming.js',

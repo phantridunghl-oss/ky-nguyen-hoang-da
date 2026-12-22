@@ -46,7 +46,8 @@ window.KNG = window.KNG || {};
   let activeEnhTab = 'upgrade', selectedEnhKey = 'w:fists';
   let adminUnlocked = false, currentModal = null, gmTab = 'player';
   let statAllocMult = 1, showResetConfirm = false;
-  const GAME_VERSION = '1.4.3';
+  const GAME_VERSION = '1.4.4';
+  const _p1 = window.KNG.PatchPart1V144 || null;
   const _u143 = window.KNG.UnifiedV143 || null;
   let petCenterTab = 'pet', arkSortMode = 'cat', petLongPressTimer = null;
   const _c141 = window.KNG.CombatV141 || null;
@@ -1807,8 +1808,8 @@ window.KNG = window.KNG || {};
     const isClimb = !!opts.canClimb;
     const r = opts.radius || 14;
     if (isFly && !z.isCave) return { hit: false, soft: false };
-    // Hard Camp buildings & ruins
-    if (!state.diving) {
+    // Hard Camp buildings & ruins (0.6s immunity after Waypoint teleport!)
+    if (!state.diving && !(state.tpPassThroughTimer > 0)) {
       for (const st of (z.structures || [])) {
         if (!HARD_STRUCTS.has(st.type)) continue;
         if (Math.abs(x - st.x) < 42 + r && y > st.y - 44 && y < st.y + 8) return { hit: true, soft: false };
@@ -3100,12 +3101,16 @@ window.KNG = window.KNG || {};
     const z = window.KNG.ZONES[state.zoneId];
     if (!state.mounted) {
       state.flying = false; state.grabbedEntity = null;
+      if (_p1 && _p1.PetStateGuards) _p1.PetStateGuards.lockAnchorOnDismount(state.activePet);
+      else { state.activePet.anchorX = state.activePet.x; state.activePet.anchorY = state.activePet.y; state.activePet.stayIdleSec = 0; state.activePet.resting = false; }
       if (z) {
         const safe = resolveFreePosition(z, state.activePet.x + 28, state.activePet.y + 12, { flying: false, canClimb: false });
         state.player.x = safe.x; state.player.y = safe.y;
       }
       state.activePet.moving = false;
     } else {
+      if (_p1 && _p1.PetStateGuards) _p1.PetStateGuards.wakePet(state.activePet);
+      else { state.activePet.resting = false; state.activePet.sleeping = false; state.activePet.isSleeping = false; state.activePet.stayIdleSec = 0; }
       state.activePet.zoneId = state.zoneId;
       state.player.x = state.activePet.x; state.player.y = state.activePet.y;
       state.activePet.dir = state.player.dir || 'right';
@@ -3944,6 +3949,11 @@ window.KNG = window.KNG || {};
     if (Math.abs(ix) > 0.1) p.faceX = ix > 0 ? 1 : -1;
     if (len > 0.15 && !state.autoHunt && !(state.qAiming && state.qAiming.active) && !(state.attackAim && state.attackAim.dragged)) p.aimAngle = Math.atan2(iy, ix);
 
+    if (state.tpPassThroughTimer > 0) state.tpPassThroughTimer = Math.max(0, state.tpPassThroughTimer - dt);
+    if (state.mounted && state.activePet && len > 0.1) {
+      if (_p1 && _p1.PetStateGuards) _p1.PetStateGuards.wakePet(state.activePet);
+      else { state.activePet.resting = false; state.activePet.sleeping = false; }
+    }
     let stepDx = p.vx * dt, stepDy = p.vy * dt;
     // Ease-Out Burst Dash (0.12s fast burst -> 0.08s smooth deceleration + 3 afterimage ghosts!)
     if (state.dashState && state.dashState.t > 0) {
@@ -5341,8 +5351,13 @@ window.KNG = window.KNG || {};
         const tz = window.KNG.ZONES[zId];
         const wpSt = tz && (tz.structures || []).find(s => s.type === 'waypoint');
         closeModal();
-        if (wpSt) enterZone(zId, wpSt.x, wpSt.y + 72);
-        else enterZone(zId);
+        state.tpPassThroughTimer = 0.6;
+        if (wpSt) {
+          const lp = (_p1 && _p1.TeleportSafeLanding)
+            ? _p1.TeleportSafeLanding.findSafeLandingPoint(tz, wpSt.x, wpSt.y, wpSt.r || 42, (tx, ty) => collidesAt(tz, tx, ty, { radius: 16 }).hit)
+            : { x: wpSt.x, y: wpSt.y + 84 };
+          enterZone(zId, lp.x, lp.y);
+        } else enterZone(zId);
       });
     } else if (type === 'dummy') {
       const dum = extra || (state.entities || []).find(e => e.isDummy);

@@ -2179,14 +2179,21 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           }
 
           const inWaterSurf = !state.diving && !isFly && terrain.isWater(ex, ey);
+          const P1 = window.KNG.PatchPart1V144 && window.KNG.PatchPart1V144.MountAndWaterRenderer;
+          const renderDir = e.roarT > 0 ? (e.faceX < 0 ? 'left' : 'right') : (!moving && !e.sleeping && Math.sin(t * 0.7 + (e.seed || 0) * 3) > 0.75 ? 'down' : (e.dir || (e.faceX < 0 ? 'left' : 'right')));
+          const wTf = (P1 && inWaterSurf) ? P1.resolveTransform({
+            x: ex, y: e.y + climbOff, scale: sc, dir: renderDir, habitat: e.habitat,
+            creatureId: e.creatureId, name: e.name, inWater: true, animTime: t, elevation: terrain.getElev ? terrain.getElev(ex, ey) : -1
+          }, { visualHeight: sz }, { inWater: true, waterDepth: (terrain.getElev && terrain.getElev(ex, ey) <= -2) ? 2 : 1 }) : null;
           const stepPulse = moving && !isFly ? (1 + Math.sin(t * 10 + (e.seed || 0)) * 0.07) : 1.0;
           const dropShrink = Math.max(0.55, 1 - dropZ * 0.008);
           if (!inWaterSurf) {
             drawShadow(ctx, ex, e.y, (isFly ? 13 : 19) * sc * stepPulse * dropShrink, (isFly ? 5.5 : 7.5) * sc * stepPulse * dropShrink, (isFly ? 0.22 : 0.34) * dropShrink);
           }
-          const renderDir = e.roarT > 0 ? (e.faceX < 0 ? 'left' : 'right') : (!moving && !e.sleeping && Math.sin(t * 0.7 + (e.seed || 0) * 3) > 0.75 ? 'down' : (e.dir || (e.faceX < 0 ? 'left' : 'right')));
+          const eSinkY = wTf ? wTf.waterSinkY : 0;
+          const eCutY = (P1 && wTf) ? P1.beginWaterSubmersionClip(ctx, e.y + climbOff, wTf.clipBottomRatio, sz) : null;
           const renderedNew = typeof R.tryDrawCustomCreature === 'function' && R.tryDrawCustomCreature(ctx, e, {
-            spec: e.spec, x: e.x, y: e.y + climbOff, time: t, quality: q,
+            spec: e.spec, x: e.x, y: e.y + climbOff + eSinkY, time: t, quality: q,
             dir: renderDir,
             moving,
             inWater: inWaterSurf,
@@ -2197,24 +2204,18 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
             const spr = R.bakeCreature4Dir(e.spec, renderDir, frame);
             ctx.save();
             // Grounded Bottom-Center Foot Anchor (ex, ey) touching shadow cleanly!
-            ctx.translate(ex, ey - sz * 0.36 + bob + climbOff + eatBob - dropZ);
+            ctx.translate(ex, ey - sz * 0.36 + bob + climbOff + eatBob - dropZ + eSinkY);
             const roarSc = e.roarT > 0 ? 1.12 : 1.0;
             ctx.scale(roarSc * atkTf.scaleX, breatheY * roarSc * atkTf.scaleY);
             if (atkTf.rot) ctx.rotate(atkTf.rot);
             if (e.hitFlash > 0) ctx.rotate((e.faceX || 1) * -0.14);
             else if (e.roarT > 0) ctx.rotate((e.faceX || 1) * -0.16);
             const eFlash = (e.hitFlash > 0.005) ? Math.min(0.85, (e.hitFlash / 0.12) * 0.85) : 0;
-            if (inWaterSurf) {
-              ctx.save(); ctx.beginPath(); ctx.rect(-sz, -sz, sz * 2, sz * 1.10); ctx.clip();
-              drawWithHitFlash(ctx, spr, -sz / 2, -sz / 2, sz, sz, eFlash);
-              ctx.restore();
-              ctx.strokeStyle = 'rgba(228,252,255,0.75)'; ctx.lineWidth = 1.8;
-              const rr = sz * 0.34 + (t * 16) % 10;
-              ctx.beginPath(); ctx.ellipse(0, sz * 0.14, rr, rr * 0.32, 0, 0, Math.PI * 2); ctx.stroke();
-            } else {
-              drawWithHitFlash(ctx, spr, -sz / 2, -sz / 2, sz, sz, eFlash);
-            }
+            drawWithHitFlash(ctx, spr, -sz / 2, -sz / 2, sz, sz, eFlash);
             ctx.restore();
+          }
+          if (P1 && wTf && eCutY !== null) {
+            P1.endWaterSubmersionAndDrawRipples(ctx, ex, eCutY, sz * 0.72, t, !!(terrain.getElev && terrain.getElev(ex, ey) <= -2));
           }
           // NO circular aura rings! Crisp body-hugging Pixel FX particles for Elemental & Elite variants
           if (q !== 'low') {
@@ -2295,11 +2296,22 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           const dir = pet.resting ? 'down' : (pet.dir || 'right');
           const fr = pet.resting ? 0 : Math.floor(t * (isFly ? 8 : 5) + pet.x * 0.01) % 4;
           const sz = (sp.sizeTier || 2) >= 3 ? 62 : 50;
-          drawShadow(ctx, pet.x, pet.y, pet.resting ? 18 : 15, 6.5, isFly && !pet.resting ? 0.20 : 0.34);
+          const P1Pet = window.KNG.PatchPart1V144 && window.KNG.PatchPart1V144.MountAndWaterRenderer;
+          const petInWater = !state.diving && !isFly && terrain.isWater(pet.x, pet.y);
+          const pTf144 = P1Pet ? P1Pet.resolveTransform({
+            x: pet.x, y: pet.y, scale: (sp.sizeTier || 2) >= 3 ? 1.1 : 0.95, dir, habitat: sp.habitat,
+            creatureId: sp.id, name: pet.name, inWater: petInWater, animTime: t,
+            isAirborne: isFly && !pet.resting, flyAltitude: (isFly && !pet.resting) ? 18 : 0
+          }, { visualHeight: sz, saddleAnchor: { x: 0, y: -Math.round(sz * 0.42) } }, { inWater: petInWater, waterDepth: (terrain.getElev && terrain.getElev(pet.x, pet.y) <= -2) ? 2 : 1 }) : null;
+          if (!petInWater) {
+            drawShadow(ctx, pet.x, pet.y, pet.resting ? 18 : 15, 6.5, isFly && !pet.resting ? 0.20 : 0.34);
+          }
+          const petSinkY = (pTf144 && petInWater) ? pTf144.waterSinkY : 0;
+          const petCutY = (P1Pet && pTf144 && petInWater) ? P1Pet.beginWaterSubmersionClip(ctx, pet.y, pTf144.clipBottomRatio, sz) : null;
           const renderedPet = typeof R.tryDrawCustomCreature === 'function' && R.tryDrawCustomCreature(ctx, pet, {
-            spec: sp, time: t, quality: q,
+            spec: sp, x: pet.x, y: pet.y + petSinkY, time: t, quality: q,
             dir: pet.resting ? 'down' : (pet.dir || 'right'),
-            inWater: !state.diving && sp.habitat === 'land' && terrain.isWater(pet.x, pet.y),
+            inWater: petInWater,
             isKO: !!pet.resting,
             skipShadow: true
           });
@@ -2307,7 +2319,7 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
             const pTf = window.KNG.getAnatomicalTransform ? window.KNG.getAnatomicalTransform(pet, sp, 1) : { dx: 0, dy: 0, rot: 0, scaleX: 1, scaleY: 1 };
             const pDropZ = pet.dropZ || 0;
             ctx.save();
-            ctx.translate(pet.x + pTf.dx, pet.y + pTf.dy + (pet.resting ? 5 : 0) + bob - pDropZ);
+            ctx.translate(pet.x + pTf.dx, pet.y + pTf.dy + (pet.resting ? 5 : 0) + bob - pDropZ + petSinkY);
             if (pet.resting) ctx.scale(1.06, 0.72);
             else if (pet.roarT > 0) ctx.scale(1.12, 1.12);
             else ctx.scale(pTf.scaleX, pTf.scaleY);
@@ -2316,29 +2328,22 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
             drawWithHitFlash(ctx, R.bakeCreature4Dir(sp, dir, fr), -sz / 2, -sz * 0.78, sz, sz, pFlash);
             ctx.restore();
           }
-          // Visual Saddle Overlay (4-dir HD Pixel Art: leather+brass OR mecha cyan) even when unmounted!
+          if (P1Pet && pTf144 && petCutY !== null) {
+            P1Pet.endWaterSubmersionAndDrawRipples(ctx, pet.x, petCutY, sz * 0.68, t, !!(terrain.getElev && terrain.getElev(pet.x, pet.y) <= -2));
+          }
+          // Visual Saddle Overlay (2.5D foreshortened front/back symmetry when unmounted!)
           if (pet.saddle && !pet.resting) {
-            let sx = pet.x, sy = pet.y - sz * 0.36 + bob - (pet.dropZ || 0);
+            let sx = pet.x, sy = pet.y - sz * 0.36 + bob - (pet.dropZ || 0) + petSinkY;
             if (renderedPet && typeof R.getCreatureAnchor === 'function') {
               const saU = R.getCreatureAnchor(pet, sp, 'saddleAnchor', dir);
-              sx = saU.x; sy = saU.y + bob - (pet.dropZ || 0) + 4;
+              sx = (dir === 'down' || dir === 'up') ? pet.x : saU.x;
+              sy = saU.y + bob - (pet.dropZ || 0) + 4 + petSinkY;
             }
             const isM = !!sp.mecha;
-            const side = dir === 'left' || dir === 'right';
-            const sw = side ? 20 : 22, sh = side ? 9 : 8;
-            ctx.save();
-            ctx.translate(Math.round(sx), Math.round(sy));
-            px(ctx, -sw / 2 - 1, -sh / 2 - 1, sw + 2, sh + 2, '#0b0d12');
-            px(ctx, -sw / 2, -sh / 2, sw, sh, isM ? '#2b3e52' : '#6e4323');
-            px(ctx, -sw / 2 + 2, -sh / 2 + 1, sw - 4, 3, isM ? '#486685' : '#8f5930');
-            if (side) {
-              px(ctx, dir === 'left' ? 3 : -6, -sh / 2 - 2, 3, 3, isM ? '#2ae8ff' : '#c9974c');
-              px(ctx, -2, 1, 4, 4, isM ? '#00f7ff' : '#b8864b');
-            } else {
-              px(ctx, -3, 0, 6, 3, isM ? '#2ae8ff' : '#c9974c');
+            if (P1Pet && pTf144) {
+              const sadTf = Object.assign({}, pTf144.saddle, { x: sx, y: sy });
+              P1Pet.drawProceduralSaddleFallback(ctx, sadTf, isM ? '#2b3e52' : '#6e4323', isM ? '#2ae8ff' : '#c9974c');
             }
-            if (isM) px(ctx, -2, -1, 4, 2, '#9ef8ff');
-            ctx.restore();
           }
           if (state.interactCandidate && state.interactCandidate === pet) {
             ctx.save();
@@ -2485,26 +2490,39 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           lg.addColorStop(0, 'rgba(130,245,255,0.42)'); lg.addColorStop(1, 'rgba(130,245,255,0)');
           ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(p.x, p.y, state.diving ? 250 : 175, 0, Math.PI * 2); ctx.fill();
         }
+        const P1Mt = window.KNG.PatchPart1V144 && window.KNG.PatchPart1V144.MountAndWaterRenderer;
+        const mInWater = !!(state.mounted && !state.flying && !state.diving && terrain.isWater(p.x, p.y));
+        const mSpRef = (state.mounted && state.activePet) ? window.KNG.CREATURE_MAP[state.activePet.creatureId] : null;
+        const mTf144 = (P1Mt && mSpRef) ? P1Mt.resolveTransform({
+          x: p.x, y: p.y, scale: 1.0, dir: pDir, habitat: mSpRef.habitat, creatureId: mSpRef.id,
+          inWater: mInWater, isAirborne: !!state.flying, flyAltitude: state.flying ? Math.max(0, -flyOff) : 0,
+          animTime: t, isMountedByPlayer: true
+        }, { visualHeight: 52, saddleAnchor: { x: 0, y: -22 } }, { inWater: mInWater, waterDepth: (terrain.getElev && terrain.getElev(p.x, p.y) <= -2) ? 2 : 1 }) : null;
+        const mSinkY = (mTf144 && mInWater) ? mTf144.waterSinkY : 0;
         const renderMountSprite = (msp) => {
           state.activePet.x = p.x;
           state.activePet.y = p.y;
           state.activePet.dir = pDir;
           const prevDrop = state.activePet.dropZ;
           state.activePet.dropZ = p.dropZ || 0;
+          const mtCutY = (P1Mt && mTf144 && mInWater) ? P1Mt.beginWaterSubmersionClip(ctx, p.y, mTf144.clipBottomRatio, 56) : null;
           const renderedMount = typeof R.tryDrawCustomCreature === 'function' && R.tryDrawCustomCreature(ctx, state.activePet, {
-            spec: msp, x: p.x, y: p.y + 4 + flyOff + climbOff + swimBob, time: t, quality: q, dir: pDir,
+            spec: msp, x: p.x, y: p.y + 4 + flyOff + climbOff + swimBob + mSinkY, time: t, quality: q, dir: pDir,
             moving, crouching: !!state.sitting, landed: !state.flying,
-            inWater: !!state.swimming, skipShadow: true
+            inWater: mInWater || !!state.swimming, skipShadow: true
           });
           state.activePet.dropZ = prevDrop;
           if (!renderedMount) {
             const mfr = moving ? Math.floor(t * 8) % 4 : 0;
             const mspr = R.bakeCreature4Dir(msp, pDir, mfr);
             const mTf = window.KNG.getAnatomicalTransform ? window.KNG.getAnatomicalTransform(state.activePet, msp, 1) : { dx: 0, dy: 0, rot: 0, scaleX: 1, scaleY: 1 };
-            ctx.save(); ctx.translate(p.x + mTf.dx, p.y - 4 + mTf.dy + flyOff + dropOff + climbOff + swimBob);
+            ctx.save(); ctx.translate(p.x + mTf.dx, p.y - 4 + mTf.dy + flyOff + dropOff + climbOff + swimBob + mSinkY);
             if (state.activePet.roarT > 0) { ctx.scale(1.12, 1.12); ctx.rotate((p.faceX || 1) * -0.14); }
             else { ctx.scale(mTf.scaleX, mTf.scaleY); if (mTf.rot) ctx.rotate(mTf.rot); }
             ctx.drawImage(mspr, -32, -32, 64, 64); ctx.restore();
+          }
+          if (P1Mt && mTf144 && mtCutY !== null) {
+            P1Mt.endWaterSubmersionAndDrawRipples(ctx, p.x, mtCutY, 46, t, !!(terrain.getElev && terrain.getElev(p.x, p.y) <= -2));
           }
           return renderedMount;
         };
@@ -2516,11 +2534,11 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           const hasCustom = !!(window.KNG.ModelEngine && window.KNG.ModelEngine.hasModel && window.KNG.ModelEngine.hasModel(msp.id));
           if (hasCustom && typeof R.getCreatureAnchor === 'function') {
             const sa = R.getCreatureAnchor(state.activePet, msp, 'saddleAnchor', pDir);
-            riderX = sa.x;
-            riderY = sa.y + flyOff + dropOff + climbOff + swimBob + eatBob - 6;
+            riderX = (pDir === 'down' || pDir === 'up') ? p.x : sa.x;
+            riderY = sa.y + flyOff + dropOff + climbOff + swimBob + mSinkY + eatBob - 6;
           } else {
             riderX = p.x;
-            riderY = p.y - 30 + flyOff + dropOff + climbOff + swimBob + eatBob + sitY;
+            riderY = p.y - 30 + flyOff + dropOff + climbOff + swimBob + mSinkY + eatBob + sitY;
           }
           const tallHead = ['trex','spinosaurus','allosaurus','parasaur','mammoth','fire_drake','ice_wyvern','aether_rex','mecha_spino'].includes(msp.id);
           if (pDir === 'down') riderY -= tallHead ? 15 : 10;
@@ -2530,16 +2548,20 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         const wAng = p.aimAngle || 0;
         const handX = riderX + Math.cos(wAng) * 10;
         const handY = riderY + 4 + Math.sin(wAng) * 6;
-        // Crisp leather/mecha saddle pad directly on the mount's back when riding!
+        // Crisp 2.5D foreshortened leather/mecha saddle pad directly on the mount's back!
         if (msp) {
           const mIsM = !!msp.mecha;
-          ctx.save();
-          ctx.translate(Math.round(riderX), Math.round(riderY + 12));
-          px(ctx, -11, -3, 22, 9, '#0b0d12');
-          px(ctx, -9, -1, 18, 6, mIsM ? '#2b3e52' : '#6e4323');
-          px(ctx, -7, 0, 14, 3, mIsM ? '#486685' : '#8f5930');
-          px(ctx, -3, 1, 6, 3, mIsM ? '#2ae8ff' : '#c9974c');
-          ctx.restore();
+          if (P1Mt && mTf144) {
+            P1Mt.drawProceduralSaddleFallback(ctx, Object.assign({}, mTf144.saddle, { x: riderX, y: riderY + 11 }), mIsM ? '#2b3e52' : '#6e4323', mIsM ? '#2ae8ff' : '#c9974c');
+          } else {
+            ctx.save();
+            ctx.translate(Math.round(riderX), Math.round(riderY + 12));
+            px(ctx, -11, -3, 22, 9, '#0b0d12');
+            px(ctx, -9, -1, 18, 6, mIsM ? '#2b3e52' : '#6e4323');
+            px(ctx, -7, 0, 14, 3, mIsM ? '#486685' : '#8f5930');
+            px(ctx, -3, 1, 6, 3, mIsM ? '#2ae8ff' : '#c9974c');
+            ctx.restore();
+          }
         }
         // Draw weapon behind hero when facing up or aiming upward
         if (pDir === 'up' || wAng < 0) drawHeldWeapon(ctx, p, activeWpn, handX, handY);
