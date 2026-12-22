@@ -70,12 +70,13 @@ window.KNG = window.KNG || {};
       habitat: spec.habitat, mecha: !!spec.mecha, element: element || null, gender,
       lv: lv || 1, exp: 0, maxExp: Math.round(60 * Math.pow(1.07, (lv || 1) - 1)),
       statPts: 0, pendingPts: 0, stats: { hp: 0, atk: 0, def: 0, spd: 0, sta: 0 },
-      hp: maxHp, maxHp, atk, spd, food: 100, maxFood: 100,
+      hp: maxHp, maxHp, atk, spd, sta: 140 + (spec.sizeTier || 2) * 30, maxSta: 140 + (spec.sizeTier || 2) * 30, food: 100, maxFood: 100,
       saddle: false, hatched: false, imprinted: false, mutated: !!opts.mutated, eff: Math.round(eff * 100),
       // Tamed Behavior, Zone Persistence & Stances
       zoneId: (opts && opts.zoneId !== undefined) ? opts.zoneId : 'camp',
       moveMode: 'follow', followDist: 'med', combatStance: 'neutral',
       anchorX: 0, anchorY: 0, gatherCd: 4, breedCd: 20, atkCd: 0,
+      specialCd: 0, specialMaxCd: 1, chargeT: 0,
       combatTarget: null, lastAttacker: null, aiScanCd: 0, stuckFarSec: 0, hitFlash: 0, lungeT: 0, lungeAng: 0,
       stayIdleSec: 0, resting: false, dir: 'right',
       x: 0, y: 0
@@ -149,7 +150,7 @@ window.KNG = window.KNG || {};
     else if (stat === 'atk') pet.atk += 5;
     else if (stat === 'spd') pet.spd += 7;
     else if (stat === 'def') pet.def = (pet.def || 0) + 3;
-    else if (stat === 'sta') pet.sta = (pet.sta || 100) + 15;
+    else if (stat === 'sta') { pet.maxSta = (pet.maxSta || 180) + 25; pet.sta = (pet.sta || 180) + 25; }
     return true;
   };
 

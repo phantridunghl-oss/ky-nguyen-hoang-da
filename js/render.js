@@ -1751,14 +1751,39 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       ctx.strokeStyle = prof.style === 'aoe' ? 'rgba(255,140,45,0.7)' : prof.style === 'ranged' ? 'rgba(42,232,255,0.7)' : 'rgba(255,230,90,0.75)';
       ctx.lineWidth = 2;
       ctx.beginPath();
+      const drawR = (prof.meleeReach || 48) + (prof.bodyRadius || 20);
       if (prof.style === 'aoe') {
-        ctx.arc(p.x, p.y, prof.range, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, drawR, 0, Math.PI * 2);
       } else {
         ctx.moveTo(p.x, p.y);
-        ctx.arc(p.x, p.y, prof.range, a0 - prof.arc / 2, a0 + prof.arc / 2);
+        ctx.arc(p.x, p.y, drawR, a0 - prof.arc / 2, a0 + prof.arc / 2);
         ctx.closePath();
       }
       ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+    // 360° Mount Special Skill Aim Arrow (Mobile Hold-and-Drag / PC Preview)
+    if (state.mountSkillAim && state.mountSkillAim.active && state.mounted) {
+      const msa = state.mountSkillAim;
+      const aimR = Math.min(340, msa.range || 260);
+      const col = msa.color || '#2ae8ff';
+      ctx.save();
+      ctx.strokeStyle = col; ctx.globalAlpha = 0.85; ctx.lineWidth = 3;
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath(); ctx.moveTo(p.x, p.y - 10);
+      ctx.lineTo(p.x + Math.cos(msa.angle) * aimR, p.y - 10 + Math.sin(msa.angle) * aimR);
+      ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = col; ctx.globalAlpha = 0.22;
+      ctx.beginPath(); ctx.arc(p.x + Math.cos(msa.angle) * aimR, p.y - 10 + Math.sin(msa.angle) * aimR, 28, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.95; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(p.x + Math.cos(msa.angle) * aimR, p.y - 10 + Math.sin(msa.angle) * aimR, 28, 0, Math.PI * 2); ctx.stroke();
+      const ax = p.x + Math.cos(msa.angle) * aimR, ay = p.y - 10 + Math.sin(msa.angle) * aimR;
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.moveTo(ax + Math.cos(msa.angle) * 12, ay + Math.sin(msa.angle) * 12);
+      ctx.lineTo(ax + Math.cos(msa.angle + 2.4) * 11, ay + Math.sin(msa.angle + 2.4) * 11);
+      ctx.lineTo(ax + Math.cos(msa.angle - 2.4) * 11, ay + Math.sin(msa.angle - 2.4) * 11);
+      ctx.closePath(); ctx.fill();
       ctx.restore();
     }
     drawList.push({
@@ -1913,6 +1938,19 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           ctx.beginPath(); ctx.moveTo(fx.x + ox - 3, fx.y - 16); ctx.lineTo(fx.x + ox, fx.y - 6); ctx.lineTo(fx.x + ox + 3, fx.y - 16); ctx.fill();
           ctx.beginPath(); ctx.moveTo(fx.x + ox - 3, fx.y + 16); ctx.lineTo(fx.x + ox, fx.y + 6); ctx.lineTo(fx.x + ox + 3, fx.y + 16); ctx.fill();
         }
+      } else if (fx.kind === 'lightning_arc') {
+        // Jagged zig-zag arc lightning bolt
+        const segs = 7;
+        ctx.strokeStyle = fx.color || '#ffe545'; ctx.lineWidth = (fx.lineW || 4) * k;
+        ctx.beginPath(); ctx.moveTo(fx.x, fx.y);
+        for (let i = 1; i < segs; i++) {
+          const f = i / segs;
+          const jx = (Math.sin(t * 95 + i * 7.3) * 14);
+          const jy = (Math.cos(t * 88 + i * 5.1) * 14);
+          ctx.lineTo(fx.x + (fx.tx - fx.x) * f + jx, fx.y + (fx.ty - fx.y) * f + jy);
+        }
+        ctx.lineTo(fx.tx, fx.ty); ctx.stroke();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6 * k; ctx.stroke();
       } else if (fx.kind === 'roar') {
         const prog = 1 - k;
         ctx.strokeStyle = fx.color || '#ffe169'; ctx.lineWidth = 4 * k;
@@ -1938,6 +1976,34 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         ctx.fillStyle = pt.color || '#fff';
         ctx.fillRect(pt.x - (pt.size || 3) / 2, pt.y - (pt.size || 3) / 2, pt.size || 3, pt.size || 3);
       }
+      ctx.restore();
+    });
+    // Boss 0.55s Red Ground AoE Slam Telegraphs
+    (state.bossTelegraphs || []).forEach(bt => {
+      const prog = 1 - Math.max(0, bt.timer / bt.maxTimer);
+      ctx.save();
+      ctx.strokeStyle = `rgba(255,48,48,${0.7 + 0.3 * Math.sin(t * 28)})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(bt.x, bt.y, bt.r, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,35,35,0.24)';
+      ctx.beginPath(); ctx.arc(bt.x, bt.y, bt.r * prog, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    });
+    // Railgun 0.35s Charging Core + Targeting Line
+    (state.chargeBeams || []).forEach(cb => {
+      const prog = 1 - Math.max(0, cb.timer / cb.maxTimer);
+      ctx.save();
+      ctx.strokeStyle = cb.color || '#00f7ff';
+      ctx.globalAlpha = 0.35 + prog * 0.6;
+      ctx.lineWidth = 1.5 + prog * 2.5;
+      ctx.setLineDash([8, 4]);
+      ctx.beginPath(); ctx.moveTo(cb.x, cb.y);
+      ctx.lineTo(cb.x + Math.cos(cb.ang) * cb.range, cb.y + Math.sin(cb.ang) * cb.range);
+      ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(cb.x, cb.y, 4 + prog * 10, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = cb.color || '#00f7ff'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(cb.x, cb.y, 7 + prog * 13, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
     });
     // Lightning strike 1.5s red warning circles in world space

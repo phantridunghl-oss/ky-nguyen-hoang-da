@@ -474,6 +474,19 @@ body.force-touch #joystick-zone { display: flex !important; }
 .arc-ammo { width: 42px; height: 42px; right: 78px; bottom: 112px; border-color: #c48dff; }
 .arc-ammo.tranq { background: linear-gradient(180deg, #6e2d9e, #3a145c); border-color: #e4b8ff; }
 .arc-ammo.emp { background: linear-gradient(180deg, #1b7fa8, #0f4563); border-color: #79f2ff; }
+.arc-mount-skill { width: 54px; height: 54px; right: 76px; bottom: 56px; z-index: 4; border: 2.5px solid #2ae8ff; background: linear-gradient(180deg, #1e3b5c, #0f1f33); }
+.arc-mount-skill .arc-icon { font-size: 20px; }
+.arc-mount-skill .arc-key { font-size: 8.5px; color: #ffe899; font-weight: 900; }
+.arc-mount-skill.ms-fire { border-color: #ff7e38; background: linear-gradient(180deg, #6e2812, #381208); }
+.arc-mount-skill.ms-ice { border-color: #5be8ff; background: linear-gradient(180deg, #1a5470, #0c2a3a); }
+.arc-mount-skill.ms-lightning { border-color: #ffe545; background: linear-gradient(180deg, #615214, #2e2608); }
+.arc-mount-skill.ms-poison { border-color: #7dff42; background: linear-gradient(180deg, #21571e, #0f290d); }
+.arc-mount-skill.ms-mecha { border-color: #00f7ff; background: linear-gradient(180deg, #144966, #0a2433); box-shadow: 0 0 12px rgba(0,247,255,0.45); }
+.arc-mount-skill.ms-roar { border-color: #ffd24d; background: linear-gradient(180deg, #5e4414, #2e2008); }
+.arc-mount-skill.low-sta { opacity: 0.45; filter: grayscale(0.75); border-color: #7a8599 !important; box-shadow: none !important; }
+.cd-sec { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 900; color: #fff; text-shadow: 0 1px 3px #000; pointer-events: none; z-index: 2; }
+@keyframes staWarnFlash { 0%,100% { filter: brightness(1); } 50% { background: #ffae2b !important; filter: brightness(1.6); } }
+.sta-warn-flash { animation: staWarnFlash 0.22s ease 3; }
 #respawn-overlay { position: fixed; inset: 0; z-index: 120; background: rgba(10, 6, 12, 0.82); display: flex; align-items: center; justify-content: center; text-align: center; }
 .respawn-card { padding: 22px 28px; border: 3px solid var(--red); max-width: 340px; }
 .rar-common { border-color: #b8bec9 !important; }

@@ -252,11 +252,204 @@ window.KNG = window.KNG || {};
 
   function getCreatureRadius(ent, spec) {
     const sp = spec || (ent && (ent.spec || (ent.creatureId && window.KNG.CREATURE_MAP[ent.creatureId]))) || null;
-    const R = window.KNG.Render;
-    if (R && typeof R.getCreatureTouchRadius === 'function' && ent && sp) {
-      return Math.max(16, Math.min(48, Math.round(R.getCreatureTouchRadius(ent, sp) * 0.72)));
+    if (sp && window.KNG.getAttackProfile) {
+      const br = window.KNG.getAttackProfile(sp).bodyRadius || 18;
+      return Math.max(14, Math.min(60, Math.round(br * ((ent && ent.scale) || 1))));
     }
     return Math.max(16, Math.min(48, Math.round(18 * ((ent && ent.scale) || (sp && sp.scale) || 1))));
+  }
+
+  function getBodyRadius(actor, spec) {
+    if (!actor) return 14;
+    if (actor === state.player) return 14;
+    const sp = spec || actor.spec || (actor.creatureId && window.KNG.CREATURE_MAP[actor.creatureId]) || null;
+    return getCreatureRadius(actor, sp);
+  }
+
+  function getEdgeDist(a, b, rA, rB) {
+    return Math.max(0, Math.hypot(b.x - a.x, b.y - a.y) - rA - rB);
+  }
+
+  function getMouthOrigin(actor, spec, ang) {
+    const R = window.KNG.Render;
+    const dir = (actor && actor.dir) || (Math.cos(ang) >= 0 ? 'right' : 'left');
+    if (R && typeof R.getCreatureAnchor === 'function' && actor && spec) {
+      try {
+        const ma = R.getCreatureAnchor(actor, spec, 'mouthAnchor', dir);
+        if (ma && Number.isFinite(ma.x) && Number.isFinite(ma.y)) return { x: ma.x, y: ma.y };
+        const ha = R.getCreatureAnchor(actor, spec, 'headAnchor', dir);
+        if (ha && Number.isFinite(ha.x) && Number.isFinite(ha.y)) return { x: ha.x + Math.cos(ang) * 14, y: ha.y + Math.sin(ang) * 10 };
+      } catch (_) {}
+    }
+    const r = getBodyRadius(actor, spec);
+    return { x: actor.x + Math.cos(ang) * (r * 0.9), y: actor.y - 12 + Math.sin(ang) * (r * 0.55) };
+  }
+
+  function ensurePetStamina(pet, spec) {
+    if (!pet) return;
+    const sp = spec || window.KNG.CREATURE_MAP[pet.creatureId] || {};
+    if (!pet.maxSta || pet.maxSta < 40) {
+      pet.maxSta = 140 + (sp.sizeTier || 2) * 30 + ((pet.stats && pet.stats.sta) || 0) * 25;
+      pet.sta = pet.maxSta;
+    }
+    if (pet.sta === undefined || Number.isNaN(pet.sta)) pet.sta = pet.maxSta;
+  }
+
+  function flashStaBar() {
+    const bar = document.getElementById('bar-sta');
+    if (!bar) return;
+    bar.classList.remove('sta-warn-flash');
+    void bar.offsetWidth;
+    bar.classList.add('sta-warn-flash');
+  }
+
+  function getSpecialStaCost(spSkill, pet) {
+    if (!spSkill) return 10;
+    const maxS = (pet && pet.maxSta) || 180;
+    return Math.max(18, Math.min(spSkill.staCost || 30, Math.round(maxS * 0.18)));
+  }
+
+  function fireCreatureSpecial(caster, spec, element, ang, opts) {
+    opts = opts || {};
+    const spSkill = window.KNG.getCreatureSpecial && window.KNG.getCreatureSpecial(spec, element);
+    if (!spSkill) return false;
+    const origin = getMouthOrigin(caster, spec, ang);
+    const baseAtk = Math.max(8, Math.round((caster.atk || 20) * (spSkill.dmgMult || 1.25) * (opts.dmgScale || 1)));
+    const fromPlayerPet = !!opts.fromPlayerPet;
+    const isWild = !!opts.isWild;
+    const attackerId = opts.attackerId || (isWild ? caster.id : caster.uid || 'player');
+    const col = spSkill.color || '#2ae8ff';
+
+    const hitTargetDirect = (tgt, dmg, tKind) => {
+      if (tKind === 'wild') {
+        damageEntity(tgt, dmg, { attackerId, elem: spSkill.status === 'burn' ? 'fire' : spSkill.status === 'frost' ? 'ice' : spSkill.status === 'shock' ? 'lightning' : spSkill.status === 'poison' ? 'poison' : undefined, color: col });
+        if (spSkill.status) applyStatus(tgt, spSkill.status, 1, attackerId);
+        if (spSkill.status2) applyStatus(tgt, spSkill.status2, 1, attackerId);
+        if (spSkill.slow45) tgt.slowTimer = Math.max(tgt.slowTimer || 0, 3.5);
+        if (spSkill.knockback) {
+          const ka = Math.atan2(tgt.y - origin.y, tgt.x - origin.x);
+          tgt.x += Math.cos(ka) * spSkill.knockback * 0.55; tgt.y += Math.sin(ka) * spSkill.knockback * 0.55;
+        }
+      } else if (tKind === 'player' && !(state.player.respawnShield > 0 || state.gmGodMode || state.respawnTimer > 0)) {
+        const p = state.player;
+        let finalD = Math.max(2, Math.round(dmg - Math.floor(p.def * 0.35)));
+        if (p.shield > 0) { const ab = Math.min(p.shield, finalD); p.shield -= ab; finalD -= ab; }
+        p.hp -= finalD; p.hitFlash = 0.1; state.playerHurtTimer = 6;
+        floater(p.x, p.y - 36, '-' + finalD, col);
+        if (spSkill.status) applyStatus(p, spSkill.status, 1, attackerId);
+        if (spSkill.status2) applyStatus(p, spSkill.status2, 1, attackerId);
+        if (p.hp <= 0) triggerDeathRespawn();
+      } else if (tKind === 'pet') {
+        tgt.hp -= Math.max(2, Math.round(dmg * 0.78)); tgt.hitFlash = 0.12;
+        floater(tgt.x, tgt.y - 34, '-' + Math.max(2, Math.round(dmg * 0.78)), col);
+      }
+    };
+
+    if (spSkill.pattern === 'railgun') {
+      if (!state.chargeBeams) state.chargeBeams = [];
+      state.chargeBeams.push({
+        caster, spec, x: origin.x, y: origin.y, ang, range: spSkill.range || 400, color: col,
+        timer: spSkill.chargeTime || 0.35, maxTimer: spSkill.chargeTime || 0.35,
+        dmg: baseAtk, fromPlayerPet, isWild, attackerId, spSkill
+      });
+      return true;
+    }
+
+    if (spSkill.pattern === 'aoe_pulse') {
+      state.fx.push({ kind: 'roar', x: caster.x, y: caster.y, r: spSkill.range || 220, color: col, life: 0.45, maxLife: 0.45 });
+      if (fromPlayerPet) {
+        (state.entities || []).forEach(e => {
+          if (!e.dead && !e.sleeping && !e.hackable && Math.hypot(e.x - caster.x, e.y - caster.y) <= (spSkill.range || 220)) {
+            hitTargetDirect(e, baseAtk, 'wild');
+          }
+        });
+      } else if (isWild) {
+        if (Math.hypot(state.player.x - caster.x, state.player.y - caster.y) <= (spSkill.range || 220)) hitTargetDirect(state.player, baseAtk, 'player');
+        (state.pets || []).forEach(pt => {
+          if (pt.zoneId === state.zoneId && pt.hp > 0 && Math.hypot(pt.x - caster.x, pt.y - caster.y) <= (spSkill.range || 220)) hitTargetDirect(pt, baseAtk, 'pet');
+        });
+      }
+      return true;
+    }
+
+    if (spSkill.pattern === 'lightning_arc') {
+      const tx = origin.x + Math.cos(ang) * (spSkill.range || 340);
+      const ty = origin.y + Math.sin(ang) * (spSkill.range || 340);
+      let endX = tx, endY = ty;
+      if (fromPlayerPet) {
+        let best = null, bd = spSkill.range || 340;
+        (state.entities || []).forEach(e => {
+          if (e.dead || e.sleeping || e.hackable) return;
+          const d = Math.hypot(e.x - origin.x, e.y - origin.y);
+          let da = Math.atan2(e.y - origin.y, e.x - origin.x) - ang;
+          while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
+          if (d <= bd && Math.abs(da) < 0.65) { bd = d; best = e; }
+        });
+        if (best) { endX = best.x; endY = best.y - 12; hitTargetDirect(best, baseAtk * (isTargetWet(best.x, best.y) ? 1.4 : 1), 'wild'); }
+      } else if (isWild) {
+        const dP = Math.hypot(state.player.x - origin.x, state.player.y - origin.y);
+        if (dP <= (spSkill.range || 340)) { endX = state.player.x; endY = state.player.y - 12; hitTargetDirect(state.player, baseAtk * (isTargetWet(endX, endY) ? 1.35 : 1), 'player'); }
+      }
+      state.fx.push({ kind: 'lightning_arc', x: origin.x, y: origin.y, tx: endX, ty: endY, color: col, lineW: 4, life: 0.28, maxLife: 0.28 });
+      return true;
+    }
+
+    const spawnProj = (a) => {
+      state.projectiles.push({
+        x: origin.x, y: origin.y, vx: Math.cos(a) * (spSkill.speed || 540), vy: Math.sin(a) * (spSkill.speed || 540),
+        life: (spSkill.range || 320) / (spSkill.speed || 540),
+        dmg: baseAtk, color: col, radius: spSkill.splashR ? 8 : 6,
+        elem: spSkill.status === 'burn' ? 'fire' : spSkill.status === 'frost' ? 'ice' : spSkill.status === 'shock' ? 'lightning' : spSkill.status === 'poison' ? 'poison' : undefined,
+        status: spSkill.status, status2: spSkill.status2, slow45: !!spSkill.slow45, splashR: spSkill.splashR || 0,
+        attackerId, fromWild: isWild, fromPlayerPet, blockByObstacles: true
+      });
+    };
+
+    if (spSkill.pattern === 'cone3') {
+      [-0.24, 0, 0.24].forEach(off => spawnProj(ang + off));
+    } else if (spSkill.pattern === 'burst3') {
+      [0, 110, 220].forEach(delay => setTimeout(() => { if (running) spawnProj(ang + (Math.random() - 0.5) * 0.08); }, delay));
+    } else {
+      spawnProj(ang);
+    }
+    return true;
+  }
+
+  function triggerMountSpecial(overrideAng) {
+    if (!state.mounted || !state.activePet) return;
+    const pet = state.activePet;
+    const sp = window.KNG.CREATURE_MAP[pet.creatureId];
+    if (!sp) return;
+    ensurePetStamina(pet, sp);
+    const spSkill = window.KNG.getCreatureSpecial && window.KNG.getCreatureSpecial(sp, pet.element);
+    if (spSkill) {
+      if ((pet.specialCd || 0) > 0) { toast(`⏳ Chiêu đang hồi (${pet.specialCd.toFixed(1)}s)!`, 'info'); return; }
+      const cost = getSpecialStaCost(spSkill, pet);
+      if (pet.sta < cost) { flashStaBar(); toast(`⚡ ${pet.name} không đủ Thể lực (${Math.round(pet.sta)}/${cost})!`, 'bad'); return; }
+      pet.sta = Math.max(0, pet.sta - cost);
+      pet.specialCd = spSkill.cd || 6.0;
+      pet.specialMaxCd = spSkill.cd || 6.0;
+      let aim = overrideAng !== undefined ? overrideAng : (state.player.aimAngle || 0);
+      // Friendly quick-aim snap if target is right in front cone
+      if (overrideAng === undefined) {
+        let best = null, bd = spSkill.range || 340;
+        (state.entities || []).forEach(e => {
+          if (e.dead || e.sleeping || e.hackable) return;
+          const d = Math.hypot(e.x - state.player.x, e.y - state.player.y);
+          let da = Math.atan2(e.y - state.player.y, e.x - state.player.x) - aim;
+          while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
+          if (d <= bd && Math.abs(da) < 0.72) { bd = d; best = e; }
+        });
+        if (best) aim = Math.atan2(best.y - state.player.y, best.x - state.player.x);
+      }
+      fireCreatureSpecial({ x: state.player.x, y: state.player.y, dir: state.player.dir, atk: pet.atk, scale: 1, uid: pet.uid }, sp, pet.element, aim, {
+        fromPlayerPet: true, attackerId: pet.uid, dmgScale: (state.tameAuraTimer > 0 ? 1.8 : 1) * (pet.mateBoost ? 1.15 : 1)
+      });
+      toast(`${spSkill.icon} ${pet.name}: ${spSkill.name}! (-${cost}⚡)`, 'good');
+      updateHUD();
+    } else {
+      performMountRoar();
+    }
   }
 
   function getEdgeDistToPlayer(ent, spec) {
@@ -1070,35 +1263,36 @@ window.KNG = window.KNG || {};
 
   function performAttack() {
     const p = state.player; if (p.atkCd > 0) return;
-    // Mounted species-specific attackRange & attackArc!
+    // Mounted species-specific Edge-to-Edge Melee Attack (bodyRadius + meleeReach + attackArc)!
     if (state.mounted && state.activePet && window.KNG.getAttackProfile) {
       const msp = window.KNG.CREATURE_MAP[state.activePet.creatureId];
       const prof = window.KNG.getAttackProfile(msp);
-      p.atkCd = prof.cd; p.sta = Math.max(0, p.sta - 3);
-      state.mountPreviewT = 0.55;
+      ensurePetStamina(state.activePet, msp);
+      p.atkCd = prof.cd;
+      state.activePet.sta = Math.max(0, state.activePet.sta - 2);
+      state.mountPreviewT = 0.45;
       const ang = p.aimAngle || 0;
+      const myR = prof.bodyRadius || 24;
+      const reach = prof.meleeReach || 52;
       const mAtk = Math.round(state.activePet.atk * (state.tameAuraTimer > 0 ? 2 : 1) * (state.activePet.mateBoost ? 1.15 : 1));
-      if (prof.style === 'ranged') {
-        state.projectiles.push({ x: p.x, y: p.y - 14, vx: Math.cos(ang) * 560, vy: Math.sin(ang) * 560, life: prof.range / 560, dmg: mAtk, elem: state.activePet.element, color: prof.projColor, radius: 6 });
-      } else {
-        state.fx.push({ kind: prof.style === 'aoe' ? 'bite' : 'slash', x: p.x + Math.cos(ang) * 28, y: p.y + Math.sin(ang) * 28, r: prof.range, ang, color: prof.projColor, lineW: 8, life: 0.25, maxLife: 0.25 });
-        let hit = false;
-        state.entities.forEach(e => {
-          if (e.dead) return;
-          const d = Math.hypot(e.x - p.x, e.y - p.y);
-          if (d > prof.range + 22 * (e.scale || 1)) return;
-          if (prof.style !== 'aoe') {
-            let da = Math.atan2(e.y - p.y, e.x - p.x) - ang;
-            while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
-            if (Math.abs(da) > prof.arc / 2) return;
-          }
-          hit = true;
-          damageEntity(e, mAtk, { attackerId: state.activePet.uid, elem: state.activePet.element, bleed: prof.style === 'bite', color: prof.projColor });
-          const ka = Math.atan2(e.y - p.y, e.x - p.x);
-          e.x += Math.cos(ka) * prof.knockback * 0.45; e.y += Math.sin(ka) * prof.knockback * 0.45;
-        });
-        if (!hit) harvestNearby(Math.min(115, prof.range), 28);
-      }
+      state.fx.push({ kind: prof.style === 'aoe' ? 'bite' : 'slash', x: p.x + Math.cos(ang) * (myR * 0.6), y: p.y + Math.sin(ang) * (myR * 0.6), r: reach + myR * 0.55, ang, color: prof.projColor, lineW: prof.style === 'cleave' ? 10 : 8, life: 0.24, maxLife: 0.24 });
+      let hit = false;
+      state.entities.forEach(e => {
+        if (e.dead) return;
+        const tgtR = getBodyRadius(e, e.spec);
+        const effD = getEdgeDist(p, e, myR, tgtR);
+        if (effD > reach) return;
+        if (prof.style !== 'aoe') {
+          let da = Math.atan2(e.y - p.y, e.x - p.x) - ang;
+          while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
+          if (Math.abs(da) > prof.arc / 2) return;
+        }
+        hit = true;
+        damageEntity(e, mAtk, { attackerId: state.activePet.uid, elem: state.activePet.element, bleed: prof.style === 'bite', color: prof.projColor });
+        const ka = Math.atan2(e.y - p.y, e.x - p.x);
+        e.x += Math.cos(ka) * (prof.knockback || 24) * 0.45; e.y += Math.sin(ka) * (prof.knockback || 24) * 0.45;
+      });
+      if (!hit) harvestNearby(Math.min(115, reach + myR), 28);
       return;
     }
 
@@ -1176,7 +1370,10 @@ window.KNG = window.KNG || {};
     const prof = window.KNG.getAttackProfile && window.KNG.getAttackProfile(sp);
     if (!prof || !prof.canRoar) { toast('Loài này không có chiêu Gầm Vang!', 'info'); return; }
     if (state.activePet.roarCd > 0) { toast(`Chờ ${Math.ceil(state.activePet.roarCd)}s để gầm lại!`, 'info'); return; }
-    state.activePet.roarCd = 8;
+    ensurePetStamina(state.activePet, sp);
+    if (state.activePet.sta < 10) { flashStaBar(); toast('⚡ Thú không đủ Thể lực để Gầm (cần 10)!', 'bad'); return; }
+    state.activePet.sta -= 10;
+    state.activePet.roarCd = 8; state.activePet.specialCd = 8; state.activePet.specialMaxCd = 8;
     state.activePet.roarT = 0.65;
     state.camShake = 0.35;
     state.fx.push({ kind: 'roar', x: state.player.x, y: state.player.y, r: 220, color: '#ffe169', life: 0.55, maxLife: 0.55 });
@@ -1675,8 +1872,15 @@ window.KNG = window.KNG || {};
     document.getElementById('hud-hero-realm').textContent = window.KNG.getRealmName(p.lv);
     document.getElementById('bar-hp').style.width = Math.max(0, (p.hp / p.maxHp) * 100) + '%';
     document.getElementById('txt-hp').textContent = `${Math.round(p.hp)}/${p.maxHp}`;
-    document.getElementById('bar-sta').style.width = Math.max(0, (p.sta / p.maxSta) * 100) + '%';
-    document.getElementById('txt-sta').textContent = `${Math.round(p.sta)}/${p.maxSta}`;
+    if (state.mounted && state.activePet) {
+      const mspSta = window.KNG.CREATURE_MAP[state.activePet.creatureId];
+      ensurePetStamina(state.activePet, mspSta);
+      document.getElementById('bar-sta').style.width = Math.max(0, (state.activePet.sta / state.activePet.maxSta) * 100) + '%';
+      document.getElementById('txt-sta').textContent = `🐾 ${Math.round(state.activePet.sta)}/${state.activePet.maxSta}`;
+    } else {
+      document.getElementById('bar-sta').style.width = Math.max(0, (p.sta / p.maxSta) * 100) + '%';
+      document.getElementById('txt-sta').textContent = `${Math.round(p.sta)}/${p.maxSta}`;
+    }
     document.getElementById('bar-exp').style.width = Math.max(0, (p.exp / p.maxExp) * 100) + '%';
     document.getElementById('txt-exp').textContent = `${Math.round(p.exp)}/${p.maxExp}`;
     document.getElementById('bar-food').style.width = Math.max(0, (p.food / p.maxFood) * 100) + '%';
@@ -1703,7 +1907,7 @@ window.KNG = window.KNG || {};
     document.getElementById('eq-ammo').textContent = w.ammo ? (state.inv[w.ammo] || 0) : '∞';
     const bAmmo = document.getElementById('btn-ammo-mode');
     if (bAmmo) {
-      const showAmmo = w.mode !== 'melee';
+      const showAmmo = !state.mounted && w.mode !== 'melee';
       bAmmo.classList.toggle('hidden', !showAmmo);
       const am = state.ammoMode || 'normal';
       bAmmo.classList.toggle('tranq', am === 'tranq');
@@ -1712,6 +1916,33 @@ window.KNG = window.KNG || {};
       const aLb = document.getElementById('ammo-mode-label');
       if (aIc) aIc.textContent = am === 'tranq' ? '💤' : am === 'emp' ? '⚡' : '🎯';
       if (aLb) aLb.textContent = am === 'tranq' ? `Mê(${state.inv.tranq_dart || 0})` : am === 'emp' ? `EMP(${state.inv.emp_cell || 0})` : 'Thường';
+    }
+    const bWpn = document.getElementById('btn-weapon');
+    if (bWpn) bWpn.classList.toggle('hidden', !!state.mounted);
+    const bMS = document.getElementById('btn-mount-skill');
+    if (bMS) {
+      if (state.mounted && state.activePet) {
+        const mspSk = window.KNG.CREATURE_MAP[state.activePet.creatureId];
+        ensurePetStamina(state.activePet, mspSk);
+        const spSkill = window.KNG.getCreatureSpecial && window.KNG.getCreatureSpecial(mspSk, state.activePet.element);
+        const canRoarM = !!(mspSk && window.KNG.getAttackProfile && window.KNG.getAttackProfile(mspSk).canRoar);
+        if (spSkill || canRoarM) {
+          bMS.classList.remove('hidden', 'ms-fire', 'ms-ice', 'ms-lightning', 'ms-poison', 'ms-mecha', 'ms-roar', 'low-sta');
+          const cost = spSkill ? getSpecialStaCost(spSkill, state.activePet) : 10;
+          const cd = spSkill ? (state.activePet.specialCd || 0) : (state.activePet.roarCd || 0);
+          const maxCd = spSkill ? (state.activePet.specialMaxCd || spSkill.cd || 6) : 8;
+          bMS.classList.add(spSkill ? spSkill.cls : 'ms-roar');
+          if (state.activePet.sta < cost || cd > 0) bMS.classList.add('low-sta');
+          document.getElementById('mount-skill-icon').textContent = spSkill ? spSkill.icon : '🔊';
+          document.getElementById('mount-skill-cost').textContent = `-${cost}⚡`;
+          document.getElementById('mount-skill-cd').style.height = (cd > 0 ? Math.min(100, (cd / maxCd) * 100) : 0) + '%';
+          document.getElementById('mount-skill-cd-sec').textContent = cd > 0 ? cd.toFixed(1) + 's' : '';
+        } else {
+          bMS.classList.add('hidden');
+        }
+      } else {
+        bMS.classList.add('hidden');
+      }
     }
     document.getElementById('skill-q-cd').style.height = (p.qCd > 0 ? Math.min(100, (p.qCd / hero.skillCd) * 100) : 0) + '%';
     document.getElementById('btn-mount').classList.toggle('active', !!state.mounted);
@@ -1808,8 +2039,18 @@ window.KNG = window.KNG || {};
     if (state.tameAuraTimer > 0) state.tameAuraTimer = Math.max(0, state.tameAuraTimer - dt);
     if (state.tameBoostTimer > 0) state.tameBoostTimer = Math.max(0, state.tameBoostTimer - dt);
     if (state.activePet) {
+      const mspTick = window.KNG.CREATURE_MAP[state.activePet.creatureId];
+      ensurePetStamina(state.activePet, mspTick);
       if (state.activePet.roarCd > 0) state.activePet.roarCd = Math.max(0, state.activePet.roarCd - dt);
       if (state.activePet.roarT > 0) state.activePet.roarT = Math.max(0, state.activePet.roarT - dt);
+      if (state.activePet.specialCd > 0) state.activePet.specialCd = Math.max(0, state.activePet.specialCd - dt);
+      if (state.mounted) {
+        const sprintingM = !!(keys['ShiftLeft'] || keys['ShiftRight'] || state.sprintHold);
+        const mRegen = (sprintingM || state.flying) ? 6 : 18;
+        state.activePet.sta = Math.min(state.activePet.maxSta, state.activePet.sta + mRegen * dt);
+      } else {
+        state.activePet.sta = Math.min(state.activePet.maxSta, state.activePet.sta + 22 * dt);
+      }
     }
     (state.props || []).forEach(pr => { if (pr.shakeT > 0) pr.shakeT = Math.max(0, pr.shakeT - dt); });
     state.attackHold = attackHold;
@@ -2049,16 +2290,25 @@ window.KNG = window.KNG || {};
 
       pet.mateBoost = window.KNG.Taming.hasMateBoost(pet, petsHere);
 
-      // Active Combat Chase & Attack
+      // Active Combat Chase & Attack (Edge-to-Edge + Special Skills w/ 6-8s AI CD)
+      pet.specialCd = Math.max(0, (pet.specialCd || 0) - dt);
       if (pet.combatTarget && isValidPetEnemy(pet.combatTarget)) {
         pet.stayIdleSec = 0; pet.resting = false;
         const tgt = pet.combatTarget;
-        const prof = window.KNG.getAttackProfile ? window.KNG.getAttackProfile(sp) : { range: 64, cd: 0.9, style: 'bite', projColor: '#ffe07d' };
+        const prof = window.KNG.getAttackProfile ? window.KNG.getAttackProfile(sp) : { bodyRadius: 20, meleeReach: 48, cd: 0.9, style: 'bite', projColor: '#ffe07d' };
+        const spSkill = window.KNG.getCreatureSpecial && window.KNG.getCreatureSpecial(sp, pet.element);
         const dx = tgt.x - pet.x, dy = tgt.y - pet.y, dTgt = Math.hypot(dx, dy);
-        const atkReach = Math.max(54, (prof.range || 64) + getCreatureRadius(tgt, tgt.spec) * 0.65);
+        const effD = getEdgeDist(pet, tgt, getBodyRadius(pet, sp), getBodyRadius(tgt, tgt.spec));
         const ang = Math.atan2(dy, dx);
         pet.dir = Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 'right' : 'left') : (dy >= 0 ? 'down' : 'up');
-        if (dTgt > atkReach) {
+        // Fire special skill from mid-range if ready & target is NOT KO'd!
+        if (spSkill && pet.specialCd <= 0 && dTgt >= 100 && dTgt <= (spSkill.range || 320)) {
+          pet.specialCd = spSkill.aiCd || 6.5;
+          fireCreatureSpecial(pet, sp, pet.element, ang, {
+            fromPlayerPet: true, attackerId: pet.uid, dmgScale: (state.tameAuraTimer > 0 ? 1.8 : 1) * (pet.mateBoost ? 1.15 : 1)
+          });
+        }
+        if (effD > (prof.meleeReach || 48)) {
           const chaseSpd = Math.max(120, pet.spd * 1.15);
           const mvP = moveWithSlide(zone, pet.x, pet.y, Math.cos(ang) * chaseSpd * dt, Math.sin(ang) * chaseSpd * dt, {
             flying: pet.habitat === 'air',
@@ -2358,16 +2608,29 @@ window.KNG = window.KNG || {};
           }
         }
 
-        const inHitRange = (prof.style === 'ranged' && d <= prof.range) || (d <= prof.range + 16);
+        // Wild Creature Special Skill (6-8s AI CD, obstacle-blocked!)
+        e.specialCd = Math.max(0, (e.specialCd || 0) - dt);
+        const eSpSkill = window.KNG.getCreatureSpecial && window.KNG.getCreatureSpecial(e.spec, e.element);
+        if (eSpSkill && e.specialCd <= 0 && d >= 95 && d <= (eSpSkill.range || 320)) {
+          e.specialCd = eSpSkill.aiCd || 6.8;
+          fireCreatureSpecial(e, e.spec, e.element, a, { isWild: true, attackerId: e.id });
+        }
+
+        const effEdgeD = getEdgeDist(e, tgt, getBodyRadius(e, e.spec), getBodyRadius(tgt, tgt.spec));
+        const inHitRange = effEdgeD <= (prof.meleeReach || 48);
         if (inHitRange && e.atkCd <= 0) {
-          e.atkCd = e.isBoss ? 1.15 : prof.cd;
-          if (prof.style === 'ranged') {
-            state.fx.push({ line: true, x: e.x, y: e.y - 16, tx: tgt.x, ty: tgt.y - 10, color: prof.projColor, lineW: e.spec.laserCannon ? 5 : 3, life: 0.28, maxLife: 0.28 });
+          e.atkCd = e.isBoss ? 1.45 : prof.cd;
+          if (e.isBoss && prof.bossTelegraph) {
+            if (!state.bossTelegraphs) state.bossTelegraphs = [];
+            state.bossTelegraphs.push({
+              x: tgt.x, y: tgt.y, r: Math.max(92, (prof.meleeReach || 112) * 0.9),
+              timer: prof.bossTelegraph, maxTimer: prof.bossTelegraph, dmg: Math.round(boostAtk * 1.15), color: '#ff3b5c', attacker: e
+            });
           } else {
             e.lungeT = 1.0; e.lungeAng = a;
             state.fx.push({ kind: prof.style === 'aoe' ? 'bite' : 'claw', x: tgt.x, y: tgt.y - 10, color: '#ffffff', life: 0.24, maxLife: 0.24 });
           }
-          if (tKind === 'player') {
+          if (tKind === 'player' && !e.isBoss) {
             if (!(p.respawnShield > 0 || state.respawnTimer > 0 || state.gmGodMode)) {
               let dmg = Math.max(2, Math.round(boostAtk * (prof.style === 'ranged' ? 0.85 : 1) - Math.floor(p.def * (p.statusEffects && p.statusEffects.acid ? 0.3 : 0.5))));
               if (p.shield > 0) { const ab = Math.min(p.shield, dmg); p.shield -= ab; dmg -= ab; }
@@ -2412,14 +2675,105 @@ window.KNG = window.KNG || {};
       }
     });
 
+    // Tick 0.55s Boss AoE Slam Telegraphs
+    for (let i = (state.bossTelegraphs || []).length - 1; i >= 0; i--) {
+      const bt = state.bossTelegraphs[i]; bt.timer -= dt;
+      if (bt.timer <= 0) {
+        state.fx.push({ x: bt.x, y: bt.y, r: bt.r, color: bt.color, lineW: 6, life: 0.3, maxLife: 0.3 });
+        state.camShake = Math.max(state.camShake || 0, 0.35);
+        if (Math.hypot(p.x - bt.x, p.y - bt.y) <= bt.r && !(p.respawnShield > 0 || state.gmGodMode || state.respawnTimer > 0)) {
+          let dmg = Math.max(4, Math.round(bt.dmg - Math.floor(p.def * 0.4)));
+          p.hp -= dmg; p.hitFlash = 0.12; floater(p.x, p.y - 40, `-${dmg}`, '#ff3b5c');
+          if (p.hp <= 0) triggerDeathRespawn();
+        }
+        (state.pets || []).forEach(pt => {
+          if (pt.zoneId === state.zoneId && pt.hp > 0 && Math.hypot(pt.x - bt.x, pt.y - bt.y) <= bt.r) {
+            pt.hp -= Math.round(bt.dmg * 0.72); pt.hitFlash = 0.12;
+          }
+        });
+        state.bossTelegraphs.splice(i, 1);
+      }
+    }
+    // Tick 0.35s Railgun Charge Beams
+    for (let i = (state.chargeBeams || []).length - 1; i >= 0; i--) {
+      const cb = state.chargeBeams[i]; cb.timer -= dt;
+      if (cb.timer <= 0) {
+        const tx = cb.x + Math.cos(cb.ang) * cb.range, ty = cb.y + Math.sin(cb.ang) * cb.range;
+        state.fx.push({ line: true, x: cb.x, y: cb.y, tx, ty, color: cb.color || '#00f7ff', lineW: 11, life: 0.32, maxLife: 0.32 });
+        state.fx.push({ line: true, x: cb.x, y: cb.y, tx, ty, color: '#ffffff', lineW: 4, life: 0.24, maxLife: 0.24 });
+        state.camShake = Math.max(state.camShake || 0, 0.25);
+        const lineHit = (ox, oy) => {
+          const vx = tx - cb.x, vy = ty - cb.y, len2 = vx * vx + vy * vy || 1;
+          const u = Math.max(0, Math.min(1, ((ox - cb.x) * vx + (oy - cb.y) * vy) / len2));
+          return Math.hypot(ox - (cb.x + u * vx), oy - (cb.y + u * vy)) <= 28;
+        };
+        if (cb.fromPlayerPet) {
+          (state.entities || []).forEach(e => {
+            if (!e.dead && !e.sleeping && !e.hackable && lineHit(e.x, e.y - 10)) {
+              damageEntity(e, cb.dmg, { attackerId: cb.attackerId, elem: 'lightning', color: cb.color });
+              applyStatus(e, 'shock', 1, cb.attackerId);
+            }
+          });
+        } else if (cb.isWild) {
+          if (lineHit(p.x, p.y - 10) && !(p.respawnShield > 0 || state.gmGodMode || state.respawnTimer > 0)) {
+            const dmg = Math.max(5, Math.round(cb.dmg - p.def * 0.35));
+            p.hp -= dmg; p.hitFlash = 0.14; floater(p.x, p.y - 38, `⚡-${dmg}`, cb.color);
+            applyStatus(p, 'shock', 1, cb.attackerId);
+            if (p.hp <= 0) triggerDeathRespawn();
+          }
+          (state.pets || []).forEach(pt => {
+            if (pt.zoneId === state.zoneId && pt.hp > 0 && lineHit(pt.x, pt.y - 10)) {
+              pt.hp -= Math.round(cb.dmg * 0.78); pt.hitFlash = 0.14;
+            }
+          });
+        }
+        state.chargeBeams.splice(i, 1);
+      }
+    }
     for (let i = state.projectiles.length - 1; i >= 0; i--) {
       const pr = state.projectiles[i]; pr.x += pr.vx * dt; pr.y += pr.vy * dt; pr.life -= dt;
       let hit = false;
-      for (const e of state.entities) {
-        if (!e.dead && Math.hypot(e.x - pr.x, e.y - pr.y) < 28 * (e.scale || 1)) {
-          damageEntity(e, pr.dmg, { elem: pr.elem, torpor: pr.torpor, emp: pr.emp, crit: pr.crit, color: pr.color });
-          if (pr.harpoon) { e.x += (p.x - e.x) * 0.28; e.y += (p.y - e.y) * 0.28; }
-          hit = true; break;
+      // Obstacle blocking for creature special projectiles (rocks/tree trunks/structures)
+      if (pr.blockByObstacles && collidesAt(zone, pr.x, pr.y, { flying: false, canClimb: false, radius: 4 }).hit) {
+        spawnParticles(pr.x, pr.y, 'dot', 4, pr.color || '#ffe866');
+        hit = true;
+      }
+      if (!hit && pr.fromWild) {
+        if (Math.hypot(p.x - pr.x, p.y - pr.y) < 22 && !(p.respawnShield > 0 || state.gmGodMode || state.respawnTimer > 0)) {
+          let dmg = Math.max(2, Math.round(pr.dmg - Math.floor(p.def * 0.35)));
+          p.hp -= dmg; p.hitFlash = 0.1; state.playerHurtTimer = 6;
+          floater(p.x, p.y - 34, '-' + dmg, pr.color || '#ff5e5e');
+          if (pr.status) applyStatus(p, pr.status, 1, pr.attackerId);
+          if (pr.status2) applyStatus(p, pr.status2, 1, pr.attackerId);
+          if (p.hp <= 0) triggerDeathRespawn();
+          hit = true;
+        }
+        if (!hit) {
+          for (const pt of (state.pets || [])) {
+            if (pt.zoneId === state.zoneId && pt.hp > 0 && !(state.mounted && state.activePet === pt) && Math.hypot(pt.x - pr.x, pt.y - pr.y) < 24) {
+              pt.hp -= Math.round(pr.dmg * 0.78); pt.hitFlash = 0.12;
+              hit = true; break;
+            }
+          }
+        }
+      } else if (!hit) {
+        for (const e of state.entities) {
+          if (!e.dead && (!pr.fromPlayerPet || (!e.sleeping && !e.hackable)) && Math.hypot(e.x - pr.x, e.y - pr.y) < 28 * (e.scale || 1)) {
+            damageEntity(e, pr.dmg, { attackerId: pr.attackerId, elem: pr.elem, torpor: pr.torpor, emp: pr.emp, crit: pr.crit, color: pr.color });
+            if (pr.status) applyStatus(e, pr.status, 1, pr.attackerId);
+            if (pr.status2) applyStatus(e, pr.status2, 1, pr.attackerId);
+            if (pr.slow45) e.slowTimer = Math.max(e.slowTimer || 0, 3.5);
+            if (pr.harpoon) { e.x += (p.x - e.x) * 0.28; e.y += (p.y - e.y) * 0.28; }
+            if (pr.splashR > 0) {
+              state.fx.push({ x: pr.x, y: pr.y, r: pr.splashR, color: pr.color, lineW: 4, life: 0.24, maxLife: 0.24 });
+              (state.entities || []).forEach(o => {
+                if (o !== e && !o.dead && (!pr.fromPlayerPet || (!o.sleeping && !o.hackable)) && Math.hypot(o.x - pr.x, o.y - pr.y) <= pr.splashR) {
+                  damageEntity(o, Math.round(pr.dmg * 0.55), { attackerId: pr.attackerId, elem: pr.elem, color: pr.color });
+                }
+              });
+            }
+            hit = true; break;
+          }
         }
       }
       if (hit || pr.life <= 0) state.projectiles.splice(i, 1);
@@ -3517,9 +3871,7 @@ window.KNG = window.KNG || {};
       else if (e.code === 'KeyZ') { state.sitting = !state.sitting; toast(state.sitting ? '🧘 Đang ngồi nghỉ (x2 hồi STA, giảm 50% bị phát hiện)!' : 'Đã đứng dậy.', 'info'); updateHUD(); }
       else if (e.code === 'KeyR') {
         if (state.mounted && state.activePet) {
-          const sp = window.KNG.CREATURE_MAP[state.activePet.creatureId];
-          if (window.KNG.getAttackProfile && window.KNG.getAttackProfile(sp).canRoar) performMountRoar();
-          else toggleMount();
+          triggerMountSpecial(state.player.aimAngle);
         } else toggleMount();
       }
       else if (e.code === 'KeyF') toggleFly();
@@ -3574,6 +3926,10 @@ window.KNG = window.KNG || {};
       }
       if (state.petWheelTarget) { closeRadialWheel(); return; }
       if (state.qAiming && state.qAiming.active) return;
+      if (e.button === 2 && state.mounted && state.activePet) {
+        triggerMountSpecial(state.player.aimAngle);
+        return;
+      }
       attackHold = true; performAttack();
     });
     canvas.addEventListener('touchstart', e => {
@@ -3641,6 +3997,42 @@ window.KNG = window.KNG || {};
     document.getElementById('equipped-pill').onclick = switchWeapon;
     const bAmmoMode = document.getElementById('btn-ammo-mode');
     if (bAmmoMode) bAmmoMode.onclick = cycleAmmoMode;
+
+    // Mobile & PC Mount Special Skill Button (Quick Tap OR Hold-Drag 360° Aim!)
+    const msBtn = document.getElementById('btn-mount-skill');
+    if (msBtn) {
+      let msOriginX = 0, msOriginY = 0, msTouch = false;
+      const startMs = (cx, cy) => {
+        if (!state.mounted || !state.activePet) return;
+        const msp = window.KNG.CREATURE_MAP[state.activePet.creatureId];
+        const sk = window.KNG.getCreatureSpecial && window.KNG.getCreatureSpecial(msp, state.activePet.element);
+        if (!sk) { performMountRoar(); return; }
+        const br = msBtn.getBoundingClientRect();
+        msOriginX = br.left + br.width / 2; msOriginY = br.top + br.height / 2;
+        state.mountSkillAim = { active: true, angle: state.player.aimAngle || 0, range: sk.range || 280, color: sk.color || '#2ae8ff', startAt: performance.now(), dragged: false };
+      };
+      const moveMs = (cx, cy) => {
+        if (!state.mountSkillAim || !state.mountSkillAim.active) return;
+        const dx = cx - msOriginX, dy = cy - msOriginY;
+        if (Math.hypot(dx, dy) > 10) {
+          state.mountSkillAim.dragged = true;
+          state.mountSkillAim.angle = Math.atan2(dy, dx);
+        }
+      };
+      const endMs = () => {
+        if (!state.mountSkillAim || !state.mountSkillAim.active) return;
+        const msa = state.mountSkillAim;
+        state.mountSkillAim = null;
+        triggerMountSpecial(msa.dragged ? msa.angle : undefined);
+      };
+      msBtn.addEventListener('mousedown', e => { e.preventDefault(); e.stopPropagation(); msTouch = false; startMs(e.clientX, e.clientY); });
+      window.addEventListener('mousemove', e => { if (state.mountSkillAim && state.mountSkillAim.active && !msTouch) moveMs(e.clientX, e.clientY); });
+      window.addEventListener('mouseup', () => { if (state.mountSkillAim && state.mountSkillAim.active && !msTouch) endMs(); });
+      msBtn.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); msTouch = true; const t0 = e.touches[0]; startMs(t0.clientX, t0.clientY); });
+      msBtn.addEventListener('touchmove', e => { e.preventDefault(); if (msTouch && e.touches[0]) moveMs(e.touches[0].clientX, e.touches[0].clientY); });
+      msBtn.addEventListener('touchend', e => { e.preventDefault(); if (msTouch) endMs(); msTouch = false; });
+      msBtn.addEventListener('touchcancel', () => { state.mountSkillAim = null; msTouch = false; });
+    }
 
     // Dual Tap/Hold Mobile Interact Button (E)
     const eBtn = document.getElementById('btn-interact');
