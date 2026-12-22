@@ -2937,13 +2937,15 @@ window.KNG = window.KNG || {};
         ['whistle', '📣', 'Còi Lệnh Thú (V)'],
         ['stats', '📊', 'Chỉ Số (C)'],
         ['multi', '🌐', 'Phòng P2P'],
-        ['_save', '💾', 'Lưu Ngay']
+        ['_save', '💾', 'Lưu Ngay'],
+        ['_logout', '🚪', 'Đăng Xuất / Đổi TK']
       ];
       body.innerHTML = `<div class="menu-grid">` + items.map(([k, ic, lb]) =>
         `<button class="menu-tile" data-mgo="${k}"><span class="mt-ic">${ic}</span><span>${lb}</span></button>`
       ).join('') + `</div>`;
       body.querySelectorAll('[data-mgo]').forEach(b => b.onclick = () => {
         if (b.dataset.mgo === '_save') { saveGame(false); closeModal(); }
+        else if (b.dataset.mgo === '_logout') { saveGame(true); window.KNG.Auth.logout(); location.reload(); }
         else openModal(b.dataset.mgo);
       });
     } else if (type === 'stats') {
@@ -3613,7 +3615,7 @@ window.KNG = window.KNG || {};
           ${acc.isGuest ? `<div class="form-row" style="margin-top:6px">
             <input id="up-u" placeholder="Tên TK mới"><input id="up-p" type="password" placeholder="Mật khẩu"><input id="up-e" type="email" placeholder="Email">
             <button class="pixel-btn gold" id="up-go">Liên kết &amp; Nâng cấp</button></div>` : ''}
-          <button class="pixel-btn danger" id="btn-logout" style="margin-top:4px">Đăng xuất</button>
+          <button class="pixel-btn danger" id="btn-logout" style="margin-top:4px">🚪 Đăng xuất / Đổi tài khoản</button>
         </div>
         <div class="stat-row"><span>Chất lượng đồ họa</span><button class="pixel-btn" id="sq">${qLabel[state.settings.quality]}</button></div>
         <div class="stat-row"><span>Tiết kiệm pin 30 FPS</span><button class="pixel-btn ${state.settings.fps30?'active':''}" id="sf">${state.settings.fps30?'BẬT':'TẮT'}</button></div>
@@ -4168,8 +4170,50 @@ window.KNG = window.KNG || {};
     };
     drawStrip();
 
+    // Mobile & Desktop Background Auto-Save (swipe home, lock screen, close tab)
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && running) saveGame(true); });
+    window.addEventListener('pagehide', () => { if (running) saveGame(true); });
+    window.addEventListener('beforeunload', () => { if (running) saveGame(true); });
+
     // Auth Tabs wiring
     const authMsg = document.getElementById('auth-msg');
+    const loginUserEl = document.getElementById('login-user');
+    const loginPassEl = document.getElementById('login-pass');
+    const loginRemEl = document.getElementById('login-remember');
+    const savedCredsWrap = document.getElementById('saved-creds-wrap');
+
+    const renderSavedCreds = () => {
+      if (!savedCredsWrap || !window.KNG.Auth.getSavedCredentials) return;
+      const list = window.KNG.Auth.getSavedCredentials();
+      if (!list.length) { savedCredsWrap.classList.add('hidden'); savedCredsWrap.innerHTML = ''; return; }
+      savedCredsWrap.classList.remove('hidden');
+      savedCredsWrap.innerHTML = `<div class="saved-creds-label">Tài khoản đã lưu trên máy (chạm 1 lần để vào):</div><div class="saved-creds-list">` +
+        list.map(c => `<div class="cred-chip ${c.isAdmin ? 'cred-gm' : ''}" data-cred-u="${c.username}"><span>${c.isAdmin ? '👑' : '👤'} ${c.username}</span><button type="button" class="cred-chip-del" data-cred-del="${c.username}" title="Xóa khỏi máy">×</button></div>`).join('') +
+        `</div>`;
+      savedCredsWrap.querySelectorAll('[data-cred-u]').forEach(ch => {
+        ch.onclick = (ev) => {
+          if (ev.target.dataset.credDel) return;
+          const entry = list.find(x => x.username === ch.dataset.credU);
+          if (!entry) return;
+          loginUserEl.value = entry.username;
+          loginPassEl.value = entry.password;
+          const r = window.KNG.Auth.login(entry.username, entry.password);
+          authMsg.textContent = r.msg;
+          if (r.ok) {
+            window.KNG.Auth.saveCredential(entry.username, entry.password, true);
+            startGame(false, r.account);
+          }
+        };
+      });
+      savedCredsWrap.querySelectorAll('[data-cred-del]').forEach(btn => {
+        btn.onclick = (ev) => {
+          ev.stopPropagation();
+          window.KNG.Auth.removeSavedCredential(btn.dataset.credDel);
+          renderSavedCreds();
+        };
+      });
+    };
+
     document.querySelectorAll('[data-authtab]').forEach(btn => {
       btn.onclick = () => {
         document.querySelectorAll('[data-authtab]').forEach(b => b.classList.remove('active'));
@@ -4178,15 +4222,29 @@ window.KNG = window.KNG || {};
         authMsg.textContent = '';
       };
     });
-    document.getElementById('btn-do-login').onclick = () => {
-      const r = window.KNG.Auth.login(document.getElementById('login-user').value, document.getElementById('login-pass').value);
+    const doLoginSubmit = () => {
+      const u = loginUserEl.value;
+      const pw = loginPassEl.value;
+      const rem = !!(loginRemEl && loginRemEl.checked);
+      const r = window.KNG.Auth.login(u, pw);
       authMsg.textContent = r.msg;
-      if (r.ok) startGame(false, r.account);
+      if (r.ok) {
+        window.KNG.Auth.saveCredential(r.account.username, pw, rem);
+        startGame(false, r.account);
+      }
     };
+    const loginForm = document.getElementById('auth-panel-login');
+    if (loginForm) loginForm.addEventListener('submit', e => { e.preventDefault(); doLoginSubmit(); });
     document.getElementById('btn-do-register').onclick = () => {
-      const r = window.KNG.Auth.register(document.getElementById('reg-user').value, document.getElementById('reg-pass').value, document.getElementById('reg-email').value);
+      const ru = document.getElementById('reg-user').value;
+      const rp = document.getElementById('reg-pass').value;
+      const r = window.KNG.Auth.register(ru, rp, document.getElementById('reg-email').value);
       authMsg.textContent = r.msg;
-      if (r.ok) { alert(`ĐĂNG KÝ THÀNH CÔNG!\n\nHãy lưu lại MÃ KHÔI PHỤC 6 SỐ của bạn:\n👉 ${r.pin}\n(Dùng cùng Email để đặt lại mật khẩu khi Offline)`); startGame(false, r.account); }
+      if (r.ok) {
+        window.KNG.Auth.saveCredential(r.account.username, rp, true);
+        alert(`ĐĂNG KÝ THÀNH CÔNG!\n\nHãy lưu lại MÃ KHÔI PHỤC 6 SỐ của bạn:\n👉 ${r.pin}\n(Dùng cùng Email để đặt lại mật khẩu khi Offline)`);
+        startGame(false, r.account);
+      }
     };
     document.getElementById('btn-do-reset').onclick = async () => {
       const r = await window.KNG.Auth.resetPassword(document.getElementById('rst-email').value, document.getElementById('rst-pin').value, document.getElementById('rst-newpass').value);
@@ -4200,11 +4258,15 @@ window.KNG = window.KNG || {};
       const cur = window.KNG.Auth.current || window.KNG.Auth.getSavedSession() || window.KNG.Auth.loginGuest().account;
       startGame(true, cur);
     };
-    const prev = window.KNG.Auth.getSavedSession();
-    if (prev && !prev.isGuest) {
-      document.getElementById('login-user').value = prev.username;
-      authMsg.textContent = `Gợi ý: Phiên gần nhất (${prev.username}).`;
+
+    // Autofill most recently remembered credential (works with eye toggle after manual logout)
+    const savedCreds = window.KNG.Auth.getSavedCredentials ? window.KNG.Auth.getSavedCredentials() : [];
+    if (savedCreds.length > 0) {
+      loginUserEl.value = savedCreds[0].username;
+      loginPassEl.value = savedCreds[0].password;
     }
+    renderSavedCreds();
+
     // Wire mobile-safe SVG password/PIN eye toggles (prevent keyboard collapse)
     document.querySelectorAll('.pw-toggle').forEach(btn => {
       const doToggle = (ev) => {
@@ -4223,6 +4285,14 @@ window.KNG = window.KNG || {};
     if (btnInstallPwa) btnInstallPwa.onclick = triggerPwaInstall;
     updatePwaInstallUI();
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(() => {});
+
+    // Persistent Auto-Login: resume previous session automatically without showing login screen!
+    const prev = window.KNG.Auth.getSavedSession();
+    if (prev && prev.username) {
+      startGame(false, prev);
+      const disp = prev.isGuest ? 'Khách' : (prev.isAdmin ? '[GM] ' + prev.username : prev.username);
+      setTimeout(() => toast(`Đã tự động tiếp tục: ${disp}`, 'good'), 350);
+    }
   }
 
   function inviteTrade(peerId, peerObj) {

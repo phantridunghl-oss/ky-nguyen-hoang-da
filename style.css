@@ -405,6 +405,16 @@ html, body {
 }
 .pw-toggle:hover, .pw-toggle:active { color: #ffe28a; }
 .pw-toggle.shown { color: #2ae8ff; }
+.remember-row { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #dbe6f5; margin: 2px 0 6px; cursor: pointer; user-select: none; justify-content: flex-start; }
+.remember-row input[type="checkbox"] { width: 15px; height: 15px; accent-color: #f5b942; cursor: pointer; }
+.saved-creds-wrap { margin-top: 6px; text-align: left; }
+.saved-creds-label { font-size: 10px; color: #9fb2cc; margin-bottom: 4px; font-weight: 700; }
+.saved-creds-list { display: flex; flex-wrap: wrap; gap: 5px; }
+.cred-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; border-radius: 99px; background: rgba(34,46,70,0.92); border: 1.5px solid #6b80a6; color: #eaf2ff; font-size: 11px; font-weight: 700; cursor: pointer; }
+.cred-chip:hover, .cred-chip:active { border-color: var(--cyan); filter: brightness(1.15); }
+.cred-chip.cred-gm { border-color: var(--gold); background: rgba(78,44,18,0.92); color: #ffe699; }
+.cred-chip-del { margin-left: 2px; padding: 0 3px; border: none; background: transparent; color: #f87171; font-size: 12px; font-weight: 900; cursor: pointer; line-height: 1; }
+.cred-chip-del:hover { color: #fff; }
 
 .hud-menu-btn { border-color: var(--gold) !important; background: linear-gradient(180deg, #5e441c, #30210b) !important; }
 .gm-hud-btn { border-color: #ffe169 !important; background: linear-gradient(180deg, #b82d2d, #611212) !important; box-shadow: 0 0 8px rgba(255, 200, 70, 0.55); }

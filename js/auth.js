@@ -9,9 +9,28 @@ window.KNG.FIREBASE_CONFIG = {
 
 (function() {
   const ACCOUNTS_KEY = 'kng_accounts_v1';
-  const SESSION_KEY = 'kng_active_session_v1';
+  const SESSION_KEY = 'KNG_ACTIVE_SESSION';
+  const LEGACY_SESSION_KEY = 'kng_active_session_v1';
+  const CREDS_KEY = 'KNG_SAVED_CREDENTIALS';
+  const CRED_XOR = 'KNG2026';
   const ADMIN_USER = 'gm_tridung';
   const ADMIN_PASS = 'TriDung@2026';
+
+  function encodeCred(str) {
+    const s = String(str || '');
+    let out = '';
+    for (let i = 0; i < s.length; i++) out += String.fromCharCode(s.charCodeAt(i) ^ CRED_XOR.charCodeAt(i % CRED_XOR.length));
+    try { return btoa(unescape(encodeURIComponent(out))); } catch (e) { return ''; }
+  }
+  function decodeCred(b64) {
+    if (!b64) return '';
+    try {
+      const s = decodeURIComponent(escape(atob(b64)));
+      let out = '';
+      for (let i = 0; i < s.length; i++) out += String.fromCharCode(s.charCodeAt(i) ^ CRED_XOR.charCodeAt(i % CRED_XOR.length));
+      return out;
+    } catch (e) { return ''; }
+  }
 
   function enforceRole(acc) {
     if (!acc) return acc;
@@ -145,19 +164,81 @@ window.KNG.FIREBASE_CONFIG = {
 
     getSavedSession() {
       try {
-        const raw = localStorage.getItem(SESSION_KEY);
+        let raw = localStorage.getItem(SESSION_KEY);
+        if (!raw) {
+          const legacy = localStorage.getItem(LEGACY_SESSION_KEY);
+          if (legacy) { raw = legacy; localStorage.setItem(SESSION_KEY, legacy); }
+        }
         if (!raw) return null;
         const ses = JSON.parse(raw);
-        if (ses && ses.isGuest) return ses;
+        if (!ses) return null;
+        if (ses.isGuest) {
+          const guestAcc = { username: 'guest', email: '', recoveryPin: '', isAdmin: false, isGM: false, role: 'USER', isGuest: true, lastLogin: ses.lastLogin || Date.now() };
+          Auth.current = guestAcc;
+          return guestAcc;
+        }
         const map = loadAccounts();
-        if (ses && ses.username && map[ses.username]) return enforceRole(map[ses.username]);
+        if (ses.username && map[ses.username]) {
+          const acc = enforceRole(Object.assign({}, map[ses.username], { lastLogin: ses.lastLogin || Date.now() }));
+          Auth.current = acc;
+          return acc;
+        }
       } catch (e) {}
       return null;
     },
 
     setSession(acc) {
+      enforceRole(acc);
       Auth.current = acc;
-      try { localStorage.setItem(SESSION_KEY, JSON.stringify(acc)); } catch (e) {}
+      const payload = {
+        username: acc.username,
+        sessionToken: sha256Sync(acc.username + '|' + (acc.passHash || 'guest')),
+        isGuest: !!acc.isGuest,
+        isAdmin: !!acc.isAdmin,
+        isGM: !!acc.isGM,
+        role: acc.role || 'USER',
+        lastLogin: Date.now()
+      };
+      try { localStorage.setItem(SESSION_KEY, JSON.stringify(payload)); } catch (e) {}
+    },
+
+    getSavedCredentials() {
+      try {
+        const raw = localStorage.getItem(CREDS_KEY);
+        const list = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(list)) return [];
+        return list
+          .filter(x => x && x.username && x.p)
+          .map(x => ({ username: x.username, password: decodeCred(x.p), isAdmin: x.username === ADMIN_USER, lastUsed: x.lastUsed || 0 }))
+          .sort((a, b) => b.lastUsed - a.lastUsed);
+      } catch (e) { return []; }
+    },
+
+    saveCredential(username, password, remember) {
+      const u = (username || '').trim().toLowerCase();
+      if (!u || u === 'guest') return;
+      try {
+        const raw = localStorage.getItem(CREDS_KEY);
+        let list = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(list)) list = [];
+        list = list.filter(x => x && x.username !== u);
+        if (remember && password) {
+          list.unshift({ username: u, p: encodeCred(password), isAdmin: u === ADMIN_USER, lastUsed: Date.now() });
+          list = list.slice(0, 6);
+        }
+        localStorage.setItem(CREDS_KEY, JSON.stringify(list));
+      } catch (e) {}
+    },
+
+    removeSavedCredential(username) {
+      const u = (username || '').trim().toLowerCase();
+      try {
+        const raw = localStorage.getItem(CREDS_KEY);
+        let list = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(list)) return;
+        list = list.filter(x => x && x.username !== u);
+        localStorage.setItem(CREDS_KEY, JSON.stringify(list));
+      } catch (e) {}
     },
 
     register(username, password, email) {
@@ -272,7 +353,10 @@ window.KNG.FIREBASE_CONFIG = {
 
     logout() {
       Auth.current = null;
-      try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+      try {
+        localStorage.removeItem(SESSION_KEY);
+        localStorage.removeItem(LEGACY_SESSION_KEY);
+      } catch (e) {}
     }
   };
 
