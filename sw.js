@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kng-cache-v1.3.1';
+const CACHE_NAME = 'kng-cache-v1.3.2';
 const ASSETS = [
   './',
   './index.html',
@@ -68,6 +68,11 @@ const ASSETS = [
   './data/models/model_armors.js',
   './data/models/model_weapons.js',
   './data/models/hero_render_hook.js',
+  './data/models/item_icon_engine.js',
+  './data/models/icons_resources_consumables.js',
+  './data/models/icons_weapons_armors_ammo.js',
+  './data/models/models_camp_buildings.js',
+  './data/models/ui_world_icons_hook.js',
   './js/auth.js',
   './js/render.js',
   './js/taming.js',

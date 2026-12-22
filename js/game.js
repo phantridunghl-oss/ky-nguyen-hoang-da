@@ -46,8 +46,18 @@ window.KNG = window.KNG || {};
   let activeEnhTab = 'upgrade', selectedEnhKey = 'w:fists';
   let adminUnlocked = false, currentModal = null, gmTab = 'player';
   let statAllocMult = 1, showResetConfirm = false;
-  const GAME_VERSION = '1.3.1';
+  const GAME_VERSION = '1.3.2';
   let activeSettingsTab = 'gfx', listeningBindKey = null;
+
+  function hdIcon(id, fallback, px, rarity) {
+    if (window.KNG.UIHooks && typeof window.KNG.UIHooks.getIconHTML === 'function') {
+      const html = window.KNG.UIHooks.getIconHTML(id, {
+        px: px || 22, rarity: rarity || null, autoRarity: !rarity, fallback: fallback || '📦'
+      });
+      if (html) return html;
+    }
+    return fallback || '📦';
+  }
 
   function getBestiaryBonuses() {
     const b = (state && state.bestiary) || {};
@@ -2940,7 +2950,7 @@ window.KNG = window.KNG || {};
     if (dashCdEl) dashCdEl.style.height = (p.dashCd > 0 ? Math.min(100, (p.dashCd / 0.85) * 100) : 0) + '%';
 
     const w = getWeapon();
-    document.getElementById('eq-weapon-icon').textContent = w.icon;
+    document.getElementById('eq-weapon-icon').innerHTML = hdIcon(w.id, w.icon, 20);
     document.getElementById('eq-weapon-name').textContent = w.name;
     document.getElementById('eq-ammo').textContent = w.ammo ? (state.inv[w.ammo] || 0) : '∞';
     const bAmmo = document.getElementById('btn-ammo-mode');
@@ -4564,7 +4574,7 @@ window.KNG = window.KNG || {};
           const canUnlock = !done && bossOk;
           return `<div class="tech-node ${done ? 'unlocked' : bossOk ? 'avail' : 'locked'}">
             <div><span class="era-badge" style="background:rgba(255,215,94,0.22);color:#ffd75e">${n.era}</span></div>
-            <div class="card-title" style="font-size:11px">${n.icon} ${n.name}</div>
+            <div class="card-title" style="font-size:11px">${hdIcon(n.id, n.icon, 22)} ${n.name}</div>
             <div class="card-sub">${done ? '👑 Đã mở khóa từ Boss' : `🔒 Hạ ${n.bossName}`}</div>
             <button class="pixel-btn ${done?'green':canUnlock?'gold':''}" data-tnode="${n.id}" ${done||!canUnlock?'disabled':''}>${done?'✓ Vĩnh viễn':canUnlock?'Nhận Miễn Phí':'Chưa hạ Boss'}</button>
           </div>`;
@@ -4576,7 +4586,7 @@ window.KNG = window.KNG || {};
         return (idx > 0 ? '<span class="tech-arrow">➜</span>' : '') +
           `<div class="tech-node ${cls}">
             <div><span class="era-badge">${n.era}</span></div>
-            <div class="card-title" style="font-size:11px">${n.icon} ${n.name}</div>
+            <div class="card-title" style="font-size:11px">${hdIcon(n.id, n.icon, 22)} ${n.name}</div>
             <div class="card-sub">Yêu cầu: Lv.${n.reqLv} ${!reqDone?'• Học ô trước':''}</div>
             <button class="pixel-btn ${done?'green':can?'gold':''}" data-tnode="${n.id}" ${done||!can?'disabled':''}>${done?'✓ Đã học':`Học (${n.cost}đ)`}</button>
           </div>`;
@@ -4809,11 +4819,11 @@ window.KNG = window.KNG || {};
         const unlocked = !r.techNode || state.unlockedTech.includes(r.techNode);
         const nodeObj = (window.KNG.TECH_NODES || []).find(x => x.id === r.techNode);
         let label = '', sub = '';
-        if (r.out) { const it = window.KNG.ITEMS[r.out]; label = `${it.icon} ${it.name} x${r.qty}`; sub = nodeObj ? nodeObj.era : ''; }
-        else if (r.outWeapon) { const w = window.KNG.WEAPONS.find(x => x.id === r.outWeapon); label = `${w.icon} ${w.name}`; sub = w.era + ' • DMG ' + w.dmg; }
-        else if (r.outArmor) { const a = window.KNG.ARMORS.find(x => x.id === r.outArmor); label = `${a.icon} ${a.name}`; sub = `DEF+${a.def} HP+${a.hp}`; }
+        if (r.out) { const it = window.KNG.ITEMS[r.out]; label = `${hdIcon(r.out, it.icon, 22)} ${it.name} x${r.qty}`; sub = nodeObj ? nodeObj.era : ''; }
+        else if (r.outWeapon) { const w = window.KNG.WEAPONS.find(x => x.id === r.outWeapon); label = `${hdIcon(w.id, w.icon, 22)} ${w.name}`; sub = w.era + ' • DMG ' + w.dmg; }
+        else if (r.outArmor) { const a = window.KNG.ARMORS.find(x => x.id === r.outArmor); label = `${hdIcon(a.id, a.icon, 22)} ${a.name}`; sub = `DEF+${a.def} HP+${a.hp}`; }
         else if (r.outPet) { const c = window.KNG.CREATURE_MAP[r.outPet]; label = `🤖 Lắp ${c.name}`; sub = `Lv.${c.requiredLevel}`; }
-        const costStr = Object.entries(r.cost).map(([k, v]) => `${(window.KNG.ITEMS[k]||{}).icon||'📦'}${v}(${state.inv[k]||0})`).join(' ');
+        const costStr = Object.entries(r.cost).map(([k, v]) => `${hdIcon(k, (window.KNG.ITEMS[k]||{}).icon||'📦', 16)}${v}(${state.inv[k]||0})`).join(' ');
         const can = unlocked && Object.entries(r.cost).every(([k, v]) => (state.inv[k]||0) >= v);
         return `<div class="card ${unlocked?'':'locked'}"><div class="card-title">${label}</div><div class="card-sub">${unlocked?sub:`🔒 Học "${nodeObj?nodeObj.name:r.techNode}" [T]`}</div>
           <div style="font-size:10px">${costStr}</div><button class="pixel-btn ${can?'gold':''}" data-cr="${i}" ${can?'':'disabled'}>Chế tạo</button></div>`;
@@ -4849,9 +4859,9 @@ window.KNG = window.KNG || {};
         <button class="pixel-btn ${activeEnhTab==='train'?'gold':''}" data-et="train">🔥 Rèn Tiềm Năng</button>
       </div>`;
       const equipList = [
-        ...state.ownedWeapons.map(id => { const w = window.KNG.WEAPONS.find(x => x.id === id); return w ? { key: 'w:' + id, name: w.name, icon: w.icon, kind: 'Vũ khí/Công cụ' } : null; }),
-        ...state.ownedArmors.map(id => { const a = window.KNG.ARMORS.find(x => x.id === id); return a ? { key: 'a:' + id, name: a.name, icon: a.icon, kind: 'Giáp' } : null; }),
-        ...['saddle_land','saddle_water','saddle_air','saddle_quantum'].map(id => ({ key: 's:' + id, name: window.KNG.ITEMS[id].name, icon: window.KNG.ITEMS[id].icon, kind: 'Yên cưỡi' }))
+        ...state.ownedWeapons.map(id => { const w = window.KNG.WEAPONS.find(x => x.id === id); return w ? { key: 'w:' + id, rawId: id, name: w.name, icon: w.icon, kind: 'Vũ khí/Công cụ' } : null; }),
+        ...state.ownedArmors.map(id => { const a = window.KNG.ARMORS.find(x => x.id === id); return a ? { key: 'a:' + id, rawId: id, name: a.name, icon: a.icon, kind: 'Giáp' } : null; }),
+        ...['saddle_land','saddle_water','saddle_air','saddle_quantum'].map(id => ({ key: 's:' + id, rawId: id, name: window.KNG.ITEMS[id].name, icon: window.KNG.ITEMS[id].icon, kind: 'Yên cưỡi' }))
       ].filter(Boolean);
       if (!equipList.some(x => x.key === selectedEnhKey)) selectedEnhKey = equipList[0].key;
       const cur = equipList.find(x => x.key === selectedEnhKey);
@@ -4862,11 +4872,11 @@ window.KNG = window.KNG || {};
         const rate = enh.lv < 5 ? 100 : enh.lv < 10 ? 75 : 50;
         const cost = { iron_ingot: 1 + Math.floor(enh.lv / 2), crystal: enh.lv >= 4 ? Math.ceil((enh.lv - 3) / 2) : 0, alloy: enh.lv >= 7 ? Math.ceil((enh.lv - 6) / 2) : 0, energy_core: enh.lv >= 11 ? 1 : 0 };
         const ce = Object.entries(cost).filter(([, v]) => v > 0);
-        const cStr = ce.map(([k, v]) => `${(window.KNG.ITEMS[k]||{}).icon||'📦'}${v}(${state.inv[k]||0})`).join(' ');
+        const cStr = ce.map(([k, v]) => `${hdIcon(k, (window.KNG.ITEMS[k]||{}).icon||'📦', 16)}${v}(${state.inv[k]||0})`).join(' ');
         const can = enh.lv < 15 && ce.every(([k, v]) => (state.inv[k]||0) >= v);
         content = `<div class="form-row"><select id="enh-sel">${equipList.map(x => `<option value="${x.key}" ${x.key===selectedEnhKey?'selected':''}>${x.icon} ${x.name} (+${getEnh(x.key).lv})</option>`).join('')}</select></div>
           <div class="card ${enh.lv>=10?'enh-glow':'active'}">
-            <div class="card-title">${cur.icon} ${cur.name} <span class="badge gold">+${enh.lv}/15</span></div>
+            <div class="card-title">${hdIcon(cur.rawId, cur.icon, 26)} ${cur.name} <span class="badge gold">+${enh.lv}/15</span></div>
             <div class="card-sub">${cur.kind} • Chỉ số chính: <b>+${enh.lv * 10}%</b> • Tỉ lệ thành công: <b>${rate}%</b></div>
             <p class="card-sub">🛡️ An toàn tuyệt đối: Thất bại chỉ tốn nguyên liệu, <b>không vỡ/không tụt cấp trang bị</b>!</p>
             ${enh.lv >= 15 ? '<span class="badge green">ĐẠT CẤP TỐI ĐA +15!</span>' : `<div style="font-size:11px;margin:4px 0">Chi phí: ${cStr}</div><button class="pixel-btn ${can?'gold':''}" id="enh-go" ${can?'':'disabled'}>✨ Cường Hóa lên +${enh.lv + 1}</button>`}
@@ -4877,7 +4887,7 @@ window.KNG = window.KNG || {};
           : '<small>Chưa có dòng chỉ số phụ.</small>';
         content = `<div class="form-row"><select id="enh-sel">${equipList.map(x => `<option value="${x.key}" ${x.key===selectedEnhKey?'selected':''}>${x.icon} ${x.name} (+${getEnh(x.key).lv})</option>`).join('')}</select></div>
           <div class="card ${enh.lv>=10?'enh-glow':''}">
-            <div class="card-title">${cur.icon} ${cur.name} — Dòng Phụ Hiện Tại</div>
+            <div class="card-title">${hdIcon(cur.rawId, cur.icon, 26)} ${cur.name} — Dòng Phụ Hiện Tại</div>
             <div style="margin:6px 0">${subHtml}</div>
             <div class="form-row">
               <button class="pixel-btn cyan" id="rr-elem" ${(state.inv.element_crystal||0)<2?'disabled':''}>💎 Tinh Luyện Nguyên Tố (2 Tinh Thể NT)</button>
@@ -4933,13 +4943,13 @@ window.KNG = window.KNG || {};
       const wpns = state.ownedWeapons.map(id => window.KNG.WEAPONS.find(w => w.id === id)).filter(Boolean);
       const arms = state.ownedArmors.map(id => window.KNG.ARMORS.find(a => a.id === id)).filter(Boolean);
       body.innerHTML = `<h4>Vũ Khí</h4><div class="grid-cards">` +
-        wpns.map(w => { const rObj = getRarityObj((state.weaponRarities||{})[w.id]); const en = getEnh('w:'+w.id); return `<div class="card rar-${rObj.id} ${en.lv>=10?'enh-glow':''} ${state.player.weaponId===w.id?'equipped':''}"><div class="card-title">${w.icon} ${w.name} ${en.lv>0?`<span class="badge gold">+${en.lv}</span>`:''}</div><div class="card-sub" style="color:${rObj.color}">[${rObj.name}] ${w.era} | DMG ${Math.round(w.dmg*rObj.mult*(1+en.lv*0.1))}</div><div>${(en.substats||[]).map(s=>`<span class="substat-tag">${(window.KNG.ENHANCE_SUBSTATS.find(x=>x.id===s)||{}).label||s}</span>`).join('')}</div><button class="pixel-btn" data-eqw="${w.id}">${state.player.weaponId===w.id?'Đang cầm':'Trang bị'}</button></div>`; }).join('') +
+        wpns.map(w => { const rObj = getRarityObj((state.weaponRarities||{})[w.id]); const en = getEnh('w:'+w.id); return `<div class="card rar-${rObj.id} ${en.lv>=10?'enh-glow':''} ${state.player.weaponId===w.id?'equipped':''}"><div class="card-title">${hdIcon(w.id, w.icon, 24, rObj.id)} ${w.name} ${en.lv>0?`<span class="badge gold">+${en.lv}</span>`:''}</div><div class="card-sub" style="color:${rObj.color}">[${rObj.name}] ${w.era} | DMG ${Math.round(w.dmg*rObj.mult*(1+en.lv*0.1))}</div><div>${(en.substats||[]).map(s=>`<span class="substat-tag">${(window.KNG.ENHANCE_SUBSTATS.find(x=>x.id===s)||{}).label||s}</span>`).join('')}</div><button class="pixel-btn" data-eqw="${w.id}">${state.player.weaponId===w.id?'Đang cầm':'Trang bị'}</button></div>`; }).join('') +
         `</div><h4 style="margin-top:8px">Giáp</h4><div class="grid-cards">` +
-        (arms.length ? arms.map(a => { const rObj = getRarityObj((state.armorRarities||{})[a.id]); const en = getEnh('a:'+a.id); return `<div class="card rar-${rObj.id} ${en.lv>=10?'enh-glow':''} ${state.player.armorId===a.id?'equipped':''}"><div class="card-title">${a.icon} ${a.name} ${en.lv>0?`<span class="badge gold">+${en.lv}</span>`:''}</div><div class="card-sub" style="color:${rObj.color}">[${rObj.name}] DEF+${Math.round(a.def*rObj.mult*(1+en.lv*0.1))} HP+${Math.round(a.hp*rObj.mult*(1+en.lv*0.1))}</div><div>${(en.substats||[]).map(s=>`<span class="substat-tag">${(window.KNG.ENHANCE_SUBSTATS.find(x=>x.id===s)||{}).label||s}</span>`).join('')}</div><button class="pixel-btn" data-eqa="${a.id}">${state.player.armorId===a.id?'Đang mặc':'Mặc'}</button></div>`; }).join('') : '<small>Chưa có giáp.</small>') +
+        (arms.length ? arms.map(a => { const rObj = getRarityObj((state.armorRarities||{})[a.id]); const en = getEnh('a:'+a.id); return `<div class="card rar-${rObj.id} ${en.lv>=10?'enh-glow':''} ${state.player.armorId===a.id?'equipped':''}"><div class="card-title">${hdIcon(a.id, a.icon, 24, rObj.id)} ${a.name} ${en.lv>0?`<span class="badge gold">+${en.lv}</span>`:''}</div><div class="card-sub" style="color:${rObj.color}">[${rObj.name}] DEF+${Math.round(a.def*rObj.mult*(1+en.lv*0.1))} HP+${Math.round(a.hp*rObj.mult*(1+en.lv*0.1))}</div><div>${(en.substats||[]).map(s=>`<span class="substat-tag">${(window.KNG.ENHANCE_SUBSTATS.find(x=>x.id===s)||{}).label||s}</span>`).join('')}</div><button class="pixel-btn" data-eqa="${a.id}">${state.player.armorId===a.id?'Đang mặc':'Mặc'}</button></div>`; }).join('') : '<small>Chưa có giáp.</small>') +
         `</div><h4 style="margin-top:8px">Vật Phẩm & Ấn Ký</h4><div class="grid-cards">` +
         Object.entries(state.inv).filter(([,q])=>q>0).map(([id,q]) => {
           const it = window.KNG.ITEMS[id] || { name: id, icon: '📦' };
-          return `<div class="card"><div class="card-title">${it.icon} ${it.name}</div><div class="card-sub">x${q}</div>${it.type==='food'?`<button class="pixel-btn green" data-eat="${id}">Ăn (+${it.heal}HP/+${it.foodRestore}Đói)</button>`:''}${it.type==='util'?`<button class="pixel-btn cyan" data-util="${id}">Dùng</button>`:''}</div>`;
+          return `<div class="card"><div class="card-title">${hdIcon(id, it.icon, 24)} ${it.name}</div><div class="card-sub">x${q}</div>${it.type==='food'?`<button class="pixel-btn green" data-eat="${id}">Ăn (+${it.heal}HP/+${it.foodRestore}Đói)</button>`:''}${it.type==='util'?`<button class="pixel-btn cyan" data-util="${id}">Dùng</button>`:''}</div>`;
         }).join('') + `</div>`;
       body.querySelectorAll('[data-eqw]').forEach(b => b.onclick = () => { state.player.weaponId = b.dataset.eqw; openModal('bag'); });
       body.querySelectorAll('[data-eqa]').forEach(b => b.onclick = () => { state.player.armorId = b.dataset.eqa; recalcStats(); openModal('bag'); });
@@ -5058,7 +5068,7 @@ window.KNG = window.KNG || {};
         if (!list.length) return '<div class="ark-empty">Trống</div>';
         return list.map(([id, q]) => {
           const it = window.KNG.ITEMS[id] || { name: id, icon: '📦' };
-          return `<div class="ark-item-cell" ${attr}="${id}" title="${it.name} x${q} (${window.KNG.Taming.getItemWeight(id)}kg/cái)"><span class="ic">${it.icon}</span><span class="qt">x${q}</span><span class="nm">${it.name}</span></div>`;
+          return `<div class="ark-item-cell" ${attr}="${id}" title="${it.name} x${q} (${window.KNG.Taming.getItemWeight(id)}kg/cái)"><span class="ic">${hdIcon(id, it.icon, 26)}</span><span class="qt">x${q}</span><span class="nm">${it.name}</span></div>`;
         }).join('');
       };
       title.textContent = `🐾 ${window.KNG.Taming.getBehaviorIcons(pet)} ${pet.imprinted ? '★ ' : ''}[Lv.${pet.lv}] ${gObj ? gObj.symbol + ' ' : ''}${pet.name} — Kho Đồ & Chỉ Số ARK`;
@@ -5307,9 +5317,9 @@ window.KNG = window.KNG || {};
       title.textContent = `🤝 Giao Dịch An Toàn P2P — với ${tr.peerName}`;
       const slotLabel = (sl) => {
         if (!sl) return '<small style="color:#6f7d99">Trống</small>';
-        if (sl.kind === 'item') { const it = window.KNG.ITEMS[sl.id] || { icon: '📦', name: sl.id }; return `${it.icon} ${it.name}<br><b>x${sl.qty}</b>`; }
-        if (sl.kind === 'weapon') { const w = window.KNG.WEAPONS.find(x => x.id === sl.id) || { icon: '⚔', name: sl.id }; return `${w.icon} ${w.name}<br><small>+${(sl.enh && sl.enh.lv) || 0} [${sl.rarity || 'common'}]</small>`; }
-        if (sl.kind === 'armor') { const a = window.KNG.ARMORS.find(x => x.id === sl.id) || { icon: '🛡', name: sl.id }; return `${a.icon} ${a.name}<br><small>+${(sl.enh && sl.enh.lv) || 0} [${sl.rarity || 'common'}]</small>`; }
+        if (sl.kind === 'item') { const it = window.KNG.ITEMS[sl.id] || { icon: '📦', name: sl.id }; return `${hdIcon(sl.id, it.icon, 22)} ${it.name}<br><b>x${sl.qty}</b>`; }
+        if (sl.kind === 'weapon') { const w = window.KNG.WEAPONS.find(x => x.id === sl.id) || { icon: '⚔', name: sl.id }; return `${hdIcon(sl.id, w.icon, 22, sl.rarity)} ${w.name}<br><small>+${(sl.enh && sl.enh.lv) || 0} [${sl.rarity || 'common'}]</small>`; }
+        if (sl.kind === 'armor') { const a = window.KNG.ARMORS.find(x => x.id === sl.id) || { icon: '🛡', name: sl.id }; return `${hdIcon(sl.id, a.icon, 22, sl.rarity)} ${a.name}<br><small>+${(sl.enh && sl.enh.lv) || 0} [${sl.rarity || 'common'}]</small>`; }
         if (sl.kind === 'pet') return `🔮 ${sl.pet.name}<br><small>Lv.${sl.pet.lv}</small>`;
         if (sl.kind === 'egg' && sl.egg) { const spE = window.KNG.CREATURE_MAP[sl.egg.creatureId] || {}; return `🥚 Trứng ${spE.name || sl.egg.creatureId}<br><small>Lv.${sl.egg.eggLevel || 1}</small>`; }
         return '—';
@@ -5339,15 +5349,15 @@ window.KNG = window.KNG || {};
         <div class="form-row">
           ${Object.entries(state.inv).filter(([, q]) => q > 0).slice(0, 12).map(([id, q]) => {
             const it = window.KNG.ITEMS[id] || { icon: '📦', name: id };
-            return `<button class="pixel-btn" data-tadd="item:${id}">${it.icon} ${it.name} (${q})</button>`;
+            return `<button class="pixel-btn" data-tadd="item:${id}">${hdIcon(id, it.icon, 16)} ${it.name} (${q})</button>`;
           }).join('')}
           ${state.ownedWeapons.filter(id => id !== 'fists').slice(0, 6).map(id => {
             const w = window.KNG.WEAPONS.find(x => x.id === id);
-            return w ? `<button class="pixel-btn" data-tadd="weapon:${id}">${w.icon} ${w.name} +${getEnh('w:' + id).lv}</button>` : '';
+            return w ? `<button class="pixel-btn" data-tadd="weapon:${id}">${hdIcon(id, w.icon, 16)} ${w.name} +${getEnh('w:' + id).lv}</button>` : '';
           }).join('')}
           ${state.ownedArmors.slice(0, 4).map(id => {
             const a = window.KNG.ARMORS.find(x => x.id === id);
-            return a ? `<button class="pixel-btn" data-tadd="armor:${id}">${a.icon} ${a.name} +${getEnh('a:' + id).lv}</button>` : '';
+            return a ? `<button class="pixel-btn" data-tadd="armor:${id}">${hdIcon(id, a.icon, 16)} ${a.name} +${getEnh('a:' + id).lv}</button>` : '';
           }).join('')}
           ${state.pets.slice(0, 4).map(pt => `<button class="pixel-btn" data-tadd="pet:${pt.uid}">🔮 ${pt.name} Lv.${pt.lv}</button>`).join('')}
           ${(state.incubating || []).slice(0, 4).map((eg, ei) => { const spE = window.KNG.CREATURE_MAP[eg.creatureId] || {}; return `<button class="pixel-btn" data-tadd="egg:${ei}">🥚 ${spE.name || eg.creatureId} Lv.${eg.eggLevel || 1}</button>`; }).join('')}
