@@ -1,5 +1,5 @@
 /**
- * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Mobile-First HD Pixel Art Creature Model Engine
+ * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Mobile-First HD Pixel Art Creature Model Engine (v2)
  * Đặt file tại: data/models/creature_model_engine.js (load TRƯỚC các file model_<id>.js và js/render.js)
  *
  * Kiến trúc tối ưu cho Mobile 16:9 (60FPS, chống tràn RAM Safari/Chrome Mobile):
@@ -8,6 +8,12 @@
  * - Chỉ bake các frame cốt lõi (idle, walk, attack, ko_down, [fly/swim]), còn trạng thái phụ
  *   (thở, rình mồi crouch, gầm roar, choáng dizzy, nhai ăn, wake_up, corpse tối 30%, hit-flash)
  *   xử lý bằng transform & procedural FX nhẹ -> tiết kiệm ~70% RAM.
+ *
+ * Cập nhật đồ họa HD Pixel Art (Bỏ hoàn toàn vòng hào quang tròn aura):
+ * - Nguyên tố: Bảng màu vằn cơ thể đặc trưng + 2-4 hạt Pixel sắc nét bám trên thân
+ *   (Hỏa: vân dung nham + tàn lửa bay lên; Băng: vảy sương + hạt băng rơi;
+ *    Lôi: tia sét zíc-zắc 1px chớp dọc lưng; Độc: đốm dạ quang + giọt/bong bóng độc).
+ * - Tinh Anh [★]: Tỷ lệ to 1.35x + mắt phát sáng rực (không vẽ vòng tròn dưới chân).
  */
 (function () {
   'use strict';
@@ -18,7 +24,7 @@
   const MAX_CACHED_SHEETS = 20; // Giới hạn RAM Mobile (~4-6MB VRAM cho toàn bộ sprite sheet)
   const SHEET_CACHE = new Map();
 
-  // Scratch canvas tái sử dụng cho Hit-Flash trắng (tránh cấp phát bộ nhớ mỗi frame)
+  // Scratch canvas tái sử dụng cho Hit-Flash trắng / Corpse tối 30% (tránh cấp phát mỗi frame)
   const FLASH_CANVAS = document.createElement('canvas');
   FLASH_CANVAS.width = 64;
   FLASH_CANVAS.height = 64;
@@ -57,48 +63,136 @@
   }
 
   /**
-   * Tạo bảng màu động theo biến thể (Tự nhiên / Đột biến / Nguyên tố Hỏa-Băng-Lôi-Độc / Giới tính)
+   * Tạo bảng màu động theo biến thể (Tự nhiên / Đột biến / Nguyên tố Hỏa-Băng-Lôi-Độc / Tinh Anh / Giới tính)
    */
   function resolvePalette(spec, entity) {
     let base = (entity && entity.mutationColor) || (spec && spec.color) || '#8f9ea8';
     let accent = (entity && entity.mutationAccent) || (spec && spec.accent) || '#ffe169';
-    const elemId = entity && entity.element;
-    const elemDef = elemId && window.KNG.ELEMENTS && window.KNG.ELEMENTS[elemId];
+    const elemId = (entity && entity.element) || null;
+    const isElite = !!(entity && entity.isElite);
+    const gender = (entity && entity.gender) || 'none';
 
-    if (elemDef && elemDef.color) {
-      base = mixHex(base, elemDef.color, 0.34);
-      accent = mixHex(accent, elemDef.color, 0.52);
+    let dark = shadeHex(base, 0.72);
+    let deep = shadeHex(base, 0.52);
+    let light = shadeHex(base, 1.20);
+    let belly = mixHex(base, '#f5eedc', 0.58);
+
+    // Bảng màu vằn cơ thể đặc trưng cho 4 hệ Nguyên tố (thay thế hoàn toàn vòng aura tròn)
+    if (elemId === 'fire') {
+      base = mixHex(base, '#8a2218', 0.50);
+      dark = '#4d1410';
+      deep = '#2b0d0c';
+      light = mixHex(base, '#ff6026', 0.48);
+      accent = '#ff7b26';
+      belly = '#ffbe55';
+    } else if (elemId === 'ice') {
+      base = mixHex(base, '#4c8fb8', 0.55);
+      dark = '#2b597d';
+      deep = '#1b3b59';
+      light = '#a6eeff';
+      accent = '#47e4ff';
+      belly = '#e8fcff';
+    } else if (elemId === 'lightning') {
+      base = mixHex(base, '#334066', 0.55);
+      dark = '#202845';
+      deep = '#14192e';
+      light = '#6f85c4';
+      accent = '#ffe545';
+      belly = '#d9e3ff';
+    } else if (elemId === 'poison') {
+      base = mixHex(base, '#395232', 0.52);
+      dark = '#263822';
+      deep = '#1d142b';
+      light = '#6da84c';
+      accent = '#6eff42';
+      belly = '#c4f59a';
     }
 
-    const gender = (entity && entity.gender) || 'none';
     if (gender === 'male') {
       accent = shadeHex(accent, 1.08);
     } else if (gender === 'female') {
       base = shadeHex(base, 0.96);
     }
 
+    // Mắt phát sáng rực cho Tinh Anh (hoặc lõi xanh cho Mecha)
+    const eyeCol = isElite
+      ? (elemId === 'ice' ? '#7ef7ff' : elemId === 'poison' ? '#8aff42' : '#ff3b30')
+      : (spec && spec.mecha ? '#00f7ff' : '#12141c');
+
     return {
-      key: `${base}_${accent}_${elemId || 'nat'}_${gender}`,
+      key: `${base}_${accent}_${elemId || 'nat'}_${isElite ? 'el' : 'nm'}_${gender}`,
       base,
-      dark: shadeHex(base, 0.72),
-      deep: shadeHex(base, 0.52),
-      light: shadeHex(base, 1.20),
-      belly: mixHex(base, '#f5eedc', 0.58),
+      dark,
+      deep,
+      light,
+      belly,
       accent,
       accentDark: shadeHex(accent, 0.74),
       accentLight: shadeHex(accent, 1.24),
       outline: '#0b0d12',
-      eye: spec && spec.mecha ? '#00f7ff' : '#12141c',
-      eyeWhite: '#f8fafc',
-      elemColor: elemDef ? elemDef.color : null,
-      elemGlow: elemDef ? elemDef.glow : null,
+      eye: eyeCol,
+      eyeWhite: isElite ? '#fff2a6' : '#f8fafc',
+      elemId,
+      isElite,
       gender
     };
   }
 
   /**
+   * Phủ vân/đốm nguyên tố sắc nét lên thân pixel (chỉ vẽ đè lên pixel thân có sẵn, không lem ra ngoài)
+   */
+  function applyElementalBodyMarkings(canvas, palette) {
+    const elemId = palette.elemId;
+    if (!elemId) return;
+
+    const w = canvas.width;
+    const h = canvas.height;
+    const ctx = canvas.getContext('2d');
+    const img = ctx.getImageData(0, 0, w, h);
+    const d = img.data;
+
+    const markHex = elemId === 'fire' ? '#ff9426'
+      : elemId === 'ice' ? '#d9fbff'
+      : elemId === 'lightning' ? '#ffe545'
+      : '#6eff42';
+    const [mr, mg, mb] = hexToRgb(markHex);
+
+    for (let y = 2; y < h - 2; y++) {
+      for (let x = 2; x < w - 2; x++) {
+        const i = (y * w + x) * 4;
+        // Chỉ tác động lên pixel nội thất thân (không phải nền trong suốt)
+        if (d[i + 3] < 200) continue;
+        // Giữ nguyên mắt & chi tiết trắng sáng
+        if (d[i] > 235 && d[i + 1] > 235 && d[i + 2] > 235) continue;
+
+        let hit = false;
+        if (elemId === 'fire') {
+          // Vân nứt dung nham chéo nhẹ trên lưng/thân
+          hit = ((x + y) % 9 === 0) && (y > 14 && y < 34) && ((x * 3 + y) % 5 < 2);
+        } else if (elemId === 'ice') {
+          // Vảy sương giá sắc nét dọc rìa trên cơ thể
+          const aboveEmpty = d[((y - 1) * w + x) * 4 + 3] < 20;
+          hit = aboveEmpty && (x % 3 !== 0);
+        } else if (elemId === 'lightning') {
+          // Vệt mạch điện mảnh 1px dọc sống lưng
+          hit = ((x * 2 - y) % 11 === 0) && (y > 12 && y < 32);
+        } else if (elemId === 'poison') {
+          // Đốm dạ quang 2px rải đều trên lưng/hông
+          hit = (x % 7 === 1 || x % 7 === 2) && (y % 7 === 2) && (y > 14 && y < 34);
+        }
+
+        if (hit) {
+          d[i] = mr;
+          d[i + 1] = mg;
+          d[i + 2] = mb;
+        }
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  /**
    * Viền đen 1px sắc nét (4 hướng trực giao) — tách bạch 100% trên màn hình điện thoại 6 inch
-   * Cấm dithering vụn; giữ khối pixel phẳng sạch sẽ.
    */
   function applyCrispOutline(canvas, outlineHex) {
     const w = canvas.width;
@@ -137,7 +231,6 @@
     return canvas;
   }
 
-  // Tiện ích vẽ pixel nguyên vẹn (làm tròn tọa độ tránh mờ sub-pixel)
   function px(ctx, x, y, w, h, color) {
     ctx.fillStyle = color;
     ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
@@ -150,13 +243,11 @@
     const cacheKey = `${modelDef.id}::${palette.key}`;
     if (SHEET_CACHE.has(cacheKey)) {
       const hit = SHEET_CACHE.get(cacheKey);
-      // Cập nhật thứ tự LRU
       SHEET_CACHE.delete(cacheKey);
       SHEET_CACHE.set(cacheKey, hit);
       return hit;
     }
 
-    // Dọn sheet cũ nhất nếu vượt ngưỡng RAM Mobile
     if (SHEET_CACHE.size >= MAX_CACHED_SHEETS) {
       const oldestKey = SHEET_CACHE.keys().next().value;
       SHEET_CACHE.delete(oldestKey);
@@ -185,6 +276,7 @@
         cctx.save();
         modelDef.drawFrame(cctx, dir, frameName, palette, px);
         cctx.restore();
+        if (palette.elemId) applyElementalBodyMarkings(cell, palette);
         applyCrispOutline(cell, palette.outline);
         sctx.drawImage(cell, c * fw, r * fh);
       }
@@ -204,7 +296,6 @@
 
     ctx.drawImage(entry.sheet, sx, sy, entry.fw, entry.fh, dx, dy, dw, dh);
 
-    // Chết hẳn (Corpse): phủ tối 30% tách biệt hoàn toàn khỏi Xỉu (KO)
     if (isCorpse) {
       if (FLASH_CANVAS.width !== entry.fw || FLASH_CANVAS.height !== entry.fh) {
         FLASH_CANVAS.width = entry.fw;
@@ -225,7 +316,6 @@
       return;
     }
 
-    // Hit-Flash trắng khi trúng đòn
     if (hitFlashAlpha > 0) {
       if (FLASH_CANVAS.width !== entry.fw || FLASH_CANVAS.height !== entry.fh) {
         FLASH_CANVAS.width = entry.fw;
@@ -246,7 +336,110 @@
     }
   }
 
-  // ========= PROCEDURAL FX NHẸ CHO MOBILE (KHÔNG TỐN THÊM FRAME) =========
+  // ========= 2-4 HẠT PIXEL NGUYÊN TỐ BÁM THÂN & MẮT TINH ANH (KHÔNG AURA TRÒN) =========
+  function drawElementalBodyFX(ctx, cx, cy, drawW, drawH, elemId, t, seed, sc) {
+    if (!elemId) return;
+    ctx.save();
+    const bodyY = cy - drawH * 0.32;
+    const spreadX = drawW * 0.28;
+
+    if (elemId === 'fire') {
+      // Hỏa: 3-4 tàn lửa pixel sắc nét bay lên từ thân
+      for (let i = 0; i < 4; i++) {
+        const ph = (t * 1.45 + seed * 1.7 + i * 0.27) % 1;
+        const ex = cx + Math.sin(i * 2.3 + seed + ph * 4) * spreadX;
+        const ey = bodyY + 4 * sc - ph * (drawH * 0.55);
+        const sz = ph > 0.7 ? 2 : 3;
+        ctx.fillStyle = '#0b0d12';
+        ctx.fillRect(Math.round(ex - 1), Math.round(ey - 1), sz + 2, sz + 2);
+        ctx.fillStyle = ph < 0.35 ? '#fff4b8' : ph < 0.7 ? '#ffd242' : '#ff6026';
+        ctx.fillRect(Math.round(ex), Math.round(ey), sz, sz);
+      }
+    } else if (elemId === 'ice') {
+      // Băng: 3-4 hạt tinh thể băng/tuyết pixel rơi chậm bám quanh thân
+      for (let i = 0; i < 4; i++) {
+        const ph = (t * 0.95 + seed * 1.3 + i * 0.26) % 1;
+        const ix = cx + Math.cos(i * 2.1 + seed + ph * 2.5) * spreadX;
+        const iy = bodyY - drawH * 0.28 + ph * (drawH * 0.56);
+        const rx = Math.round(ix);
+        const ry = Math.round(iy);
+        ctx.fillStyle = i % 2 === 0 ? '#e8fcff' : '#47e4ff';
+        ctx.fillRect(rx, ry, 2, 2);
+        if (i === 0) {
+          // Tinh thể chữ thập 1px nhỏ
+          ctx.fillRect(rx - 1, ry, 4, 1);
+          ctx.fillRect(rx, ry - 1, 1, 4);
+        }
+      }
+    } else if (elemId === 'lightning') {
+      // Lôi: 1-2 tia sét zíc-zắc 1px chớp dọc sống lưng
+      const flashCycle = Math.sin(t * 18 + seed * 5);
+      if (flashCycle > -0.25) {
+        const boltX = cx - spreadX * 0.65;
+        const boltY = bodyY - drawH * 0.14;
+        const step = Math.max(3, Math.round(4 * sc));
+        ctx.strokeStyle = '#ffe545';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(Math.round(boltX), Math.round(boltY));
+        ctx.lineTo(Math.round(boltX + step), Math.round(boltY - step * 0.8));
+        ctx.lineTo(Math.round(boltX + step * 2), Math.round(boltY + step * 0.4));
+        ctx.lineTo(Math.round(boltX + step * 3.2), Math.round(boltY - step * 0.6));
+        ctx.stroke();
+        // 2 hạt tia điện 2px lóe trắng ở đầu tia
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(Math.round(boltX + step * 2), Math.round(boltY + step * 0.3), 2, 2);
+        ctx.fillRect(Math.round(boltX + step * 3.1), Math.round(boltY - step * 0.7), 2, 2);
+      }
+    } else if (elemId === 'poison') {
+      // Độc: 3-4 giọt/bong bóng độc dạ quang nổi lên bám thân
+      for (let i = 0; i < 3; i++) {
+        const ph = (t * 1.1 + seed * 1.9 + i * 0.33) % 1;
+        const px0 = cx + Math.sin(i * 2.6 + seed) * spreadX;
+        const py0 = bodyY + 6 * sc - ph * (drawH * 0.45);
+        const rx = Math.round(px0);
+        const ry = Math.round(py0);
+        ctx.fillStyle = '#0b0d12';
+        ctx.fillRect(rx - 1, ry - 1, 4, 4);
+        ctx.fillStyle = ph < 0.5 ? '#6eff42' : '#d8ffbd';
+        ctx.fillRect(rx, ry, 2, 2);
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawEliteEyeGlint(ctx, hx, hy, dir, t, sc, elemId) {
+    if (dir === 'up') return; // Quay lưng không thấy mắt
+    ctx.save();
+    const pulse = 0.72 + 0.28 * Math.sin(t * 9);
+    const col = elemId === 'ice' ? '#7ef7ff' : elemId === 'poison' ? '#8aff42' : '#ff3b30';
+    const core = '#fff7c2';
+    const ex = Math.round(hx + (dir === 'left' ? -2 * sc : dir === 'right' ? 2 * sc : 0));
+    const ey = Math.round(hy + 5 * sc);
+
+    ctx.globalAlpha = pulse;
+    if (dir === 'down') {
+      // Hai tia mắt rực đối xứng khi nhìn chính diện
+      for (const ox of [-4 * sc, 4 * sc]) {
+        const x = Math.round(ex + ox);
+        ctx.fillStyle = col;
+        ctx.fillRect(x - 2, ey, 5, 1);
+        ctx.fillRect(x, ey - 1, 1, 3);
+        ctx.fillStyle = core;
+        ctx.fillRect(x, ey, 1, 1);
+      }
+    } else {
+      // Tia lóe mắt sắc 1px khi nhìn ngang
+      ctx.fillStyle = col;
+      ctx.fillRect(ex - 3, ey, 7, 1);
+      ctx.fillRect(ex, ey - 2, 1, 5);
+      ctx.fillStyle = core;
+      ctx.fillRect(ex, ey, 2, 1);
+    }
+    ctx.restore();
+  }
+
+  // ========= PROCEDURAL FX TRẠNG THÁI (CHOÁNG, XỈU, ĂN, GẦM, CẢNH BÁO) =========
   function drawDizzyStars(ctx, hx, hy, t, sc) {
     ctx.save();
     for (let i = 0; i < 3; i++) {
@@ -265,7 +458,6 @@
   function drawSleepZzz(ctx, hx, hy, t, sc, isMecha) {
     ctx.save();
     if (isMecha) {
-      // Thú Cơ Khí trúng EMP: tia điện đỏ/xanh chớp quanh lõi
       const spark = Math.sin(t * 22) > 0;
       ctx.strokeStyle = spark ? '#ff3b5c' : '#2ae8ff';
       ctx.lineWidth = 2;
@@ -280,7 +472,6 @@
         ctx.stroke();
       }
     } else {
-      // Sinh vật thường đang Xỉu / Ngủ: bong bóng Zzz pixel nảy chậm
       ctx.font = `bold ${Math.round(9 * sc)}px Consolas, monospace`;
       ctx.textAlign = 'center';
       for (let i = 0; i < 2; i++) {
@@ -356,9 +547,6 @@
       return speciesId ? window.CUSTOM_CREATURE_MODELS[speciesId] : null;
     },
 
-    /**
-     * Bán kính chạm cảm ứng thân thiện Mobile (lớn hơn thân thú ~20-25%)
-     */
     getTouchRadius(entity, spec) {
       const s = spec || (entity && entity.spec);
       const model = s && window.CUSTOM_CREATURE_MODELS[s.id];
@@ -368,9 +556,6 @@
       return Math.round(baseR * (entity && entity.scale ? entity.scale : 1) * eliteMul * babyMul);
     },
 
-    /**
-     * Tọa độ world của headAnchor / saddleAnchor / mouthAnchor theo 4 hướng
-     */
     getAnchor(entity, spec, anchorName, dir) {
       const s = spec || (entity && entity.spec);
       const model = s && window.CUSTOM_CREATURE_MODELS[s.id];
@@ -384,9 +569,6 @@
       };
     },
 
-    /**
-     * Render hoàn chỉnh 1 sinh vật đã nâng cấp. Trả về true nếu đã vẽ, false để fallback hình cũ.
-     */
     render(ctx, entity, opts) {
       opts = opts || {};
       const spec = opts.spec || (entity && entity.spec);
@@ -398,7 +580,6 @@
       const seed = (entity && entity.seed) || ((entity && entity.x ? entity.x * 0.013 : 0));
       const dir = opts.dir || (entity && entity.dir) || ((entity && entity.faceX < 0) ? 'left' : 'right');
 
-      // Trạng thái sinh vật
       const isCorpse = !!(opts.isCorpse || (entity && (entity.corpse || entity.isCorpse || entity.state === 'corpse')));
       const isKO = !isCorpse && !!(opts.isKO || (entity && (entity.sleeping || entity.hackable || entity.resting || entity.state === 'ko_loop' || entity.state === 'ko_fall')));
       const isWakeUp = !isCorpse && !isKO && !!(entity && entity.wakeUpT > 0);
@@ -414,12 +595,10 @@
       const isMoving = !isKO && !isCorpse && !!(opts.moving || (entity && (entity.moving || entity.fleeTimer > 0 || entity.provoked > 0)));
       const inWater = !!(opts.inWater && !isFly && spec.habitat === 'land');
 
-      // Kiểm tra choáng sắp xỉu (Torpor > 75% hoặc EMP > 75%)
       const torporRatio = entity && entity.torpor > 0 ? entity.torpor / (entity.maxTorpor || 100) : 0;
       const empRatio = entity && entity.emp > 0 ? entity.emp / 100 : 0;
       const isDizzy = !isCorpse && !isKO && (torporRatio > 0.75 || empRatio > 0.75);
 
-      // Tỷ lệ hiển thị (Tinh Anh 1.35x, Con non 0.74x)
       const baseScale = (entity && entity.scale) || 1;
       const eliteScale = isElite ? 1.35 : 1.0;
       const babyScale = isBaby ? 0.74 : 1.0;
@@ -427,7 +606,6 @@
       const drawW = Math.round((model.displayW || 56) * totalScale);
       const drawH = Math.round((model.displayH || 56) * totalScale);
 
-      // Tọa độ + Lunge tấn công + Bay lượn + Con non nhảy mừng
       const lungeProg = entity && entity.lungeT > 0 ? Math.sin(entity.lungeT * Math.PI) : 0;
       const lungeX = lungeProg ? Math.cos(entity.lungeAng || 0) * lungeProg * 14 * totalScale : 0;
       const lungeY = lungeProg ? Math.sin(entity.lungeAng || 0) * lungeProg * 10 * totalScale : 0;
@@ -438,24 +616,7 @@
       const cx = (opts.x !== undefined ? opts.x : entity.x) + lungeX;
       const cy = (opts.y !== undefined ? opts.y : entity.y) + lungeY;
 
-      // 1. Hào quang [★ TINH ANH]
-      if (isElite && !isCorpse) {
-        ctx.save();
-        ctx.strokeStyle = `rgba(255,90,30,${0.62 + 0.30 * Math.sin(t * 6)})`;
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.ellipse(cx, cy + 11 * totalScale, 24 * totalScale, 10 * totalScale, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.strokeStyle = 'rgba(255,215,75,0.72)';
-        ctx.lineWidth = 1.5;
-        ctx.setLineDash([5, 4]);
-        ctx.beginPath();
-        ctx.ellipse(cx, cy + 11 * totalScale, 29 * totalScale, 12 * totalScale, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // 2. Bóng đổ 2.5D (thu nhỏ & tách xa khi bay, dẹt rộng khi nằm KO/Corpse)
+      // 1. Bóng đổ 2.5D (Không vẽ vòng hào quang tròn aura quanh Tinh Anh hay Nguyên tố)
       if (!opts.skipShadow) {
         const srx = (isKO || isCorpse ? 21 : isFly ? 12 : 17) * totalScale;
         const sry = (isKO || isCorpse ? 8 : isFly ? 5 : 7) * totalScale;
@@ -465,16 +626,8 @@
         ctx.fill();
       }
 
-      // 3. Hào quang Nguyên tố (Hỏa / Băng / Lôi / Độc)
+      // 2. Chọn Frame cốt lõi từ Lazy Offscreen Sprite Sheet (kèm bảng màu & vân nguyên tố)
       const palette = resolvePalette(spec, entity);
-      if (palette.elemGlow && !isCorpse && q !== 'low') {
-        ctx.fillStyle = palette.elemGlow;
-        ctx.beginPath();
-        ctx.arc(cx, cy - 8 * totalScale + flyOff, drawW * 0.46, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // 4. Chọn Frame cốt lõi từ Lazy Offscreen Sprite Sheet
       const sheetEntry = getOrBuildSheet(model, palette);
       let frameIdx = 0;
       if (isCorpse || isKO) {
@@ -488,66 +641,44 @@
         frameIdx = step === 0 ? sheetEntry.frames.indexOf('walk_a') : sheetEntry.frames.indexOf('walk_b');
         if (frameIdx < 0) frameIdx = 0;
       } else {
-        // Idle: chớp mắt & phe phẩy đuôi nhịp tự nhiên
         const blink = ((t * 1.15 + seed) % 3.6) > 3.35;
         frameIdx = blink ? 1 : 0;
       }
 
-      // 5. Phép biến đổi Procedural nhẹ (Squash & Stretch, thở, rình mồi, choáng, gầm, wake_up)
+      // 3. Phép biến đổi Procedural nhẹ (Squash & Stretch, thở, rình mồi, choáng, gầm, wake_up)
       let scaleX = 1.0;
       let scaleY = 1.0;
       let rot = 0;
       let shakeX = 0;
 
       if (isCorpse) {
-        // Bất động 100% — không thở, không rung
         scaleX = 1.0;
         scaleY = 1.0;
       } else if (isKO) {
-        // Đang Xỉu: bụng vẫn phập phồng thở chậm rõ nhịp
         const slowBreath = Math.sin(t * 2.1 + seed) * 0.045;
         scaleX = 1.0 + slowBreath * 0.5;
         scaleY = 1.0 - slowBreath;
-        if (isEating) {
-          // Đút thức ăn/Kibble khi KO: miệng nhấp nháy nhai nhẹ
-          scaleX += Math.abs(Math.sin(t * 16)) * 0.05;
-        }
+        if (isEating) scaleX += Math.abs(Math.sin(t * 16)) * 0.05;
       } else {
-        // Thở nhịp bình thường
         const breath = Math.sin(t * 3.2 + seed) * 0.032;
         scaleX = 1.0 - breath * 0.45;
         scaleY = 1.0 + breath;
 
-        if (isCrouching) {
-          scaleX *= 1.12;
-          scaleY *= 0.78;
-        }
-        if (isDizzy) {
-          rot += Math.sin(t * 7.5 + seed) * 0.14;
-        }
+        if (isCrouching) { scaleX *= 1.12; scaleY *= 0.78; }
+        if (isDizzy) rot += Math.sin(t * 7.5 + seed) * 0.14;
         if (isRoaring) {
           scaleX *= 1.10;
           scaleY *= 1.10;
           rot += (dir === 'left' ? 0.15 : -0.15);
           shakeX += Math.sin(t * 48) * 1.8;
         }
-        if (isWakeUp) {
-          shakeX += Math.sin(t * 54) * 2.6;
-        }
-        if (isEating) {
-          scaleY *= 0.94 + Math.abs(Math.sin(t * 16)) * 0.08;
-        }
-        if (entity && entity.hitFlash > 0) {
-          rot += (dir === 'left' ? 0.12 : -0.12);
-        }
-        if (isBaby) {
-          // Con non đầu to thân gọn đáng yêu
-          scaleX *= 1.08;
-          scaleY *= 0.96;
-        }
+        if (isWakeUp) shakeX += Math.sin(t * 54) * 2.6;
+        if (isEating) scaleY *= 0.94 + Math.abs(Math.sin(t * 16)) * 0.08;
+        if (entity && entity.hitFlash > 0) rot += (dir === 'left' ? 0.12 : -0.12);
+        if (isBaby) { scaleX *= 1.08; scaleY *= 0.96; }
       }
 
-      // 6. Vẽ Sprite (có cắt clip nửa thân dưới + gợn sóng khi thú cạn xuống nước)
+      // 4. Vẽ Sprite (có clip nửa thân dưới khi thú cạn lội nước)
       const anchorY = cy + 12 * totalScale + flyOff + hopY + walkBounce;
       ctx.save();
       ctx.imageSmoothingEnabled = false;
@@ -556,7 +687,6 @@
       ctx.scale(scaleX, scaleY);
 
       if (inWater) {
-        // Clip phần trên mặt nước
         ctx.save();
         ctx.beginPath();
         ctx.rect(-drawW, -drawH, drawW * 2, drawH * 0.68);
@@ -580,9 +710,15 @@
         ctx.restore();
       }
 
-      // 7. Overlay FX gắn chặt vào headAnchor / mouthAnchor (chỉ vẽ khi không phải Corpse)
+      // 5. Hạt Pixel Nguyên tố bám thân + Mắt Tinh Anh rực + Overlay trạng thái (tắt khi Corpse)
       if (!isCorpse) {
+        if (palette.elemId && q !== 'low') {
+          drawElementalBodyFX(ctx, cx, cy + flyOff + hopY, drawW, drawH, palette.elemId, t, seed, totalScale);
+        }
         const headPt = Engine.getAnchor({ x: cx, y: cy + flyOff + hopY, scale: baseScale, isElite, isBaby }, spec, 'headAnchor', dir);
+        if (isElite && !isKO) {
+          drawEliteEyeGlint(ctx, headPt.x, headPt.y, dir, t, totalScale, palette.elemId);
+        }
         if (isDizzy) drawDizzyStars(ctx, headPt.x, headPt.y, t, totalScale);
         if (isKO) drawSleepZzz(ctx, headPt.x, headPt.y, t, totalScale, isMecha);
         if (isAlert && !isKO) drawAlertMark(ctx, headPt.x, headPt.y, totalScale);
