@@ -9,7 +9,8 @@ window.KNG = window.KNG || {};
   window.KNG.MAX_WILD_LEVEL = MAX_WILD_LEVEL;
 
   const canvas = document.getElementById('game-canvas');
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true }) || canvas.getContext('2d');
+  let viewW = window.innerWidth, viewH = window.innerHeight, curDpr = 1;
   const avatarCanvas = document.getElementById('hero-avatar-canvas');
   const miniCanvas = document.getElementById('minimap-canvas');
 
@@ -99,7 +100,7 @@ window.KNG = window.KNG || {};
       vaultStorage: {},
       builds: {}, openedChests: {}, bestiary: {}, redeemedCodes: [],
       attendance: { day: 0, lastClaim: '' }, dailyQuests: null,
-      settings: { quality: 'high', fps30: false }
+      settings: { quality: 'high', fps30: false, fpsMode: 'max', showFps: true }
     };
   }
 
@@ -330,7 +331,7 @@ window.KNG = window.KNG || {};
           const ka = Math.atan2(tgt.y - origin.y, tgt.x - origin.x);
           tgt.x += Math.cos(ka) * spSkill.knockback * 0.55; tgt.y += Math.sin(ka) * spSkill.knockback * 0.55;
         }
-      } else if (tKind === 'player' && !(state.player.respawnShield > 0 || state.gmGodMode || state.respawnTimer > 0)) {
+      } else if (tKind === 'player' && !isPlayerImmune()) {
         const p = state.player;
         let finalD = Math.max(2, Math.round(dmg - Math.floor(p.def * 0.35)));
         if (p.shield > 0) { const ab = Math.min(p.shield, finalD); p.shield -= ab; finalD -= ab; }
@@ -457,6 +458,11 @@ window.KNG = window.KNG || {};
     return Math.max(0, Math.hypot(ent.x - state.player.x, ent.y - state.player.y) - getCreatureRadius(ent, spec));
   }
 
+  const isPlayerImmune = () => {
+    const p = state && state.player;
+    return !!(p && (p.respawnShield > 0 || p.dashIframes > 0 || state.respawnTimer > 0 || state.gmGodMode));
+  };
+
   function cleansePlayerStatuses(opts) {
     opts = opts || {};
     const p = state && state.player;
@@ -491,7 +497,7 @@ window.KNG = window.KNG || {};
   // 6-DoT Status Engine (max 3 stacks per type)
   function applyStatus(target, type, stacks, attackerId) {
     if (!target || !window.KNG.DOT_DEFS || !window.KNG.DOT_DEFS[type]) return;
-    if (target === state.player && (state.player.respawnShield > 0 || state.respawnTimer > 0 || state.gmGodMode)) return;
+    if (target === state.player && isPlayerImmune()) return;
     const def = window.KNG.DOT_DEFS[type];
     if (!target.statusEffects) target.statusEffects = {};
     const cur = target.statusEffects[type];
@@ -510,7 +516,7 @@ window.KNG = window.KNG || {};
 
   function tickStatuses(target, dt, isPlayer) {
     if (!target || !target.statusEffects) return;
-    if (isPlayer && (state.player.respawnShield > 0 || state.respawnTimer > 0 || state.gmGodMode)) return;
+    if (isPlayer && isPlayerImmune()) return;
     const wet = isTargetWet(target.x, target.y);
     Object.keys(target.statusEffects).forEach(k => {
       const st = target.statusEffects[k];
@@ -687,12 +693,14 @@ window.KNG = window.KNG || {};
     opts = opts || {};
     const cX = clampToPlayable(z, x + dx, y);
     const cliffX = !opts.flying && !state.diving && state.terrain && state.terrain.isCliffBlocked && state.terrain.isCliffBlocked(x, y, cX.x, y);
+    const edgeDropX = !!(opts.edgeGuard && state.terrain && state.terrain.getElev(x, y) >= 1 && state.terrain.getElev(cX.x, y) < state.terrain.getElev(x, y) && !state.terrain.isRamp(cX.x, y));
     const resX = collidesAt(z, cX.x, y, opts);
-    const nx = (resX.hit || (cliffX && !opts.canClimb)) ? x : cX.x;
+    const nx = (resX.hit || edgeDropX || (cliffX && !opts.canClimb)) ? x : cX.x;
     const cY = clampToPlayable(z, nx, y + dy);
     const cliffY = !opts.flying && !state.diving && state.terrain && state.terrain.isCliffBlocked && state.terrain.isCliffBlocked(nx, y, nx, cY.y);
+    const edgeDropY = !!(opts.edgeGuard && state.terrain && state.terrain.getElev(nx, y) >= 1 && state.terrain.getElev(nx, cY.y) < state.terrain.getElev(nx, y) && !state.terrain.isRamp(nx, cY.y));
     const resY = collidesAt(z, nx, cY.y, opts);
-    const ny = (resY.hit || (cliffY && !opts.canClimb)) ? y : cY.y;
+    const ny = (resY.hit || edgeDropY || (cliffY && !opts.canClimb)) ? y : cY.y;
     return { x: nx, y: ny, climbing: !!(resX.soft || resY.soft || (cliffX && opts.canClimb) || (cliffY && opts.canClimb)) };
   }
   function resolveFreePosition(z, x, y, opts) {
@@ -744,7 +752,7 @@ window.KNG = window.KNG || {};
   };
   const clampCamera = (z) => {
     if (!z || !state) return;
-    const vw = canvas.width, vh = canvas.height;
+    const vw = viewW || window.innerWidth, vh = viewH || window.innerHeight;
     const camLeft = z.width <= vw ? (z.width - vw) / 2 : Math.max(0, Math.min(state.camX - vw / 2, z.width - vw));
     const camTop = z.height <= vh ? (z.height - vh) / 2 : Math.max(0, Math.min(state.camY - vh / 2, z.height - vh));
     state.camX = camLeft + vw / 2;
@@ -1409,14 +1417,15 @@ window.KNG = window.KNG || {};
       });
       if (!hitEnemy) harvestNearby(88, 22);
     } else if (w.mode === 'spread') {
-      p.recoil = 1.0;
+      p.recoil = state.sitting ? 0.65 : 1.0;
+      const sprStep = state.sitting ? 0.14 * 0.65 : 0.14;
       spawnParticles(p.x, p.y - 10, 'shell', 1, '#ffd24d');
       for (let i = 0; i < (w.pellets || 5); i++) {
-        const a = ang + (i - 2) * 0.14;
+        const a = ang + (i - 2) * sprStep;
         state.projectiles.push({ x: p.x, y: p.y - 10, vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed, life: w.range / w.speed, dmg: baseDmg * 0.72, elem: subElem, torpor: bonusTorpor || undefined, emp: bonusEmp || undefined, color: projColor, radius: 4 });
       }
     } else {
-      p.recoil = 1.0;
+      p.recoil = state.sitting ? 0.65 : 1.0;
       spawnParticles(p.x, p.y - 10, 'shell', 1, '#ffd24d');
       state.projectiles.push({
         x: p.x, y: p.y - 10, vx: Math.cos(ang) * w.speed, vy: Math.sin(ang) * w.speed,
@@ -1550,10 +1559,13 @@ window.KNG = window.KNG || {};
 
   function performDash() {
     const p = state.player, zone = window.KNG.ZONES[state.zoneId]; if (p.dashCd > 0 || p.sta < 18 || !zone) return;
-    p.sta -= 18; p.dashCd = 0.85;
-    const np = clampToPlayable(zone, p.x + Math.cos(p.aimAngle) * 95, p.y + Math.sin(p.aimAngle) * 95);
-    p.x = np.x; p.y = np.y;
-    state.fx.push({ x: p.x, y: p.y, r: 28, color: '#aef7ff', life: 0.25, maxLife: 0.25 });
+    state.sitting = false;
+    p.sta -= 18; p.dashCd = 0.85; p.dashIframes = 0.20;
+    const ang = p.aimAngle || 0;
+    state.dashState = { t: 0.20, maxT: 0.20, ang, ghostCd: 0 };
+    // Backward footstep dust burst at launch point
+    spawnParticles(p.x - Math.cos(ang) * 10, p.y + 8 - Math.sin(ang) * 8, 'dot', 7, zone.id === 'snow_peaks' ? '#e6f5ff' : zone.id === 'beach' ? '#f0d99e' : '#c9d9e6');
+    state.fx.push({ x: p.x, y: p.y, r: 22, color: '#aef7ff', life: 0.22, maxLife: 0.22 });
   }
 
   function collectSpyglassTargets() {
@@ -1972,6 +1984,9 @@ window.KNG = window.KNG || {};
     document.getElementById('hud-coords').textContent = `${Math.round(p.x)}, ${Math.round(p.y)}`;
     document.getElementById('minimap-zone-tag').textContent = zone ? zone.code : '';
     document.getElementById('hud-fps').textContent = `${curFps}FPS`;
+    document.getElementById('hud-fps').classList.toggle('hidden', state.settings.showFps === false);
+    const dashCdEl = document.getElementById('dash-cd');
+    if (dashCdEl) dashCdEl.style.height = (p.dashCd > 0 ? Math.min(100, (p.dashCd / 0.85) * 100) : 0) + '%';
 
     const w = getWeapon();
     document.getElementById('eq-weapon-icon').textContent = w.icon;
@@ -2105,6 +2120,12 @@ window.KNG = window.KNG || {};
     if (p.hitFlash > 0) p.hitFlash = Math.max(0, p.hitFlash - dt);
     if (p.eatT > 0) p.eatT = Math.max(0, p.eatT - dt);
     if (p.respawnShield > 0) p.respawnShield = Math.max(0, p.respawnShield - dt);
+    if (p.dashIframes > 0) p.dashIframes = Math.max(0, p.dashIframes - dt);
+    // Tick fading dash afterimage ghosts
+    for (let i = (state.afterimages || []).length - 1; i >= 0; i--) {
+      state.afterimages[i].life -= dt;
+      if (state.afterimages[i].life <= 0) state.afterimages.splice(i, 1);
+    }
     if (state.camShake > 0) state.camShake = Math.max(0, state.camShake - dt);
     if (state.mountPreviewT > 0) state.mountPreviewT = Math.max(0, state.mountPreviewT - dt);
     if (state.smokeTimer > 0) state.smokeTimer = Math.max(0, state.smokeTimer - dt);
@@ -2206,7 +2227,7 @@ window.KNG = window.KNG || {};
         state.fx.push({ line: true, x: lw.x, y: lw.y - 340, tx: lw.x, ty: lw.y, color: '#fff9b0', lineW: 6, life: 0.25, maxLife: 0.25 });
         state.fx.push({ x: lw.x, y: lw.y, r: lw.r, color: '#ffe545', lineW: 4, life: 0.35, maxLife: 0.35 });
         state.camShake = Math.max(state.camShake || 0, 0.28);
-        if (Math.hypot(p.x - lw.x, p.y - lw.y) < lw.r && !(p.respawnShield > 0 || state.gmGodMode)) {
+        if (Math.hypot(p.x - lw.x, p.y - lw.y) < lw.r && !isPlayerImmune()) {
           applyStatus(p, 'shock', 1);
           const dmg = isTargetWet(p.x, p.y) ? 38 : 24;
           p.hp -= dmg; floater(p.x, p.y - 40, `⚡SÉT -${dmg}`, '#ffe545');
@@ -2259,31 +2280,58 @@ window.KNG = window.KNG || {};
     }
 
     const len = Math.hypot(ix, iy); if (len > 1) { ix /= len; iy /= len; }
-    if (len > 0.12 && state.sitting) state.sitting = false;
+    // ARK/Minecraft Sneak-Walk: Z toggles crouch-walk (55% speed, 360°); Sprint/Dash cancels!
+    if (sprinting && len > 0.15 && state.sitting) state.sitting = false;
+    state.sprinting = !!(sprinting && len > 0.2 && !state.sitting);
+    const sneakMult = state.sitting ? 0.55 : 1.0;
     const frostSlow = p.statusEffects && p.statusEffects.frost ? 0.65 : 1.0;
     const sadKey = getActiveSaddleKey();
     const mountSpdSub = (sadKey && hasSub(sadKey, 'mount_spd')) ? 1.18 : 1.0;
     const mountSpecNow = state.mounted && state.activePet ? window.KNG.CREATURE_MAP[state.activePet.creatureId] : null;
     const canClimbNow = !!(mountSpecNow && window.KNG.canSpeciesClimb && window.KNG.canSpeciesClimb(mountSpecNow));
     const climbSpdMult = state.climbing ? 0.85 : 1.0;
-    const spd = p.spd * climbSpdMult * frostSlow * swimMult * (state.mounted ? (state.flying ? 1.68 : 1.42) * mountSpdSub : 1) * (p.speedBuff > 0 ? 1.4 : 1) * (sprinting ? 1.55 : 1) * (state.gmSpeed3x ? 3.0 : 1);
+    const spd = p.spd * sneakMult * climbSpdMult * frostSlow * swimMult * (state.mounted ? (state.flying ? 1.68 : 1.42) * mountSpdSub : 1) * (p.speedBuff > 0 ? 1.4 : 1) * (sprinting ? 1.55 : 1) * (state.gmSpeed3x ? 3.0 : 1);
     p.vx = ix * spd; p.vy = iy * spd;
     if (len > 0.15) {
       if (Math.abs(ix) >= Math.abs(iy)) { p.dir = ix > 0 ? 'right' : 'left'; p.faceX = ix > 0 ? 1 : -1; }
       else p.dir = iy > 0 ? 'down' : 'up';
     }
-    if (sprinting && len > 0.2 && Math.random() < 0.28) {
-      state.fx.push({ x: p.x, y: p.y + 12, r: 9, color: 'rgba(235,220,185,0.65)', lineW: 2, life: 0.24, maxLife: 0.24 });
+    if (state.sprinting && Math.random() < 0.34) {
+      const dustCol = zone.id === 'snow_peaks' ? '#e6f5ff' : zone.id === 'beach' ? '#f0d99e' : zone.id === 'volcano_ash' ? '#6e5249' : (state.swimming ? '#c8f8ff' : '#c9b88e');
+      spawnParticles(p.x + (Math.random() - 0.5) * 10, p.y + 10, 'dot', 1, dustCol);
+      if (Math.random() < 0.32) {
+        state.fx.push({ line: true, x: p.x - ix * 16 + (Math.random() - 0.5) * 18, y: p.y - 8 + (Math.random() - 0.5) * 14, tx: p.x - ix * 38, ty: p.y - 8, color: 'rgba(255,255,255,0.55)', lineW: 1.5, life: 0.14, maxLife: 0.14 });
+      }
     }
     if (Math.abs(ix) > 0.1) p.faceX = ix > 0 ? 1 : -1;
     if (len > 0.15 && !state.autoHunt && !(state.qAiming && state.qAiming.active)) p.aimAngle = Math.atan2(iy, ix);
 
-    const mv = moveWithSlide(zone, p.x, p.y, p.vx * dt, p.vy * dt, { flying: state.flying, canClimb: canClimbNow, radius: 14 });
+    let stepDx = p.vx * dt, stepDy = p.vy * dt;
+    // Ease-Out Burst Dash (0.12s fast burst -> 0.08s smooth deceleration + 3 afterimage ghosts!)
+    if (state.dashState && state.dashState.t > 0) {
+      const ds = state.dashState;
+      ds.t = Math.max(0, ds.t - dt);
+      const elapsed = ds.maxT - ds.t;
+      const dSpd = elapsed < 0.12 ? 640 : 640 - ((elapsed - 0.12) / 0.08) * 460;
+      stepDx = Math.cos(ds.ang) * dSpd * dt;
+      stepDy = Math.sin(ds.ang) * dSpd * dt;
+      ds.ghostCd = (ds.ghostCd || 0) - dt;
+      if (ds.ghostCd <= 0) {
+        ds.ghostCd = 0.055;
+        if (!state.afterimages) state.afterimages = [];
+        state.afterimages.push({ x: p.x, y: p.y, dir: p.dir || 'down', heroId: p.heroId, life: 0.22, maxLife: 0.22 });
+      }
+      if (ds.t <= 0) state.dashState = null;
+    }
+
+    const mv = moveWithSlide(zone, p.x, p.y, stepDx, stepDy, { flying: state.flying, canClimb: canClimbNow, edgeGuard: !!(state.sitting && !state.flying && !state.diving), radius: 14 });
     p.x = mv.x; p.y = mv.y;
     state.climbing = !state.flying && !!mv.climbing;
 
-    state.camX += (p.x - state.camX) * Math.min(1, dt * 8);
-    state.camY += (p.y - state.camY) * Math.min(1, dt * 8);
+    // Frame-rate-independent Camera Lerp (identical smoothness at 60Hz, 120Hz & 240Hz!)
+    const camAlpha = 1 - Math.pow(0.001, dt);
+    state.camX += (p.x - state.camX) * camAlpha;
+    state.camY += (p.y - state.camY) * camAlpha;
     clampCamera(zone);
     checkEdgeTransition(zone, p);
     if (attackHold) performAttack();
@@ -2511,6 +2559,12 @@ window.KNG = window.KNG || {};
       if (e.fleeTimer > 0) e.fleeTimer = Math.max(0, e.fleeTimer - dt);
       if (e.trapped > 0) { e.trapped -= dt; return; }
       if (e.sleeping || e.hackable) return;
+      // Lazy off-screen AI throttle: distant creatures (>1200px) step every 0.5s for 120FPS mobile!
+      if (!e.isBoss && Math.hypot(e.x - p.x, e.y - p.y) > 1200) {
+        e.farAiCd = (e.farAiCd || 0) - dt;
+        if (e.farAiCd > 0) return;
+        e.farAiCd = 0.5;
+      }
       e.mateBoost = window.KNG.Taming.hasMateBoost(e, state.entities);
       const emx = e.x - (e.prevX || e.x), emy = e.y - (e.prevY || e.y);
       e.moving = Math.hypot(emx, emy) > 0.3;
@@ -2564,7 +2618,7 @@ window.KNG = window.KNG || {};
         return false;
       };
 
-      const sitStealth = state.sitting ? 0.5 : 1.0;
+      const sitStealth = state.sitting ? 0.55 : 1.0;
       const baseAggroR = e.isBoss ? 520 : (e.provoked > 0 ? 440 : 280);
       const playerMountTier = state.mounted && state.activePet ? (window.KNG.CREATURE_MAP[state.activePet.creatureId].sizeTier || 2) : 1;
       const playerAllowed = (e.provoked > 0) || canChallengeTier(playerMountTier, p.hp / p.maxHp);
@@ -2659,7 +2713,7 @@ window.KNG = window.KNG || {};
         const boostAtk = e.atk * (e.mateBoost ? 1.15 : 1) * (e.intimidated > 0 ? 0.85 : 1);
 
         // 5th Boss Leviathan Kraken 3 Special Abilities (targets Player safely respecting shield)
-        if (e.creatureId === 'boss_leviathan' && tKind === 'player' && !(p.respawnShield > 0 || state.gmGodMode)) {
+        if (e.creatureId === 'boss_leviathan' && tKind === 'player' && !isPlayerImmune()) {
           e.bossSkillCd = (e.bossSkillCd || 4) - dt;
           if (e.bossSkillCd <= 0) {
             e.bossSkillCd = 4.6;
@@ -2703,7 +2757,7 @@ window.KNG = window.KNG || {};
             state.fx.push({ kind: prof.style === 'aoe' ? 'bite' : 'claw', x: tgt.x, y: tgt.y - 10, color: '#ffffff', life: 0.24, maxLife: 0.24 });
           }
           if (tKind === 'player' && !e.isBoss) {
-            if (!(p.respawnShield > 0 || state.respawnTimer > 0 || state.gmGodMode)) {
+            if (!isPlayerImmune()) {
               let dmg = Math.max(2, Math.round(boostAtk * (prof.style === 'ranged' ? 0.85 : 1) - Math.floor(p.def * (p.statusEffects && p.statusEffects.acid ? 0.3 : 0.5))));
               if (p.shield > 0) { const ab = Math.min(p.shield, dmg); p.shield -= ab; dmg -= ab; }
               p.hp -= dmg; p.hitFlash = 0.1; state.playerHurtTimer = 6;
@@ -2753,7 +2807,7 @@ window.KNG = window.KNG || {};
       if (bt.timer <= 0) {
         state.fx.push({ x: bt.x, y: bt.y, r: bt.r, color: bt.color, lineW: 6, life: 0.3, maxLife: 0.3 });
         state.camShake = Math.max(state.camShake || 0, 0.35);
-        if (Math.hypot(p.x - bt.x, p.y - bt.y) <= bt.r && !(p.respawnShield > 0 || state.gmGodMode || state.respawnTimer > 0)) {
+        if (Math.hypot(p.x - bt.x, p.y - bt.y) <= bt.r && !isPlayerImmune()) {
           let dmg = Math.max(4, Math.round(bt.dmg - Math.floor(p.def * 0.4)));
           p.hp -= dmg; p.hitFlash = 0.12; floater(p.x, p.y - 40, `-${dmg}`, '#ff3b5c');
           if (p.hp <= 0) triggerDeathRespawn();
@@ -2787,7 +2841,7 @@ window.KNG = window.KNG || {};
             }
           });
         } else if (cb.isWild) {
-          if (lineHit(p.x, p.y - 10) && !(p.respawnShield > 0 || state.gmGodMode || state.respawnTimer > 0)) {
+          if (lineHit(p.x, p.y - 10) && !isPlayerImmune()) {
             const dmg = Math.max(5, Math.round(cb.dmg - p.def * 0.35));
             p.hp -= dmg; p.hitFlash = 0.14; floater(p.x, p.y - 38, `⚡-${dmg}`, cb.color);
             applyStatus(p, 'shock', 1, cb.attackerId);
@@ -2811,7 +2865,7 @@ window.KNG = window.KNG || {};
         hit = true;
       }
       if (!hit && pr.fromWild) {
-        if (Math.hypot(p.x - pr.x, p.y - pr.y) < 22 && !(p.respawnShield > 0 || state.gmGodMode || state.respawnTimer > 0)) {
+        if (Math.hypot(p.x - pr.x, p.y - pr.y) < 22 && !isPlayerImmune()) {
           let dmg = Math.max(2, Math.round(pr.dmg - Math.floor(p.def * 0.35)));
           p.hp -= dmg; p.hitFlash = 0.1; state.playerHurtTimer = 6;
           floater(p.x, p.y - 34, '-' + dmg, pr.color || '#ff5e5e');
@@ -2900,8 +2954,8 @@ window.KNG = window.KNG || {};
   function positionRadialWheel(pet) {
     const el = document.getElementById('radial-wheel');
     if (!el || !pet || el.classList.contains('hidden')) return;
-    const sx = canvas.width / 2 + (pet.x - state.camX);
-    const sy = canvas.height / 2 + (pet.y - 16 - state.camY);
+    const sx = viewW / 2 + (pet.x - state.camX);
+    const sy = viewH / 2 + (pet.y - 16 - state.camY);
     const pad = 122;
     const cx = Math.max(pad, Math.min(window.innerWidth - pad, sx));
     const cy = Math.max(pad + 10, Math.min(window.innerHeight - pad, sy));
@@ -2980,8 +3034,14 @@ window.KNG = window.KNG || {};
   }
 
   function resize() {
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
+    viewW = window.innerWidth;
+    viewH = window.innerHeight;
+    curDpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    canvas.width = Math.round(viewW * curDpr);
+    canvas.height = Math.round(viewH * curDpr);
+    canvas.style.width = viewW + 'px';
+    canvas.style.height = viewH + 'px';
+    ctx.setTransform(curDpr, 0, 0, curDpr, 0, 0);
     if (state && window.KNG.ZONES[state.zoneId]) clampCamera(window.KNG.ZONES[state.zoneId]);
   }
 
@@ -2990,11 +3050,14 @@ window.KNG = window.KNG || {};
     requestAnimationFrame(loop);
     if (!lastTs) lastTs = ts;
     const rawDt = Math.min(0.05, (ts - lastTs) / 1000); lastTs = ts;
-    if (state.settings.fps30) {
-      frameAccum += rawDt; if (frameAccum < 1 / 31) return;
+    const fm = state.settings.fpsMode || (state.settings.fps30 ? '30' : 'max');
+    if (fm === '30' || fm === '60') {
+      const targetStep = fm === '30' ? 1 / 31 : 1 / 61;
+      frameAccum += rawDt; if (frameAccum < targetStep) return;
       step(frameAccum); frameAccum = 0;
     } else step(rawDt);
-    window.KNG.Render.render(ctx, state, canvas.width, canvas.height);
+    ctx.setTransform(curDpr, 0, 0, curDpr, 0, 0);
+    window.KNG.Render.render(ctx, state, viewW, viewH);
     window.KNG.Render.renderMinimap(miniCanvas, state);
     updateHUD();
     fpsCount++; fpsTimer += rawDt;
@@ -3703,7 +3766,8 @@ window.KNG = window.KNG || {};
           <button class="pixel-btn danger" id="btn-logout" style="margin-top:4px">🚪 Đăng xuất / Đổi tài khoản</button>
         </div>
         <div class="stat-row"><span>Chất lượng đồ họa</span><button class="pixel-btn" id="sq">${qLabel[state.settings.quality]}</button></div>
-        <div class="stat-row"><span>Tiết kiệm pin 30 FPS</span><button class="pixel-btn ${state.settings.fps30?'active':''}" id="sf">${state.settings.fps30?'BẬT':'TẮT'}</button></div>
+        <div class="stat-row"><span>Tốc độ khung hình (FPS)</span><button class="pixel-btn cyan" id="sf">${(state.settings.fpsMode||'max')==='max'?'Max Hz (120+ FPS)':state.settings.fpsMode==='60'?'60 FPS (Pin)':'30 FPS (Siêu tiết kiệm)'}</button></div>
+        <div class="stat-row"><span>Hiện bộ đếm FPS góc trên</span><button class="pixel-btn ${state.settings.showFps!==false?'active':''}" id="sfps">${state.settings.showFps!==false?'BẬT':'TẮT'}</button></div>
         <div class="stat-row"><span>Hiện Joystick cảm ứng trên PC</span><button class="pixel-btn" id="sj">Bật/Tắt</button></div>
         <div class="card ${pwaInstalled?'active':''}" style="margin:8px 0">
           <div class="card-title">📲 Cài Đặt App Về Máy (Chơi Offline)</div>
@@ -3721,7 +3785,14 @@ window.KNG = window.KNG || {};
       };
       body.querySelector('#btn-logout').onclick = () => { saveGame(true); window.KNG.Auth.logout(); location.reload(); };
       body.querySelector('#sq').onclick = () => { const ord = ['low','medium','high']; state.settings.quality = ord[(ord.indexOf(state.settings.quality)+1)%3]; saveGame(true); openModal('settings'); };
-      body.querySelector('#sf').onclick = () => { state.settings.fps30 = !state.settings.fps30; saveGame(true); openModal('settings'); };
+      body.querySelector('#sf').onclick = () => {
+        const ord = ['max','60','30'];
+        const cur = state.settings.fpsMode || (state.settings.fps30 ? '30' : 'max');
+        state.settings.fpsMode = ord[(ord.indexOf(cur)+1)%3];
+        state.settings.fps30 = state.settings.fpsMode === '30';
+        saveGame(true); openModal('settings');
+      };
+      body.querySelector('#sfps').onclick = () => { state.settings.showFps = state.settings.showFps === false; saveGame(true); openModal('settings'); };
       body.querySelector('#sj').onclick = () => { document.body.classList.toggle('force-touch'); };
       const btnInst = body.querySelector('#btn-settings-install'); if (btnInst) btnInst.onclick = triggerPwaInstall;
       body.querySelector('#ss').onclick = () => saveGame(false);
@@ -3992,7 +4063,7 @@ window.KNG = window.KNG || {};
 
     canvas.addEventListener('mousemove', e => {
       const r = canvas.getBoundingClientRect();
-      const wx = e.clientX - r.left - canvas.width / 2 + state.camX, wy = e.clientY - r.top - canvas.height / 2 + state.camY;
+      const wx = e.clientX - r.left - viewW / 2 + state.camX, wy = e.clientY - r.top - viewH / 2 + state.camY;
       state.mouseWorld = { x: wx, y: wy };
       if (state.qAiming && state.qAiming.active) {
         updateQAimWorld(wx, wy);
@@ -4006,8 +4077,8 @@ window.KNG = window.KNG || {};
       if (state.spyglass && state.spyglass.active) {
         const r = canvas.getBoundingClientRect();
         const z = state.camZoom || 1.0;
-        const wx = (e.clientX - r.left - canvas.width / 2) / z + state.camX;
-        const wy = (e.clientY - r.top - canvas.height / 2) / z + state.camY;
+        const wx = (e.clientX - r.left - viewW / 2) / z + state.camX;
+        const wy = (e.clientY - r.top - viewH / 2) / z + state.camY;
         selectSpyglassAtWorld(wx, wy);
         return;
       }
@@ -4029,8 +4100,8 @@ window.KNG = window.KNG || {};
       if (!(state.spyglass && state.spyglass.active)) return;
       const r = canvas.getBoundingClientRect();
       const z = state.camZoom || 1.0;
-      const wx = (t0.clientX - r.left - canvas.width / 2) / z + state.camX;
-      const wy = (t0.clientY - r.top - canvas.height / 2) / z + state.camY;
+      const wx = (t0.clientX - r.left - viewW / 2) / z + state.camX;
+      const wy = (t0.clientY - r.top - viewH / 2) / z + state.camY;
       selectSpyglassAtWorld(wx, wy);
     });
     window.addEventListener('mouseup', () => {

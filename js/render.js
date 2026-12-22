@@ -1505,7 +1505,9 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       ctx.fillStyle = '#ffe994'; ctx.fillText('[E] ' + gate.name, gate.x, gate.y + 27);
     });
 
-    const drawList = [];
+    // Zero-allocation reusable drawList (avoids GC churn at 120-240FPS!)
+    const drawList = R._drawList || (R._drawList = []);
+    drawList.length = 0;
     const plRef = state.player;
     if (state.diving) {
       (zone.underwaterStructures || []).forEach(st => drawList.push({ y: st.y, fn: () => drawStructure(ctx, st, t, state.campLevels) }));
@@ -1871,7 +1873,7 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
 
         if (state.sitting) {
           ctx.save(); ctx.strokeStyle = 'rgba(130,255,165,0.45)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]);
-          ctx.beginPath(); ctx.ellipse(p.x, p.y + 10, 22, 10, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+          ctx.beginPath(); ctx.ellipse(p.x, p.y + 10, 24, 11, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
         }
         if (state.swimming) {
           const rr = 18 + (t * 24) % 18;
@@ -1879,7 +1881,8 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           ctx.beginPath(); ctx.ellipse(p.x, p.y - 2, rr, rr * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
         } else if (!state.diving) {
           const spPulse = moving && !state.flying ? (1 + Math.sin(t * 11) * 0.07) : 1.0;
-          drawShadow(ctx, p.x, p.y, (state.flying ? 11 : 15) * spPulse, (state.flying ? 4.5 : 6.5) * spPulse, state.flying ? 0.22 : 0.34);
+          const sitWid = state.sitting ? 1.18 : 1.0;
+          drawShadow(ctx, p.x, p.y, (state.flying ? 11 : 15) * spPulse * sitWid, (state.flying ? 4.5 : 6.5) * spPulse * sitWid, state.flying ? 0.22 : state.sitting ? 0.40 : 0.34);
         } else {
           drawShadow(ctx, p.x, p.y + 12, 16, 5.5, 0.22);
         }
@@ -1920,7 +1923,8 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         if (pDir === 'up' || wAng < 0) drawHeldWeapon(ctx, p, activeWpn, handX, handY);
         ctx.save();
         ctx.translate(riderX, riderY);
-        if (state.sitting) ctx.scale(1.06, 0.78);
+        if (state.sitting) ctx.scale(1.06, 0.82);
+        else if (state.sprinting && moving) ctx.rotate((p.faceX || 1) * 0.10);
         if (state.diving) ctx.rotate((pDir === 'left' ? -1.15 : pDir === 'right' ? 1.15 : pDir === 'up' ? 0 : 0.25) + Math.sin(t * 8) * 0.08);
         const ext = hero.spriteKey && R.assets[hero.spriteKey];
         if (ext && ext.complete && ext.naturalWidth >= 64) {
@@ -2047,6 +2051,16 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       }
       ctx.restore();
     });
+    // Dash 3-Ghost Afterimage Trail (translucent cyan pixel ghosts!)
+    (state.afterimages || []).forEach(ag => {
+      const k = Math.max(0, ag.life / ag.maxLife);
+      const ah = window.KNG.HEROES.find(h => h.id === ag.heroId) || hero;
+      ctx.save(); ctx.globalAlpha = k * 0.45;
+      ctx.drawImage(R.bakeHero(ah, ag.dir || 'down', 0), ag.x - 24, ag.y - 40, 48, 48);
+      ctx.fillStyle = '#7ef2ff'; ctx.globalCompositeOperation = 'source-atop';
+      ctx.fillRect(ag.x - 24, ag.y - 40, 48, 48);
+      ctx.restore();
+    });
     // Boss 0.55s Red Ground AoE Slam Telegraphs
     (state.bossTelegraphs || []).forEach(bt => {
       const prog = 1 - Math.max(0, bt.timer / bt.maxTimer);
@@ -2091,6 +2105,17 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       ctx.fillStyle = '#000'; ctx.fillText(fl.text, fl.x + 1, fl.y + 1); ctx.fillStyle = fl.color || '#fff'; ctx.fillText(fl.text, fl.x, fl.y); ctx.restore();
     });
     ctx.restore();
+
+    // Subtle Stealth Vignette when Sneak / Crouch-Walk (Z) is active
+    if (state.sitting) {
+      ctx.save();
+      const vg = ctx.createRadialGradient(vw / 2, vh / 2, Math.min(vw, vh) * 0.32, vw / 2, vh / 2, Math.max(vw, vh) * 0.68);
+      vg.addColorStop(0, 'rgba(0,0,0,0)');
+      vg.addColorStop(1, 'rgba(6,10,16,0.34)');
+      ctx.fillStyle = vg;
+      ctx.fillRect(0, 0, vw, vh);
+      ctx.restore();
+    }
 
     // Animated Water Caustics & Deep-Sea Tint when diving
     if (state.diving) {
