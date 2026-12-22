@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kng-hd-pixel-v33';
+const CACHE_NAME = 'kng-hd-pixel-v34';
 const ASSETS = [
   './',
   './index.html',
@@ -64,6 +64,7 @@ const ASSETS = [
   './js/render.js',
   './js/taming.js',
   './js/multiplayer.js',
+  './js/audio.js',
   './js/game.js',
   './assets/icon-192.png',
   './assets/icon-512.png',

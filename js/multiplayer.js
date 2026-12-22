@@ -134,7 +134,18 @@ window.KNG = window.KNG || {};
     conn.on('data', data => {
       if (!data || !data.type) return;
       if (data.type === 'pos') {
-        state.peers[conn.peer] = Object.assign({ id: conn.peer }, data.payload);
+        const pl = data.payload || {};
+        const prev = state.peers[conn.peer];
+        if (!prev || prev.zoneId !== pl.zoneId || Math.hypot((pl.x || 0) - (prev.x || 0), (pl.y || 0) - (prev.y || 0)) > 450) {
+          state.peers[conn.peer] = Object.assign({ id: conn.peer, targetX: pl.x, targetY: pl.y, targetAim: pl.aimAngle || 0 }, pl);
+        } else {
+          Object.assign(prev, pl, { id: conn.peer, x: prev.x, y: prev.y, aimAngle: prev.aimAngle, targetX: pl.x, targetY: pl.y, targetAim: pl.aimAngle || 0 });
+        }
+        if (MP.isHost) Object.values(MP.conns).forEach(c => { if (c.peer !== conn.peer && c.open) c.send(data); });
+      } else if (data.type === 'emote') {
+        const pr = state.peers[conn.peer];
+        if (pr) pr.emote = { icon: data.icon, text: data.text, until: Date.now() + 3800 };
+        if (onChat) onChat(`${data.name || 'Người chơi'}: ${data.icon} ${data.text}`, 'peer');
         if (MP.isHost) Object.values(MP.conns).forEach(c => { if (c.peer !== conn.peer && c.open) c.send(data); });
       } else if (data.type === 'chat') {
         const ch = data.channel || 'world';
@@ -188,6 +199,33 @@ window.KNG = window.KNG || {};
 
   MP.sendChat = function(name, text, channel, isGM, tribeId) {
     MP.broadcast({ type: 'chat', name, text, channel: channel || 'world', isGM: !!isGM, tribeId: tribeId || null });
+  };
+
+  MP.sendEmote = function(name, icon, text) {
+    MP.broadcast({ type: 'emote', name, icon, text });
+  };
+
+  MP.isAlly = function(peer, state) {
+    if (!peer) return false;
+    if (MP.isInParty(peer.name)) return true;
+    return !!(state && state.tribe && peer.tribeId && peer.tribeId === state.tribe.id);
+  };
+
+  // Smooth 120FPS position & aim interpolation between 12Hz network packets
+  MP.interpolatePeers = function(dt, state) {
+    if (!state || !state.peers) return;
+    const alpha = 1 - Math.pow(0.0004, Math.min(0.1, dt || 0.016));
+    Object.values(state.peers).forEach(pr => {
+      if (pr.targetX === undefined || pr.targetY === undefined) return;
+      const dx = pr.targetX - pr.x, dy = pr.targetY - pr.y;
+      if (Math.hypot(dx, dy) > 450) { pr.x = pr.targetX; pr.y = pr.targetY; }
+      else { pr.x += dx * alpha; pr.y += dy * alpha; }
+      if (pr.targetAim !== undefined) {
+        let da = pr.targetAim - (pr.aimAngle || 0);
+        while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
+        pr.aimAngle = (pr.aimAngle || 0) + da * alpha;
+      }
+    });
   };
 
   // ===== PARTY (Tổ Đội — max 4) =====
@@ -253,7 +291,7 @@ window.KNG = window.KNG || {};
   MP.tick = function(dt, state) {
     if (Object.keys(MP.conns).length === 0) return;
     MP.syncTimer += dt;
-    if (MP.syncTimer < 0.09) return;
+    if (MP.syncTimer < 0.08) return; // ~12.5 Hz (light on mobile 4G)
     MP.syncTimer = 0;
     const p = state.player;
     MP.broadcast({
@@ -261,8 +299,15 @@ window.KNG = window.KNG || {};
       payload: {
         name: p.name, heroId: p.heroId, zoneId: state.zoneId,
         x: Math.round(p.x), y: Math.round(p.y),
+        dir: p.dir || 'down', aimAngle: Number((p.aimAngle || 0).toFixed(2)),
         lv: p.lv, hp: Math.round(p.hp), maxHp: p.maxHp,
         weaponId: p.weaponId, armorId: p.armorId,
+        mounted: !!state.mounted,
+        mountId: (state.mounted && state.activePet) ? state.activePet.creatureId : null,
+        mountElem: (state.mounted && state.activePet) ? state.activePet.element : null,
+        mountGender: (state.mounted && state.activePet) ? state.activePet.gender : 'male',
+        flying: !!state.flying, sitting: !!state.sitting,
+        tribeId: state.tribe ? state.tribe.id : null,
         tribeName: state.tribe ? '[' + state.tribe.tag + '] ' + state.tribe.name : '',
         isGM: !!(window.KNG.Auth && window.KNG.Auth.current && window.KNG.Auth.current.isGM)
       }

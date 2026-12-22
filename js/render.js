@@ -2314,9 +2314,46 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       });
     });
 
+    const drawEmoteBubble = (x, y, em) => {
+      if (!em || (em.until && em.until < Date.now())) return;
+      const lbl = `${em.icon || ''} ${em.text || ''}`.trim();
+      ctx.save();
+      ctx.font = 'bold 11px Segoe UI, sans-serif';
+      const tw = Math.max(44, ctx.measureText(lbl).width + 14);
+      const bx = x - tw / 2, by = y - 24;
+      ctx.fillStyle = 'rgba(20,26,38,0.92)'; ctx.strokeStyle = '#ffe169'; ctx.lineWidth = 1.6;
+      ctx.fillRect(bx, by, tw, 20); ctx.strokeRect(bx, by, tw, 20);
+      ctx.fillStyle = '#fff5cc'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(lbl, x, by + 10);
+      ctx.restore();
+    };
+
     Object.values(state.peers || {}).forEach(peer => {
       if (peer.zoneId !== state.zoneId) return;
-      drawList.push({ y: peer.y, fn: () => { const h = window.KNG.HEROES.find(x => x.id === peer.heroId) || window.KNG.HEROES[0]; drawShadow(ctx, peer.x, peer.y + 12, 15, 7); ctx.drawImage(R.bakeHero(h, peer.dir || 'down', 0), peer.x - 24, peer.y - 40, 48, 48); drawNameplate(ctx, peer.x, peer.y - 40, peer.lv || 1, peer.name || 'Đồng đội', peer.hp || 100, peer.maxHp || 100, { nameColor: '#75f4ff', barColor: '#2ae8ff' }); } });
+      drawList.push({
+        y: peer.flying ? (peer.y + 99990) : peer.y,
+        fn: () => {
+          const h = window.KNG.HEROES.find(x => x.id === peer.heroId) || window.KNG.HEROES[0];
+          const isAlly = window.KNG.MP && window.KNG.MP.isAlly && window.KNG.MP.isAlly(peer, state);
+          let nameY = peer.y - 40;
+          if (peer.mounted && peer.mountId && window.KNG.CREATURE_MAP && window.KNG.CREATURE_MAP[peer.mountId]) {
+            const msp = window.KNG.CREATURE_MAP[peer.mountId];
+            if (window.KNG.ModelEngine && window.KNG.ModelEngine.hasModel(msp.id)) {
+              window.KNG.ModelEngine.render(ctx, { x: peer.x, y: peer.y, scale: 1, gender: peer.mountGender || 'male', element: peer.mountElem || null, spec: msp, dir: peer.dir || 'right', moving: true }, { spec: msp, dir: peer.dir || 'right', x: peer.x, y: peer.y, time: t, quality: 'medium', landed: !peer.flying });
+            } else {
+              drawShadow(ctx, peer.x, peer.y + 12, 18, 8);
+            }
+            const seatY = peer.y - 28 - (peer.flying ? 32 : 0);
+            ctx.drawImage(R.bakeHero(h, peer.dir || 'down', 0), peer.x - 18, seatY - 22, 36, 36);
+            nameY = seatY - 28;
+          } else {
+            drawShadow(ctx, peer.x, peer.y + 12, 15, 7);
+            ctx.drawImage(R.bakeHero(h, peer.dir || 'down', 0), peer.x - 24, peer.y - 40 + (peer.sitting ? 6 : 0), 48, 48);
+          }
+          drawNameplate(ctx, peer.x, nameY, peer.lv || 1, (peer.isGM ? '[GM] ' : '') + (peer.name || 'Đồng đội'), peer.hp || 100, peer.maxHp || 100, { nameColor: isAlly ? '#7cffb2' : '#75f4ff', barColor: isAlly ? '#42c96b' : '#2ae8ff' });
+          drawEmoteBubble(peer.x, nameY - 12, peer.emote);
+        }
+      });
     });
 
     // Player (4-Dir Ninja Adventure sheet columns, Dive horizontal pose, Sit crouch, Roar swell, Swim clip, Fly lift, Eat bob & Hit-Flash!)
@@ -2358,6 +2395,7 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         const sitY = state.sitting ? 6 : 0;
         const moving = Math.hypot(p.vx || 0, p.vy || 0) > 6;
         const pDir = p.dir || (Math.abs(Math.cos(p.aimAngle || 0)) > Math.abs(Math.sin(p.aimAngle || 0)) ? ((p.faceX || 1) < 0 ? 'left' : 'right') : (Math.sin(p.aimAngle || 0) < 0 ? 'up' : 'down'));
+        if (p.emote && p.emote.until > Date.now()) drawEmoteBubble(p.x, p.y - 52 + flyOff + dropOff, p.emote);
         const dirCol = pDir === 'up' ? 1 : pDir === 'left' ? 2 : pDir === 'right' ? 3 : 0;
         const frameRow = (p.swingT > 0.35 || p.recoil > 0.5) ? 4 : (moving ? (Math.floor(t * 9) % 4) : 0);
         let riderX = p.x, riderY = p.y - 16 + flyOff + dropOff + climbOff + swimBob + eatBob + sitY;

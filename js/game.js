@@ -1010,6 +1010,7 @@ window.KNG = window.KNG || {};
       p.techPts += 1;
       p.maxExp = Math.round(100 * Math.pow(1.065, Math.min(p.lv, 220) - 1));
       toast(`🎉 Lên Lv.${p.lv}! (+3 Điểm Tiềm Năng, +1 Học Thức — mở [C] để cộng chỉ số)`, 'good');
+      if (window.KNG.Audio) window.KNG.Audio.play('levelup');
       logChat(`[Thế giới] ${p.name} đạt cấp độ Lv.${p.lv}!`, 'sys');
     }
     if (p.lv >= cap && cap < ABSOLUTE_MAX_LEVEL && p.exp > p.maxExp) {
@@ -1060,6 +1061,7 @@ window.KNG = window.KNG || {};
     updateBestiary(spec.id, 'tamed', element);
     const gObj = window.KNG.GENDERS && window.KNG.GENDERS[pet.gender];
     toast(`✅ Đã thuần hóa ${gObj ? gObj.symbol + ' ' : ''}${pet.name} [Lv.${pet.lv}] (${methodLabel})!`, 'good');
+    if (window.KNG.Audio) window.KNG.Audio.play(isHatched ? 'hatch' : 'tame');
     logChat(`[Thuần hóa] ${spec.name} [Lv.${pet.lv}] gia nhập đội hình!`, 'sys');
     advanceTutorial(2);
     saveGame(true);
@@ -1545,6 +1547,7 @@ window.KNG = window.KNG || {};
       }
 
       state.zoneId = zoneId;
+      if (window.KNG.Audio) window.KNG.Audio.setAmbience(zoneId, false);
       state.terrain = window.KNG.Render.buildZoneTerrain(zone);
       state.props = buildPropsForZone(zone);
       const spPos = findSafeArrivalPos(zone, tx !== undefined ? tx : (zone.spawnX || zone.width / 2), ty !== undefined ? ty : (zone.spawnY || zone.height / 2), state.props, state.terrain);
@@ -1858,6 +1861,7 @@ window.KNG = window.KNG || {};
           putH('stone', stQty); putH('flint', flQty);
           if (Math.random() < 0.15) putH('limestone', 1);
           floater(pr.x, pr.y - 24, `${hPre}+${stQty} Đá +${flQty} Đá lửa`, '#d8e0eb');
+          if (window.KNG.Audio) window.KNG.Audio.play('mine_rock');
         } else if (BUSH_NODES.has(k)) {
           // Bushes & Herbs: ONLY fiber + berry (+ small seed chance) — 0% wood, 0% stone!
           pCol = '#56bd5e';
@@ -1874,6 +1878,7 @@ window.KNG = window.KNG || {};
           putH(wItem, wQty); putH('thatch', tQty);
           if ((k === 'pine' || k === 'oak') && Math.random() < 0.25) putH('resin', 1);
           floater(pr.x, pr.y - 24, `${hPre}+${wQty} ${k === 'bamboo' ? 'Tre' : 'Gỗ'} +${tQty} Rơm`, '#b5f59d');
+          if (window.KNG.Audio) window.KNG.Audio.play('chop_wood');
         }
         spawnParticles(pr.x, pr.y - 12, 'dot', 5, pCol);
 
@@ -1963,6 +1968,12 @@ window.KNG = window.KNG || {};
     const wk = 'w:' + w.id, wEnh = getEnh(wk), wEnhMult = 1 + wEnh.lv * 0.1;
     const cdMult = hasSub(wk, 'fire_rate') ? 0.85 : 1.0;
     p.atkCd = w.cd * cdMult; p.sta = Math.max(0, p.sta - 2);
+    if (window.KNG.Audio) {
+      if (w.mode === 'melee') window.KNG.Audio.play('swing');
+      else if (w.id && (w.id.includes('bow') || w.id.includes('crossbow') || w.id.includes('blowgun'))) window.KNG.Audio.play('bow');
+      else if (w.id && (w.id.includes('plasma') || w.id.includes('ion') || w.id.includes('emp'))) window.KNG.Audio.play('railgun');
+      else window.KNG.Audio.play('gun');
+    }
     const ang = p.aimAngle, rar = getRarityObj((state.weaponRarities || {})[w.id]);
     const baseDmg = p.atk + Math.round(w.dmg * rar.mult * wEnhMult);
     let bonusTorpor = (w.torpor ? Math.round(w.torpor * wEnhMult) : 0) + (hasSub(wk, 'torpor_plus') ? 22 : 0);
@@ -2074,6 +2085,7 @@ window.KNG = window.KNG || {};
     state.activePet.roarCd = 8; state.activePet.specialCd = 8; state.activePet.specialMaxCd = 8;
     state.activePet.roarT = 0.65;
     state.camShake = 0.35;
+    if (window.KNG.Audio) window.KNG.Audio.playCreature('roar', (sp && sp.sizeTier) || 3);
     state.fx.push({ kind: 'roar', x: state.player.x, y: state.player.y, r: 220, color: '#ffe169', life: 0.55, maxLife: 0.55 });
     state.entities.forEach(e => {
       if (!e.dead && !e.isBoss && Math.hypot(e.x - state.player.x, e.y - state.player.y) < 260) {
@@ -2664,6 +2676,21 @@ window.KNG = window.KNG || {};
       netEl.textContent = online ? 'ONLINE' : 'OFFLINE';
       netEl.className = 'net-pill ' + (online ? 'online' : 'offline');
     }
+    const partyEl = document.getElementById('party-hud');
+    if (partyEl) {
+      const members = (window.KNG.MP && window.KNG.MP.party && window.KNG.MP.party.members) || [];
+      if (!members.length) {
+        partyEl.classList.add('hidden');
+      } else {
+        partyEl.classList.remove('hidden');
+        partyEl.innerHTML = members.map(m => {
+          const pr = Object.values(state.peers || {}).find(x => x.name === m.name);
+          const hp = pr ? Math.round(pr.hp || 100) : 100, mhp = pr ? (pr.maxHp || 100) : 100;
+          const pct = Math.max(0, Math.min(100, Math.round(hp / Math.max(1, mhp) * 100)));
+          return `<div class="party-row"><span>🤝 ${m.name}</span><div class="p-bar"><div class="p-fill" style="width:${pct}%"></div></div></div>`;
+        }).join('');
+      }
+    }
     if (state.mounted && state.activePet) {
       const mt = state.activePet;
       const mspSta = window.KNG.CREATURE_MAP[mt.creatureId];
@@ -2876,6 +2903,33 @@ window.KNG = window.KNG || {};
     body.innerHTML = html;
   }
 
+  // Survival Pet Natural HP Regen (~60-80s full HP out of combat) + 2.0s Auto-Eat from pet.inv
+  function tickPetSurvival(pet, sp, dt) {
+    if (!pet || pet.hp <= 0) return;
+    if (window.KNG.Taming && window.KNG.Taming.ensurePetInventory) window.KNG.Taming.ensurePetInventory(pet, sp);
+    pet.autoEatCd = (pet.autoEatCd === undefined ? 2.0 : pet.autoEatCd) - dt;
+    if (pet.autoEatCd <= 0) {
+      pet.autoEatCd = 2.0;
+      if (window.KNG.Taming && window.KNG.Taming.petAutoEatFromInv && window.KNG.Taming.petAutoEatFromInv(pet, sp)) {
+        if (pet.zoneId === state.zoneId) floater(pet.x, pet.y - 36, '🍖 Tự ăn', '#a5f59d');
+      }
+    }
+    const maxF = pet.maxFood || 100;
+    const curF = pet.food !== undefined ? pet.food : maxF;
+    const hasDot = pet.statusEffects && Object.keys(pet.statusEffects).some(k => pet.statusEffects[k] && pet.statusEffects[k].t > 0);
+    const outOfCombat = (state.time - (pet.lastCombatAt || -99)) >= 5.0;
+    if (pet.hp < pet.maxHp && !hasDot && outOfCombat && curF > maxF * 0.20) {
+      const rate = (state.zoneId === 'camp' || pet.zoneId === 'camp') ? 0.020 : 0.0135; // 1.35%/s ≈ 74s full HP, Camp = 2%/s
+      pet.hp = Math.min(pet.maxHp, pet.hp + pet.maxHp * rate * dt);
+      pet.food = Math.max(0, curF - 0.45 * dt);
+      pet.regenFxCd = (pet.regenFxCd || 2.5) - dt;
+      if (pet.regenFxCd <= 0) {
+        pet.regenFxCd = 2.5;
+        if (pet.zoneId === state.zoneId) spawnParticles(pet.x, pet.y - 18, 'dot', 3, '#6ef09a');
+      }
+    }
+  }
+
   function step(dt) {
     state.time += dt;
     const p = state.player, zone = window.KNG.ZONES[state.zoneId];
@@ -2916,6 +2970,7 @@ window.KNG = window.KNG || {};
         const sprintingM = !!(keys['ShiftLeft'] || keys['ShiftRight'] || state.sprintHold);
         const mRegen = (sprintingM || state.flying) ? 6 : 18;
         state.activePet.sta = Math.min(state.activePet.maxSta, state.activePet.sta + mRegen * dt);
+        tickPetSurvival(state.activePet, mspTick, dt);
       } else {
         state.activePet.sta = Math.min(state.activePet.maxSta, state.activePet.sta + 22 * dt);
       }
@@ -3253,14 +3308,8 @@ window.KNG = window.KNG || {};
       }
 
       pet.mateBoost = window.KNG.Taming.hasMateBoost(pet, petsHere);
-      if (window.KNG.Taming.ensurePetInventory) window.KNG.Taming.ensurePetInventory(pet, sp);
-      pet.autoEatCd = (pet.autoEatCd || 3) - dt;
-      if (pet.autoEatCd <= 0) {
-        pet.autoEatCd = 4;
-        if (window.KNG.Taming.petAutoEatFromInv && window.KNG.Taming.petAutoEatFromInv(pet, sp)) {
-          floater(pet.x, pet.y - 36, '🍖 Tự ăn', '#a5f59d');
-        }
-      }
+      if (pet.combatTarget) pet.lastCombatAt = state.time;
+      tickPetSurvival(pet, sp, dt);
       // Dropped items pickup straight into pet's inventory (eggs stay on ground for owner!)
       if (state.droppedItems && state.droppedItems.length) {
         for (let di = state.droppedItems.length - 1; di >= 0; di--) {
@@ -3747,7 +3796,7 @@ window.KNG = window.KNG || {};
             const petDef = tgt.saddle ? 0.25 : 0;
             const mateRed = tgt.mateBoost ? 0.15 : 0;
             const dmg = Math.max(2, Math.round(boostAtk * moveMult * (1 - Math.min(0.45, petDef + mateRed))));
-            tgt.hp -= dmg; tgt.hitFlash = 0.12;
+            tgt.hp -= dmg; tgt.hitFlash = 0.12; tgt.lastCombatAt = state.time;
             tgt.lastAttacker = { ref: e, at: state.time };
             state.lastPetAttacker = { ref: e, at: state.time };
             spawnParticles(tgt.x, tgt.y - 10, 'dot', 4, '#ff7675');
@@ -4021,6 +4070,22 @@ window.KNG = window.KNG || {};
       }
     }
     window.KNG.MP.tick(dt, state);
+    if (window.KNG.MP.interpolatePeers) window.KNG.MP.interpolatePeers(dt, state);
+    // Boss empty-zone reset guard (> 45s with no player within 1100px)
+    (state.entities || []).forEach(ent => {
+      if (!ent.isBoss || ent.dead) return;
+      if (Math.hypot(ent.x - p.x, ent.y - p.y) > 1100) {
+        ent.noPlayerSec = (ent.noPlayerSec || 0) + dt;
+        if (ent.noPlayerSec > 45 && ent.hp < ent.maxHp) { ent.hp = ent.maxHp; ent.aiTarget = null; }
+      } else {
+        ent.noPlayerSec = 0;
+      }
+    });
+    // Footstep SFX synced with terrain surface
+    if (window.KNG.Audio && Math.hypot(p.vx || 0, p.vy || 0) > 25 && !state.flying) {
+      const sf = (state.swimming || state.diving) ? 'water' : (zone.isCave || zone.id === 'steel_ruins' || zone.id === 'snow_peaks') ? 'stone' : 'grass';
+      window.KNG.Audio.play('step', { surface: sf });
+    }
   }
 
   function getNearActivePet() {
@@ -5003,6 +5068,7 @@ window.KNG = window.KNG || {};
         if (sl.kind === 'weapon') { const w = window.KNG.WEAPONS.find(x => x.id === sl.id) || { icon: '⚔', name: sl.id }; return `${w.icon} ${w.name}<br><small>+${(sl.enh && sl.enh.lv) || 0} [${sl.rarity || 'common'}]</small>`; }
         if (sl.kind === 'armor') { const a = window.KNG.ARMORS.find(x => x.id === sl.id) || { icon: '🛡', name: sl.id }; return `${a.icon} ${a.name}<br><small>+${(sl.enh && sl.enh.lv) || 0} [${sl.rarity || 'common'}]</small>`; }
         if (sl.kind === 'pet') return `🔮 ${sl.pet.name}<br><small>Lv.${sl.pet.lv}</small>`;
+        if (sl.kind === 'egg' && sl.egg) { const spE = window.KNG.CREATURE_MAP[sl.egg.creatureId] || {}; return `🥚 Trứng ${spE.name || sl.egg.creatureId}<br><small>Lv.${sl.egg.eggLevel || 1}</small>`; }
         return '—';
       };
       const renderSlots = (arr, mine) => Array.from({ length: 6 }, (_, i) => {
@@ -5041,6 +5107,7 @@ window.KNG = window.KNG || {};
             return a ? `<button class="pixel-btn" data-tadd="armor:${id}">${a.icon} ${a.name} +${getEnh('a:' + id).lv}</button>` : '';
           }).join('')}
           ${state.pets.slice(0, 4).map(pt => `<button class="pixel-btn" data-tadd="pet:${pt.uid}">🔮 ${pt.name} Lv.${pt.lv}</button>`).join('')}
+          ${(state.incubating || []).slice(0, 4).map((eg, ei) => { const spE = window.KNG.CREATURE_MAP[eg.creatureId] || {}; return `<button class="pixel-btn" data-tadd="egg:${ei}">🥚 ${spE.name || eg.creatureId} Lv.${eg.eggLevel || 1}</button>`; }).join('')}
         </div>`;
       const syncTrade = () => {
         tr.myLocked = false; tr.peerLocked = false;
@@ -5064,6 +5131,10 @@ window.KNG = window.KNG || {};
         } else if (kind === 'pet') {
           const pet = state.pets.find(x => x.uid === id); if (!pet || tr.myOffer.some(x => x.kind === 'pet' && x.pet.uid === id)) return;
           tr.myOffer.push({ kind: 'pet', pet: JSON.parse(JSON.stringify(pet)) });
+        } else if (kind === 'egg') {
+          const ei = Number(id), eg = (state.incubating || [])[ei];
+          if (!eg || tr.myOffer.some(x => x.kind === 'egg' && x.eggIdx === ei)) return;
+          tr.myOffer.push({ kind: 'egg', eggIdx: ei, egg: JSON.parse(JSON.stringify(eg)) });
         }
         syncTrade();
       });
@@ -5115,6 +5186,12 @@ window.KNG = window.KNG || {};
         <div class="stat-row"><span>Tốc độ khung hình (FPS)</span><button class="pixel-btn cyan" id="sf">${(state.settings.fpsMode||'max')==='max'?'Max Hz (120+ FPS)':state.settings.fpsMode==='60'?'60 FPS (Pin)':'30 FPS (Siêu tiết kiệm)'}</button></div>
         <div class="stat-row"><span>Hiện bộ đếm FPS góc trên</span><button class="pixel-btn ${state.settings.showFps!==false?'active':''}" id="sfps">${state.settings.showFps!==false?'BẬT':'TẮT'}</button></div>
         <div class="stat-row"><span>Hiện Joystick cảm ứng trên PC</span><button class="pixel-btn" id="sj">Bật/Tắt</button></div>
+        <div class="card" style="margin:6px 0">
+          <div class="card-title">🔊 Âm Thanh Sinh Thái (Web Audio 0MB)</div>
+          <div class="stat-row"><span>Bật / Tắt Âm Thanh</span><button class="pixel-btn ${(window.KNG.Audio&&!window.KNG.Audio.getPrefs().muted)?'green':''}" id="sa-mute">${(window.KNG.Audio&&window.KNG.Audio.getPrefs().muted)?'🔇 ĐÃ TẮT':'🔊 ĐANG BẬT'}</button></div>
+          <div class="stat-row"><span>Hiệu ứng (SFX)</span><input type="range" id="sa-sfx" min="0" max="100" value="${window.KNG.Audio?Math.round(window.KNG.Audio.getPrefs().sfxVol*100):72}"></div>
+          <div class="stat-row"><span>Môi trường / Nhạc nền</span><input type="range" id="sa-amb" min="0" max="100" value="${window.KNG.Audio?Math.round(window.KNG.Audio.getPrefs().ambVol*100):35}"></div>
+        </div>
         <div class="card ${pwaInstalled?'active':''}" style="margin:8px 0">
           <div class="card-title">📲 Cài Đặt App Về Máy (Chơi Offline)</div>
           ${pwaInstalled
@@ -5140,6 +5217,12 @@ window.KNG = window.KNG || {};
       };
       body.querySelector('#sfps').onclick = () => { state.settings.showFps = state.settings.showFps === false; saveGame(true); openModal('settings'); };
       body.querySelector('#sj').onclick = () => { document.body.classList.toggle('force-touch'); };
+      const saM = body.querySelector('#sa-mute');
+      if (saM && window.KNG.Audio) saM.onclick = () => { const muted = window.KNG.Audio.toggleMute(); const hb = document.getElementById('btn-audio-mute'); if (hb) hb.textContent = muted ? '🔇' : '🔊'; openModal('settings'); };
+      const saSfx = body.querySelector('#sa-sfx');
+      if (saSfx && window.KNG.Audio) saSfx.oninput = e => window.KNG.Audio.setSfxVol(Number(e.target.value) / 100);
+      const saAmb = body.querySelector('#sa-amb');
+      if (saAmb && window.KNG.Audio) saAmb.oninput = e => window.KNG.Audio.setAmbVol(Number(e.target.value) / 100);
       const btnInst = body.querySelector('#btn-settings-install'); if (btnInst) btnInst.onclick = triggerPwaInstall;
       body.querySelector('#ss').onclick = () => saveGame(false);
       body.querySelector('#se').onclick = () => { saveGame(true); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([localStorage.getItem(SAVE_KEY)||'{}'],{type:'application/json'})); a.download = 'ky-nguyen-hoang-da-save.json'; a.click(); };
@@ -5635,6 +5718,23 @@ window.KNG = window.KNG || {};
       document.getElementById('tracker-arrow').textContent = b.classList.contains('hidden') ? '▸' : '▾';
     });
     bindTapBtn(document.getElementById('btn-toggle-chat'), () => document.getElementById('chat-panel').classList.toggle('collapsed'));
+    const bAudioHud = document.getElementById('btn-audio-mute');
+    if (bAudioHud) {
+      if (window.KNG.Audio) bAudioHud.textContent = window.KNG.Audio.getPrefs().muted ? '🔇' : '🔊';
+      bindTapBtn(bAudioHud, () => {
+        if (!window.KNG.Audio) return;
+        const m = window.KNG.Audio.toggleMute();
+        bAudioHud.textContent = m ? '🔇' : '🔊';
+        toast(m ? '🔇 Đã tắt âm thanh.' : '🔊 Đã bật âm thanh sinh thái!', 'info');
+      });
+    }
+    document.querySelectorAll('[data-emote]').forEach(eb => bindTapBtn(eb, () => {
+      const [icon, text] = eb.dataset.emote.split('|');
+      state.player.emote = { icon, text, until: Date.now() + 3800 };
+      if (window.KNG.MP && window.KNG.MP.sendEmote) window.KNG.MP.sendEmote(state.player.name, icon, text);
+      if (window.KNG.Audio) window.KNG.Audio.play('emote');
+      logChat(`${state.player.name}: ${icon} ${text}`, '');
+    }));
     bindTapBtn(document.getElementById('btn-chat-send'), () => {
       const inp = document.getElementById('chat-input'), txt = inp.value.trim(); if (!txt) return;
       const ch = (document.getElementById('chat-channel') || {}).value || 'world';
@@ -5935,9 +6035,11 @@ window.KNG = window.KNG || {};
       } else if (sl.kind === 'pet' && sl.pet) {
         if (state.activePet && state.activePet.uid === sl.pet.uid) { state.activePet = null; state.mounted = false; state.flying = false; }
         state.pets = state.pets.filter(pt => pt.uid !== sl.pet.uid);
+      } else if (sl.kind === 'egg' && sl.eggIdx !== undefined) {
+        if (state.incubating) state.incubating = state.incubating.filter((_, i) => i !== sl.eggIdx);
       }
     });
-    // Grant incoming offer preserving rarity, enhancement +15, substats & pet data
+    // Grant incoming offer preserving rarity, enhancement +15, substats, pet data & fertilized eggs
     (tr.peerOffer || []).forEach(sl => {
       if (sl.kind === 'item') addItem(sl.id, sl.qty || 1);
       else if (sl.kind === 'weapon') {
@@ -5952,6 +6054,9 @@ window.KNG = window.KNG || {};
         const cloned = JSON.parse(JSON.stringify(sl.pet));
         cloned.uid = 'pet_' + Date.now() + '_' + Math.floor(Math.random() * 9999);
         state.pets.push(cloned);
+      } else if (sl.kind === 'egg' && sl.egg) {
+        state.incubating = state.incubating || [];
+        state.incubating.push(JSON.parse(JSON.stringify(sl.egg)));
       }
     });
     recalcStats();

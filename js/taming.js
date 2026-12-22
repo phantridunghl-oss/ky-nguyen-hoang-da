@@ -157,20 +157,24 @@ window.KNG = window.KNG || {};
   T.petAutoEatFromInv = function(pet, spec) {
     if (!pet) return false;
     T.ensurePetInventory(pet, spec);
-    if ((pet.food === undefined || pet.food >= 75) && pet.hp >= pet.maxHp * 0.9) return false;
+    const maxF = pet.maxFood || 100;
+    const curF = pet.food !== undefined ? pet.food : maxF;
+    const injured = pet.hp < pet.maxHp;
+    if (!(curF < maxF * 0.75 || (injured && curF < maxF * 0.85))) return false;
     const sp = spec || (window.KNG.CREATURE_MAP && window.KNG.CREATURE_MAP[pet.creatureId]) || {};
+    // Strictly never auto-eat narcotics/narcoberries!
     const foods = sp.mecha
       ? ['energy_core', 'oil', 'tech_scrap']
       : (sp.diet === 'herb' || sp.diet === 'passive')
         ? ['kibble_exceptional', 'kibble_superior', 'kibble_regular', 'kibble_basic', 'kibble', 'berry']
         : ['kibble_exceptional', 'kibble_superior', 'kibble_regular', 'kibble_basic', 'kibble', 'prime_meat', 'cooked_meat', 'meat', 'fish', 'berry'];
-    const pick = foods.find(id => (pet.inv[id] || 0) > 0);
+    const pick = foods.find(id => id !== 'narcotic' && id !== 'narcoberry' && (pet.inv[id] || 0) > 0);
     if (!pick) return false;
     pet.inv[pick] -= 1;
     if (pet.inv[pick] <= 0) delete pet.inv[pick];
-    pet.maxFood = pet.maxFood || 100;
-    pet.food = Math.min(pet.maxFood, (pet.food !== undefined ? pet.food : pet.maxFood) + 25);
-    pet.hp = Math.min(pet.maxHp, pet.hp + Math.round(pet.maxHp * 0.18));
+    pet.maxFood = maxF;
+    pet.food = Math.min(maxF, curF + 25);
+    pet.hp = Math.min(pet.maxHp, pet.hp + Math.round(pet.maxHp * 0.05));
     pet.eatT = 0.55;
     return true;
   };

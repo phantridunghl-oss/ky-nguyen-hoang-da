@@ -591,6 +591,15 @@ body.force-touch #joystick-zone { display: flex !important; }
 .ark-btn-row { display: flex; flex-wrap: wrap; gap: 4px; }
 .ark-btn-row .pixel-btn { font-size: 10px; padding: 4px 7px; }
 .ark-empty { color: var(--dim); font-size: 10px; text-align: center; padding: 14px 4px; grid-column: 1 / -1; }
+/* Party HUD & Quick Emotes & Audio Sliders */
+#party-hud { padding: 3px 6px; display: flex; flex-direction: column; gap: 2px; font-size: 9px; }
+.party-row { display: flex; align-items: center; gap: 5px; justify-content: space-between; }
+.party-row .p-bar { width: 64px; height: 6px; background: #141922; border: 1px solid #3c4861; border-radius: 2px; overflow: hidden; }
+.party-row .p-fill { height: 100%; background: #42c96b; }
+.emote-bar { display: flex; gap: 3px; padding: 3px 4px; border-top: 1px solid rgba(255,255,255,0.1); justify-content: space-between; }
+.emote-btn { flex: 1; background: #1b2436; border: 1px solid #4d5d7a; border-radius: 4px; padding: 2px 0; font-size: 13px; cursor: pointer; }
+.emote-btn:hover, .emote-btn:active { border-color: var(--gold); background: #2d3852; }
+#sa-sfx, #sa-amb { width: 130px; accent-color: var(--gold); }
 
 .grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
 .card { background: rgba(13,18,28,0.86); border: 1px solid #4c5a75; border-radius: 5px; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
