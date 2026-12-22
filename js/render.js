@@ -65,6 +65,137 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
     main_house: { sx: 0, sy: 0, sw: 64, sh: 48 }
   };
 
+  // ========= PRE-BAKED ORGANIC CUMULUS CLOUD SPRITES (5 variants x 5 tones, 120FPS-safe) =========
+  const CLOUD_VARIANTS = [
+    { w: 208, h: 108, puffs: [[64,62,36],[96,46,38],[132,54,32],[162,64,22],[38,68,20],[108,68,30],[78,68,28],[144,66,20]] },
+    { w: 184, h: 96,  puffs: [[54,56,28],[84,42,34],[116,48,29],[144,58,20],[32,62,16],[94,62,24],[126,60,22]] },
+    { w: 224, h: 112, puffs: [[52,66,26],[84,50,36],[120,44,40],[156,56,30],[186,66,20],[100,68,28],[140,68,28],[66,68,22],[170,68,18]] },
+    { w: 168, h: 92,  puffs: [[48,54,24],[76,40,30],[108,46,26],[132,56,18],[88,58,24],[62,58,20]] },
+    { w: 196, h: 100, puffs: [[44,60,22],[74,44,32],[106,40,34],[138,52,26],[164,60,18],[92,62,26],[122,62,24],[58,62,18]] }
+  ];
+  const CLOUD_TONES = {
+    shadow_cool: { fill: 'rgba(35,55,85,1)', core: 'rgba(28,46,74,1)' },
+    white:       { fill: 'rgba(255,255,255,1)', core: 'rgba(242,248,255,1)' },
+    storm:       { fill: 'rgba(116,138,162,1)', core: 'rgba(84,104,128,1)' },
+    volcano_ash: { fill: 'rgba(118,92,82,1)', core: 'rgba(82,62,54,1)' },
+    sky_sea:     { fill: 'rgba(222,240,255,1)', core: 'rgba(255,255,255,1)' }
+  };
+  let _cloudCache = null;
+  R.getCloudSprites = function() {
+    if (_cloudCache) return _cloudCache;
+    _cloudCache = {};
+    const snap = 4;
+    Object.keys(CLOUD_TONES).forEach(toneKey => {
+      const tone = CLOUD_TONES[toneKey];
+      _cloudCache[toneKey] = CLOUD_VARIANTS.map(v => {
+        const c = document.createElement('canvas');
+        c.width = v.w; c.height = v.h;
+        const g = c.getContext('2d');
+        g.imageSmoothingEnabled = false;
+        // Soft pixel-quantized cumulus silhouette built from 6-9 overlapping asymmetric puffs
+        g.fillStyle = tone.fill;
+        for (let py = 0; py < v.h; py += snap) {
+          for (let px = 0; px < v.w; px += snap) {
+            const cx = px + snap * 0.5, cy = py + snap * 0.5;
+            let hit = false;
+            for (let i = 0; i < v.puffs.length; i++) {
+              const p = v.puffs[i];
+              const dx = (cx - p[0]) / (p[2] * 1.12);
+              const dy = (cy - p[1]) / (p[2] * 0.80);
+              if (dx * dx + dy * dy <= 1.0) { hit = true; break; }
+            }
+            if (hit) g.fillRect(px, py, snap, snap);
+          }
+        }
+        // Subtle denser inner core
+        g.fillStyle = tone.core;
+        for (let py = 0; py < v.h; py += snap) {
+          for (let px = 0; px < v.w; px += snap) {
+            const cx = px + snap * 0.5, cy = py + snap * 0.5;
+            for (let i = 0; i < v.puffs.length; i++) {
+              const p = v.puffs[i];
+              const dx = (cx - p[0]) / (p[2] * 0.72);
+              const dy = (cy - (p[1] - 2)) / (p[2] * 0.50);
+              if (dx * dx + dy * dy <= 1.0) { g.fillRect(px, py, snap, snap); break; }
+            }
+          }
+        }
+        return c;
+      });
+    });
+    return _cloudCache;
+  };
+
+  function drawOrganicCloudLayer(ctx, state, zone, camX, camY, vw, vh, t, q, mode) {
+    if (!zone || zone.isCave || state.diving || q === 'low') return;
+    const isStormy = state.weather === 'rain' || state.weather === 'storm' || state.weather === 'blizzard';
+    const isVolcano = zone.id === 'volcano_ash';
+    const windSpd = isStormy ? 1.8 : 1.0;
+    const sprites = R.getCloudSprites();
+
+    if (mode === 'ground_shadow') {
+      if (zone.isSky) return;
+      const cell = 1180;
+      const toneKey = isVolcano ? 'volcano_ash' : 'shadow_cool';
+      const set = sprites[toneKey];
+      const alpha = state.isNight ? 0.04 : isStormy ? 0.11 : 0.088;
+      const windX = t * 18 * windSpd, windY = t * 5 * windSpd;
+      const left = camX - vw / 2 - 420, top = camY - vh / 2 - 260;
+      const right = camX + vw / 2 + 420, bot = camY + vh / 2 + 260;
+      const gx0 = Math.floor((left - windX) / cell), gx1 = Math.floor((right - windX) / cell);
+      const gy0 = Math.floor((top - windY) / cell), gy1 = Math.floor((bot - windY) / cell);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      for (let gy = gy0; gy <= gy1; gy++) {
+        for (let gx = gx0; gx <= gx1; gx++) {
+          const h = hash2(gx, gy, 773);
+          if (h < 0.22) continue; // natural sparse gaps
+          const sp = set[Math.floor(hash2(gx + 5, gy - 3, 911) * set.length)];
+          const sc = 1.6 + hash2(gx - 2, gy + 9, 443) * 1.4;
+          const jx = hash2(gx + 11, gy + 4, 211) * (cell - 320);
+          const jy = hash2(gx + 3, gy + 17, 617) * (cell - 220);
+          const wx = gx * cell + windX + jx;
+          const wy = gy * cell + windY + jy;
+          ctx.drawImage(sp, Math.round(wx), Math.round(wy), Math.round(sp.width * sc), Math.round(sp.height * sc));
+        }
+      }
+      ctx.restore();
+      return;
+    }
+
+    // High-altitude parallax cloud wisps (screen space, 1.26x parallax relative to camera!)
+    const pxFactor = 1.26;
+    const cell = 760;
+    const toneKey = isVolcano ? 'volcano_ash' : isStormy ? 'storm' : 'white';
+    const set = sprites[toneKey];
+    let alpha = state.flying ? 0.26 : 0.12;
+    if (isVolcano) alpha = state.flying ? 0.24 : 0.14;
+    else if (isStormy) alpha = state.flying ? 0.28 : 0.18;
+    if (state.isNight) alpha = Math.min(alpha, 0.05);
+
+    const driftX = t * 24 * windSpd, driftY = t * 7 * windSpd;
+    const worldOffX = camX * pxFactor - driftX;
+    const worldOffY = camY * pxFactor - driftY;
+    const gx0 = Math.floor((worldOffX - 360) / cell), gx1 = Math.floor((worldOffX + vw + 360) / cell);
+    const gy0 = Math.floor((worldOffY - 220) / cell), gy1 = Math.floor((worldOffY + vh + 220) / cell);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    for (let gy = gy0; gy <= gy1; gy++) {
+      for (let gx = gx0; gx <= gx1; gx++) {
+        const h = hash2(gx, gy, 1301);
+        if (h < 0.42) continue; // airy clear sky windows so mobile combat stays unobstructed
+        const sp = set[Math.floor(hash2(gx + 7, gy - 5, 509) * set.length)];
+        const sc = 1.05 + hash2(gx - 4, gy + 13, 823) * 0.95;
+        const jx = hash2(gx + 19, gy + 2, 331) * (cell - 220);
+        const jy = hash2(gx + 9, gy + 23, 719) * (cell - 160);
+        const sx = gx * cell + jx - worldOffX;
+        const sy = gy * cell + jy - worldOffY;
+        ctx.drawImage(sp, Math.round(sx), Math.round(sy), Math.round(sp.width * sc), Math.round(sp.height * sc));
+      }
+    }
+    ctx.restore();
+  }
+
   const isImgReady = (img) => !!(img && img.complete && img.naturalWidth > 0);
 
   R.loadAssets = function() {
@@ -344,28 +475,44 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
             // Clean hand-drawn dirt path center tile
             mctx.drawImage(tsFloor, (fb.bx + 6) * 16, (fb.by + 1) * 16, 16, 16, dx, dy, tilePx, tilePx);
           } else {
-            // Calm Clean Ground: ~91% restful flat surface, ~9% soft biome-tinted blades/pebbles (NO harsh black-outlined tsDetail spam!)
-            const tileCol = fb.bx + (rh > 0.90 ? 2 : 1);
-            mctx.drawImage(tsFloor, tileCol * 16, (fb.by + 5) * 16, 16, 16, dx, dy, tilePx, tilePx);
-            if (!zone.isCave && !zone.isOcean && rh > 0.91) {
+            // Seamless Smooth Biome Ground: ~88% calm flat tone (±2% micro-variation, ZERO repeating tile grid!), ~12% non-aligned soft details
+            const baseRgbMap = {
+              snow:   [223, 238, 247],
+              sand:   [226, 204, 148],
+              stone:  [120, 128, 138],
+              meadow: [110, 166, 68],
+              forest: [82, 138, 66]
+            };
+            const baseRgb = baseRgbMap[floorKey] || [110, 166, 68];
+            const dv = Math.round((hash2(gx, gy, seed + 307) - 0.5) * 6); // subtle ±2% tone shift
+            mctx.fillStyle = `rgb(${Math.max(0, Math.min(255, baseRgb[0] + dv))},${Math.max(0, Math.min(255, baseRgb[1] + dv))},${Math.max(0, Math.min(255, baseRgb[2] + dv))})`;
+            mctx.fillRect(dx, dy, tilePx, tilePx);
+            if (!zone.isCave && !zone.isOcean && rh > 0.88) {
               const ox = Math.floor(hash2(gx + 3, gy + 7, seed) * 10) + 2;
               const oy = Math.floor(hash2(gx + 11, gy + 2, seed) * 10) + 2;
-              const softCol = floorKey === 'snow' ? '#bcd9eb'
-                : floorKey === 'sand' ? '#c9a86c'
-                : floorKey === 'stone' ? '#525a66'
-                : '#4a7d2b';
               mctx.save();
-              mctx.globalAlpha = 0.42;
-              mctx.fillStyle = softCol;
-              if (hash2(gx, gy, seed + 71) > 0.45 && floorKey !== 'stone') {
-                // Soft 2-3 blade grass tuft
+              if (floorKey === 'snow') {
+                // Soft pale-blue wind snow drift ripple
+                mctx.globalAlpha = 0.45;
+                mctx.fillStyle = '#c8dff0';
+                mctx.fillRect(dx + ox, dy + oy, 5, 1);
+                mctx.fillRect(dx + ox + 1, dy + oy + 1, 3, 1);
+              } else if (floorKey === 'stone') {
+                mctx.globalAlpha = 0.36;
+                mctx.fillStyle = '#525a66';
+                mctx.fillRect(dx + ox, dy + oy, 2, 2);
+                mctx.fillRect(dx + ox + 3, dy + oy + 1, 1, 1);
+              } else if (floorKey === 'sand') {
+                mctx.globalAlpha = 0.38;
+                mctx.fillStyle = '#c9a86c';
+                mctx.fillRect(dx + ox, dy + oy, 3, 1);
+                mctx.fillRect(dx + ox + 2, dy + oy + 2, 2, 1);
+              } else {
+                mctx.globalAlpha = 0.40;
+                mctx.fillStyle = '#4a7d2b';
                 mctx.fillRect(dx + ox, dy + oy, 1, 3);
                 mctx.fillRect(dx + ox + 2, dy + oy + 1, 1, 2);
                 mctx.fillRect(dx + ox + 4, dy + oy, 1, 3);
-              } else {
-                // Subtle tiny pebble speck
-                mctx.fillRect(dx + ox, dy + oy, 2, 2);
-                mctx.fillRect(dx + ox + 3, dy + oy + 1, 1, 1);
               }
               mctx.restore();
             }
@@ -395,9 +542,10 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
                   mctx.fillStyle = 'rgba(0,0,0,0.40)'; mctx.fillRect(dx, dy + tilePx - 2, tilePx, 2);
                 }
               }
-              if (eN < e && !rHere) { mctx.fillStyle = 'rgba(255,255,245,0.24)'; mctx.fillRect(dx, dy, tilePx, 2); }
-              if (eW < e && !rHere) { mctx.fillStyle = 'rgba(18,16,18,0.28)'; mctx.fillRect(dx, dy, 3, tilePx); }
-              if (eE < e && !rHere) { mctx.fillStyle = 'rgba(18,16,18,0.28)'; mctx.fillRect(dx + tilePx - 3, dy, 3, tilePx); }
+              if (eN < e && !rHere) { mctx.fillStyle = floorKey === 'snow' ? 'rgba(255,255,255,0.42)' : 'rgba(255,255,245,0.22)'; mctx.fillRect(dx, dy, tilePx, 2); }
+              const sideBevel = floorKey === 'snow' ? 'rgba(92,126,154,0.16)' : 'rgba(24,20,18,0.16)';
+              if (eW < e && !rHere) { mctx.fillStyle = sideBevel; mctx.fillRect(dx, dy, 1.5, tilePx); }
+              if (eE < e && !rHere) { mctx.fillStyle = sideBevel; mctx.fillRect(dx + tilePx - 1.5, dy, 1.5, tilePx); }
               if (e === 2 && !zone.isCave) { mctx.fillStyle = 'rgba(255,255,240,0.08)'; mctx.fillRect(dx, dy, tilePx, tilePx); }
               else if (e >= 3 && !zone.isCave) { mctx.fillStyle = zone.terrainStyle === 'volcano' ? 'rgba(255,140,80,0.10)' : 'rgba(255,252,235,0.16)'; mctx.fillRect(dx, dy, tilePx, tilePx); }
             }
@@ -657,6 +805,15 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         px(ctx, 9, 16, 3, 3, '#e83845'); px(ctx, 10, 16, 1, 1, '#ff9aa8');
         px(ctx, 16, 13, 3, 3, '#e83845'); px(ctx, 17, 13, 1, 1, '#ff9aa8');
         px(ctx, 20, 18, 3, 3, '#d6336c'); px(ctx, 13, 20, 2, 2, '#ff758f');
+      } else if (kind === 'bush_snow') {
+        // Winter pine-teal berry bush dusted with crisp snow caps
+        px(ctx, 6, 17, 20, 10, '#1a3e45'); px(ctx, 5, 15, 22, 9, '#255359');
+        px(ctx, 7, 11, 18, 9, '#356c70');
+        px(ctx, 10, 9, 12, 4, '#dceef7'); px(ctx, 12, 8, 8, 2, '#f4fbff');
+        px(ctx, 6, 14, 5, 2, '#dceef7'); px(ctx, 21, 14, 5, 2, '#dceef7');
+        px(ctx, 9, 17, 3, 3, '#cf3a4f'); px(ctx, 10, 17, 1, 1, '#ffe8ee');
+        px(ctx, 17, 14, 3, 3, '#cf3a4f'); px(ctx, 18, 14, 1, 1, '#ffe8ee');
+        px(ctx, 20, 19, 2, 2, '#88dfff');
       } else if (kind === 'moss_log') {
         // Rounded horizontal fallen mossy log w/ end ring
         px(ctx, 3, 18, 26, 9, '#4f331c'); px(ctx, 4, 17, 23, 5, '#6e492c'); px(ctx, 5, 17, 21, 2, '#8a5d3b');
@@ -1312,16 +1469,25 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       skyG.addColorStop(0, '#2b6fd6'); skyG.addColorStop(1, '#5da9f5');
       ctx.fillStyle = skyG;
       ctx.fillRect(0, 0, vw, vh);
-      // 2-Layer Parallax Cloud Sea in Sky Islands
-      const layer = (spd, alpha, sc, yo, col) => {
-        ctx.fillStyle = col; ctx.globalAlpha = alpha;
-        const st = 280 * sc, ox = ((-camX * spd - t * 18 * spd) % st + st) % st, oy = ((-camY * spd) % st + st) % st;
-        for (let y = -st + oy; y < vh + st; y += st) for (let x = -st + ox; x < vw + st; x += st) {
-          ctx.beginPath(); ctx.ellipse(x + yo, y + 60, 110 * sc, 42 * sc, 0, 0, Math.PI * 2); ctx.fill();
+      // 2-Layer Organic Parallax Cloud Sea in Sky Islands (replaces flat ellipses)
+      const skySprites = R.getCloudSprites().sky_sea;
+      const drawSkyLayer = (spd, alpha, sc, cell, seedOff) => {
+        ctx.save(); ctx.globalAlpha = alpha;
+        const ox = camX * spd + t * 18 * spd, oy = camY * spd + t * 4 * spd;
+        const gx0 = Math.floor((ox - 320) / cell), gx1 = Math.floor((ox + vw + 320) / cell);
+        const gy0 = Math.floor((oy - 220) / cell), gy1 = Math.floor((oy + vh + 220) / cell);
+        for (let gy = gy0; gy <= gy1; gy++) {
+          for (let gx = gx0; gx <= gx1; gx++) {
+            const sp = skySprites[Math.floor(hash2(gx, gy, seedOff) * skySprites.length)];
+            const jx = hash2(gx + 3, gy - 2, seedOff + 7) * (cell - 180);
+            const jy = hash2(gx - 5, gy + 11, seedOff + 13) * (cell - 120);
+            ctx.drawImage(sp, Math.round(gx * cell + jx - ox), Math.round(gy * cell + jy - oy), Math.round(sp.width * sc), Math.round(sp.height * sc));
+          }
         }
-        ctx.globalAlpha = 1;
+        ctx.restore();
       };
-      layer(0.18, 0.28, 1.35, 40, '#d9ecff'); layer(0.38, 0.38, 0.9, 110, '#ffffff');
+      drawSkyLayer(0.18, 0.30, 1.5, 420, 101);
+      drawSkyLayer(0.38, 0.42, 1.05, 360, 207);
     } else if (zone.isOcean) {
       ctx.fillStyle = zone.waterColor || '#0d4b73';
       ctx.fillRect(0, 0, vw, vh);
@@ -1422,6 +1588,9 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         if (a > 0.35) ctx.fillRect(wg.x, wg.y, Math.round(6 * a), 2);
       }
     }
+
+    // Layer 1: Cool sky-blue ground cloud shadows across terrain/water (never dark muddy grey, off in caves & underwater!)
+    drawOrganicCloudLayer(ctx, state, zone, camX, camY, effVw, effVh, t, q, 'ground_shadow');
 
     // Wildflower clusters swaying in gentle breeze (surface only, viewport-culled)
     if (!state.diving && zone.flowers && q !== 'low') {
@@ -1576,7 +1745,8 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
             const isSmall = ['rock','vine_rock','metal_node','crystal_node','obsidian_node','ruin_scrap','alloy','sulfur','moss_log','glow_shroom','bush','tall_grass'].includes(p.kind);
             const sz = p.kind === 'tall_grass' ? 38 : p.kind === 'bush' ? 44 : isSmall ? 52 : 74;
             if (p.kind !== 'tall_grass') drawShadow(ctx, p.x, p.y, isSmall ? 20 : 22, 8, 0.34);
-            ctx.drawImage(R.bakeTree(p.kind), Math.round(p.x + shakeX - sz / 2), Math.round(p.y - sz + 8), sz, sz);
+            const sprKind = (p.kind === 'bush' && zone.terrainStyle === 'snow') ? 'bush_snow' : p.kind;
+            ctx.drawImage(R.bakeTree(sprKind), Math.round(p.x + shakeX - sz / 2), Math.round(p.y - sz + 8), sz, sz);
           }
           ctx.restore();
           if (p.kind === 'glow_shroom' && q !== 'low') {
@@ -2323,18 +2493,8 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       ctx.restore();
     }
 
-    // Slow drifting cloud shadows across outdoor zones (screen space)
-    if (!state.diving && !zone.isCave && !zone.isSky && q !== 'low') {
-      ctx.save();
-      ctx.fillStyle = 'rgba(10, 20, 32, 0.08)';
-      const cs = 520, ox = ((-camX * 0.35 + t * 14) % cs + cs) % cs, oy = ((-camY * 0.35 + t * 5) % cs + cs) % cs;
-      for (let y = -cs + oy; y < vh + cs; y += cs) {
-        for (let x = -cs + ox; x < vw + cs; x += cs) {
-          ctx.beginPath(); ctx.ellipse(x + 120, y + 120, 150, 72, -0.15, 0, Math.PI * 2); ctx.fill();
-        }
-      }
-      ctx.restore();
-    }
+    // Layer 2: High-altitude parallax organic cloud wisps (1.26x parallax, stronger when flying, off in caves & underwater!)
+    drawOrganicCloudLayer(ctx, state, zone, camX, camY, vw, vh, t, q, 'high_wisp');
 
     // Subtle Edge Zone-Transition Hints when player walks within 250px of an open border
     if (zone.neighbors) {
