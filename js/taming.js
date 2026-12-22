@@ -407,9 +407,16 @@ window.KNG = window.KNG || {};
     if (!it || (state.inv[foodId] || 0) <= 0) return;
     state.inv[foodId] -= 1;
     if (foodId === 'narcotic') {
-      const mT = entity.maxTorpor || 100;
-      entity.torpor = Math.min(mT, (entity.torpor || 0) + it.torporFill);
-      api.toast(`🧪 Đã bơm Thuốc Gây Mê (+${it.torporFill} Torpor)!`, 'info'); return;
+      const arkWS = window.KNG && window.KNG.ArkWeightStats;
+      if (arkWS && arkWS.feedNarcoticToSleeping) {
+        const res = arkWS.feedNarcoticToSleeping(entity, foodId);
+        api.toast(`🧪 Đã bơm Thuốc Gây Mê (+${res.added || it.torporFill} Torpor • Tỉnh sau ${res.wakeupSec}s)!`, 'info');
+      } else {
+        const mT = entity.maxTorpor || 100;
+        entity.torpor = Math.min(mT, (entity.torpor || 0) + it.torporFill);
+        api.toast(`🧪 Đã bơm Thuốc Gây Mê (+${it.torporFill} Torpor)!`, 'info');
+      }
+      return;
     }
     const isKibble = !!it.kibbleTier || foodId === 'kibble';
     const isPref = isKibble || entity.spec.preferredFood === foodId;

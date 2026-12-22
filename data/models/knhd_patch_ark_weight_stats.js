@@ -1,11 +1,13 @@
 /**
- * KỶ NGUYÊN HOANG DÃ: KÝ ỨC THÉP — PATCH v1.4.7 (ARK SEPARATE 200+ DOMESTIC LEVEL & WEIGHT SYSTEM)
+ * KỶ NGUYÊN HOANG DÃ: KÝ ỨC THÉP — PATCH v1.4.8 (ARK TORPOR COUNTDOWN, DIET AUTO-EAT & 200+ DOMESTIC LEVEL)
  * Module: data/models/knhd_patch_ark_weight_stats.js
  * Nội dung:
  *  1. Tách biệt rạch ròi Cấp Thuần Hóa Gốc (tamedBaseLevel) và Cấp Cày EXP (domesticLevel).
  *  2. Trần Cấp Cày EXP mặc định tối đa +200 Lv, thiết kế sẵn hàm mở khóa trần cao hơn trong tương lai.
  *  3. Tính 100% khối lượng người chơi (túi đồ + trang bị) đè lên Thú khi cưỡi + hiển thị đầy đủ trên UI.
  *  4. Cộng điểm chỉ số nhân % theo Post-Tame Base Stat (cho phép cộng cả SPD cho Thú Bay).
+ *  5. Đồng hồ đếm ngược thời gian tỉnh cho thú xỉu (Torpor) + kéo dài bằng Thuốc Gây Mê.
+ *  6. Tự giảm độ no (Food) theo hoạt động & tự động ăn món hợp khẩu vị ưu tiên cao nhất (không ăn Thuốc Mê).
  */
 (function (global) {
   'use strict';
@@ -46,6 +48,22 @@
       apex_predator: { hp: 1.15, weight: 1.00, atk: 1.20, sta: 1.00, spd: 1.00 },
       tank:          { hp: 1.40, weight: 1.25, atk: 0.85, sta: 1.00, spd: 1.00 },
       aquatic:       { hp: 1.10, weight: 1.15, atk: 1.10, sta: 1.20, spd: 1.05 }
+    },
+
+    FOOD_TABLE: {
+      kibble_exceptional: { prio: 12, foodRestore: 100, diet: 'both' },
+      kibble_superior:    { prio: 11, foodRestore: 80,  diet: 'both' },
+      kibble:             { prio: 10, foodRestore: 75,  diet: 'both' },
+      kibble_regular:     { prio: 9,  foodRestore: 65,  diet: 'both' },
+      kibble_basic:       { prio: 8,  foodRestore: 50,  diet: 'both' },
+      prime_meat:         { prio: 8,  foodRestore: 58,  diet: 'carnivore' },
+      meat:               { prio: 6,  foodRestore: 20,  diet: 'carnivore' },
+      fish:               { prio: 5,  foodRestore: 18,  diet: 'carnivore' },
+      cooked_meat:        { prio: 4,  foodRestore: 44,  diet: 'carnivore' },
+      berry:              { prio: 5,  foodRestore: 14,  diet: 'herbivore' },
+      energy_core:        { prio: 10, foodRestore: 60,  diet: 'mecha' },
+      oil:                { prio: 6,  foodRestore: 35,  diet: 'mecha' },
+      tech_scrap:         { prio: 4,  foodRestore: 20,  diet: 'mecha' }
     }
   };
 
@@ -349,6 +367,120 @@
     };
   }
 
+  // =========================================================================
+  // 5. THÚ XỈU (TORPOR) & ĐỒNG HỒ ĐẾM NGƯỢC THỜI GIAN TỈNH LẠI
+  // =========================================================================
+  function getTorporDrainRate(creature) {
+    const lv = Number((creature && (creature.lv ?? creature.level)) || 1);
+    return Math.max(1.2, 1.8 + lv * 0.012);
+  }
+
+  function getTorporWakeupSeconds(creature) {
+    if (!creature) return 0;
+    const torp = Math.max(0, Number(creature.torpor) || 0);
+    if (torp <= 0) return 0;
+    return Math.max(0, Math.ceil(torp / getTorporDrainRate(creature)));
+  }
+
+  function feedNarcoticToSleeping(creature, itemId) {
+    if (!creature) return { added: 0, wakeupSec: 0 };
+    const id = String(itemId || 'narcotic');
+    const items = (global.KNG && global.KNG.ITEMS) || {};
+    const it = items[id];
+    const baseFill = id === 'narcotic' ? ((it && Number(it.torporFill)) || 75) : (it && Number(it.torporFill)) || 0;
+    if (baseFill <= 0) return { added: 0, wakeupSec: getTorporWakeupSeconds(creature) };
+    const maxT = Math.max(1, Number(creature.maxTorpor) || 100);
+    const before = Math.max(0, Number(creature.torpor) || 0);
+    const after = Math.min(maxT, before + baseFill);
+    creature.torpor = after;
+    creature.wakeupSec = getTorporWakeupSeconds(creature);
+    return { added: Math.round((after - before) * 10) / 10, wakeupSec: creature.wakeupSec };
+  }
+
+  function tickSleepingTorpor(creature, dt) {
+    if (!creature) return { woke: false, wakeupSec: 0, torpor: 0 };
+    const step = Math.max(0, Number(dt) || 0);
+    if (creature.torpor > 0) {
+      creature.torpor = Math.max(0, creature.torpor - getTorporDrainRate(creature) * step);
+    } else {
+      creature.torpor = 0;
+    }
+    if (creature.torpor <= 0) {
+      const wasSleeping = !!creature.sleeping;
+      creature.sleeping = false;
+      creature.wakeupSec = 0;
+      return { woke: wasSleeping, wakeupSec: 0, torpor: 0 };
+    }
+    creature.wakeupSec = getTorporWakeupSeconds(creature);
+    return { woke: false, wakeupSec: creature.wakeupSec, torpor: creature.torpor };
+  }
+
+  // =========================================================================
+  // 6. HỆ THỐNG GIẢM ĐỘ NO (FOOD DRAIN) & TỰ ĐỘNG ĂN ĐÚNG KHẨU VỊ (AUTO-EAT)
+  // =========================================================================
+  function getDietCategory(creature, spec) {
+    const sp = spec || (creature && creature.spec) || {};
+    if (sp.mecha || (creature && creature.mecha) || sp.diet === 'mecha') return 'mecha';
+    if (sp.diet === 'herb' || sp.diet === 'passive' || sp.diet === 'herbivore') return 'herbivore';
+    return 'carnivore';
+  }
+
+  function pickBestFoodFromInv(inv, diet) {
+    if (!inv) return null;
+    const d = diet === 'herbivore' || diet === 'mecha' ? diet : 'carnivore';
+    const table = ARK_BALANCE.FOOD_TABLE;
+    let bestId = null;
+    let bestPrio = -Infinity;
+    for (const [id, entry] of Object.entries(table)) {
+      if (id === 'narcotic' || id === 'narcoberry') continue;
+      if ((Number(inv[id]) || 0) <= 0) continue;
+      const match = d === 'mecha'
+        ? entry.diet === 'mecha'
+        : (entry.diet === d || entry.diet === 'both');
+      if (!match) continue;
+      if (entry.prio > bestPrio) {
+        bestPrio = entry.prio;
+        bestId = id;
+      }
+    }
+    return bestId;
+  }
+
+  function tickCreatureFoodAndAutoEat(creature, dt, opts) {
+    if (!creature) return { ate: false, itemId: null, foodRestored: 0 };
+    const o = opts || {};
+    const step = Math.max(0, Number(dt) || 0);
+    const maxF = Math.max(1, Number(creature.maxFood) || 100);
+    creature.maxFood = maxF;
+    let curF = creature.food !== undefined ? Number(creature.food) : maxF;
+
+    const drainRate = o.sleeping ? 0.45 : o.healing ? 0.8 : o.moving ? 0.35 : 0.12;
+    curF = Math.max(0, curF - drainRate * step);
+    creature.food = curF;
+
+    const inv = o.inv || creature.inv;
+    const injured = o.healing !== undefined ? !!o.healing : (Number(creature.hp) < Number(creature.maxHp));
+    const needEat = curF < maxF * 0.80 || (injured && curF < maxF * 0.90);
+    if (!needEat || !inv || (Number(creature.eatT) || 0) > 0) {
+      return { ate: false, itemId: null, foodRestored: 0 };
+    }
+
+    const diet = getDietCategory(creature, o.spec);
+    const pick = pickBestFoodFromInv(inv, diet);
+    if (!pick) return { ate: false, itemId: null, foodRestored: 0 };
+
+    const entry = ARK_BALANCE.FOOD_TABLE[pick];
+    const restore = (entry && entry.foodRestore) || 25;
+    inv[pick] = (Number(inv[pick]) || 0) - 1;
+    if (inv[pick] <= 0) delete inv[pick];
+    creature.food = Math.min(maxF, curF + restore);
+    if (creature.maxHp && creature.hp < creature.maxHp) {
+      creature.hp = Math.min(creature.maxHp, creature.hp + Math.round(creature.maxHp * 0.05));
+    }
+    creature.eatT = 0.55;
+    return { ate: true, itemId: pick, foodRestored: restore };
+  }
+
   global.KNG.ArkWeightStats = {
     ARK_BALANCE,
     getCreatureMaxDomesticCap,
@@ -364,6 +496,13 @@
     getItemEffectiveWeight,
     getPlayerEquippedWeight,
     getPlayerTotalWeightARK,
-    getMountWeightBreakdownARK
+    getMountWeightBreakdownARK,
+    getTorporDrainRate,
+    getTorporWakeupSeconds,
+    feedNarcoticToSleeping,
+    tickSleepingTorpor,
+    getDietCategory,
+    pickBestFoodFromInv,
+    tickCreatureFoodAndAutoEat
   };
 })(typeof window !== 'undefined' ? window : globalThis);

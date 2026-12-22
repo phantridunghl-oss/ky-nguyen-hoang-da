@@ -46,7 +46,7 @@ window.KNG = window.KNG || {};
   let activeEnhTab = 'upgrade', selectedEnhKey = 'w:fists';
   let adminUnlocked = false, currentModal = null, gmTab = 'player';
   let statAllocMult = 1, showResetConfirm = false;
-  const GAME_VERSION = '1.4.7';
+  const GAME_VERSION = '1.4.8';
   const _arkWS = window.KNG.ArkWeightStats || null;
   const _p3 = window.KNG.PatchPart3V144 || null;
   const _p2 = window.KNG.PatchPart2V144 || null;
@@ -2193,8 +2193,11 @@ window.KNG = window.KNG || {};
         const restored = (cached.entities || []).filter(e => !e.dead);
         restored.forEach(e => {
           if (e.torpor > 0) {
-            e.torpor = Math.max(0, e.torpor - elapsedSec * 1.2);
-            if (e.torpor <= 0) e.sleeping = false;
+            if (_arkWS && _arkWS.tickSleepingTorpor) _arkWS.tickSleepingTorpor(e, elapsedSec);
+            else {
+              e.torpor = Math.max(0, e.torpor - elapsedSec * 1.2);
+              if (e.torpor <= 0) e.sleeping = false;
+            }
           }
           if (e.emp > 0) {
             e.emp = Math.max(0, e.emp - elapsedSec * 3.5);
@@ -2352,6 +2355,7 @@ window.KNG = window.KNG || {};
       ent.torpor = Math.min(mT, (ent.torpor || 0) + opts.torpor);
       if (ent.torpor >= mT && !ent.sleeping) {
         ent.sleeping = true;
+        if (_arkWS && _arkWS.getTorporWakeupSeconds) ent.wakeupSec = _arkWS.getTorporWakeupSeconds(ent);
         dropTargetsOnEntity(ent);
         floater(ent.x, ent.y - 46, '💤 ĐÃ NGỦ (E: Túi thú)!', '#d48aff');
       }
@@ -3670,25 +3674,37 @@ window.KNG = window.KNG || {};
     body.innerHTML = html;
   }
 
-  // Survival Pet Natural HP Regen (~60-80s full HP out of combat) + 2.0s Auto-Eat from pet.inv
+  // Survival Pet Natural HP Regen (~60-80s full HP out of combat) + ARK Food Drain & Diet Auto-Eat
   function tickPetSurvival(pet, sp, dt) {
     if (!pet || pet.hp <= 0) return;
     if (window.KNG.Taming && window.KNG.Taming.ensurePetInventory) window.KNG.Taming.ensurePetInventory(pet, sp);
-    pet.autoEatCd = (pet.autoEatCd === undefined ? 2.0 : pet.autoEatCd) - dt;
-    if (pet.autoEatCd <= 0) {
-      pet.autoEatCd = 2.0;
-      if (window.KNG.Taming && window.KNG.Taming.petAutoEatFromInv && window.KNG.Taming.petAutoEatFromInv(pet, sp)) {
-        if (pet.zoneId === state.zoneId) floater(pet.x, pet.y - 36, '🍖 Tự ăn', '#a5f59d');
-      }
-    }
+    if (pet.eatT > 0) pet.eatT = Math.max(0, pet.eatT - dt);
     const maxF = pet.maxFood || 100;
     const curF = pet.food !== undefined ? pet.food : maxF;
     const hasDot = pet.statusEffects && Object.keys(pet.statusEffects).some(k => pet.statusEffects[k] && pet.statusEffects[k].t > 0);
     const outOfCombat = (state.time - (pet.lastCombatAt || -99)) >= 5.0;
-    if (pet.hp < pet.maxHp && !hasDot && outOfCombat && curF > maxF * 0.20) {
+    const isHealing = pet.hp < pet.maxHp && !hasDot && outOfCombat && curF > maxF * 0.20;
+    if (_arkWS && _arkWS.tickCreatureFoodAndAutoEat) {
+      const ae = _arkWS.tickCreatureFoodAndAutoEat(pet, dt, {
+        moving: !!pet.moving,
+        healing: isHealing,
+        sleeping: !!pet.resting,
+        spec: sp
+      });
+      if (ae && ae.ate && pet.zoneId === state.zoneId) floater(pet.x, pet.y - 36, '🍖 Tự ăn', '#a5f59d');
+    } else {
+      pet.autoEatCd = (pet.autoEatCd === undefined ? 2.0 : pet.autoEatCd) - dt;
+      if (pet.autoEatCd <= 0) {
+        pet.autoEatCd = 2.0;
+        if (window.KNG.Taming && window.KNG.Taming.petAutoEatFromInv && window.KNG.Taming.petAutoEatFromInv(pet, sp)) {
+          if (pet.zoneId === state.zoneId) floater(pet.x, pet.y - 36, '🍖 Tự ăn', '#a5f59d');
+        }
+      }
+    }
+    if (isHealing) {
       const rate = (state.zoneId === 'camp' || pet.zoneId === 'camp') ? 0.020 : 0.0135; // 1.35%/s ≈ 74s full HP, Camp = 2%/s
       pet.hp = Math.min(pet.maxHp, pet.hp + pet.maxHp * rate * dt);
-      pet.food = Math.max(0, curF - 0.45 * dt);
+      if (!_arkWS || !_arkWS.tickCreatureFoodAndAutoEat) pet.food = Math.max(0, curF - 0.45 * dt);
       pet.regenFxCd = (pet.regenFxCd || 2.5) - dt;
       if (pet.regenFxCd <= 0) {
         pet.regenFxCd = 2.5;
@@ -4341,7 +4357,14 @@ window.KNG = window.KNG || {};
       if (e.fleeTimer > 0) e.fleeTimer = Math.max(0, e.fleeTimer - dt);
       if (e.trapped > 0) { e.trapped -= dt; return; }
       if (e.stunTimer > 0) { e.stunTimer = Math.max(0, e.stunTimer - dt); return; }
-      if (e.sleeping || e.hackable) return;
+      if (e.sleeping) {
+        if (_arkWS && _arkWS.tickSleepingTorpor) {
+          const tw = _arkWS.tickSleepingTorpor(e, dt);
+          if (tw.woke) floater(e.x, e.y - 36, '☀ Đã tỉnh dậy!', '#ffe875');
+        }
+        return;
+      }
+      if (e.hackable) return;
       // Wild Creature Physics Charge tick
       if (e.chargeState) {
         const cs = e.chargeState; cs.timer -= dt; cs.elapsed = (cs.elapsed || 0) + dt;
@@ -5457,8 +5480,9 @@ window.KNG = window.KNG || {};
     } else if (type === 'dino_inv') {
       const ent = extra;
       const pref = window.KNG.ITEMS[ent.spec.preferredFood];
+      const wakeSec = _arkWS && _arkWS.getTorporWakeupSeconds ? _arkWS.getTorporWakeupSeconds(ent) : (ent.wakeupSec || 0);
       title.textContent = `💤 Túi Đồ Thuần Hóa — [Lv.${ent.lv}] ${ent.name}`;
-      body.innerHTML = `<p>Tiến độ: <b style="color:var(--green)">${ent.tameProg || 0}%</b> • Hiệu quả thuần hóa: <b style="color:var(--gold)">${ent.tameEff || 100}%</b> • Torpor: <b style="color:var(--purple)">${Math.round(ent.torpor)}/${ent.maxTorpor || 100}</b></p>
+      body.innerHTML = `<p>Tiến độ: <b style="color:var(--green)">${ent.tameProg || 0}%</b> • Hiệu quả thuần hóa: <b style="color:var(--gold)">${ent.tameEff || 100}%</b> • Torpor: <b style="color:var(--purple)">${Math.round(ent.torpor)}/${ent.maxTorpor || 100}</b> • ⏱ Tỉnh sau: <b style="color:var(--gold)">${wakeSec}s</b></p>
         <p class="card-sub">Thức ăn ưa thích: <b>${pref ? pref.icon + ' ' + pref.name : ent.spec.preferredFood}</b> (Tránh để thú bị đánh khi đang ngủ!)</p>
         <div class="form-row">
           ${['berry','cooked_meat','prime_meat','kibble','narcotic'].map(fid => {
@@ -6506,8 +6530,8 @@ window.KNG = window.KNG || {};
           state.entities.push(ent);
           toast(`🦖 Đã triệu hồi ${ent.name} [Lv.${lv}] trước mặt!`, 'good'); closeModal();
         };
-        body.querySelector('#gm-t-ko').onclick = () => { const e = findNearWild(); if (e) { if (e.mecha) { e.emp = 100; e.hackable = true; } else { e.torpor = e.maxTorpor || 100; e.sleeping = true; } toast(`💤 Đã làm xỉu ${e.name}!`, 'good'); } else toast('Không có quái gần!', 'info'); };
-        body.querySelector('#gm-t-wake').onclick = () => { const e = findNearWild(); if (e) { e.torpor = 0; e.sleeping = false; e.emp = 0; e.hackable = false; toast(`☀ Đã đánh thức ${e.name}!`, 'info'); } };
+        body.querySelector('#gm-t-ko').onclick = () => { const e = findNearWild(); if (e) { if (e.mecha) { e.emp = 100; e.hackable = true; } else { e.torpor = e.maxTorpor || 100; e.sleeping = true; if (_arkWS && _arkWS.getTorporWakeupSeconds) e.wakeupSec = _arkWS.getTorporWakeupSeconds(e); } toast(`💤 Đã làm xỉu ${e.name}!`, 'good'); } else toast('Không có quái gần!', 'info'); };
+        body.querySelector('#gm-t-wake').onclick = () => { const e = findNearWild(); if (e) { e.torpor = 0; e.sleeping = false; e.wakeupSec = 0; e.emp = 0; e.hackable = false; toast(`☀ Đã đánh thức ${e.name}!`, 'info'); } };
         body.querySelector('#gm-t-tame').onclick = () => { const e = findNearWild(); if (e) { e.dead = true; addTamedPet(e.spec, e.lv, e.element, 'GM Thuần Hóa', 1.0, false, { gender: e.gender }); } else toast('Không có quái gần!', 'info'); };
         body.querySelector('#gm-t-pts').onclick = () => { if (state.activePet) { state.activePet.pendingPts = (state.activePet.pendingPts || 0) + 100; toast(`⬆️ ${state.activePet.name} +100 điểm chờ!`, 'good'); saveGame(true); } else toast('Chưa chọn thú cưng!', 'info'); };
         body.querySelector('#gm-t-kill').onclick = () => { const e = findNearWild(); if (e) { damageEntity(e, e.maxHp + 99999, { attackerId: 'player' }); toast(`💀 Đã hạ ${e.name}!`, 'good'); } };
