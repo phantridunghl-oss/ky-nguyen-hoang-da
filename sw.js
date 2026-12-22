@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kng-cache-v1.4.0';
+const CACHE_NAME = 'kng-cache-v1.4.1';
 const ASSETS = [
   './',
   './index.html',
@@ -78,6 +78,7 @@ const ASSETS = [
   './js/taming.js',
   './js/multiplayer.js',
   './js/audio.js',
+  './js/combat_touch_patch_v141.js',
   './js/game.js',
   './assets/icon-192.png',
   './assets/icon-512.png',

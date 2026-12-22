@@ -2924,6 +2924,31 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       }
       ctx.restore();
     });
+    // Tap-to-Move cyan target ring
+    if (state.tapMoveTarget) {
+      const tm = state.tapMoveTarget;
+      const pulse = 0.65 + 0.35 * Math.sin(t * 10);
+      ctx.save();
+      ctx.globalAlpha = pulse;
+      ctx.strokeStyle = '#2ae8ff'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(tm.x, tm.y, 13 + Math.sin(t * 8) * 2.5, 6.5 + Math.sin(t * 8) * 1.2, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#7ef2ff';
+      ctx.fillRect(Math.round(tm.x) - 2, Math.round(tm.y) - 2, 4, 4);
+      ctx.restore();
+    }
+    // Player Reload Progress Bar
+    if (state.reloadState && state.reloadState.isReloading) {
+      const rx = Math.round(p.x - 20), ry = Math.round(p.y - (state.mounted ? 76 : 56));
+      const rp = Math.max(0, Math.min(1, state.reloadState.reloadProg || 0));
+      ctx.save();
+      px(ctx, rx - 1, ry - 1, 42, 7, '#0b0d12');
+      px(ctx, rx, ry, 40, 5, '#1e2738');
+      px(ctx, rx, ry, Math.round(40 * rp), 5, '#ffe066');
+      ctx.font = 'bold 9px Consolas, monospace'; ctx.textAlign = 'center';
+      ctx.fillStyle = '#0b0d12'; ctx.fillText('🔄 NẠP', p.x + 1, ry - 3);
+      ctx.fillStyle = '#ffe994'; ctx.fillText('🔄 NẠP', p.x, ry - 4);
+      ctx.restore();
+    }
     // DPS Training Dummy Relocation Ghost Preview
     if (state.relocatingDummy && state.zoneId === 'camp') {
       const gx = (state.mouseWorld && state.mouseWorld.x) || (p.x + Math.cos(p.aimAngle || 0) * 70);

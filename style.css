@@ -82,23 +82,8 @@ html, body {
 .pixel-btn.big { padding: 10px 18px; font-size: 14px; }
 .pixel-btn.active { background: linear-gradient(180deg, #3aa862, #226b3e); border-color: #a6ffc2; }
 
-/* ========== MOBILE PORTRAIT ROTATE PROMPT ========== */
-#rotate-prompt {
-  display: none;
-  position: fixed;
-  inset: 0;
-  z-index: 200;
-  background: rgba(8, 12, 18, 0.96);
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  text-align: center;
-}
-.rotate-card { padding: 24px; max-width: 320px; border-color: var(--gold); }
-.rotate-icon { font-size: 48px; margin-bottom: 10px; }
-@media (pointer: coarse) and (orientation: portrait) {
-  #rotate-prompt { display: flex; }
-}
+/* Adaptive Viewport: portrait rotate lock removed in v1.4.1 */
+#rotate-prompt { display: none !important; }
 
 /* ========== FADE & TOASTS ========== */
 #fade-overlay {
@@ -711,4 +696,20 @@ table.rpg-table th { background: #283148; color: var(--gold); }
   #hud-bottom-left { left: 10px !important; bottom: 10px !important; }
   #hud-bottom-right { right: 10px !important; bottom: 10px !important; }
   .tool-strip { max-width: 310px; }
+}
+
+/* ===== v1.4.1: RELOAD BUTTON & ADAPTIVE PORTRAIT VIEWPORT ===== */
+.arc-reload { right: 150px; bottom: 62px; width: 44px; height: 44px; background: radial-gradient(circle at 35% 30%, #ffe066, #7a5c12); border-color: #fff0a8; }
+@media (orientation: portrait) {
+  #hud-top-left { max-width: 58vw; transform: scale(0.86); transform-origin: top left; }
+  #hud-top-right { transform: scale(0.82); transform-origin: top right; }
+  #hud-top-center { top: 86px !important; max-width: 92vw; }
+  .zone-banner { font-size: 10px; padding: 3px 8px; }
+  #hud-bottom-left { transform: scale(0.82); transform-origin: bottom left; left: 8px !important; bottom: 10px !important; }
+  #hud-bottom-right { transform: scale(0.80); transform-origin: bottom right; right: 8px !important; bottom: 10px !important; }
+  .tool-strip { max-width: 220px; flex-wrap: wrap; justify-content: flex-end; }
+  .ark-split-grid { grid-template-columns: 1fr !important; max-height: 70vh; overflow-y: auto; }
+  #modal-box { width: 96vw !important; max-height: 88vh !important; }
+  .title-card { width: 95vw !important; padding: 14px !important; }
+  .title-hero-strip { grid-template-columns: 1fr 1fr !important; }
 }

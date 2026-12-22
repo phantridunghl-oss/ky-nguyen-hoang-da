@@ -46,7 +46,39 @@ window.KNG = window.KNG || {};
   let activeEnhTab = 'upgrade', selectedEnhKey = 'w:fists';
   let adminUnlocked = false, currentModal = null, gmTab = 'player';
   let statAllocMult = 1, showResetConfirm = false;
-  const GAME_VERSION = '1.4.0';
+  const GAME_VERSION = '1.4.1';
+  const _c141 = window.KNG.CombatV141 || null;
+  const weaponCtrl = _c141 ? new _c141.WeaponCombatController() : null;
+  const touchNav = _c141 ? new _c141.TouchNavigationController() : null;
+  let gameStarted = false;
+  function getInvAmmoAdapter(w) {
+    return {
+      countAmmo: () => (w && w.ammo) ? (state.inv[w.ammo] || 0) : 999,
+      consumeAmmo: (_, n) => {
+        if (w && w.ammo) {
+          state.inv[w.ammo] = Math.max(0, (state.inv[w.ammo] || 0) - n);
+          if (state.inv[w.ammo] <= 0) delete state.inv[w.ammo];
+        }
+      },
+      playSfx: (kind) => {
+        if (!window.KNG.Audio) return;
+        if (kind === 'reload_done') window.KNG.Audio.play('click');
+        else if (kind === 'shell_insert') window.KNG.Audio.play('click');
+        else window.KNG.Audio.play('swing');
+      }
+    };
+  }
+  function triggerManualReload() {
+    if (!weaponCtrl || state.mounted) return;
+    const w = getWeapon();
+    const ok = weaponCtrl.startReload(w.id, w, getInvAmmoAdapter(w));
+    if (ok) toast(`🔄 Đang nạp đạn ${w.name}...`, 'info');
+    else {
+      const hs = weaponCtrl.getHudState(w.id, w, getInvAmmoAdapter(w));
+      if (hs.isRanged && hs.curMag < hs.magSize && hs.reserve <= 0) toast('Hết đạn dự trữ trong túi!', 'bad');
+    }
+    updateHUD();
+  }
   let activeSettingsTab = 'gfx', listeningBindKey = null;
 
   function hdIcon(id, fallback, px, rarity) {
@@ -2575,11 +2607,26 @@ window.KNG = window.KNG || {};
     }
 
     const w = getWeapon();
-    if (w.ammo && (state.inv[w.ammo] || 0) <= 0) { toast(`Hết ${window.KNG.ITEMS[w.ammo].name}!`, 'bad'); p.atkCd = 0.35; return; }
-    if (w.ammo) state.inv[w.ammo] -= 1;
     const wk = 'w:' + w.id, wEnh = getEnh(wk), wEnhMult = 1 + wEnh.lv * 0.1;
     const cdMult = hasSub(wk, 'fire_rate') ? 0.85 : 1.0;
-    p.atkCd = w.cd * cdMult; p.sta = Math.max(0, p.sta - 2);
+    if (weaponCtrl) {
+      const invAd = getInvAmmoAdapter(w);
+      const atkSpdBonus = hasSub(wk, 'fire_rate') ? 0.15 : 0;
+      const pSt = { stamina: p.sta, attackSpeedBonus: atkSpdBonus };
+      const res = weaponCtrl.tryAttack(w.id, w, pSt, invAd);
+      if (!res.ok) {
+        if (res.reason === 'no_stamina') { flashStaBar(); toast('⚡ Không đủ Thể lực!', 'bad'); }
+        else if (res.reason === 'empty_mag_auto_reload') toast(`🔄 Hết băng — Đang nạp ${w.name}...`, 'info');
+        else if (res.reason === 'no_ammo') toast(`Hết ${w.ammo && window.KNG.ITEMS[w.ammo] ? window.KNG.ITEMS[w.ammo].name : 'đạn'}!`, 'bad');
+        return;
+      }
+      p.sta = Math.max(0, pSt.stamina);
+      p.atkCd = weaponCtrl.cooldownTimer;
+    } else {
+      if (w.ammo && (state.inv[w.ammo] || 0) <= 0) { toast(`Hết ${window.KNG.ITEMS[w.ammo].name}!`, 'bad'); p.atkCd = 0.35; return; }
+      if (w.ammo) state.inv[w.ammo] -= 1;
+      p.atkCd = w.cd * cdMult; p.sta = Math.max(0, p.sta - 2);
+    }
     if (window.KNG.Audio) {
       if (w.mode === 'melee') window.KNG.Audio.play('swing');
       else if (w.id && (w.id.includes('bow') || w.id.includes('crossbow') || w.id.includes('blowgun'))) window.KNG.Audio.play('bow');
@@ -3391,7 +3438,21 @@ window.KNG = window.KNG || {};
     const w = getWeapon();
     document.getElementById('eq-weapon-icon').innerHTML = hdIcon(w.id, w.icon, 20);
     document.getElementById('eq-weapon-name').textContent = w.name;
-    document.getElementById('eq-ammo').textContent = w.ammo ? (state.inv[w.ammo] || 0) : '∞';
+    const rs = weaponCtrl ? weaponCtrl.getHudState(w.id, w, getInvAmmoAdapter(w)) : null;
+    if (rs && rs.isRanged) {
+      const resTxt = w.ammo ? rs.reserve : '∞';
+      document.getElementById('eq-ammo').textContent = rs.isReloading
+        ? `🔄 ${Math.round(rs.reloadProg * 100)}%`
+        : `${rs.curMag}/${rs.magSize} | ${resTxt}`;
+    } else {
+      document.getElementById('eq-ammo').textContent = w.ammo ? (state.inv[w.ammo] || 0) : '∞';
+    }
+    const bRel = document.getElementById('btn-reload');
+    if (bRel) {
+      bRel.classList.toggle('hidden', !!state.mounted || !(rs && rs.isRanged));
+      const relCd = document.getElementById('reload-cd');
+      if (relCd) relCd.style.height = (rs && rs.isReloading ? Math.round((1 - rs.reloadProg) * 100) : 0) + '%';
+    }
     const bAmmo = document.getElementById('btn-ammo-mode');
     if (bAmmo) {
       const showAmmo = !state.mounted && w.mode !== 'melee';
@@ -3762,12 +3823,31 @@ window.KNG = window.KNG || {};
       if (tr.life <= 0) state.turrets.splice(i, 1);
     }
 
+    if (weaponCtrl) {
+      const wNow = getWeapon();
+      weaponCtrl.onSwitchWeapon(wNow.id);
+      weaponCtrl.update(dt, wNow.id, wNow, getInvAmmoAdapter(wNow));
+      state.reloadState = weaponCtrl.getHudState(wNow.id, wNow, getInvAmmoAdapter(wNow));
+    }
     let ix = 0, iy = 0;
     if (keys[getBind('up')] || keys['ArrowUp']) iy -= 1;
     if (keys[getBind('down')] || keys['ArrowDown']) iy += 1;
     if (keys[getBind('left')] || keys['ArrowLeft']) ix -= 1;
     if (keys[getBind('right')] || keys['ArrowRight']) ix += 1;
     if (joy.active) { ix = joy.dx; iy = joy.dy; }
+    if (touchNav) {
+      if (Math.abs(ix) > 0.05 || Math.abs(iy) > 0.05) {
+        touchNav.cancel();
+      } else if (touchNav.active) {
+        const mv = touchNav.getMoveVector(p.x, p.y, dt);
+        if (mv.active) {
+          ix = mv.dx; iy = mv.dy;
+          p.aimAngle = Math.atan2(iy, ix);
+          p.faceX = ix >= 0 ? 1 : -1;
+        }
+      }
+      state.tapMoveTarget = touchNav.target;
+    }
 
     if (state.autoHunt && Math.abs(ix) < 0.05 && Math.abs(iy) < 0.05) {
       let best = null, bd = 9999;
@@ -6030,7 +6110,7 @@ window.KNG = window.KNG || {};
               : `<button class="pixel-btn green" id="btn-settings-install" style="margin-top:4px">📲 Tải Game Về Máy (Chơi Offline)</button>
                  <div class="card-sub" style="margin-top:4px">🍎 <b>iOS Safari:</b> Chia sẻ (⬆️) → <b>"Thêm vào MH chính"</b>.</div>`}
           </div>
-          <div class="form-row" style="margin-top:8px"><button class="pixel-btn green" id="ss">💾 Lưu Ngay</button><button class="pixel-btn cyan" id="se">📤 Xuất .json</button><label class="pixel-btn">📥 Nhập .json <input id="si" type="file" accept=".json" style="display:none"></label></div>`;
+          <div class="form-row" style="margin-top:8px"><button class="pixel-btn green" id="ss">💾 Lưu Ngay</button><button class="pixel-btn cyan" id="se">📤 Xuất .json</button><label class="pixel-btn">📥 Nhập .json <input id="si" type="file" accept=".json,application/json,text/plain" style="display:none"></label></div>`;
       } else {
         tabHtml = `<div class="card" style="margin-bottom:6px"><div class="card-title">🏕 1. Sinh Tồn &amp; Cộng Điểm [+]</div><div class="card-sub">Thu hoạch gỗ/đá/quặng để chế công cụ &amp; vũ khí. Khi lên cấp nhân vật chỉ nhận <b>+3 Điểm Tiềm Năng</b> &amp; <b>+1 Học Thức</b> — mở <b>[C]</b> để cộng <b>[x1][x5][x10][MAX]</b>. Thú cưng cũng chỉ tăng Lv khi bạn bấm <b>[+]</b> nâng chỉ số cho thú!</div></div>
           <div class="card" style="margin-bottom:6px"><div class="card-title">🦖 2. 4 Cách Thuần Hóa, Yên Cưỡi &amp; Ấp Trứng/Kibble</div><div class="card-sub">• <b>Con non:</b> Viên Nang Thu Thú (E)<br>• <b>Bắn gây mê:</b> Cung/Súng mê → xỉu → cho ăn/Kibble (Kibble tăng x2 tốc độ thuần!)<br>• <b>Trộm trứng:</b> Nhặt trứng đã thụ tinh → Lồng ấp → Gắn kết <b>Imprint +20%</b><br>• <b>Mecha:</b> Bắn EMP → Bộ Giải Mã.<br>Lắp Yên xong sẽ hiện ngay trên lưng thú — chạm trực tiếp thú gần <b>≤90px</b> để <b>Lên Cưỡi 1 chạm</b>! (8 loài tí hon &amp; con non không cưỡi được.)</div></div>
@@ -6051,7 +6131,7 @@ window.KNG = window.KNG || {};
       const sqEl = body.querySelector('#sq'); if (sqEl) sqEl.onclick = () => { const ord = ['low','medium','high']; state.settings.quality = ord[(ord.indexOf(state.settings.quality)+1)%3]; saveGame(true); openModal('settings'); };
       const sshkEl = body.querySelector('#sshk'); if (sshkEl) sshkEl.onclick = () => { state.settings.screenShake = state.settings.screenShake === false; saveGame(true); openModal('settings'); };
       const shudEl = body.querySelector('#shud'); if (shudEl) shudEl.oninput = e => { state.settings.hudScale = Number(e.target.value) / 100; applyHudScale(); saveGame(true); };
-      const sfsEl = body.querySelector('#sfs'); if (sfsEl) sfsEl.onclick = () => { try { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(()=>{}); } catch(_){} };
+      const sfsEl = body.querySelector('#sfs'); if (sfsEl) sfsEl.onclick = () => { try { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{}); } catch(_){} };
       const sjEl = body.querySelector('#sj'); if (sjEl) sjEl.onclick = () => { document.body.classList.toggle('force-touch'); };
       const saM = body.querySelector('#sa-mute'); if (saM && window.KNG.Audio) saM.onclick = () => { const muted = window.KNG.Audio.toggleMute(); const hb = document.getElementById('btn-audio-mute'); if (hb) hb.textContent = muted ? '🔇' : '🔊'; openModal('settings'); };
       const saMas = body.querySelector('#sa-master'); if (saMas && window.KNG.Audio) saMas.oninput = e => window.KNG.Audio.setMasterVol(Number(e.target.value) / 100);
@@ -6070,10 +6150,30 @@ window.KNG = window.KNG || {};
       const bl = body.querySelector('#btn-logout'); if (bl) bl.onclick = () => { saveGame(true); window.KNG.Auth.logout(); location.reload(); };
       const btnInst = body.querySelector('#btn-settings-install'); if (btnInst) btnInst.onclick = triggerPwaInstall;
       const ssEl = body.querySelector('#ss'); if (ssEl) ssEl.onclick = () => saveGame(false);
-      const seEl = body.querySelector('#se'); if (seEl) seEl.onclick = () => { saveGame(true); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([localStorage.getItem(SAVE_KEY)||'{}'],{type:'application/json'})); a.download = 'ky-nguyen-hoang-da-save.json'; a.click(); };
+      const seEl = body.querySelector('#se'); if (seEl) seEl.onclick = () => {
+        saveGame(true);
+        const raw = localStorage.getItem(SAVE_KEY) || '{}';
+        const ok = _c141 && _c141.downloadJsonFile ? _c141.downloadJsonFile('ky-nguyen-hoang-da-save.json', raw) : false;
+        toast(ok ? '📤 Đã tải xuống file Save .json!' : 'Đã sao chép dữ liệu Save (nếu tải bị chặn).', ok ? 'good' : 'info');
+      };
       const siEl = body.querySelector('#si'); if (siEl) siEl.onchange = (e) => {
-        const f = e.target.files[0]; if (!f) return; const rd = new FileReader();
-        rd.onload = () => { try { JSON.parse(rd.result); localStorage.setItem(SAVE_KEY, rd.result); toast('Đã nhập Save! Đang tải lại...', 'good'); setTimeout(()=>location.reload(), 500); } catch { toast('File lỗi!', 'bad'); } };
+        const f = e.target.files && e.target.files[0]; if (!f) return;
+        const rd = new FileReader();
+        rd.onerror = () => { toast('Không thể đọc file Save đã chọn!', 'bad'); e.target.value = ''; };
+        rd.onload = () => {
+          e.target.value = '';
+          const check = _c141 && _c141.parseAndValidateSaveJson
+            ? _c141.parseAndValidateSaveJson(String(rd.result || ''))
+            : (() => { try { const d = JSON.parse(String(rd.result || '')); return { ok: true, normalizedJson: JSON.stringify(d) }; } catch (err) { return { ok: false, error: 'File JSON lỗi!' }; } })();
+          if (!check.ok) { toast('❌ ' + check.error, 'bad'); return; }
+          try {
+            localStorage.setItem(SAVE_KEY, check.normalizedJson);
+            toast('✅ Đã nhập Save hợp lệ! Đang tải lại...', 'good');
+            setTimeout(() => location.reload(), 450);
+          } catch (err) {
+            toast('Lỗi ghi bộ nhớ trình duyệt (có thể đầy dung lượng).', 'bad');
+          }
+        };
         rd.readAsText(f);
       };
     } else if (type === 'admin') {
@@ -6362,6 +6462,8 @@ window.KNG = window.KNG || {};
         if (state.mounted && state.activePet) {
           if (e.shiftKey) triggerMountBioSkill(state.player.aimAngle);
           else triggerMountSpecial(state.player.aimAngle);
+        } else if (weaponCtrl && getWeapon().mode !== 'melee') {
+          triggerManualReload();
         } else toggleMount();
       }
       else if (e.code === getBind('fly')) {
@@ -6510,9 +6612,29 @@ window.KNG = window.KNG || {};
           } else {
             openModal('pet_detail', tappedPet);
           }
+          return;
         }
       }
+      if (touchNav) touchNav.startTouch(t0.identifier, wx, wy);
     }, { passive: true });
+    canvas.addEventListener('touchmove', e => {
+      if (!touchNav || !touchNav.holding || currentModal) return;
+      const t = findTouch(e.changedTouches, touchNav.touchId);
+      if (!t) return;
+      const r = canvas.getBoundingClientRect();
+      const z = state.camZoom || 1.0;
+      const wx = (t.clientX - r.left - viewW / 2) / z + state.camX;
+      const wy = (t.clientY - r.top - viewH / 2) / z + state.camY;
+      touchNav.moveTouch(t.identifier, wx, wy);
+    }, { passive: true });
+    const endCanvasNav = (e) => {
+      if (!touchNav) return;
+      for (let i = 0; i < (e.changedTouches || []).length; i++) {
+        touchNav.endTouch(e.changedTouches[i].identifier);
+      }
+    };
+    canvas.addEventListener('touchend', endCanvasNav, { passive: true });
+    canvas.addEventListener('touchcancel', endCanvasNav, { passive: true });
     window.addEventListener('mouseup', () => {
       attackHold = false;
       if (state.qAiming && state.qAiming.active && !qTouchActive) finishQAim();
@@ -6625,6 +6747,7 @@ window.KNG = window.KNG || {};
     bindTapBtn(msBtn2, () => triggerMountBioSkill());
     bindTapBtn(document.getElementById('btn-mount-atk2'), () => triggerMountSecondaryAttack());
     bindTapBtn(document.getElementById('btn-mount-inv'), () => { if (state.mounted && state.activePet) openModal('pet_detail', state.activePet); });
+    bindTapBtn(document.getElementById('btn-reload'), triggerManualReload);
 
     // Dual Tap/Hold Mobile Interact Button (E) — independent touch ID
     const eBtn = document.getElementById('btn-interact');
@@ -6774,7 +6897,10 @@ window.KNG = window.KNG || {};
   }
 
   function startGame(openMulti, account) {
-    if (account) {
+    if (gameStarted) return;
+    gameStarted = true;
+    try {
+      if (account) {
       SAVE_KEY = window.KNG.Auth.getSaveKey(account.username);
       const saved = loadSave(); ensureDailyQuests(saved);
       const chosenHero = state.player.heroId;
@@ -6844,6 +6970,13 @@ window.KNG = window.KNG || {};
     if (openMulti) setTimeout(() => openModal('multi'), 350);
     else if (window.KNG.MP.netOnline) setTimeout(() => window.KNG.MP.autoJoinPublicWorld(state, logChat, toast), 800);
     setInterval(() => saveGame(true), 25000);
+    } catch (err) {
+      gameStarted = false;
+      console.error('[startGame]', err);
+      const ts = document.getElementById('title-screen'); if (ts) ts.classList.add('hidden');
+      try { toast('Đã vào game (bỏ qua lỗi phụ: ' + (err && err.message || 'init') + ')', 'info'); } catch (_) {}
+      if (!running) { running = true; lastTs = 0; requestAnimationFrame(loop); }
+    }
   }
 
   function init() {
@@ -6929,6 +7062,8 @@ window.KNG = window.KNG || {};
     };
     const loginForm = document.getElementById('auth-panel-login');
     if (loginForm) loginForm.addEventListener('submit', e => { e.preventDefault(); doLoginSubmit(); });
+    const btnDoLogin = document.getElementById('btn-do-login');
+    if (btnDoLogin) btnDoLogin.addEventListener('click', e => { e.preventDefault(); doLoginSubmit(); });
     document.getElementById('btn-do-register').onclick = () => {
       const ru = document.getElementById('reg-user').value;
       const rp = document.getElementById('reg-pass').value;
