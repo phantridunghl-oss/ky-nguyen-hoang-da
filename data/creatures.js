@@ -18,13 +18,13 @@ window.KNG.CREATURES = [
   { id: 'sabertooth', name: 'Sói Răng Kiếm', habitat: 'land', shape: 'quad', diet: 'carn', sizeTier: 2, liveBirth: true, color: '#e69b3a', accent: '#fff4d4', hp: 165, atk: 24, spd: 150, lvMin: 10, lvMax: 32, requiredLevel: 12, method: 'tranq', preferredFood: 'prime_meat', exp: 84, drops: { meat: 3, fur: 2, hide: 2 }, icon: '🐺' },
   { id: 'pachy', name: 'Pachy', habitat: 'land', shape: 'raptor', diet: 'herb', sizeTier: 1, color: '#c48f5a', accent: '#f5dfb8', hp: 110, atk: 13, spd: 118, lvMin: 2, lvMax: 16, requiredLevel: 2, method: 'tranq', preferredFood: 'berry', grabbable: true, exp: 38, drops: { meat: 2, hide: 1, ancient_horn: 1 }, icon: '🦕' },
   { id: 'parasaur', name: 'Parasaurolophus', habitat: 'land', shape: 'raptor', diet: 'passive', sizeTier: 2, color: '#6ba882', accent: '#f0b84d', hp: 130, atk: 10, spd: 126, lvMin: 2, lvMax: 16, requiredLevel: 3, method: 'tranq', preferredFood: 'berry', exp: 42, drops: { meat: 2, hide: 2 }, icon: '🦕' },
-  { id: 'stego', name: 'Stegosaurus', habitat: 'land', shape: 'stego', diet: 'herb', sizeTier: 2, color: '#6ba346', accent: '#f08a35', hp: 220, atk: 20, spd: 86, lvMin: 6, lvMax: 28, requiredLevel: 8, method: 'egg', preferredFood: 'berry', exp: 74, drops: { meat: 3, hide: 2, ancient_horn: 2 }, icon: '🦕' },
+  { id: 'stego', name: 'Stegosaurus', habitat: 'land', shape: 'stego', diet: 'herb', sizeTier: 2, color: '#6ba346', accent: '#f08a35', hp: 220, atk: 20, spd: 86, lvMin: 6, lvMax: 28, requiredLevel: 8, method: 'egg', preferredFood: 'berry', gatherBonus: 'wood_berry', exp: 74, drops: { meat: 3, hide: 2, ancient_horn: 2 }, icon: '🦕' },
   { id: 'triceratops', name: 'Triceratops', habitat: 'land', shape: 'trike', diet: 'herb', sizeTier: 2, color: '#c97e42', accent: '#f7e4b5', hp: 215, atk: 22, spd: 95, lvMin: 5, lvMax: 26, requiredLevel: 6, method: 'tranq', preferredFood: 'berry', gatherBonus: 'wood_berry', exp: 70, drops: { meat: 3, hide: 2, ancient_horn: 2 }, icon: '🦏' },
   { id: 'emperor_scorp', name: 'Bò Cạp Đế Vương', habitat: 'land', shape: 'crab', diet: 'carn', sizeTier: 2, color: '#783b26', accent: '#7eff47', hp: 175, atk: 23, spd: 112, lvMin: 14, lvMax: 36, requiredLevel: 16, method: 'tranq', preferredFood: 'cooked_meat', grabbable: true, exp: 88, drops: { chitin: 4, venom: 2 }, icon: '🦂' },
   { id: 'elk', name: 'Hươu Sừng Tấm', habitat: 'land', shape: 'quad', diet: 'passive', sizeTier: 2, liveBirth: true, color: '#a87449', accent: '#f5e4c6', hp: 120, atk: 12, spd: 152, lvMin: 4, lvMax: 20, requiredLevel: 4, method: 'baby', preferredFood: 'berry', exp: 46, drops: { meat: 2, hide: 2, fur: 2, ancient_horn: 1 }, icon: '🦌' },
   { id: 'cave_bear', name: 'Gấu Hang Động', habitat: 'land', shape: 'mammoth', diet: 'carn', sizeTier: 2, liveBirth: true, color: '#6b4d3b', accent: '#c9a687', hp: 270, atk: 30, spd: 102, lvMin: 18, lvMax: 44, requiredLevel: 20, method: 'tranq', preferredFood: 'prime_meat', exp: 122, drops: { meat: 4, hide: 3, fur: 4, prime_meat: 1 }, icon: '🐻' },
   { id: 'woolly_rhino', name: 'Tê Giác Lông Mượt', habitat: 'land', shape: 'trike', diet: 'herb', sizeTier: 2, liveBirth: true, color: '#9c8b7a', accent: '#fff0d1', hp: 310, atk: 31, spd: 98, lvMin: 24, lvMax: 48, requiredLevel: 26, method: 'tranq', preferredFood: 'berry', exp: 138, drops: { meat: 4, hide: 3, fur: 5, ancient_horn: 1 }, icon: '🦏' },
-  { id: 'mammoth', name: 'Voi Ma Mút', habitat: 'land', shape: 'mammoth', diet: 'herb', sizeTier: 3, liveBirth: true, color: '#7a543e', accent: '#fff0d1', hp: 410, atk: 36, spd: 86, lvMin: 26, lvMax: 54, requiredLevel: 28, method: 'tranq', preferredFood: 'berry', exp: 162, drops: { meat: 5, hide: 3, fur: 5, prime_meat: 1 }, icon: '🦣' },
+  { id: 'mammoth', name: 'Voi Ma Mút', habitat: 'land', shape: 'mammoth', diet: 'herb', sizeTier: 3, liveBirth: true, color: '#7a543e', accent: '#fff0d1', hp: 410, atk: 36, spd: 86, lvMin: 26, lvMax: 54, requiredLevel: 28, method: 'tranq', preferredFood: 'berry', gatherBonus: 'wood_berry', exp: 162, drops: { meat: 5, hide: 3, fur: 5, prime_meat: 1 }, icon: '🦣' },
   { id: 'lava_beetle', name: 'Bọ Dung Nham', habitat: 'land', shape: 'crab', diet: 'passive', sizeTier: 1, color: '#a82c1d', accent: '#ffd242', hp: 240, atk: 30, spd: 108, lvMin: 30, lvMax: 58, requiredLevel: 32, method: 'baby', preferredFood: 'kibble', grabbable: true, exp: 165, drops: { chitin: 4, sulfur: 2, lava_stone: 2 }, icon: '🪲' },
   { id: 'ankylosaurus', name: 'Ankylosaurus', habitat: 'land', shape: 'trike', diet: 'herb', sizeTier: 2, color: '#8f7e6b', accent: '#e0c9a4', hp: 320, atk: 27, spd: 86, lvMin: 20, lvMax: 48, requiredLevel: 22, method: 'egg', preferredFood: 'kibble', gatherBonus: 'stone_alloy', exp: 130, drops: { meat: 3, hide: 2, ancient_horn: 2, chitin: 3 }, icon: '🐢' },
   { id: 'allosaurus', name: 'Allosaurus', habitat: 'land', shape: 'rex', diet: 'carn', sizeTier: 3, color: '#8a3e33', accent: '#ffb84d', hp: 380, atk: 36, spd: 122, lvMin: 24, lvMax: 54, requiredLevel: 28, method: 'egg', preferredFood: 'prime_meat', exp: 178, drops: { prime_meat: 1, hide: 3, bone: 3 }, icon: '🦖' },
@@ -203,10 +203,6 @@ window.KNG.getCreatureSpecial = function(spec, element) {
   if (id === 'ice_wyvern') {
     return { id: 'ice_breath', name: 'Luồng Băng Rồng', icon: '❄️', cls: 'ms-ice', color: '#4be0ff', cd: 6.0, aiCd: 6.6, staCost: 34, range: 280, minRange: 75, halfAngle: 0.42, dmgMult: 1.38, pattern: 'cone_breath', status: 'frost' };
   }
-  // Physics Charge bruisers
-  if (id === 'woolly_rhino' || id === 'triceratops' || id === 'pachy' || id === 'carno') {
-    return { id: 'phys_charge', name: 'Lao Ủi Quán Tính', icon: '💨', cls: 'ms-fire', color: spec.accent || '#ffe08a', cd: 5.5, aiCd: 6.8, staCost: 30, range: 290, minRange: 110, speed: 460, dur: 0.46, dmgMult: 1.5, stunDur: 0.8, knockback: 90, pattern: 'physics_charge' };
-  }
   // 8 Mecha Legion
   if (id === 'recon_drone' || id === 'cyber_ptera') {
     return { id: 'plasma_burst', name: 'Xung Plasma Liên Thanh', icon: '🔷', cls: 'ms-mecha', color: '#2ae8ff', cd: 4.5, aiCd: 6.0, staCost: 25, range: 340, minRange: 120, speed: 640, dmgMult: 0.72, pattern: 'burst3' };
@@ -236,7 +232,125 @@ window.KNG.getCreatureSpecial = function(spec, element) {
   if (element === 'poison') {
     return { id: 'elem_poison', name: 'Đạn Khí Độc', icon: '☣️', cls: 'ms-poison', color: '#7dff42', cd: 6.0, aiCd: 7.0, staCost: 32, range: 320, minRange: 130, speed: 410, peakZ: 58, dmgMult: 1.3, pattern: 'parabolic_lob', splashR: 60, status: 'poison', status2: 'acid' };
   }
+  return window.KNG.getCreatureBioSkill(spec);
+};
+
+// Biological Signature Active Skills (physical, non-projectile) — CD 5.5-7s, reasonable Stamina
+window.KNG.getCreatureBioSkill = function(spec) {
+  if (!spec) return null;
+  const id = spec.id || '';
+  if (id === 'raptor' || id === 'deinonychus' || id === 'sabertooth') {
+    return { id: 'predator_pounce', name: 'Cú Vồ Săn Mồi', icon: '🐾', cls: 'ms-roar', color: spec.accent || '#ffe18a', cd: 5.5, aiCd: 6.8, staCost: 24, range: 170, minRange: 65, speed: 520, dur: 0.31, dmgMult: 1.45, slowDur: 2.0, status: 'bleed', pattern: 'predator_pounce' };
+  }
+  if (id === 'pteranodon' || id === 'cyber_ptera') {
+    return { id: 'barrel_roll', name: 'Xoáy Mũi Khoan', icon: '🌀', cls: 'ms-ice', color: '#d8f6ff', cd: 5.5, aiCd: 6.8, staCost: 28, range: 240, minRange: 70, speed: 580, dur: 0.40, dmgMult: 1.75, knockback: 55, pattern: 'barrel_roll' };
+  }
+  if (id === 'argentavis' || id === 'quetzal' || id === 'fire_drake' || id === 'ice_wyvern') {
+    return { id: 'wing_gust', name: 'Cuồng Phong Đập Cánh', icon: '🌪️', cls: 'ms-ice', color: '#e8fbff', cd: 5.5, aiCd: 7.0, staCost: 26, range: 210, dmgMult: 1.1, knockback: 145, pattern: 'wing_gust' };
+  }
+  if (id === 'sarco' || id === 'megalodon') {
+    return { id: 'death_roll', name: id === 'megalodon' ? 'Cuồng Xé Cá Mập' : 'Cú Xoay Xé Xác', icon: '🦈', cls: 'ms-fire', color: '#ff4a5e', cd: 6.0, aiCd: 7.0, staCost: 28, range: 150, dmgMult: 0.58, hits: 3, status: 'bleed', pattern: 'death_roll' };
+  }
+  if (id === 'ankylosaurus' || id === 'stego' || id === 'mammoth') {
+    return { id: 'earthshaker', name: 'Chấn Động Đập Đất', icon: '💥', cls: 'ms-roar', color: '#e0b46a', cd: 6.5, aiCd: 7.5, staCost: 30, range: 150, dmgMult: 1.45, stunDur: 1.0, knockback: 85, pattern: 'earthshaker' };
+  }
+  if (id === 'triceratops' || id === 'woolly_rhino' || id === 'pachy' || id === 'carno' || id === 'elk') {
+    return { id: 'phys_charge', name: 'Lao Ủi Bất Khả Cản', icon: '💨', cls: 'ms-fire', color: spec.accent || '#ffe08a', cd: 5.5, aiCd: 6.8, staCost: 30, range: 290, minRange: 110, speed: 460, dur: 0.46, dmgMult: 1.5, stunDur: 0.8, knockback: 90, pattern: 'physics_charge' };
+  }
+  if (id === 'trex' || id === 'spinosaurus' || id === 'allosaurus' || id === 'cave_bear') {
+    return { id: 'apex_roar', name: 'Tiếng Gầm Bá Vương', icon: '🦁', cls: 'ms-roar', color: '#ffe169', cd: 7.0, aiCd: 8.0, staCost: 24, range: 260, frenzyDur: 5.0, pattern: 'apex_roar' };
+  }
   return null;
+};
+
+// Primary Melee Combo (Step 1 -> Step 2 alternating) + Directional Rear Sweep for all 50 species
+const DEG = Math.PI / 180;
+const mkMove = (o) => Object.assign({ arc: 110 * DEG, dmgMult: 1.0, kbMult: 0.45, reachBonus: 0, bleedChance: 0, stunChance: 0, shake: 0, lungePx: 0 }, o, { arc: (o.arcDeg || 110) * DEG });
+const COMBO_GROUPS = {
+  apex: new Set(['trex', 'allosaurus', 'carno', 'aether_rex', 'boss_ignis_rex', 'boss_chronos_prime']),
+  claw: new Set(['spinosaurus', 'cave_bear', 'sabertooth', 'deinonychus', 'raptor', 'chrono_raptor', 'mecha_spino', 'boss_wendigo']),
+  armor: new Set(['stego', 'ankylosaurus', 'plesiosaur', 'electric_ray', 'tusoteuthis', 'mecha_stego', 'giant_turtle', 'giant_beaver', 'boss_leviathan']),
+  horn: new Set(['triceratops', 'woolly_rhino', 'mammoth', 'pachy', 'elk', 'aether_trike']),
+  flyer: new Set(['pteranodon', 'argentavis', 'quetzal', 'fire_drake', 'ice_wyvern', 'cyber_ptera', 'terror_bird'])
+};
+window.KNG.getMeleeComboMove = function(spec, stepIndex, isRear) {
+  const id = (spec && spec.id) || '';
+  const step = Math.abs(stepIndex || 0) % 2;
+  const second = step === 1 || !!isRear;
+  if (COMBO_GROUPS.apex.has(id)) {
+    return second
+      ? mkMove({ moveId: 'tail_stomp', name: 'Xoay Hông Quật Đuôi & Giậm Chân', style: 'tail_whip', fx: 'tail_stomp', arcDeg: 155, dmgMult: 1.06, kbMult: 0.95, shake: 0.14, rearSweep: true })
+      : mkMove({ moveId: 'jaw_bite', name: 'Há Mồm Cạp Mạnh', style: 'bite_crunch', fx: 'bite', arcDeg: 115, bleedChance: id === 'allosaurus' ? 0.35 : 0.15 });
+  }
+  if (COMBO_GROUPS.claw.has(id)) {
+    if (step === 0) return mkMove({ moveId: 'claw_swipe', name: 'Vung Vuốt Cào', style: 'claw_smash', fx: 'claw', arcDeg: 115, kbMult: 0.42, bleedChance: (id === 'deinonychus' || id === 'sabertooth' || id === 'raptor') ? 0.38 : 0.18 });
+    if (id === 'spinosaurus' || id === 'mecha_spino' || id === 'cave_bear' || id === 'boss_wendigo') {
+      return mkMove({ moveId: 'paw_slam', name: 'Vả Song Chưởng', style: 'claw_smash', fx: 'paw_slam', arcDeg: 135, dmgMult: 1.18, kbMult: 0.85, shake: 0.14 });
+    }
+    return mkMove({ moveId: 'snap_bite', name: 'Chồm Táp Cổ', style: 'bite_crunch', fx: 'bite', arcDeg: 100, dmgMult: 1.08, bleedChance: 0.25 });
+  }
+  if (COMBO_GROUPS.armor.has(id)) {
+    return second
+      ? mkMove({ moveId: 'tail_club', name: (id === 'tusoteuthis' || id === 'boss_leviathan') ? 'Quất Xúc Tu' : 'Quật Chùy Đuôi', style: 'tail_whip', fx: 'tail_club', arcDeg: 165, dmgMult: 1.16, kbMult: 0.95, shake: 0.15, stunChance: (id === 'ankylosaurus' || id === 'stego' || id === 'mecha_stego') ? 0.22 : 0, rearSweep: true })
+      : mkMove({ moveId: 'head_snap', name: 'Húc Đầu / Táp Mỏ', style: 'bite_crunch', fx: 'bite', arcDeg: 100, dmgMult: 0.88 });
+  }
+  if (COMBO_GROUPS.horn.has(id)) {
+    return step === 0
+      ? mkMove({ moveId: 'horn_gore', name: id === 'mammoth' ? 'Quét Ngà' : 'Hất Ngược Sừng', style: 'horn_ram', fx: 'horn_v', arcDeg: 130, dmgMult: 1.05, kbMult: 0.95, lungePx: 34 })
+      : mkMove({ moveId: 'hoof_smash', name: id === 'mammoth' ? 'Giậm Vòi Đập Đất' : 'Giậm Chân Đạp Đất', style: 'claw_smash', fx: 'ground_crack', arcDeg: 145, dmgMult: 1.12, kbMult: 0.82, shake: 0.15 });
+  }
+  if (id === 'emperor_scorp') {
+    return step === 0
+      ? mkMove({ moveId: 'pincer_snap', name: 'Kẹp Đôi Càng', style: 'claw_smash', fx: 'pincer', arcDeg: 105, dmgMult: 0.95 })
+      : mkMove({ moveId: 'tail_sting', name: 'Vồng Đuôi Đâm Kim Độc', style: 'sting_peck', fx: 'sting_jab', venomArc: true, arcDeg: 95, dmgMult: 1.12, torpor: 26, status: 'poison' });
+  }
+  if (id === 'sarco') {
+    return second
+      ? mkMove({ moveId: 'water_tail', name: 'Quật Đuôi Nước', style: 'tail_whip', fx: 'tail_arc', arcDeg: 155, dmgMult: 1.02, kbMult: 0.85, rearSweep: true })
+      : mkMove({ moveId: 'croc_snap', name: 'Táp Hàm Cá Sấu', style: 'bite_crunch', fx: 'bite', arcDeg: 110, dmgMult: 1.05, bleedChance: 0.22 });
+  }
+  if (id === 'giant_frog') {
+    return mkMove({ moveId: 'tongue_whip', name: 'Phóng Lưỡi Quét Ngang', style: 'sting_peck', fx: 'tongue_whip', arcDeg: 115, reachBonus: 36, torpor: 18 });
+  }
+  if (COMBO_GROUPS.flyer.has(id)) {
+    if (step === 1) return mkMove({ moveId: 'talon_rake', name: (id === 'fire_drake' || id === 'ice_wyvern' || id === 'quetzal') ? 'Vỗ Cánh Thổi Gió' : 'Cào Vuốt Chân', style: 'claw_smash', fx: 'wing_buffet', arcDeg: 150, dmgMult: 1.05, kbMult: 0.95 });
+    const dragon = id === 'fire_drake' || id === 'ice_wyvern';
+    return mkMove({ moveId: dragon ? 'dragon_bite' : 'beak_peck', name: dragon ? 'Cạp Hàm Rồng' : 'Mổ Mỏ', style: dragon ? 'bite_crunch' : 'sting_peck', fx: dragon ? 'bite' : 'sting_jab', arcDeg: 105 });
+  }
+  if (id === 'megalodon' || id === 'mecha_megalodon') {
+    return second
+      ? mkMove({ moveId: 'tail_thrash', name: 'Quẫy Đuôi', style: 'tail_whip', fx: 'tail_arc', arcDeg: 150, kbMult: 0.85, rearSweep: true })
+      : mkMove({ moveId: 'shark_bite', name: 'Ngoạm Răng Cưa', style: id === 'mecha_megalodon' ? 'mecha_strike' : 'bite_crunch', fx: id === 'mecha_megalodon' ? 'mecha_spark' : 'bite', arcDeg: 110, bleedChance: 0.2 });
+  }
+  if (id === 'swamp_spider' || id === 'boss_arachne' || id === 'dilo') {
+    return step === 0
+      ? mkMove({ moveId: 'fang_bite', name: 'Cắn Nanh Độc', style: id === 'dilo' ? 'bite_crunch' : 'sting_peck', fx: id === 'dilo' ? 'bite' : 'sting_jab', venomArc: id !== 'dilo', arcDeg: 100, status: 'poison' })
+      : mkMove({ moveId: 'leg_claw', name: id === 'dilo' ? 'Cào Vuốt Nhỏ' : 'Cào Chân Đốt', style: 'claw_smash', fx: 'claw', arcDeg: 120, dmgMult: 1.05 });
+  }
+  if (id === 'parasaur') {
+    return second
+      ? mkMove({ moveId: 'tail_kick', name: 'Quật Đuôi', style: 'tail_whip', fx: 'tail_arc', arcDeg: 150, kbMult: 0.8, rearSweep: true })
+      : mkMove({ moveId: 'headbutt', name: 'Húc Đầu', style: 'horn_ram', fx: 'horn_v', arcDeg: 105, kbMult: 0.7 });
+  }
+  if (id === 'recon_drone') {
+    return step === 0
+      ? mkMove({ moveId: 'pulse_jab', name: 'Xung Năng Lượng', style: 'mecha_strike', fx: 'mecha_spark', arcDeg: 100 })
+      : mkMove({ moveId: 'spark_sweep', name: 'Quét Tia Lửa Điện', style: 'mecha_strike', fx: 'mecha_spark', arcDeg: 140, dmgMult: 1.05 });
+  }
+  if (id === 'lava_beetle') {
+    return step === 0
+      ? mkMove({ moveId: 'mandible', name: 'Kẹp Hàm Bọ', style: 'claw_smash', fx: 'pincer', arcDeg: 100 })
+      : mkMove({ moveId: 'shell_bash', name: 'Đập Mai Nóng', style: 'horn_ram', fx: 'horn_v', arcDeg: 120, kbMult: 0.8, status: 'burn' });
+  }
+  if (id === 'dodo' || id === 'compy' || id === 'coelacanth') {
+    return step === 0
+      ? mkMove({ moveId: 'peck', name: id === 'compy' ? 'Cắn Nhỏ' : 'Mổ Nhẹ', style: id === 'dodo' ? 'sting_peck' : 'bite_crunch', fx: id === 'dodo' ? 'sting_jab' : 'bite', arcDeg: 75 })
+      : mkMove({ moveId: 'flap', name: 'Vỗ Quẫy', style: 'claw_smash', fx: 'claw', arcDeg: 90, kbMult: 0.3 });
+  }
+  const st = window.KNG.getAttackStyle(spec);
+  return second
+    ? mkMove({ moveId: 'generic_sweep', name: 'Quét Ngang', style: 'tail_whip', fx: 'tail_arc', arcDeg: 140, rearSweep: true })
+    : mkMove({ moveId: 'generic_strike', name: 'Đòn Thường', style: st, fx: st === 'mecha_strike' ? 'mecha_spark' : st === 'claw_smash' ? 'claw' : st === 'sting_peck' ? 'sting_jab' : st === 'horn_ram' ? 'horn_v' : 'bite', arcDeg: 105 });
 };
 
 // Terrain Traversal Permissions: Climbers & Flyers
