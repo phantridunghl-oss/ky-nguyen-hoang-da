@@ -462,9 +462,12 @@ window.KNG = window.KNG || {};
     const sadKey = getActiveSaddleKey();
     const sadLv = sadKey ? getEnh(sadKey).lv : 0;
     const bb = getBestiaryBonuses();
-    // Balanced ARK v1.6.0 formulas (Lv.1 -> Lv.300) — NEVER auto-fill current HP/STA on level-up!
-    p.maxHp = 100 + hero.baseBonus.hp + (p.stats.hp || 0) * 10 + (armor ? Math.round(armor.hp * armMult * armEnh) : 0) + sadLv * 18;
-    p.maxSta = 100 + hero.baseBonus.sta + (p.stats.sta || 0) * 10 + bb.staBonus;
+    // Balanced ARK v1.6.8 formulas (Lv.1 -> Lv.100+ -> Lv.200+ Ascended) — NEVER auto-fill current HP/STA!
+    const lvNow = p.lv || 1;
+    const hpPerPt = lvNow >= 200 ? 14 : lvNow >= 100 ? 12 : 10;
+    const staPerPt = lvNow >= 100 ? 12 : 10;
+    p.maxHp = 100 + hero.baseBonus.hp + (p.stats.hp || 0) * hpPerPt + (armor ? Math.round(armor.hp * armMult * armEnh) : 0) + sadLv * 18;
+    p.maxSta = 100 + hero.baseBonus.sta + (p.stats.sta || 0) * staPerPt + bb.staBonus;
     p.maxOxy = 100 + (p.stats.oxy || 0) * 20;
     p.maxFood = 100 + (p.stats.food || 0) * 10;
     const atkPct = 100 + (p.stats.atk || 0) * 5;
@@ -4200,34 +4203,81 @@ window.KNG = window.KNG || {};
     toast('Không có mục tiêu tương tác ở gần.', 'info');
   }
 
+  let lastTamingTargetRef = null;
   function updateLiveStatsPane() {
-    if (currentModal !== 'bag' || !state) return;
+    if (!state || !currentModal) return;
     const body = document.getElementById('modal-content');
     if (!body) return;
+    if (currentModal === 'dino_inv' && lastTamingTargetRef) {
+      const ent = lastTamingTargetRef;
+      const hpCur = Math.round(ent.hp || 0), hpMax = Math.max(1, Math.round(ent.maxHp || 100));
+      const tpCur = Math.round(ent.torpor || 0), tpMax = Math.max(1, Math.round(ent.maxTorpor || 100));
+      const fdCur = Math.round(ent.food === undefined ? 50 : ent.food), fdMax = Math.max(1, Math.round(ent.maxFood || 100));
+      const prog = Math.max(0, Math.min(100, Math.round(ent.tameProg || 0)));
+      const te = Math.max(0, Math.min(100, Math.round(ent.tameEff || 100)));
+      const bonusLv = Math.floor((ent.lv || 1) * 0.5 * (te / 100));
+      const map = {
+        tame_hp: [`${hpCur}/${hpMax}`, Math.min(100, Math.round(hpCur / hpMax * 100))],
+        tame_torpor: [`${tpCur}/${tpMax}`, Math.min(100, Math.round(tpCur / tpMax * 100))],
+        tame_food: [`${fdCur}/${fdMax}`, Math.min(100, Math.round(fdCur / fdMax * 100))],
+        tame_prog: [`${prog}%`, prog],
+        tame_te: [`${te}% → +${bonusLv} Cấp`, te]
+      };
+      Object.entries(map).forEach(([k, [txt, pct]]) => {
+        const tEl = body.querySelector(`[data-live-stat="${k}"]`); if (tEl && tEl.textContent !== txt) tEl.textContent = txt;
+        const fEl = body.querySelector(`[data-live-fill="${k}"]`); if (fEl) fEl.style.width = `${pct}%`;
+      });
+      return;
+    }
+    if (currentModal === 'pet_detail' && lastPetDetailRef) {
+      const pet = lastPetDetailRef;
+      const sp = (window.KNG.CREATURE_MAP || {})[pet.creatureId] || {};
+      const isAqua = !!(window.KNG.isSpeciesAquaticOrSemi ? window.KNG.isSpeciesAquaticOrSemi(sp) : sp.habitat === 'water');
+      const hpCur = Math.round(pet.hp || 0), hpMax = Math.max(1, Math.round(pet.maxHp || 100));
+      const staCur = Math.round(pet.sta || 0), staMax = Math.max(1, Math.round(pet.maxSta || 100));
+      const oxyCur = Math.round(pet.oxy === undefined ? (pet.maxOxy || 100) : pet.oxy), oxyMax = Math.max(1, Math.round(pet.maxOxy || 100));
+      const fdCur = Math.round(pet.food === undefined ? (pet.maxFood || 100) : pet.food), fdMax = Math.max(1, Math.round(pet.maxFood || 100));
+      const tpCur = Math.round(pet.torpor || 0), tpMax = Math.max(1, Math.round(pet.maxTorpor || 100));
+      const map = {
+        pet_hp: [`${hpCur}/${hpMax}`, Math.min(100, Math.round(hpCur / hpMax * 100))],
+        pet_sta: [`${staCur}/${staMax}`, Math.min(100, Math.round(staCur / staMax * 100))],
+        pet_oxy: [isAqua ? '∞ Thủy Sinh' : `${oxyCur}/${oxyMax}`, isAqua ? 100 : Math.min(100, Math.round(oxyCur / oxyMax * 100))],
+        pet_food: [`${fdCur}/${fdMax}`, Math.min(100, Math.round(fdCur / fdMax * 100))],
+        pet_torpor: [`${tpCur}/${tpMax}`, Math.min(100, Math.round(tpCur / tpMax * 100))]
+      };
+      Object.entries(map).forEach(([k, [txt, pct]]) => {
+        const tEl = body.querySelector(`[data-live-stat="${k}"]`); if (tEl && tEl.textContent !== txt) tEl.textContent = txt;
+        const fEl = body.querySelector(`[data-live-fill="${k}"]`); if (fEl) fEl.style.width = `${pct}%`;
+      });
+      return;
+    }
+    if (currentModal !== 'bag') return;
     const p = state.player || {};
     const curW = window.KNG.Taming ? window.KNG.Taming.getInvWeight(state.inv) : 0;
     const wMax = Math.max(1, (window.KNG.Taming ? window.KNG.Taming.getPlayerMaxWeight(p) : 100) + getBestiaryBonuses().weightBonus);
     const atkPct = 100 + ((p.stats && p.stats.atk) || 0) * 5;
     const spdPct = Math.min(175, Math.round(100 + ((p.stats && p.stats.spd) || 0) * 1.5));
-    const craftPct = Math.round((p.craftSpeedMult || 1) * 100);
+    const craftPct = (100 + ((p.stats && p.stats.craft) || 0) * 10).toFixed(1);
     const fortVal = ((p.stats && p.stats.fort) || 0) * 2;
     const hpCur = Math.round(p.hp || 0), hpMax = Math.max(1, Math.round(p.maxHp || 100));
     const staCur = Math.round(p.sta || 0), staMax = Math.max(1, Math.round(p.maxSta || 100));
     const oxyCur = Math.round(p.oxy === undefined ? (p.maxOxy || 100) : p.oxy), oxyMax = Math.max(1, Math.round(p.maxOxy || 100));
     const fdCur = Math.round(p.food || 0), fdMax = Math.max(1, Math.round(p.maxFood || 100));
+    const torpCur = Math.round(p.torpor || 0);
+    const isMaxLv = (p.lv || 1) >= getPlayerMaxLevel();
     const expCur = Math.round(p.exp || 0), expMax = Math.max(1, Math.round(p.maxExp || 100));
 
     const vals = {
-      xp: [`XP ${expCur}/${expMax}`, Math.min(100, Math.round(expCur / expMax * 100))],
+      xp: [isMaxLv ? 'XP TỐI ĐA (MAX)' : `XP ${expCur}/${expMax}`, isMaxLv ? 100 : Math.min(100, Math.round(expCur / expMax * 100))],
       hp: [`${hpCur}/${hpMax}`, Math.min(100, Math.round(hpCur / hpMax * 100))],
       sta: [`${staCur}/${staMax}`, Math.min(100, Math.round(staCur / staMax * 100))],
       oxy: [`${oxyCur}/${oxyMax}`, Math.min(100, Math.round(oxyCur / oxyMax * 100))],
       food: [`${fdCur}/${fdMax}`, Math.min(100, Math.round(fdCur / fdMax * 100))],
       weight: [`${curW}/${wMax} kg`, Math.min(100, Math.round(curW / wMax * 100))],
-      atk: [`${atkPct}%`, Math.min(100, Math.round(atkPct / 3))],
+      atk: [`${atkPct}% (${p.atk || 10} ST)`, Math.min(100, Math.round(atkPct / 3))],
       spd: [`${spdPct}%`, Math.min(100, Math.round((spdPct / 175) * 100))],
-      craft: [`${craftPct}%`, Math.min(100, Math.round(craftPct / 3))],
-      fort: [`${fortVal}`, Math.min(100, Math.round(fortVal))]
+      craft: [`${craftPct}%`, Math.min(100, Math.round(Number(craftPct) / 3))],
+      torpor: [`${torpCur}/100 (Bền ${fortVal})`, Math.min(100, torpCur)]
     };
     Object.entries(vals).forEach(([k, [txt, pct]]) => {
       const tEl = body.querySelector(`[data-live-stat="${k}"]`);
@@ -4899,7 +4949,7 @@ window.KNG = window.KNG || {};
 
     // Live 120ms Right-Pane ARK Stat Sheet updater (zero DOM rebuild!)
     state.liveStatCd = (state.liveStatCd || 0) - dt;
-    if (state.liveStatCd <= 0 && currentModal === 'bag') {
+    if (state.liveStatCd <= 0 && (currentModal === 'bag' || currentModal === 'pet_detail' || currentModal === 'dino_inv')) {
       state.liveStatCd = 0.12;
       updateLiveStatsPane();
     }
@@ -6671,12 +6721,16 @@ window.KNG = window.KNG || {};
       body.querySelectorAll('[data-fcs]').forEach(b => b.onclick = () => { window.KNG.Taming.setFlockBehavior(state.pets, { combatStance: b.dataset.fcs }); toast(`📣 Chiến đấu: ${b.textContent}`, 'good'); saveGame(true); });
     } else if (type === 'dino_inv') {
       const ent = extra;
+      lastTamingTargetRef = ent;
       const pref = window.KNG.ITEMS[ent.spec.preferredFood];
       const wakeSec = _arkWS && _arkWS.getTorporWakeupSeconds ? _arkWS.getTorporWakeupSeconds(ent) : (ent.wakeupSec || 0);
       const wakeFmt = _arkWS && _arkWS.formatTorporTime ? _arkWS.formatTorporTime(wakeSec) : `${wakeSec}s`;
       title.textContent = `💤 Túi Đồ Thuần Hóa — [Lv.${ent.lv}] ${ent.name}`;
-      body.innerHTML = `<p>Tiến độ: <b style="color:var(--green)">${ent.tameProg || 0}%</b> • Hiệu quả thuần hóa: <b style="color:var(--gold)">${ent.tameEff || 100}%</b> • Torpor: <b style="color:var(--purple)">${Math.round(ent.torpor)}/${ent.maxTorpor || 100}</b> • ⏱ Tỉnh sau: <b style="color:var(--gold)">${wakeFmt}</b></p>
-        <p class="card-sub">Thức ăn ưa thích: <b>${pref ? pref.icon + ' ' + pref.name : ent.spec.preferredFood}</b> (Tránh để thú bị đánh khi đang ngủ!)</p>
+      const liveBars = (window.KNG.ArkHudOverhaul && window.KNG.ArkHudOverhaul.renderTamingLiveBarsHtml)
+        ? window.KNG.ArkHudOverhaul.renderTamingLiveBarsHtml(ent)
+        : `<p>Tiến độ: <b>${ent.tameProg || 0}%</b> • Torpor: <b>${Math.round(ent.torpor)}/${ent.maxTorpor || 100}</b></p>`;
+      body.innerHTML = `${liveBars}
+        <p class="card-sub" style="margin-top:6px">⏱ Tỉnh sau: <b style="color:var(--gold)">${wakeFmt}</b> • Ưa thích: <b>${pref ? pref.icon + ' ' + pref.name : ent.spec.preferredFood}</b> (Tránh để thú bị đánh khi đang ngủ!)</p>
         <div class="form-row">
           ${['berry','cooked_meat','prime_meat','kibble','narcotic'].map(fid => {
             const it = window.KNG.ITEMS[fid];

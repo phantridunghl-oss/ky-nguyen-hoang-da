@@ -855,49 +855,134 @@
   function renderArkRightStatsPane(state, maxLv, weightMax, multStep) {
     const p = state.player || {};
     const step = multStep === 10 ? 10 : 1;
-    const expPct = Math.min(100, Math.round(((p.exp || 0) / Math.max(1, p.maxExp || 100)) * 100));
+    const lv = p.lv || 1;
+    const cap = maxLv || 300;
+    const isMaxLv = lv >= cap;
+    const expPct = isMaxLv ? 100 : Math.min(100, Math.round(((p.exp || 0) / Math.max(1, p.maxExp || 100)) * 100));
+    const expText = isMaxLv ? 'XP TỐI ĐA (MAX)' : `XP ${Math.round(p.exp || 0)}/${p.maxExp || 100}`;
     const curW = (global.KNG.Taming && global.KNG.Taming.getInvWeight) ? global.KNG.Taming.getInvWeight(state.inv) : 0;
     const wMax = Math.max(1, weightMax || 100);
     const atkPct = 100 + ((p.stats && p.stats.atk) || 0) * 5;
     const spdPct = Math.min(175, Math.round(100 + ((p.stats && p.stats.spd) || 0) * 1.5));
-    const craftPct = Math.round((p.craftSpeedMult || 1) * 100);
+    const craftPct = (100 + ((p.stats && p.stats.craft) || 0) * 10).toFixed(1);
     const fortVal = ((p.stats && p.stats.fort) || 0) * 2;
     const hpCur = Math.round(p.hp || 0), hpMax = Math.max(1, Math.round(p.maxHp || 100));
     const staCur = Math.round(p.sta || 0), staMax = Math.max(1, Math.round(p.maxSta || 100));
     const oxyCur = Math.round(p.oxy === undefined ? (p.maxOxy || 100) : p.oxy), oxyMax = Math.max(1, Math.round(p.maxOxy || 100));
     const fdCur = Math.round(p.food || 0), fdMax = Math.max(1, Math.round(p.maxFood || 100));
+    const torpCur = Math.round(p.torpor || 0);
     const isStarving = fdCur <= 0;
+    const hasPts = (p.statPts || 0) > 0;
+    const hpStep = lv >= 200 ? 14 : lv >= 100 ? 12 : 10;
+    const staStep = lv >= 100 ? 12 : 10;
+    const wtStep = lv >= 100 ? 12 : 10;
 
     const stats = [
-      ['hp', '❤️', 'Sinh Lực', `${hpCur}/${hpMax}`, Math.min(100, Math.round(hpCur / hpMax * 100))],
-      ['sta', '⚡', 'Thể Lực', `${staCur}/${staMax}`, Math.min(100, Math.round(staCur / staMax * 100))],
-      ['oxy', '🫧', 'Oxy', `${oxyCur}/${oxyMax}`, Math.min(100, Math.round(oxyCur / oxyMax * 100))],
-      ['food', '🍖', 'Độ No', `${fdCur}/${fdMax}`, Math.min(100, Math.round(fdCur / fdMax * 100))],
-      ['weight', '⚖️', 'Cân Nặng', `${curW}/${wMax} kg`, Math.min(100, Math.round(curW / wMax * 100))],
-      ['atk', '⚔️', 'Sát Thương', `${atkPct}%`, Math.min(100, Math.round(atkPct / 3))],
-      ['spd', '🏃', 'Tốc Chạy', `${spdPct}%`, Math.min(100, Math.round((spdPct / 175) * 100))],
-      ['craft', '🔨', 'Chế Tạo', `${craftPct}%`, Math.min(100, Math.round(craftPct / 3))],
-      ['fort', '🛡️', 'Bền Bỉ', `${fortVal}`, Math.min(100, Math.round(fortVal))]
+      ['hp', '❤️', 'Sinh Lực', `${hpCur}/${hpMax}`, Math.min(100, Math.round(hpCur / hpMax * 100)), `+${hpStep * step}`],
+      ['sta', '⚡', 'Thể Lực', `${staCur}/${staMax}`, Math.min(100, Math.round(staCur / staMax * 100)), `+${staStep * step}`],
+      ['oxy', '🫧', 'Oxy', `${oxyCur}/${oxyMax}`, Math.min(100, Math.round(oxyCur / oxyMax * 100)), `+${20 * step}`],
+      ['food', '🍖', 'Độ No', `${fdCur}/${fdMax}`, Math.min(100, Math.round(fdCur / fdMax * 100)), `+${10 * step}`],
+      ['weight', '⚖️', 'Cân Nặng', `${curW}/${wMax} kg`, Math.min(100, Math.round(curW / wMax * 100)), `+${wtStep * step}kg`],
+      ['atk', '⚔️', 'Sát Thương', `${atkPct}% (${p.atk || 10} ST)`, Math.min(100, Math.round(atkPct / 3)), `+${5 * step}%`],
+      ['spd', '🏃', 'Tốc Chạy', `${spdPct}%`, Math.min(100, Math.round((spdPct / 175) * 100)), `+${(1.5 * step).toFixed(1)}%`],
+      ['craft', '🔨', 'Chế Tạo', `${craftPct}%`, Math.min(100, Math.round(Number(craftPct) / 3)), `+${10 * step}%`],
+      ['torpor', '🛡️', 'Độ Choáng', `${torpCur}/100 (Bền ${fortVal})`, Math.min(100, torpCur), `+${2 * step} Bền`]
     ];
 
     return `<div class="ark-col ark-right-stats">
       <div class="ark-col-head">
-        <span>📊 CHỈ SỐ (${p.lv || 1}/${maxLv || 300})</span>
+        <span>📊 CHỈ SỐ (${lv}/${cap})</span>
         <button type="button" class="ark-step-toggle" id="ark-stat-step" title="Đổi bước cộng điểm">+${step}</button>
       </div>
-      <div class="ark-xp-bar"><div class="xfill" data-live-fill="xp" style="width:${expPct}%"></div><span data-live-stat="xp">XP ${Math.round(p.exp || 0)}/${p.maxExp || 100}</span></div>
+      <div class="ark-xp-bar"><div class="xfill" data-live-fill="xp" style="width:${expPct}%"></div><span data-live-stat="xp">${expText}</span></div>
       <div class="ark-pts-head"><span>Điểm cộng khả dụng</span><b class="badge gold" data-live-stat="pts">${p.statPts || 0}</b></div>
       <div class="ark-stats-list">
-        ${stats.map(([k, ic, lb, val, pct]) => `<div class="ark-stat-row has-live-bar ${k === 'food' && isStarving ? 'is-starving' : ''}" data-stat-row="${k}">
+        ${stats.map(([k, ic, lb, val, pct, prev]) => `<div class="ark-stat-row has-live-bar ${k === 'food' && isStarving ? 'is-starving' : ''}" data-stat-row="${k}">
           <div class="ark-stat-fill ${k}" data-live-fill="${k}" style="width:${pct}%"></div>
           <span class="st-lbl">${ic} ${lb}</span>
           <span class="st-val" data-live-stat="${k}">${val}</span>
-          <button type="button" class="ark-stat-plus" data-bst="${k}" ${(p.statPts || 0) <= 0 ? 'disabled' : ''} title="Nhấn giữ để cộng liên tục">+</button>
+          ${hasPts ? `<span class="st-preview">(${prev})</span>` : ''}
+          <button type="button" class="ark-stat-plus" data-bst="${k === 'torpor' ? 'fort' : k}" ${!hasPts ? 'disabled' : ''} title="Nhấn giữ để cộng liên tục">+</button>
         </div>`).join('')}
       </div>
       <div class="ark-btn-row" style="margin-top:6px">
         <button type="button" class="pixel-btn danger" id="bag-reset-pts" style="width:100%">🔄 Tẩy điểm</button>
       </div>
+    </div>`;
+  }
+
+  // ===== v1.6.8: Unified Live Stat Bars for Pets & Taming HUD =====
+  function renderArkPetLiveStatsHtml(pet, spec, opts) {
+    const o = opts || {};
+    if (!pet) return '';
+    const sp = spec || (global.KNG.CREATURE_MAP || {})[pet.creatureId] || {};
+    const W = global.KNG.ArkWeightStats;
+    const isAqua = !!(global.KNG.isSpeciesAquaticOrSemi ? global.KNG.isSpeciesAquaticOrSemi(sp) : sp.habitat === 'water');
+    const diet = global.KNG.getSpeciesDietGroup ? global.KNG.getSpeciesDietGroup(sp) : 'carnivore';
+    const dIcon = diet === 'mecha' ? '⚡' : diet === 'herbivore' ? '🍓' : diet === 'omnivore' ? '🍲' : '🥩';
+    const hpCur = Math.round(pet.hp || 0), hpMax = Math.max(1, Math.round(pet.maxHp || 100));
+    const staCur = Math.round(pet.sta || 0), staMax = Math.max(1, Math.round(pet.maxSta || 100));
+    const oxyCur = Math.round(pet.oxy === undefined ? (pet.maxOxy || 100) : pet.oxy), oxyMax = Math.max(1, Math.round(pet.maxOxy || 100));
+    const fdCur = Math.round(pet.food === undefined ? (pet.maxFood || 100) : pet.food), fdMax = Math.max(1, Math.round(pet.maxFood || 100));
+    const tpCur = Math.round(pet.torpor || 0), tpMax = Math.max(1, Math.round(pet.maxTorpor || 100));
+    const curW = global.KNG.Taming ? global.KNG.Taming.getInvWeight(pet.inv, pet.creatureId) : 0;
+    const wMax = Math.max(1, Math.round(pet.maxWeight || 200));
+    const domLv = pet.domesticLevel || 0;
+    const domCap = W && W.getCreatureMaxDomesticCap ? W.getCreatureMaxDomesticCap(pet) : 200;
+    const baseLv = pet.tamedBaseLevel || Math.max(1, (pet.lv || 1) - domLv);
+    const imp = Math.round(pet.imprintPct || (pet.imprinted ? 100 : 0));
+    const isMax = domLv >= domCap;
+    const expPct = isMax ? 100 : Math.min(100, Math.round(((pet.domesticExp || pet.exp || 0) / Math.max(1, pet.domesticNextExp || pet.maxExp || 100)) * 100));
+    const expTxt = isMax ? 'XP TỐI ĐA (MAX)' : `XP ${Math.round(pet.domesticExp || pet.exp || 0)}/${pet.domesticNextExp || pet.maxExp || 100}`;
+    const hasPts = ((pet.pendingPts || 0) + (pet.statPts || 0)) > 0;
+    const pv = (k) => (hasPts && W && W.previewStatGainARK) ? `(+${W.previewStatGainARK(pet, k, sp)}${k === 'spd' ? '%' : (k === 'weight' ? 'kg' : '')})` : '';
+
+    const rows = [
+      ['pet_hp', '❤️', 'Sinh Lực', `${hpCur}/${hpMax}`, Math.min(100, Math.round(hpCur / hpMax * 100)), pv('hp')],
+      ['pet_sta', '⚡', 'Thể Lực', `${staCur}/${staMax}`, Math.min(100, Math.round(staCur / staMax * 100)), pv('sta')],
+      ['pet_oxy', '🫧', 'Oxy', isAqua ? '∞ Thủy Sinh' : `${oxyCur}/${oxyMax}`, isAqua ? 100 : Math.min(100, Math.round(oxyCur / oxyMax * 100)), ''],
+      ['pet_food', dIcon, 'Độ No', `${fdCur}/${fdMax}`, Math.min(100, Math.round(fdCur / fdMax * 100)), ''],
+      ['pet_weight', '⚖️', 'Cân Nặng', `${curW}/${wMax} kg`, Math.min(100, Math.round(curW / wMax * 100)), pv('weight')],
+      ['pet_atk', '⚔️', 'Sát Thương', `${pet.atk || 10} ST`, Math.min(100, Math.round((pet.atk || 10) / 3)), pv('atk')],
+      ['pet_spd', '🏃', 'Tốc Chạy', `${Math.round(pet.spd || 100)}`, Math.min(100, Math.round((pet.spd || 100) / 4)), pv('spd')],
+      ['pet_torpor', '😴', 'Độ Choáng', `${tpCur}/${tpMax}`, Math.min(100, Math.round(tpCur / tpMax * 100)), '']
+    ];
+
+    return `<div class="ark-pet-live-stats">
+      <div class="ark-pts-head"><span>🧬 Cấp Gốc Thuần: Lv.${baseLv} (+${domLv} luyện)</span><span>💖 Imprint: ${imp}%</span></div>
+      <div class="ark-xp-bar"><div class="xfill" data-live-fill="pet_xp" style="width:${expPct}%"></div><span data-live-stat="pet_xp">${expTxt}</span></div>
+      <div class="ark-stats-list">
+        ${rows.map(([k, ic, lb, val, pct, prev]) => `<div class="ark-stat-row has-live-bar">
+          <div class="ark-stat-fill ${k.replace('pet_', '')}" data-live-fill="${k}" style="width:${pct}%"></div>
+          <span class="st-lbl">${ic} ${lb}</span>
+          <span class="st-val" data-live-stat="${k}">${val}</span>
+          ${prev ? `<span class="st-preview">${prev}</span>` : ''}
+        </div>`).join('')}
+      </div>
+    </div>`;
+  }
+
+  function renderTamingLiveBarsHtml(ent) {
+    if (!ent) return '';
+    const hpCur = Math.round(ent.hp || 0), hpMax = Math.max(1, Math.round(ent.maxHp || 100));
+    const tpCur = Math.round(ent.torpor || 0), tpMax = Math.max(1, Math.round(ent.maxTorpor || 100));
+    const fdCur = Math.round(ent.food === undefined ? 50 : ent.food), fdMax = Math.max(1, Math.round(ent.maxFood || 100));
+    const prog = Math.max(0, Math.min(100, Math.round(ent.tameProg || 0)));
+    const te = Math.max(0, Math.min(100, Math.round(ent.tameEff || 100)));
+    const bonusLv = Math.floor((ent.lv || 1) * 0.5 * (te / 100));
+    const rows = [
+      ['tame_hp', '❤️', 'Sinh Lực', `${hpCur}/${hpMax}`, Math.min(100, Math.round(hpCur / hpMax * 100)), 'hp'],
+      ['tame_torpor', '😴', 'Độ Choáng (Torpor)', `${tpCur}/${tpMax}`, Math.min(100, Math.round(tpCur / tpMax * 100)), 'torpor'],
+      ['tame_food', '🍖', 'Độ Đói', `${fdCur}/${fdMax}`, Math.min(100, Math.round(fdCur / fdMax * 100)), 'food'],
+      ['tame_prog', '💛', 'Tiến Độ Thuần', `${prog}%`, prog, 'tame'],
+      ['tame_te', '✨', 'Hiệu Quả Thuần', `${te}% → +${bonusLv} Cấp`, te, 'atk']
+    ];
+    return `<div class="ark-stats-list ark-taming-live-bars">
+      ${rows.map(([k, ic, lb, val, pct, cls]) => `<div class="ark-stat-row has-live-bar">
+        <div class="ark-stat-fill ${cls}" data-live-fill="${k}" style="width:${pct}%"></div>
+        <span class="st-lbl">${ic} ${lb}</span>
+        <span class="st-val" data-live-stat="${k}">${val}</span>
+      </div>`).join('')}
     </div>`;
   }
 
@@ -1155,6 +1240,8 @@
     renderArkLeftPane,
     renderArkCenterHeroPane,
     renderArkRightStatsPane,
+    renderArkPetLiveStatsHtml,
+    renderTamingLiveBarsHtml,
     drawGhostPreview: Hotbar10Controller.drawGhostPreview
   };
 

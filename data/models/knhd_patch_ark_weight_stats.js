@@ -31,8 +31,8 @@
       oxy: 0.10,
       food: 0.10,
       weight: 0.04,
-      atk: 0.02,
-      spd: 0.01
+      atk: 0.022,
+      spd: 0.012
     },
 
     ROLE_MODIFIERS: {
@@ -529,8 +529,59 @@
     return { ate: true, blocked: false, itemId: pick, foodRestored: restore };
   }
 
+  // ===== v1.6.8: High-Level ARK PostTameBase Scaling & Per-Point Preview =====
+  function computePostTameBaseARK(spec, wildLevel, tameEff, imprintPct) {
+    const sp = spec || {};
+    const wl = Math.max(1, Math.floor(Number(wildLevel) || 1));
+    const te = Math.max(0, Math.min(1, typeof tameEff === 'number' ? tameEff : 0.9));
+    const bonusLv = Math.floor(wl * 0.5 * te);
+    const totalWildPts = Math.max(0, wl - 1) + bonusLv;
+    const avgPts = totalWildPts / 6;
+    const roleKey = getCreatureRole(sp, sp);
+    const rm = (roleKey && ARK_BALANCE.ROLE_MODIFIERS[roleKey]) || {};
+    const impMult = 1 + 0.20 * Math.max(0, Math.min(100, Number(imprintPct) || 0)) / 100;
+    const spHp = Math.max(40, Number(sp.hp) || 120);
+    const spAtk = Math.max(5, Number(sp.atk) || 18);
+    const spSpd = Math.max(60, Number(sp.spd) || 105);
+    const spWt = Math.round(140 + ((sp.sizeTier || 2) * 140));
+    const ptsHp = avgPts * (rm.hp || 1);
+    const ptsSta = avgPts * (rm.sta || 1);
+    const ptsWt = avgPts * (rm.weight || 1);
+    const ptsAtk = avgPts * (rm.atk || 1);
+    return {
+      postTameLevel: wl + bonusLv,
+      bonusLevels: bonusLv,
+      hp: Math.round(spHp * (1 + ptsHp * 0.13) * impMult),
+      sta: Math.round(150 * (1 + ptsSta * 0.10)),
+      oxy: Math.round(100 * (1 + avgPts * 0.10)),
+      food: Math.round(100 * (1 + avgPts * 0.10) * impMult),
+      weight: Math.round(spWt * (1 + ptsWt * 0.04) * impMult),
+      atk: Math.round(spAtk * (1 + ptsAtk * 0.05) * impMult),
+      spd: Math.min(540, Math.round(spSpd * (1 + Math.min(12, avgPts * 0.15) * 0.01) * (impMult > 1 ? 1.12 : 1)))
+    };
+  }
+
+  function previewStatGainARK(creature, stat, spec) {
+    if (!creature || !stat) return 0;
+    ensureArkBaseStats(creature);
+    const b = creature.arkBaseStats || {};
+    const g = ARK_BALANCE.PER_LEVEL_GAIN_PCT;
+    const roleKey = getCreatureRole(creature, spec);
+    const rm = (roleKey && ARK_BALANCE.ROLE_MODIFIERS[roleKey]) || {};
+    if (stat === 'hp') return Math.max(1, Math.round((b.hp || 100) * g.hp * (rm.hp || 1)));
+    if (stat === 'sta') return Math.max(1, Math.round((b.sta || 100) * g.sta * (rm.sta || 1)));
+    if (stat === 'oxy') return Math.max(1, Math.round((b.oxy || 100) * g.oxy));
+    if (stat === 'food') return Math.max(1, Math.round((b.food || 100) * g.food));
+    if (stat === 'weight') return Math.max(1, Math.round((b.weight || 100) * g.weight * (rm.weight || 1)));
+    if (stat === 'atk') return Math.max(1, Math.round((b.atk || 20) * g.atk * (rm.atk || 1)));
+    if (stat === 'spd') return Math.round((g.spd * (rm.spd || 1)) * 1000) / 10; // % gain
+    return 0;
+  }
+
   const API = {
     ARK_BALANCE,
+    computePostTameBaseARK,
+    previewStatGainARK,
     getCreatureMaxDomesticCap,
     unlockCreatureDomesticCap,
     unlockMoreExpLevels: unlockCreatureDomesticCap,

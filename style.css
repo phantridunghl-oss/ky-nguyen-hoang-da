@@ -1176,6 +1176,16 @@ body:has(#title-screen:not(.hidden)) #knhd-hotbar-wrap { display: none !importan
   -webkit-user-select: none;
   -webkit-user-drag: none;
 }
+.st-preview {
+  color: #5ef29a;
+  font-size: 9px;
+  font-weight: 800;
+  margin-left: 3px;
+  position: relative;
+  z-index: 2;
+}
+.ark-stat-fill.torpor { background: linear-gradient(90deg, rgba(168, 92, 255, 0.48), rgba(112, 48, 204, 0.34)); }
+.ark-stat-fill.tame { background: linear-gradient(90deg, rgba(255, 210, 77, 0.52), rgba(224, 152, 24, 0.36)); }
 @keyframes hungerBlink { from { opacity: 0.72; } to { opacity: 1; } }
 @keyframes hungerBlinkFast { from { opacity: 0.65; transform: scale(0.98); } to { opacity: 1; transform: scale(1.01); } }
 

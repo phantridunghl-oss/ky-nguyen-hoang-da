@@ -164,7 +164,9 @@ window.KNG = window.KNG || {};
 
   T.getPlayerMaxWeight = function(player) {
     const wPts = (player && player.stats && player.stats.weight) || 0;
-    return 100 + wPts * 10;
+    const lv = (player && player.lv) || 1;
+    const perPt = lv >= 100 ? 12 : 10;
+    return 100 + wPts * perPt;
   };
 
   T.ensurePetInventory = function(pet, spec) {
