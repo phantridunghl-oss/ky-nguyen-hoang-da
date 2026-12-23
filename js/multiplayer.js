@@ -150,7 +150,12 @@ window.KNG = window.KNG || {};
     };
     window.addEventListener('online', () => {
       syncBadge();
-      if (onToast) onToast('🟢 Đã có mạng trở lại (ONLINE)! Sẵn sàng kết nối Bộ Lạc.', 'good');
+      if (state && state.offlineDirty) {
+        state.offlineDirty = false;
+        if (onToast) onToast('☁️ Đã đồng bộ an toàn tiến trình chơi Offline lên phiên Online!', 'good');
+      } else if (onToast) {
+        onToast('🟢 Đã có mạng trở lại (ONLINE)! Sẵn sàng kết nối Bộ Lạc.', 'good');
+      }
       if (state && state.tribe && state.tribe.inviteCode && MP.status === 'offline') {
         MP.autoConnectTribe(state, null, onToast);
       }

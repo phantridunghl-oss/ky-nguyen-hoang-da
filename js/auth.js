@@ -164,6 +164,39 @@ window.KNG.FIREBASE_CONFIG = {
       return 'kng_save_' + clean;
     },
 
+    getBackupSaveKey(username) {
+      return Auth.getSaveKey(username) + '_bak';
+    },
+
+    scoreSaveProgress(sv) {
+      if (!sv || typeof sv !== 'object') return { revision: 0, playTimeSeconds: 0, progress: 0, savedAt: 0 };
+      const p = sv.player || {};
+      return {
+        revision: Number(sv.revision) || 0,
+        playTimeSeconds: Number(sv.playTimeSeconds) || 0,
+        progress: (Number(p.lv) || 1) * 10000 + (Number(p.exp) || 0),
+        savedAt: Number(sv.savedAt) || 0
+      };
+    },
+
+    // Offline-First reconciliation: ALWAYS keep the save with higher revision / playTimeSeconds / progress / savedAt!
+    reconcileOfflineOnlineSave(localSave, remoteSave) {
+      if (!localSave && !remoteSave) return { winner: null, source: 'none', needsUpload: false };
+      if (localSave && !remoteSave) return { winner: localSave, source: 'local', needsUpload: true };
+      if (!localSave && remoteSave) return { winner: remoteSave, source: 'remote', needsUpload: false };
+      const ls = Auth.scoreSaveProgress(localSave);
+      const rs = Auth.scoreSaveProgress(remoteSave);
+      const localBetter =
+        ls.revision > rs.revision ||
+        (ls.revision === rs.revision && ls.playTimeSeconds > rs.playTimeSeconds) ||
+        (ls.revision === rs.revision && ls.playTimeSeconds === rs.playTimeSeconds && ls.progress > rs.progress) ||
+        (ls.revision === rs.revision && ls.playTimeSeconds === rs.playTimeSeconds && ls.progress === rs.progress && ls.savedAt >= rs.savedAt);
+      if (localBetter) {
+        return { winner: localSave, source: 'local', needsUpload: !!localSave.offlineDirty || ls.revision > rs.revision || ls.progress > rs.progress };
+      }
+      return { winner: remoteSave, source: 'remote', needsUpload: false };
+    },
+
     getSavedSession() {
       try {
         let raw = localStorage.getItem(SESSION_KEY);

@@ -362,11 +362,60 @@ window.KNG = window.KNG || {};
     }
   }
 
+  function migrateSaveV168(merged) {
+    if (!merged || typeof merged !== 'object') return merged;
+    if (!merged.player || typeof merged.player !== 'object') merged.player = {};
+    const p = merged.player;
+    p.statPts = Math.max(0, Math.floor(Number(p.statPts) || 0));
+    p.maxOxy = Math.max(100, Number(p.maxOxy) || 100);
+    p.maxFood = Math.max(100, Number(p.maxFood) || 100);
+    if (p.oxy === undefined) p.oxy = p.maxOxy;
+    if (p.food === undefined) p.food = p.maxFood;
+    merged.revision = Math.max(0, Math.floor(Number(merged.revision) || 0));
+    merged.playTimeSeconds = Math.max(0, Number(merged.playTimeSeconds) || 0);
+    merged.savedAt = Number(merged.savedAt) || Date.now();
+    merged.offlineDirty = !!merged.offlineDirty;
+    merged.corpses = Array.isArray(merged.corpses) ? merged.corpses.filter(c => c && c.expiresAt > Date.now()) : [];
+    // Ensure 10-slot hotbar via migrateSaveV151 (cleans empty/virtual/0-qty slots to null)
+    if (_v151 && _v151.migrateSaveV151) _v151.migrateSaveV151(merged);
+    if (!Array.isArray(merged.hotbar) || merged.hotbar.length !== 10) {
+      const oldHb = Array.isArray(merged.hotbar) ? merged.hotbar : [];
+      merged.hotbar = new Array(10).fill(null);
+      for (let i = 0; i < Math.min(10, oldHb.length); i++) merged.hotbar[i] = oldHb[i] || null;
+    }
+    // Migrate pets: assign diet, ensure PostTameBase / arkBaseStats, clamp non-negative points
+    merged.pets = (Array.isArray(merged.pets) ? merged.pets : []).map(pt => {
+      if (!pt || typeof pt !== 'object') return pt;
+      const sp = (window.KNG.CREATURE_MAP && window.KNG.CREATURE_MAP[pt.creatureId]) || {};
+      if (!pt.diet && window.KNG.getSpeciesDietGroup) pt.diet = window.KNG.getSpeciesDietGroup(sp);
+      pt.pendingPts = Math.max(0, Math.floor(Number(pt.pendingPts) || 0));
+      pt.statPts = Math.max(0, Math.floor(Number(pt.statPts) || 0));
+      pt.maxOxy = Math.max(100, Number(pt.maxOxy) || 100);
+      pt.maxFood = Math.max(100, Number(pt.maxFood) || 100);
+      if (pt.oxy === undefined) pt.oxy = pt.maxOxy;
+      if (pt.food === undefined) pt.food = pt.maxFood;
+      if (pt.zoneId === undefined) pt.zoneId = merged.zoneId || 'camp';
+      if (pt.anchorX === undefined) pt.anchorX = pt.x || p.x || 0;
+      if (pt.anchorY === undefined) pt.anchorY = pt.y || p.y || 0;
+      if (_arkWS && _arkWS.ensureArkBaseStats) _arkWS.ensureArkBaseStats(pt);
+      return pt;
+    });
+    merged.version = SAVE_VERSION;
+    return merged;
+  }
+  window.KNG.migrateSaveV168 = migrateSaveV168;
+
   function loadSave() {
     try {
-      const raw = localStorage.getItem(SAVE_KEY);
-      if (!raw) return defaultSave();
-      const parsed = JSON.parse(raw);
+      const parseSafe = (k) => { try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : null; } catch (_) { return null; } };
+      const primary = parseSafe(SAVE_KEY);
+      const backup = parseSafe(SAVE_KEY + '_bak');
+      let parsed = primary;
+      if (window.KNG.Auth && window.KNG.Auth.reconcileOfflineOnlineSave) {
+        parsed = window.KNG.Auth.reconcileOfflineOnlineSave(primary, backup).winner;
+      } else {
+        parsed = primary || backup;
+      }
       if (!parsed || typeof parsed !== 'object') return defaultSave();
       const base = defaultSave();
       const merged = Object.assign(base, parsed);
@@ -395,8 +444,7 @@ window.KNG = window.KNG || {};
         if (pt.anchorY === undefined) pt.anchorY = pt.y || merged.player.y;
         return pt;
       });
-      merged.version = SAVE_VERSION;
-      if (_v151 && _v151.migrateSaveV151) _v151.migrateSaveV151(merged);
+      migrateSaveV168(merged);
       return merged;
     } catch (e) { return defaultSave(); }
   }
@@ -404,8 +452,16 @@ window.KNG = window.KNG || {};
   function saveGame(silent) {
     if (!state) return;
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({
-        version: SAVE_VERSION, player: state.player, zoneId: state.zoneId,
+      state.revision = (Number(state.revision) || 0) + 1;
+      state.savedAt = Date.now();
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) state.offlineDirty = true;
+      const serialized = JSON.stringify({
+        version: SAVE_VERSION,
+        revision: state.revision,
+        savedAt: state.savedAt,
+        playTimeSeconds: Math.round((Number(state.playTimeSeconds) || 0) * 10) / 10,
+        offlineDirty: !!state.offlineDirty,
+        player: state.player, zoneId: state.zoneId,
         hotbar: Array.isArray(state.hotbar) ? state.hotbar.slice(0, 10) : new Array(10).fill(null),
         unlockedTech: state.unlockedTech, tutorialStep: state.tutorialStep || 0, unlockedHeroes: state.unlockedHeroes,
         ownedWeapons: state.ownedWeapons, ownedArmors: state.ownedArmors,
@@ -421,12 +477,15 @@ window.KNG = window.KNG || {};
         enhanceJob: state.enhanceJob || null,
         dummyPos: state.dummyPos || { x: 1200, y: 1290 },
         droppedItems: state.droppedItems || [],
+        corpses: state.corpses || [],
         gmInstantCraft: !!state.gmInstantCraft,
         enhancements: state.enhancements || {},
         builds: state.builds, openedChests: state.openedChests,
         bestiary: state.bestiary, redeemedCodes: state.redeemedCodes, attendance: state.attendance,
         dailyQuests: state.dailyQuests, settings: state.settings
-      }));
+      });
+      localStorage.setItem(SAVE_KEY, serialized);
+      try { localStorage.setItem(SAVE_KEY + '_bak', serialized); } catch (_) {}
       if (!silent) toast('Đã lưu tiến trình!', 'good');
     } catch (e) { if (!silent) toast('Lỗi lưu dữ liệu.', 'bad'); }
   }
@@ -4745,6 +4804,7 @@ window.KNG = window.KNG || {};
     if (state.camShake > 0) state.camShake = state.settings.screenShake === false ? 0 : Math.max(0, state.camShake - dt);
     if (state.hitStop > 0) return;
     state.time += dt;
+    state.playTimeSeconds = (Number(state.playTimeSeconds) || 0) + dt;
     const p = state.player, zone = window.KNG.ZONES[state.zoneId];
     if (p.qCd > 0) p.qCd = Math.max(0, p.qCd - dt);
     if (p.atkCd > 0) p.atkCd = Math.max(0, p.atkCd - dt);
