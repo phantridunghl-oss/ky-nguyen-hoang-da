@@ -1,0 +1,931 @@
+/**
+ * ============================================================================
+ * KỶ NGUYÊN HOANG DÃ: KÝ ỨC THÉP — v1.5.1
+ * Module: data/models/ark_hud_crafting_overhaul.js
+ * ============================================================================
+ * Exports: window.KNG.ArkHudOverhaul & window.KNHD_ARK_OVERHAUL_V151
+ * - Hotbar10Controller: Thanh Hotbar 10 ô (1..9, 0) + nút [🎒] chuẩn ARK/Minecraft
+ * - migrateSaveV151: Nâng cấp & dọn sạch Save cũ an toàn
+ * - Unified 3-Pane ARK Inventory & Crafting UI helpers
+ */
+(function (global) {
+  'use strict';
+
+  global.KNG = global.KNG || {};
+
+  const HOTBAR_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
+  const HOTBAR_SIZE = 10;
+
+  function escHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function getIconHTML(id, fallback, px, rarity) {
+    if (global.KNG.UIHooks && typeof global.KNG.UIHooks.getIconHTML === 'function') {
+      const html = global.KNG.UIHooks.getIconHTML(id, {
+        px: px || 24,
+        rarity: rarity || null,
+        autoRarity: !rarity,
+        fallback: fallback || '📦'
+      });
+      if (html) return html;
+    }
+    return fallback || '📦';
+  }
+
+  function getDeployableQty(def, inv) {
+    if (!def || !def.cost || !inv) return 0;
+    const entries = Object.entries(def.cost);
+    if (!entries.length) return 0;
+    let minQ = Infinity;
+    for (let i = 0; i < entries.length; i++) {
+      const [k, v] = entries[i];
+      const can = Math.floor((Number(inv[k]) || 0) / Math.max(1, Number(v) || 1));
+      if (can < minQ) minQ = can;
+    }
+    return Number.isFinite(minQ) ? Math.max(0, minQ) : 0;
+  }
+
+  function getWeaponObj(id) {
+    return (global.KNG.WEAPONS || []).find(w => w.id === id) || null;
+  }
+
+  function getArmorObj(id) {
+    return (global.KNG.ARMORS || []).find(a => a.id === id) || null;
+  }
+
+  function getDeployableObj(id) {
+    return (global.KNG.FIELD_DEPLOYABLES || []).find(d => d.id === id) || null;
+  }
+
+  function inferEquipSlot(armorObj) {
+    if (!armorObj) return 'chest';
+    if (armorObj.slot) return armorObj.slot;
+    const id = String(armorObj.id || '').toLowerCase();
+    if (/helm|hat|mask|hood|head/.test(id)) return 'head';
+    if (/glove|gaunt|hand|pants|leg/.test(id)) return 'hands';
+    if (/boot|shoe|feet|flipper/.test(id)) return 'feet';
+    return 'chest';
+  }
+
+  function resolveHotbarEntry(entry, state, weaponCtrl, ammoAdapterFn) {
+    if (!entry || !entry.id || !state) return null;
+    const kind = entry.kind;
+    const id = entry.id;
+
+    // Never allow virtual skills or fists in slots
+    if (kind === 'skill' || id === 'fists') return null;
+
+    if (kind === 'weapon') {
+      if (!Array.isArray(state.ownedWeapons) || !state.ownedWeapons.includes(id)) return null;
+      const w = getWeaponObj(id);
+      if (!w) return null;
+      const durPct = (state.weaponDur && typeof state.weaponDur[id] === 'number')
+        ? Math.max(0, Math.min(100, state.weaponDur[id]))
+        : 100;
+      let ammoText = '';
+      if (weaponCtrl && w.mode !== 'melee') {
+        const hs = weaponCtrl.getHudState(w.id, w, ammoAdapterFn ? ammoAdapterFn(w) : null);
+        if (hs && hs.isRanged) {
+          const res = w.ammo ? (Number(state.inv && state.inv[w.ammo]) || 0) : '∞';
+          ammoText = hs.isReloading ? `${Math.round(hs.reloadProg * 100)}%` : `${hs.curMag}/${res}`;
+        }
+      } else if (w.ammo) {
+        ammoText = `${Number(state.inv && state.inv[w.ammo]) || 0}`;
+      }
+      return {
+        kind: 'weapon',
+        id: w.id,
+        name: w.name,
+        icon: w.icon || '⚔',
+        qty: 1,
+        ammoText,
+        durPct,
+        rarity: (state.weaponRarities && state.weaponRarities[w.id]) || null
+      };
+    }
+
+    if (kind === 'armor') {
+      if (!Array.isArray(state.ownedArmors) || !state.ownedArmors.includes(id)) return null;
+      const a = getArmorObj(id);
+      if (!a) return null;
+      const durPct = (state.armorDur && typeof state.armorDur[id] === 'number')
+        ? Math.max(0, Math.min(100, state.armorDur[id]))
+        : 100;
+      return {
+        kind: 'armor',
+        id: a.id,
+        name: a.name,
+        icon: a.icon || '🛡️',
+        qty: 1,
+        ammoText: '',
+        durPct,
+        rarity: (state.armorRarities && state.armorRarities[a.id]) || null
+      };
+    }
+
+    if (kind === 'place') {
+      const def = getDeployableObj(id);
+      if (!def) return null;
+      const qty = getDeployableQty(def, state.inv);
+      if (qty <= 0) return null;
+      return {
+        kind: 'place',
+        id: def.id,
+        name: def.name,
+        icon: def.icon || '🔥',
+        qty,
+        ammoText: '',
+        durPct: null,
+        rarity: null
+      };
+    }
+
+    // item (food, util, tame, tool, ammo, mat, seal, etc.)
+    const it = (global.KNG.ITEMS || {})[id];
+    const qty = Number(state.inv && state.inv[id]) || 0;
+    if (!it || qty <= 0) return null;
+    return {
+      kind: 'item',
+      id,
+      name: it.name || id,
+      icon: it.icon || '📦',
+      qty,
+      ammoText: '',
+      durPct: (it.type === 'tool' || it.type === 'gear') ? 100 : null,
+      rarity: null
+    };
+  }
+
+  function makeEntryFromBagToken(token, state) {
+    if (!token || !state) return null;
+    if (token.startsWith('w:')) {
+      const id = token.slice(2);
+      if (id === 'fists' || !getWeaponObj(id)) return null;
+      return { kind: 'weapon', id };
+    }
+    if (token.startsWith('a:')) {
+      const id = token.slice(2);
+      if (!getArmorObj(id)) return null;
+      return { kind: 'armor', id };
+    }
+    if (token.startsWith('p:')) {
+      const id = token.slice(2);
+      const def = getDeployableObj(id);
+      if (!def || getDeployableQty(def, state.inv) <= 0) return null;
+      return { kind: 'place', id };
+    }
+    const id = token.startsWith('i:') ? token.slice(2) : token;
+    if ((global.KNG.ITEMS || {})[id] && (Number(state.inv && state.inv[id]) || 0) > 0) {
+      return { kind: 'item', id };
+    }
+    if (getWeaponObj(id) && id !== 'fists' && (state.ownedWeapons || []).includes(id)) {
+      return { kind: 'weapon', id };
+    }
+    if (getDeployableObj(id) && getDeployableQty(getDeployableObj(id), state.inv) > 0) {
+      return { kind: 'place', id };
+    }
+    return null;
+  }
+
+  function migrateSaveV151(saved) {
+    if (!saved || typeof saved !== 'object') return saved;
+    saved.ownedWeapons = Array.isArray(saved.ownedWeapons) ? saved.ownedWeapons.filter(id => id && getWeaponObj(id)) : ['fists'];
+    if (!saved.ownedWeapons.includes('fists')) saved.ownedWeapons.unshift('fists');
+    saved.ownedArmors = Array.isArray(saved.ownedArmors) ? saved.ownedArmors.filter(id => id && getArmorObj(id)) : [];
+    saved.inv = (saved.inv && typeof saved.inv === 'object') ? saved.inv : {};
+    saved.player = (saved.player && typeof saved.player === 'object') ? saved.player : {};
+
+    // Normalize 6 equipment slots while keeping armorId synced with chest slot
+    const prevSlots = (saved.player.equipSlots && typeof saved.player.equipSlots === 'object') ? saved.player.equipSlots : {};
+    const armorId = (saved.player.armorId && saved.ownedArmors.includes(saved.player.armorId)) ? saved.player.armorId : null;
+    saved.player.equipSlots = {
+      head: (prevSlots.head && saved.ownedArmors.includes(prevSlots.head)) ? prevSlots.head : null,
+      chest: (prevSlots.chest && saved.ownedArmors.includes(prevSlots.chest)) ? prevSlots.chest : armorId,
+      hands: (prevSlots.hands && saved.ownedArmors.includes(prevSlots.hands)) ? prevSlots.hands : null,
+      feet: (prevSlots.feet && saved.ownedArmors.includes(prevSlots.feet)) ? prevSlots.feet : null,
+      offhand: (prevSlots.offhand && ((saved.inv[prevSlots.offhand] || 0) > 0 || saved.ownedWeapons.includes(prevSlots.offhand))) ? prevSlots.offhand : null,
+      seal: (prevSlots.seal && (saved.inv[prevSlots.seal] || 0) > 0) ? prevSlots.seal : null
+    };
+    saved.player.armorId = saved.player.equipSlots.chest || null;
+
+    // Normalize 10-slot hotbar: strictly null for empty/invalid/0-qty slots
+    const rawHb = Array.isArray(saved.hotbar) ? saved.hotbar : [];
+    const nextHb = new Array(HOTBAR_SIZE).fill(null);
+    for (let i = 0; i < HOTBAR_SIZE; i++) {
+      const sl = rawHb[i];
+      if (!sl || typeof sl !== 'object' || !sl.id) continue;
+      if (sl.kind === 'skill' || sl.id === 'fists') continue;
+      const valid = resolveHotbarEntry(sl, saved, null, null);
+      if (valid) nextHb[i] = { kind: valid.kind, id: valid.id };
+    }
+
+    // Keep currently equipped weapon on hotbar slot 1 (index 0) if valid & not already placed
+    const curWpn = saved.player.weaponId;
+    if (curWpn && curWpn !== 'fists' && saved.ownedWeapons.includes(curWpn)) {
+      const hasCur = nextHb.some(s => s && s.kind === 'weapon' && s.id === curWpn);
+      if (!hasCur) {
+        const emptyIdx = nextHb[0] === null ? 0 : nextHb.findIndex(s => s === null);
+        if (emptyIdx >= 0) nextHb[emptyIdx] = { kind: 'weapon', id: curWpn };
+      }
+    }
+
+    saved.hotbar = nextHb;
+    saved.version = '1.5.1';
+    return saved;
+  }
+
+  function getUnifiedBagEntries(state, opts) {
+    const o = opts || {};
+    const filter = o.filter || 'all';
+    const search = String(o.search || '').trim().toLowerCase();
+    const out = [];
+    const eqSlots = (state.player && state.player.equipSlots) || {};
+    const equippedArmors = new Set([
+      state.player && state.player.armorId,
+      eqSlots.head, eqSlots.chest, eqSlots.hands, eqSlots.feet, eqSlots.offhand
+    ].filter(Boolean));
+
+    const matchSearch = (name, id) => {
+      if (!search) return true;
+      return String(name || '').toLowerCase().includes(search) || String(id || '').toLowerCase().includes(search);
+    };
+
+    // 1. Owned weapons (excluding fists)
+    (state.ownedWeapons || []).forEach(id => {
+      if (!id || id === 'fists') return;
+      const w = getWeaponObj(id);
+      if (!w) return;
+      if (filter !== 'all' && filter !== 'eq') return;
+      if (!matchSearch(w.name, id)) return;
+      const en = (state.enhancements && state.enhancements['w:' + id]) || { lv: 0 };
+      const rId = (state.weaponRarities && state.weaponRarities[id]) || 'common';
+      out.push({
+        token: 'w:' + id,
+        kind: 'weapon',
+        id,
+        name: w.name,
+        icon: w.icon || '⚔',
+        qty: 1,
+        wt: 4.5,
+        cat: 'eq',
+        rarity: rId,
+        enhLv: en.lv || 0,
+        equipped: state.player && state.player.weaponId === id
+      });
+    });
+
+    // 2. Unequipped owned armors
+    (state.ownedArmors || []).forEach(id => {
+      if (!id || equippedArmors.has(id)) return;
+      const a = getArmorObj(id);
+      if (!a) return;
+      if (filter !== 'all' && filter !== 'eq') return;
+      if (!matchSearch(a.name, id)) return;
+      const en = (state.enhancements && state.enhancements['a:' + id]) || { lv: 0 };
+      const rId = (state.armorRarities && state.armorRarities[id]) || 'common';
+      out.push({
+        token: 'a:' + id,
+        kind: 'armor',
+        id,
+        name: a.name,
+        icon: a.icon || '🛡️',
+        qty: 1,
+        wt: 8.0,
+        cat: 'eq',
+        rarity: rId,
+        enhLv: en.lv || 0,
+        equipped: false
+      });
+    });
+
+    // 3. Regular inventory items (qty > 0 only)
+    const T = global.KNG.Taming;
+    Object.entries(state.inv || {}).forEach(([id, q]) => {
+      const qty = Number(q) || 0;
+      if (qty <= 0) return;
+      const it = (global.KNG.ITEMS || {})[id];
+      if (!it) return;
+      const cat = (it.type === 'food' || it.type === 'util' || it.type === 'tame' || it.type === 'utility')
+        ? 'use'
+        : (it.type === 'saddle' || it.type === 'gear' || it.type === 'tool') ? 'eq' : 'mat';
+      if (filter !== 'all' && filter !== cat) return;
+      if (!matchSearch(it.name, id)) return;
+      const unitW = (T && T.getItemWeight) ? T.getItemWeight(id) : 0.6;
+      out.push({
+        token: 'i:' + id,
+        kind: 'item',
+        id,
+        name: it.name || id,
+        icon: it.icon || '📦',
+        qty,
+        wt: Math.round(unitW * qty * 10) / 10,
+        cat,
+        type: it.type,
+        rarity: null,
+        enhLv: 0,
+        equipped: false
+      });
+    });
+
+    // Sort
+    const sortMode = o.sortMode || 'cat';
+    if (sortMode === 'az') {
+      out.sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+    } else if (sortMode === 'weight') {
+      out.sort((a, b) => b.wt - a.wt);
+    } else {
+      const ord = { eq: 0, use: 1, mat: 2 };
+      out.sort((a, b) => (ord[a.cat] - ord[b.cat]) || (a.kind === b.kind ? 0 : (a.kind === 'weapon' ? -1 : 1)) || a.name.localeCompare(b.name, 'vi'));
+    }
+
+    return out;
+  }
+
+  class Hotbar10Controller {
+    constructor() {
+      this.wrapEl = null;
+      this.barEl = null;
+      this.toastEl = null;
+      this.toastTimer = null;
+      this.slots = new Array(HOTBAR_SIZE).fill(null);
+      this.callbacks = {};
+      this.lastSig = '';
+      this._holdTimers = {};
+    }
+
+    init(callbacks) {
+      this.callbacks = callbacks || {};
+      if (typeof document === 'undefined') return;
+
+      // Remove legacy v1.4.5 hotbar if present
+      let wrap = document.getElementById('knhd-hotbar-wrap');
+      if (wrap && !wrap.dataset.v151) {
+        wrap.remove();
+        wrap = null;
+      }
+      if (!wrap) {
+        wrap = document.createElement('div');
+        wrap.id = 'knhd-hotbar-wrap';
+        wrap.dataset.v151 = '1';
+        wrap.className = 'hud-interactive';
+        wrap.innerHTML = '<div id="knhd-hotbar-toast"></div><div id="knhd-hotbar" class="hotbar hotbar-10"></div>';
+        document.body.appendChild(wrap);
+      }
+      this.wrapEl = wrap;
+      this.barEl = wrap.querySelector('#knhd-hotbar');
+      this.toastEl = wrap.querySelector('#knhd-hotbar-toast');
+      this.lastSig = '';
+    }
+
+    showItemToast(label) {
+      if (!this.toastEl || !label) return;
+      this.toastEl.textContent = String(label);
+      this.toastEl.classList.add('show');
+      if (this.toastTimer) clearTimeout(this.toastTimer);
+      this.toastTimer = setTimeout(() => {
+        if (this.toastEl) this.toastEl.classList.remove('show');
+      }, 1500);
+    }
+
+    sync(snapshot) {
+      if (!this.barEl || !snapshot) return;
+      const state = snapshot.state;
+      if (!state) return;
+      if (!Array.isArray(state.hotbar) || state.hotbar.length !== HOTBAR_SIZE) {
+        state.hotbar = new Array(HOTBAR_SIZE).fill(null);
+      }
+
+      const resolved = new Array(HOTBAR_SIZE).fill(null);
+      for (let i = 0; i < HOTBAR_SIZE; i++) {
+        const raw = state.hotbar[i];
+        if (!raw) continue;
+        const r = resolveHotbarEntry(raw, state, snapshot.weaponCtrl, snapshot.ammoAdapterFn);
+        if (!r) {
+          // Auto-clean depleted / invalid entries to null
+          state.hotbar[i] = null;
+          resolved[i] = null;
+        } else {
+          resolved[i] = r;
+        }
+      }
+
+      const activeWpnId = (state.player && state.player.weaponId) || 'fists';
+      const ghostId = state.ghostPlaceId || null;
+      const bagOpen = !!snapshot.bagOpen;
+      const sig = JSON.stringify([resolved, activeWpnId, ghostId, bagOpen]);
+      this.slots = resolved;
+      if (sig === this.lastSig) return;
+      this.lastSig = sig;
+      this.render(activeWpnId, ghostId, bagOpen);
+    }
+
+    selectSlot(idx) {
+      if (idx < 0 || idx >= HOTBAR_SIZE) return;
+      if (typeof this.callbacks.onSlotActivate === 'function') {
+        this.callbacks.onSlotActivate(idx, this.slots[idx]);
+      }
+    }
+
+    render(activeWpnId, ghostId, bagOpen) {
+      if (!this.barEl) return;
+      this.barEl.textContent = '';
+
+      for (let i = 0; i < HOTBAR_SIZE; i++) {
+        const sl = this.slots[i];
+        const slotEl = document.createElement('button');
+        slotEl.type = 'button';
+        slotEl.dataset.hbIdx = String(i);
+        slotEl.dataset.dropZone = 'hotbar';
+
+        const isActive = sl && (
+          (sl.kind === 'weapon' && sl.id === activeWpnId && activeWpnId !== 'fists') ||
+          (sl.kind === 'place' && sl.id === ghostId)
+        );
+
+        slotEl.className = 'knhd-hb-slot' +
+          (sl ? ' has-item' : ' is-empty') +
+          (isActive ? ' is-active' : '');
+        slotEl.title = sl ? `${sl.name} (Phím ${HOTBAR_KEYS[i]} • Nhấn giữ để tháo)` : `Ô trống ${HOTBAR_KEYS[i]}`;
+
+        // Top-right key label (always shown)
+        const kSpan = document.createElement('span');
+        kSpan.className = 'hb-key';
+        kSpan.textContent = HOTBAR_KEYS[i];
+        slotEl.appendChild(kSpan);
+
+        if (sl) {
+          slotEl.draggable = true;
+          const icWrap = document.createElement('span');
+          icWrap.className = 'hb-ic';
+          icWrap.innerHTML = getIconHTML(sl.id, sl.icon, 26, sl.rarity);
+          slotEl.appendChild(icWrap);
+
+          if (sl.qty > 1) {
+            const qt = document.createElement('span');
+            qt.className = 'hb-qt';
+            qt.textContent = `x${sl.qty}`;
+            slotEl.appendChild(qt);
+          }
+
+          if (sl.ammoText) {
+            const am = document.createElement('span');
+            am.className = 'hb-ammo';
+            am.textContent = sl.ammoText;
+            slotEl.appendChild(am);
+          }
+
+          if (typeof sl.durPct === 'number') {
+            const dur = document.createElement('div');
+            dur.className = 'hb-dur';
+            const fill = document.createElement('i');
+            fill.style.width = `${sl.durPct}%`;
+            fill.style.background = sl.durPct > 50 ? '#3ad1ff' : sl.durPct > 20 ? '#ffd859' : '#ff5e57';
+            dur.appendChild(fill);
+            slotEl.appendChild(dur);
+          }
+
+          slotEl.addEventListener('dragstart', (ev) => {
+            if (ev.dataTransfer) {
+              ev.dataTransfer.setData('text/plain', JSON.stringify({ src: 'hotbar', hbIdx: i, kind: sl.kind, id: sl.id }));
+            }
+          });
+        }
+
+        // Drag over / drop assign from inventory or reorder hotbar
+        slotEl.addEventListener('dragover', (ev) => {
+          ev.preventDefault();
+          slotEl.classList.add('is-drag-over');
+        });
+        slotEl.addEventListener('dragleave', () => slotEl.classList.remove('is-drag-over'));
+        slotEl.addEventListener('drop', (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          slotEl.classList.remove('is-drag-over');
+          let payload = null;
+          try { payload = JSON.parse(ev.dataTransfer.getData('text/plain')); } catch (_) {}
+          if (!payload) return;
+          if (payload.src === 'hotbar' && typeof payload.hbIdx === 'number') {
+            if (typeof this.callbacks.onSwapSlots === 'function') this.callbacks.onSwapSlots(payload.hbIdx, i);
+          } else if (typeof this.callbacks.onDropAssign === 'function') {
+            this.callbacks.onDropAssign(i, payload);
+          }
+        });
+
+        // Tap & Long-press (0.4s) to clear
+        let holdFired = false;
+        const startHold = () => {
+          holdFired = false;
+          if (this._holdTimers[i]) clearTimeout(this._holdTimers[i]);
+          if (sl) {
+            this._holdTimers[i] = setTimeout(() => {
+              holdFired = true;
+              if (typeof navigator !== 'undefined' && navigator.vibrate) {
+                try { navigator.vibrate(20); } catch (_) {}
+              }
+              if (typeof this.callbacks.onClearSlot === 'function') this.callbacks.onClearSlot(i);
+            }, 400);
+          }
+        };
+        const cancelHold = () => {
+          if (this._holdTimers[i]) { clearTimeout(this._holdTimers[i]); this._holdTimers[i] = null; }
+        };
+        slotEl.addEventListener('pointerdown', (ev) => {
+          if (ev.button === 2) return;
+          startHold();
+        });
+        slotEl.addEventListener('pointerup', cancelHold);
+        slotEl.addEventListener('pointerleave', cancelHold);
+        slotEl.addEventListener('pointercancel', cancelHold);
+        slotEl.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          if (holdFired) { holdFired = false; return; }
+          if (typeof this.callbacks.onSlotClick === 'function') {
+            this.callbacks.onSlotClick(i, sl);
+          } else {
+            this.selectSlot(i);
+          }
+        });
+
+        this.barEl.appendChild(slotEl);
+      }
+
+      // [🎒] toggle button on the far right
+      const bagBtn = document.createElement('button');
+      bagBtn.type = 'button';
+      bagBtn.id = 'knhd-hb-bag-btn';
+      bagBtn.className = 'knhd-hb-slot knhd-hb-bag-btn' + (bagOpen ? ' is-active' : '');
+      bagBtn.title = 'Mở / Đóng Balo (I)';
+      bagBtn.innerHTML = '<span class="hb-ic">🎒</span>';
+      bagBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (typeof this.callbacks.onToggleBag === 'function') this.callbacks.onToggleBag();
+      });
+      this.barEl.appendChild(bagBtn);
+    }
+
+    static drawGhostPreview(ctx, placeId, x, y, valid, timeSec) {
+      if (global.KNHD_PATCH_V145 && global.KNHD_PATCH_V145.HotbarAndHandHolding) {
+        global.KNHD_PATCH_V145.HotbarAndHandHolding.drawGhostPreview(ctx, placeId, x, y, valid, timeSec);
+        return;
+      }
+      if (!ctx || !placeId) return;
+      const pulse = 0.52 + 0.18 * Math.sin((timeSec || 0) * 8);
+      const col = valid ? '#4dff9b' : '#ff5e57';
+      ctx.save();
+      ctx.globalAlpha = pulse;
+      ctx.strokeStyle = col;
+      ctx.fillStyle = valid ? 'rgba(77, 255, 155, 0.22)' : 'rgba(255, 94, 87, 0.22)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 4]);
+      const rad = placeId === 'dino_gate' ? 30 : 20;
+      ctx.beginPath();
+      ctx.ellipse(x, y, rad, rad * 0.58, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // ===== 3-PANE ARK UI RENDERERS =====
+  function renderEquipmentSlotHtml(slotKey, label, silhouette, itemObj, isEmpty, enhLv, rarId, dropAttr) {
+    const emptyCls = isEmpty ? 'is-empty' : 'is-filled';
+    const rarCls = (!isEmpty && rarId) ? `rar-${rarId}` : '';
+    const enhCls = (!isEmpty && enhLv >= 10) ? 'enh-glow' : '';
+    const inner = isEmpty
+      ? `<span class="eq-silhouette" aria-hidden="true">${silhouette}</span>`
+      : `<span class="eq-item-ic">${getIconHTML(itemObj.id, itemObj.icon || silhouette, 28, rarId)}</span>${enhLv > 0 ? `<span class="eq-enh">+${enhLv}</span>` : ''}`;
+    const title = isEmpty ? label : `${itemObj.name}${enhLv > 0 ? ' +' + enhLv : ''} (Chạm đúp để tháo)`;
+    return `<div class="ark-eq-slot ${emptyCls} ${rarCls} ${enhCls}" ${dropAttr}="${slotKey}" data-eq-slot="${slotKey}" data-drop-zone="equip:${slotKey}" title="${escHtml(title)}">${inner}</div>`;
+  }
+
+  function renderArkLeftPane(opts) {
+    const o = opts || {};
+    const state = o.state;
+    const tab = o.leftTab === 'craft' ? 'craft' : 'inv';
+    const filter = o.filter || 'all';
+    const search = o.search || '';
+    const sortMode = o.sortMode || 'cat';
+    const filterLabels = { all: 'Tất cả', eq: 'Trang bị', use: 'Tiêu hao', mat: 'Nguyên liệu' };
+    const sortLabels = { cat: 'Loại', weight: 'kg', az: 'A-Z' };
+
+    const tabHead = `<div class="ark-pane-tabs">
+      <button type="button" class="ark-pane-tab ${tab === 'inv' ? 'active' : ''}" data-left-tab="inv">🎒 TÚI ĐỒ</button>
+      <button type="button" class="ark-pane-tab ${tab === 'craft' ? 'active' : ''}" data-left-tab="craft">⚒ CHẾ TẠO</button>
+    </div>`;
+
+    if (tab === 'inv') {
+      const entries = getUnifiedBagEntries(state, { filter, search, sortMode });
+      const pCurW = o.pCurW || 0;
+      const pMaxW = Math.max(1, o.pMaxW || 100);
+      const pPct = Math.min(100, Math.round((pCurW / pMaxW) * 100));
+      const minSlots = o.isPortrait ? 20 : 25;
+      const cols = o.isPortrait ? 4 : 5;
+      const totalSlots = Math.max(minSlots, Math.ceil(entries.length / cols) * cols);
+
+      const cells = [];
+      for (let i = 0; i < totalSlots; i++) {
+        const e = entries[i];
+        if (!e) {
+          cells.push('<div class="ark-item-cell ark-slot-empty"></div>');
+          continue;
+        }
+        const sel = o.selectedToken === e.token ? 'sel' : '';
+        const rarCls = e.rarity ? `rar-${e.rarity}` : '';
+        const enhCls = e.enhLv >= 10 ? 'enh-glow' : '';
+        cells.push(`<div class="ark-item-cell has-item ${sel} ${rarCls} ${enhCls}" draggable="true" data-drag-src="player" data-drag-token="${escHtml(e.token)}" data-drag-id="${escHtml(e.id)}" data-pcell="${escHtml(e.token)}" title="${escHtml(e.name)}${e.qty > 1 ? ' x' + e.qty : ''} (${e.wt}kg)">
+          <span class="wt">${e.wt > 0 ? e.wt + 'kg' : ''}</span>
+          <span class="ic">${getIconHTML(e.id, e.icon, 26, e.rarity)}</span>
+          ${e.qty > 1 ? `<span class="qt">x${e.qty}</span>` : ''}
+          ${e.enhLv > 0 ? `<span class="en">+${e.enhLv}</span>` : ''}
+          ${e.equipped ? '<span class="eq-dot" title="Đang cầm">●</span>' : ''}
+        </div>`);
+      }
+
+      const selEntry = entries.find(x => x.token === o.selectedToken) || null;
+      const selBar = selEntry ? `<div class="ark-sel-detail">
+        <span class="sel-name">${getIconHTML(selEntry.id, selEntry.icon, 16, selEntry.rarity)} <b>${escHtml(selEntry.name)}</b></span>
+        <div class="sel-acts">
+          ${selEntry.kind === 'item' && selEntry.type === 'food' ? `<button type="button" class="pixel-btn green" data-eat-sel="${escHtml(selEntry.id)}">Ăn</button>` : ''}
+          ${selEntry.kind === 'item' && selEntry.type === 'util' ? `<button type="button" class="pixel-btn cyan" data-util-sel="${escHtml(selEntry.id)}">Dùng</button>` : ''}
+          ${selEntry.kind === 'armor' ? `<button type="button" class="pixel-btn gold" data-equip-armor="${escHtml(selEntry.id)}">Mặc</button>` : ''}
+          <button type="button" class="pixel-btn" data-assign-hb="${escHtml(selEntry.token)}" title="Gắn vào ô Hotbar trống">＋HB</button>
+        </div>
+      </div>` : '';
+
+      return `<div class="ark-col ark-left-col" data-drop-zone="player">
+        ${tabHead}
+        <div class="ark-weight-bar"><div class="wfill ${pPct >= 95 ? 'over' : ''}" style="width:${pPct}%"></div><span>⚖️ ${pCurW}/${pMaxW} kg</span></div>
+        <div class="ark-compact-toolbar">
+          <input class="ark-search-input" id="ark-search" type="text" placeholder="🔍 Tìm..." value="${escHtml(search)}">
+          <button type="button" class="ark-sq-btn" id="ark-filter-cycle" title="Lọc loại: ${filterLabels[filter] || 'Tất cả'}">🏷</button>
+          <button type="button" class="ark-sq-btn" data-ark-sort="player" title="Xếp & gộp (${sortLabels[sortMode] || 'Loại'})">⇅</button>
+          <button type="button" class="ark-sq-btn" id="ark-quick-xfer" title="${o.hasTarget ? 'Chuyển nhanh sang kho bên phải' : 'Gắn nhanh vào Hotbar'}" ${!selEntry && !o.hasTarget ? 'disabled' : ''}>📦</button>
+          <button type="button" class="ark-sq-btn danger" id="ark-drop-btn" data-drop-zone="ground" title="Vứt (O)" ${!selEntry || selEntry.kind !== 'item' ? 'disabled' : ''}>🗑</button>
+        </div>
+        <div class="ark-item-grid ark-grid-5">${cells.join('')}</div>
+        ${selBar}
+      </div>`;
+    }
+
+    // CRAFTING TAB inside Left Column
+    const recipes = global.KNG.RECIPES || [];
+    const stationId = o.stationId || 'workbench';
+    const spdMult = o.spdMult || 1;
+    const getAvail = o.getAvailMat || ((k) => Number(state.inv && state.inv[k]) || 0);
+    const itemsMap = global.KNG.ITEMS || {};
+    const filteredRecs = recipes.map((r, idx) => ({ r, idx })).filter(({ r }) => {
+      if (!search) return true;
+      let nm = '';
+      if (r.out) nm = (itemsMap[r.out] && itemsMap[r.out].name) || r.out;
+      else if (r.outWeapon) nm = (getWeaponObj(r.outWeapon) || {}).name || r.outWeapon;
+      else if (r.outArmor) nm = (getArmorObj(r.outArmor) || {}).name || r.outArmor;
+      else if (r.outPet) nm = ((global.KNG.CREATURE_MAP || {})[r.outPet] || {}).name || r.outPet;
+      return nm.toLowerCase().includes(search.toLowerCase());
+    });
+
+    const minRecSlots = o.isPortrait ? 16 : 20;
+    const recCols = o.isPortrait ? 4 : 5;
+    const totalRecSlots = Math.max(minRecSlots, Math.ceil(filteredRecs.length / recCols) * recCols);
+    const selIdx = (typeof o.selectedRecipeIdx === 'number' && recipes[o.selectedRecipeIdx])
+      ? o.selectedRecipeIdx
+      : (filteredRecs[0] ? filteredRecs[0].idx : -1);
+
+    const recCells = [];
+    for (let i = 0; i < totalRecSlots; i++) {
+      const pair = filteredRecs[i];
+      if (!pair) {
+        recCells.push('<div class="ark-item-cell ark-slot-empty"></div>');
+        continue;
+      }
+      const { r, idx } = pair;
+      const unlocked = !r.techNode || (state.unlockedTech || []).includes(r.techNode);
+      const reqSt = (global.KNG.UnifiedV143 && global.KNG.UnifiedV143.getRecipeRequiredStation)
+        ? global.KNG.UnifiedV143.getRecipeRequiredStation(r) : null;
+      const stLvNow = (reqSt && reqSt.campKey) ? ((state.campLevels && state.campLevels[reqSt.campKey]) || 1) : 1;
+      const stLocked = !!(reqSt && reqSt.campKey && stLvNow < reqSt.minLv);
+      let maxCraft = unlocked && !stLocked ? Infinity : 0;
+      if (unlocked && !stLocked) {
+        Object.entries(r.cost || {}).forEach(([k, v]) => {
+          const can = Math.floor(getAvail(k, stationId) / Math.max(1, v));
+          if (can < maxCraft) maxCraft = can;
+        });
+      }
+      if (!Number.isFinite(maxCraft)) maxCraft = 0;
+
+      let iconId = r.out || r.outWeapon || r.outArmor || r.outPet || '';
+      let fallback = '⚒', nm = iconId;
+      if (r.out) { const it = itemsMap[r.out] || {}; fallback = it.icon || '📦'; nm = it.name || r.out; }
+      else if (r.outWeapon) { const w = getWeaponObj(r.outWeapon) || {}; fallback = w.icon || '⚔'; nm = w.name || r.outWeapon; }
+      else if (r.outArmor) { const a = getArmorObj(r.outArmor) || {}; fallback = a.icon || '🛡️'; nm = a.name || r.outArmor; }
+      else if (r.outPet) { const c = (global.KNG.CREATURE_MAP || {})[r.outPet] || {}; fallback = '🤖'; nm = c.name || r.outPet; }
+
+      const stateCls = (!unlocked || stLocked) ? 'is-locked' : (maxCraft > 0 ? 'is-craftable' : 'is-dim');
+      const selCls = idx === selIdx ? 'sel' : '';
+      recCells.push(`<div class="ark-item-cell ark-bp-cell ${stateCls} ${selCls}" data-rec-pick="${idx}" title="${escHtml(nm)}">
+        <span class="ic">${getIconHTML(iconId, fallback, 26)}</span>
+        ${(!unlocked || stLocked) ? '<span class="bp-lock">🔒</span>' : (maxCraft > 0 ? `<span class="bp-cnt">${maxCraft}</span>` : '')}
+      </div>`);
+    }
+
+    // Selected blueprint detail footer
+    let detailHtml = '<div class="ark-bp-detail"><small>Chọn 1 bản vẽ để xem nguyên liệu.</small></div>';
+    if (selIdx >= 0 && recipes[selIdx]) {
+      const r = recipes[selIdx];
+      const unlocked = !r.techNode || (state.unlockedTech || []).includes(r.techNode);
+      const nodeObj = (global.KNG.TECH_NODES || []).find(x => x.id === r.techNode);
+      const reqSt = (global.KNG.UnifiedV143 && global.KNG.UnifiedV143.getRecipeRequiredStation)
+        ? global.KNG.UnifiedV143.getRecipeRequiredStation(r) : null;
+      const stLvNow = (reqSt && reqSt.campKey) ? ((state.campLevels && state.campLevels[reqSt.campKey]) || 1) : 1;
+      const stLocked = !!(reqSt && reqSt.campKey && stLvNow < reqSt.minLv);
+      let nm = '', ownedToken = null;
+      if (r.out) {
+        nm = `${(itemsMap[r.out] || {}).name || r.out} x${r.qty || 1}`;
+        if ((state.inv && state.inv[r.out]) > 0) ownedToken = 'i:' + r.out;
+      } else if (r.outWeapon) {
+        nm = (getWeaponObj(r.outWeapon) || {}).name || r.outWeapon;
+        if ((state.ownedWeapons || []).includes(r.outWeapon)) ownedToken = 'w:' + r.outWeapon;
+      } else if (r.outArmor) {
+        nm = (getArmorObj(r.outArmor) || {}).name || r.outArmor;
+        if ((state.ownedArmors || []).includes(r.outArmor)) ownedToken = 'a:' + r.outArmor;
+      } else if (r.outPet) {
+        nm = `Lắp ${((global.KNG.CREATURE_MAP || {})[r.outPet] || {}).name || r.outPet}`;
+      }
+      const canCraft = unlocked && !stLocked && Object.entries(r.cost || {}).every(([k, v]) => getAvail(k, stationId) >= v);
+      const estT = state.gmInstantCraft ? 0.1 : Math.max(0.2, (global.KNG.getRecipeCraftTime ? global.KNG.getRecipeCraftTime(r) : 2) / spdMult);
+      const costHtml = Object.entries(r.cost || {}).map(([k, v]) => {
+        const have = getAvail(k, stationId);
+        const cls = have < v ? 'ing-miss' : 'ing-ok';
+        return `<span class="${cls}">${getIconHTML(k, (itemsMap[k] || {}).icon || '📦', 14)} ${have}/${v}</span>`;
+      }).join(' ');
+
+      detailHtml = `<div class="ark-bp-detail">
+        <div class="bp-head"><b>${escHtml(nm)}</b><span>⏱ ${estT.toFixed(1)}s</span></div>
+        ${!unlocked ? `<div class="bp-warn">🔒 Cần học "${escHtml(nodeObj ? nodeObj.name : r.techNode)}" [T]</div>` : ''}
+        ${stLocked ? `<div class="bp-warn">🔒 Cần ${escHtml(reqSt.name)} Lv.${reqSt.minLv}</div>` : ''}
+        <div class="bp-cost">${costHtml}</div>
+        <div class="bp-btns">
+          <button type="button" class="pixel-btn ${canCraft ? 'gold' : ''}" data-cr-go="${selIdx}:1" ${canCraft ? '' : 'disabled'}>Chế x1</button>
+          <button type="button" class="pixel-btn ${canCraft ? 'cyan' : ''}" data-cr-go="${selIdx}:5" ${canCraft ? '' : 'disabled'}>Chế x5</button>
+          <button type="button" class="pixel-btn ${canCraft ? 'green' : ''}" data-cr-go="${selIdx}:max" ${canCraft ? '' : 'disabled'}>Tối đa</button>
+          ${ownedToken ? `<button type="button" class="pixel-btn" data-assign-hb="${escHtml(ownedToken)}" title="Gắn ra Hotbar">＋HB</button>` : ''}
+        </div>
+      </div>`;
+    }
+
+    return `<div class="ark-col ark-left-col" data-drop-zone="player">
+      ${tabHead}
+      <div class="ark-compact-toolbar">
+        <input class="ark-search-input" id="ark-search" type="text" placeholder="🔍 Tìm bản vẽ..." value="${escHtml(search)}">
+        <button type="button" class="ark-sq-btn" id="ark-open-tech" title="Cây Học Thức (T)">🧠</button>
+      </div>
+      <div class="ark-item-grid ark-grid-5">${recCells.join('')}</div>
+      ${detailHtml}
+    </div>`;
+  }
+
+  function renderArkCenterHeroPane(state, petTabMode, petObj) {
+    const p = state.player || {};
+    const eq = p.equipSlots || { head: null, chest: p.armorId || null, hands: null, feet: null, offhand: null, seal: null };
+    const armEnh = (id) => id ? (((state.enhancements && state.enhancements['a:' + id]) || {}).lv || 0) : 0;
+    const armRar = (id) => id ? ((state.armorRarities && state.armorRarities[id]) || null) : null;
+    const itemsMap = global.KNG.ITEMS || {};
+    const getSlotObj = (id, slotKey) => {
+      if (!id) return null;
+      if (slotKey === 'seal') return itemsMap[id] ? { id, name: itemsMap[id].name, icon: itemsMap[id].icon } : null;
+      if (slotKey === 'offhand') return getWeaponObj(id) || (itemsMap[id] ? { id, name: itemsMap[id].name, icon: itemsMap[id].icon } : null);
+      return getArmorObj(id);
+    };
+
+    const switchBar = `<div class="ark-center-switch-bar">
+      <button type="button" class="ark-tab-btn ${petTabMode !== 'pet' ? 'is-active' : ''}" data-pct="player">🧑 NHÂN VẬT (BẠN)</button>
+      <button type="button" class="ark-tab-btn ${petTabMode === 'pet' ? 'is-active' : ''}" data-pct="pet" ${petObj ? '' : 'disabled'}>🦖 THÚ CƯỠI</button>
+    </div>`;
+
+    if (petTabMode === 'pet' && petObj) {
+      const saddleObj = petObj.saddle ? { id: petObj.saddle === true ? 'saddle_land' : petObj.saddle, name: 'Yên Cưỡi', icon: '🐎' } : null;
+      return `<div class="ark-col ark-center">
+        ${switchBar}
+        <div class="ark-you-layout">
+          <div class="ark-eq-col">
+            ${renderEquipmentSlotHtml('pet_saddle', 'Yên Cưỡi', '🐎', saddleObj, !saddleObj, 0, null, 'data-pet-eq')}
+          </div>
+          <div class="ark-preview-box">
+            <canvas id="ark-preview-canvas" width="96" height="96"></canvas>
+            <div class="preview-name">${escHtml(petObj.name)}</div>
+          </div>
+          <div class="ark-eq-col">
+            ${renderEquipmentSlotHtml('pet_acc', 'Phụ Kiện Thú', '💠', null, true, 0, null, 'data-pet-eq')}
+          </div>
+        </div>
+        <div class="ark-summary-strip">
+          <span>Lv.<b>${petObj.lv}</b></span>
+          <span>HP <b>${Math.round(petObj.hp)}/${petObj.maxHp}</b></span>
+          <span>ATK <b>${petObj.atk}</b></span>
+        </div>
+      </div>`;
+    }
+
+    const slotMeta = [
+      ['head', 'Mũ', '🪖'],
+      ['chest', 'Giáp Thân', '🦺'],
+      ['hands', 'Quần/Găng', '🧤'],
+      ['feet', 'Giày', '🥾'],
+      ['offhand', 'Tay Phụ', '🛡️'],
+      ['seal', 'Ấn Boss', '👑']
+    ];
+    const renderOne = ([k, lb, sil]) => {
+      const id = eq[k] || null;
+      const obj = getSlotObj(id, k);
+      return renderEquipmentSlotHtml(k, lb, sil, obj, !obj, armEnh(id), armRar(id), 'data-unequip-slot');
+    };
+
+    const defBosses = Array.isArray(p.defeatedBosses) ? p.defeatedBosses.length : 0;
+    return `<div class="ark-col ark-center">
+      ${switchBar}
+      <div class="ark-you-layout">
+        <div class="ark-eq-col">
+          ${renderOne(slotMeta[0])}
+          ${renderOne(slotMeta[1])}
+          ${renderOne(slotMeta[2])}
+        </div>
+        <div class="ark-preview-box">
+          <canvas id="ark-preview-canvas" width="96" height="96"></canvas>
+          <div class="preview-name">${escHtml(p.name || 'Thợ Săn')}</div>
+        </div>
+        <div class="ark-eq-col">
+          ${renderOne(slotMeta[3])}
+          ${renderOne(slotMeta[4])}
+          ${renderOne(slotMeta[5])}
+        </div>
+      </div>
+      <div class="ark-summary-strip">
+        <span>Lv.<b>${p.lv || 1}</b></span>
+        <span>Giáp <b>${p.def || 0}</b></span>
+        <span>Kháng <b>${Math.round((p.dotResist || 0) * 100)}%</b></span>
+        <span>Ấn <b>${defBosses}/5</b></span>
+      </div>
+    </div>`;
+  }
+
+  function renderArkRightStatsPane(state, maxLv, weightMax, multStep) {
+    const p = state.player || {};
+    const step = multStep === 10 ? 10 : 1;
+    const expPct = Math.min(100, Math.round(((p.exp || 0) / Math.max(1, p.maxExp || 100)) * 100));
+    const stats = [
+      ['hp', '❤️', 'Sinh Lực', Math.round(p.maxHp || 100)],
+      ['sta', '⚡', 'Thể Lực', Math.round(p.maxSta || 100)],
+      ['oxy', '🫧', 'Oxy', Math.round(p.maxOxy || 100)],
+      ['food', '🍖', 'Độ No', Math.round(p.maxFood || 100)],
+      ['weight', '⚖️', 'Cân Nặng', `${weightMax} kg`],
+      ['atk', '⚔️', 'Sát Thương', p.atk || 0],
+      ['spd', '🏃', 'Tốc Chạy', p.spd || 0],
+      ['craft', '🔨', 'Chế Tạo', `${Math.round((p.craftSpeedMult || 1) * 100)}%`]
+    ];
+
+    return `<div class="ark-col ark-right-stats">
+      <div class="ark-col-head">
+        <span>📊 CHỈ SỐ (${p.lv || 1}/${maxLv || 200})</span>
+        <button type="button" class="ark-step-toggle" id="ark-stat-step" title="Đổi bước cộng điểm">+${step}</button>
+      </div>
+      <div class="ark-xp-bar"><div class="xfill" style="width:${expPct}%"></div><span>XP ${Math.round(p.exp || 0)}/${p.maxExp || 100}</span></div>
+      <div class="ark-pts-head"><span>Điểm cộng khả dụng</span><b class="badge gold">${p.statPts || 0}</b></div>
+      <div class="ark-stats-list">
+        ${stats.map(([k, ic, lb, val]) => `<div class="ark-stat-row">
+          <span class="st-lbl">${ic} ${lb}</span>
+          <span class="st-val">${val}</span>
+          <button type="button" class="ark-stat-plus" data-bst="${k}" ${(p.statPts || 0) <= 0 ? 'disabled' : ''} title="Nhấn giữ để cộng liên tục">+</button>
+        </div>`).join('')}
+      </div>
+      <div class="ark-btn-row" style="margin-top:6px">
+        <button type="button" class="pixel-btn danger" id="bag-reset-pts" style="width:100%">🔄 Tẩy điểm</button>
+      </div>
+    </div>`;
+  }
+
+  const API = {
+    HOTBAR_SIZE,
+    HOTBAR_KEYS,
+    Hotbar10Controller,
+    migrateSaveV151,
+    resolveHotbarEntry,
+    makeEntryFromBagToken,
+    getUnifiedBagEntries,
+    getDeployableQty,
+    inferEquipSlot,
+    renderArkLeftPane,
+    renderArkCenterHeroPane,
+    renderArkRightStatsPane,
+    drawGhostPreview: Hotbar10Controller.drawGhostPreview
+  };
+
+  global.KNG.ArkHudOverhaul = API;
+  global.KNHD_ARK_OVERHAUL_V151 = API;
+})(typeof window !== 'undefined' ? window : globalThis);

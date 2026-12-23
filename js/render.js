@@ -2979,10 +2979,12 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       ctx.restore();
     }
     // Ghost Preview for Hotbar Quick-Deploy (Campfire / Dino Gate)
-    if (state.ghostPlaceId && window.KNHD_PATCH_V145 && window.KNHD_PATCH_V145.HotbarAndHandHolding) {
+    if (state.ghostPlaceId) {
       const gx = p.x + Math.cos(p.aimAngle || 0) * 58;
       const gy = p.y + Math.sin(p.aimAngle || 0) * 58;
-      window.KNHD_PATCH_V145.HotbarAndHandHolding.drawGhostPreview(ctx, state.ghostPlaceId, gx, gy, true, t);
+      const gpFn = (window.KNG.ArkHudOverhaul && window.KNG.ArkHudOverhaul.drawGhostPreview)
+        || (window.KNHD_PATCH_V145 && window.KNHD_PATCH_V145.HotbarAndHandHolding && window.KNHD_PATCH_V145.HotbarAndHandHolding.drawGhostPreview);
+      if (gpFn) gpFn(ctx, state.ghostPlaceId, gx, gy, true, t);
     }
     // DPS Training Dummy Relocation Ghost Preview
     if (state.relocatingDummy && state.zoneId === 'camp') {

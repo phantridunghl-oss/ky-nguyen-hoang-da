@@ -550,7 +550,7 @@ body.force-touch #joystick-zone { display: flex !important; }
 .guide-card h4 { margin: 0 0 5px; color: var(--gold); font-size: 12px; }
 
 /* MODALS */
-#modal-overlay { position: fixed; inset: 0; background: rgba(6,9,14,0.72); z-index: 60; display: flex; align-items: center; justify-content: center; padding: 12px; }
+#modal-overlay { position: fixed; inset: 0; background: rgba(6,9,14,0.72); z-index: 60; display: flex; align-items: center; justify-content: center; padding: 10px 12px 68px; }
 #modal-box { width: min(790px, 95vw); max-height: 88vh; display: flex; flex-direction: column; background: linear-gradient(180deg, #212838, #141924); border: 2px solid var(--gold); overflow: hidden; }
 #modal-header { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: linear-gradient(90deg, #3c2c1c, #242b3d); border-bottom: 2px solid var(--gold-dim); }
 #modal-title { font-size: 15px; font-weight: 800; color: var(--gold); }
@@ -723,4 +723,377 @@ table.rpg-table th { background: #283148; color: var(--gold); }
   #modal-box { width: 96vw !important; max-height: 88vh !important; }
   .title-card { width: 95vw !important; padding: 14px !important; }
   .title-hero-strip { grid-template-columns: 1fr 1fr !important; }
+}
+
+/* ===== v1.5.1: ARK/MINECRAFT 10-SLOT HOTBAR, CLEAN MOBILE HUD & 3-PANE UI ===== */
+.hero-card-row { display: flex; align-items: flex-start; gap: 6px; }
+.whistle-mini-btn {
+  width: 30px; height: 30px; min-width: 30px; padding: 0;
+  border-radius: 6px; border: 1.5px solid var(--gold);
+  background: rgba(18, 28, 40, 0.88); color: #fff4c2;
+  font-size: 14px; display: flex; align-items: center; justify-content: center;
+  cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.45); pointer-events: auto;
+}
+.whistle-mini-btn:active { transform: scale(0.92); filter: brightness(1.2); }
+
+/* Compact top-right mini bar */
+.hud-icon-row.hud-mini-bar {
+  display: flex !important;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background: rgba(14, 24, 34, 0.82);
+  border: 1.5px solid var(--gold-dim);
+  border-radius: 6px;
+}
+
+/* Joystick Auto-Sprint Glow Ring */
+#joystick-base.sprinting {
+  border-color: #ffe066 !important;
+  box-shadow: 0 0 14px rgba(255, 224, 102, 0.85), inset 0 0 12px rgba(255, 196, 60, 0.35) !important;
+}
+
+/* Suppress duplicate legacy floating interact button */
+#btn-mobile-interact { display: none !important; }
+body:has(#title-screen:not(.hidden)) #knhd-hotbar-wrap { display: none !important; }
+
+/* Minimalist Mobile Action Cluster (bottom-right) */
+.action-arc.action-arc-minimal { width: 168px; height: 148px; }
+.action-arc-minimal .arc-main { width: 72px; height: 72px; right: 0; bottom: 0; }
+.action-arc-minimal .arc-q { width: 48px; height: 48px; right: 80px; bottom: 6px; border-color: #63e8ff; }
+.action-arc-minimal .arc-dash { width: 46px; height: 46px; right: 74px; bottom: 62px; border-color: #ffe28a; }
+.action-arc-minimal .arc-dash.active { background: linear-gradient(180deg, #2d7c9c, #154057); border-color: #7ef2ff; box-shadow: 0 0 10px rgba(126,242,255,0.65); }
+.action-arc-minimal .arc-e { width: 48px; height: 48px; right: 10px; bottom: 82px; border-color: #7effaa; transition: opacity 0.16s ease, transform 0.1s ease; }
+.action-arc-minimal .arc-e.is-idle { opacity: 0.25; border-color: rgba(160, 185, 210, 0.45); }
+.action-arc-minimal .arc-e:not(.is-idle) { opacity: 1; box-shadow: 0 0 10px rgba(126, 255, 170, 0.48); }
+.action-arc-minimal .arc-reload { width: 42px; height: 42px; right: 64px; bottom: 108px; border-color: #ffe066; }
+.action-arc-minimal .arc-mount-atk2 { right: 122px; bottom: 6px; width: 44px; height: 44px; }
+.action-arc-minimal .arc-mount-skill { right: 120px; bottom: 56px; width: 48px; height: 48px; }
+.action-arc-minimal .arc-mount-skill-2 { right: 118px; bottom: 108px; width: 42px; height: 42px; }
+
+/* 10-Slot Flat ARK / Minecraft Hotbar + [🎒] Toggle (stays visible over modals!) */
+#knhd-hotbar-wrap {
+  position: fixed;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  z-index: 75;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+  max-width: 98vw;
+}
+#knhd-hotbar-toast {
+  font-family: Consolas, monospace;
+  font-size: 11px;
+  font-weight: 800;
+  color: #fff3c4;
+  background: rgba(12, 16, 26, 0.88);
+  border: 1px solid #d4a846;
+  border-radius: 5px;
+  padding: 2px 9px;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+  text-shadow: 1px 1px 0 #000;
+  white-space: nowrap;
+}
+#knhd-hotbar-toast.show { opacity: 1; }
+#knhd-hotbar.hotbar-10 {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  background: rgba(10, 17, 25, 0.82);
+  border: 1.5px solid rgba(118, 154, 186, 0.65);
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+  pointer-events: auto;
+  overflow-x: auto;
+  max-width: 98vw;
+}
+.knhd-hb-slot {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(14, 24, 34, 0.76);
+  border: 1.5px solid rgba(98, 130, 158, 0.55);
+  border-radius: 4px;
+  color: #fff;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  overflow: hidden;
+  transition: border-color 0.1s ease, background 0.1s ease;
+}
+.knhd-hb-slot.is-empty { background: rgba(14, 24, 34, 0.76); border-color: rgba(88, 118, 146, 0.42); }
+.knhd-hb-slot.has-item { background: rgba(20, 34, 48, 0.88); }
+.knhd-hb-slot.is-active {
+  border: 2px solid #ffe066;
+  background: rgba(68, 56, 22, 0.92);
+  box-shadow: 0 0 10px rgba(255, 224, 102, 0.72), inset 0 0 6px rgba(255, 224, 102, 0.28);
+}
+.knhd-hb-slot.is-drag-over {
+  border: 2px dashed #2ae8ff !important;
+  background: rgba(24, 72, 92, 0.88) !important;
+}
+.knhd-hb-slot .hb-key {
+  position: absolute;
+  top: 1px;
+  right: 3px;
+  font-size: 8px;
+  font-weight: 800;
+  color: rgba(190, 214, 236, 0.82);
+  text-shadow: 1px 1px 0 #000;
+  line-height: 1;
+  pointer-events: none;
+}
+.knhd-hb-slot .hb-qt {
+  position: absolute;
+  top: 1px;
+  left: 3px;
+  font-size: 8.5px;
+  font-weight: 900;
+  color: #ffe8a3;
+  text-shadow: 1px 1px 0 #000;
+  line-height: 1;
+  pointer-events: none;
+}
+.knhd-hb-slot .hb-ammo {
+  position: absolute;
+  left: 2px;
+  bottom: 4px;
+  font-size: 7.5px;
+  font-weight: 900;
+  color: #7ef2ff;
+  text-shadow: 1px 1px 0 #000;
+  line-height: 1;
+  pointer-events: none;
+}
+.knhd-hb-slot .hb-ic { display: flex; align-items: center; justify-content: center; font-size: 22px; line-height: 1; pointer-events: none; }
+.knhd-hb-slot .hb-ic img, .knhd-hb-slot .hb-ic svg { display: block; width: 26px; height: 26px; object-fit: contain; }
+.knhd-hb-slot .hb-dur {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 1px;
+  height: 3px;
+  border-radius: 1px;
+  background: rgba(0, 0, 0, 0.7);
+  overflow: hidden;
+  pointer-events: none;
+}
+.knhd-hb-slot .hb-dur > i { display: block; height: 100%; background: #3ad1ff; }
+.knhd-hb-slot.knhd-hb-bag-btn {
+  margin-left: 3px;
+  background: linear-gradient(180deg, rgba(46, 62, 82, 0.94), rgba(20, 30, 42, 0.94));
+  border-color: var(--gold);
+}
+
+/* 3-Pane ARK Inventory & Crafting Overhaul */
+#modal-box.ark-split-mode { width: min(980px, 97vw); max-height: calc(100vh - 82px); }
+.ark-split-grid.ark-v151 {
+  display: grid;
+  grid-template-columns: 1.08fr 0.96fr 0.96fr;
+  gap: 8px;
+  align-items: stretch;
+}
+.ark-left-col { display: flex; flex-direction: column; gap: 5px; }
+.ark-pane-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+.ark-pane-tab {
+  padding: 5px 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  background: rgba(18, 28, 40, 0.85);
+  border: 1.5px solid #4c5d78;
+  border-radius: 4px;
+  color: #a9bed9;
+  cursor: pointer;
+}
+.ark-pane-tab.active {
+  background: linear-gradient(180deg, rgba(64, 92, 118, 0.92), rgba(28, 46, 64, 0.95));
+  border-color: #63e8ff;
+  color: #fff6d4;
+}
+.ark-compact-toolbar { display: flex; align-items: center; gap: 3px; }
+.ark-compact-toolbar .ark-search-input { flex: 1; margin: 0; min-width: 0; height: 26px; font-size: 10px; }
+.ark-sq-btn {
+  width: 26px; height: 26px; min-width: 26px; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(24, 38, 54, 0.92); border: 1px solid #5c7596;
+  border-radius: 4px; color: #e8f2ff; font-size: 12px; cursor: pointer;
+}
+.ark-sq-btn:hover:not(:disabled) { border-color: var(--cyan); }
+.ark-sq-btn.danger { border-color: #9e4747; color: #ffbdbd; }
+.ark-sq-btn:disabled { opacity: 0.4; cursor: default; }
+
+.ark-item-grid.ark-grid-5 {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 3px;
+  overflow-y: auto;
+  flex: 1;
+  align-content: start;
+  padding: 2px;
+  background: rgba(8, 14, 22, 0.65);
+  border: 1px solid #31445c;
+  border-radius: 4px;
+  min-height: 180px;
+  max-height: 310px;
+}
+.ark-grid-5 .ark-item-cell {
+  aspect-ratio: 1 / 1;
+  padding: 2px;
+  justify-content: center;
+  background: rgba(18, 29, 42, 0.88);
+  border: 1px solid #445b78;
+  border-radius: 3px;
+  position: relative;
+}
+.ark-grid-5 .ark-item-cell.ark-slot-empty {
+  background: rgba(12, 20, 30, 0.48);
+  border-color: rgba(70, 94, 120, 0.28);
+  cursor: default;
+  pointer-events: none;
+}
+.ark-grid-5 .ark-item-cell .wt { top: 1px; left: 2px; font-size: 6.5px; color: #ffd994; }
+.ark-grid-5 .ark-item-cell .qt { position: absolute; right: 2px; bottom: 1px; font-size: 8px; color: #ffe8a3; font-weight: 900; text-shadow: 1px 1px 0 #000; }
+.ark-grid-5 .ark-item-cell .en { position: absolute; top: 1px; right: 2px; font-size: 7px; color: #7ef2ff; font-weight: 900; text-shadow: 1px 1px 0 #000; }
+.ark-grid-5 .ark-item-cell .eq-dot { position: absolute; left: 2px; bottom: 1px; font-size: 7px; color: #6ef09a; }
+.ark-bp-cell.is-craftable { border-color: #63e8ff !important; background: rgba(24, 52, 72, 0.92) !important; }
+.ark-bp-cell.is-dim { opacity: 0.46; }
+.ark-bp-cell.is-locked { opacity: 0.32; filter: grayscale(0.9); }
+.ark-bp-cell .bp-cnt { position: absolute; right: 2px; bottom: 1px; font-size: 8px; font-weight: 900; color: #7cffad; text-shadow: 1px 1px 0 #000; }
+.ark-bp-cell .bp-lock { position: absolute; right: 1px; bottom: 1px; font-size: 9px; }
+
+.ark-sel-detail, .ark-bp-detail {
+  background: rgba(10, 18, 28, 0.92);
+  border: 1px solid #3f5875;
+  border-radius: 4px;
+  padding: 5px 6px;
+  font-size: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ark-sel-detail { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.sel-acts, .bp-btns { display: flex; gap: 3px; flex-wrap: wrap; }
+.sel-acts .pixel-btn, .bp-btns .pixel-btn { font-size: 9.5px; padding: 3px 6px; }
+.bp-head { display: flex; justify-content: space-between; color: #ffe8a3; }
+.bp-cost { display: flex; flex-wrap: wrap; gap: 5px; font-size: 9.5px; }
+.ing-miss { color: #ff7e78; }
+.ing-ok { color: #7cffad; }
+.bp-warn { color: #ffad66; font-size: 9.5px; font-weight: 700; }
+
+/* Center Column: YOU layout with 6 equipment slots flanking 2.5D preview */
+.ark-center-switch-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; margin-bottom: 4px; }
+.ark-tab-btn {
+  padding: 4px 5px; font-size: 9.5px; font-weight: 800;
+  background: rgba(18, 26, 38, 0.85); border: 1px solid #4d5d7a; border-radius: 4px;
+  color: #a9bed9; cursor: pointer;
+}
+.ark-tab-btn.is-active { background: rgba(68, 52, 20, 0.92); border-color: var(--gold); color: #fff4c2; }
+.ark-tab-btn:disabled { opacity: 0.4; cursor: default; }
+
+.ark-you-layout {
+  display: grid;
+  grid-template-columns: 52px 1fr 52px;
+  gap: 6px;
+  align-items: center;
+  justify-items: center;
+  padding: 6px 2px;
+  flex: 1;
+}
+.ark-eq-col { display: flex; flex-direction: column; gap: 8px; }
+.ark-eq-slot {
+  width: 48px; height: 48px;
+  background: rgba(14, 24, 34, 0.86);
+  border: 1.5px solid #4b6582;
+  border-radius: 5px;
+  display: flex; align-items: center; justify-content: center;
+  position: relative; cursor: pointer;
+}
+.ark-eq-slot.is-empty .eq-silhouette { font-size: 22px; opacity: 0.20; filter: grayscale(1); pointer-events: none; }
+.ark-eq-slot.is-filled { border-color: var(--gold); background: rgba(28, 42, 58, 0.94); }
+.ark-eq-slot .eq-enh { position: absolute; top: 1px; right: 2px; font-size: 8px; color: #7ef2ff; font-weight: 900; text-shadow: 1px 1px 0 #000; }
+.ark-preview-box {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 4px; padding: 8px;
+  background: radial-gradient(circle, rgba(38, 66, 88, 0.42), rgba(10, 18, 28, 0.72));
+  border: 1px solid rgba(99, 232, 255, 0.35);
+  border-radius: 8px; width: 100%; min-height: 158px;
+}
+#ark-preview-canvas { width: 96px; height: 96px; image-rendering: pixelated; }
+.preview-name { font-size: 11px; font-weight: 800; color: #ffe8a3; text-align: center; }
+.ark-summary-strip {
+  display: flex; justify-content: space-around; align-items: center; flex-wrap: wrap; gap: 4px;
+  padding: 5px 6px; font-size: 10px;
+  background: rgba(10, 18, 28, 0.88); border: 1px solid #3c536e; border-radius: 4px; color: #d8e7fa;
+}
+
+/* Right Column: ARK Stats */
+.ark-step-toggle {
+  padding: 2px 7px; font-size: 10px; font-weight: 900;
+  background: rgba(42, 68, 92, 0.9); border: 1px solid #63e8ff;
+  border-radius: 99px; color: #e8faff; cursor: pointer;
+}
+.ark-xp-bar { position: relative; height: 14px; background: #090e16; border: 1px solid #415a78; border-radius: 3px; overflow: hidden; }
+.ark-xp-bar .xfill { height: 100%; background: linear-gradient(90deg, #2ae8ff, #5be068); }
+.ark-xp-bar span { position: absolute; inset: 0; font-size: 8.5px; font-weight: 800; display: flex; align-items: center; justify-content: center; text-shadow: 0 1px 2px #000; }
+.ark-pts-head { display: flex; justify-content: space-between; align-items: center; font-size: 10.5px; font-weight: 700; color: #dce8ff; }
+.ark-stats-list { display: flex; flex-direction: column; gap: 3px; overflow-y: auto; flex: 1; }
+.ark-stat-row {
+  display: grid; grid-template-columns: 1fr auto 28px; align-items: center; gap: 5px;
+  padding: 4px 6px; font-size: 10.5px;
+  background: rgba(14, 24, 34, 0.86); border: 1px solid #3b536e; border-radius: 4px;
+}
+.ark-stat-row .st-lbl { color: #d6e6fa; font-weight: 700; white-space: nowrap; }
+.ark-stat-row .st-val { color: #ffe8a3; font-weight: 800; font-size: 10px; }
+.ark-stat-plus {
+  width: 26px; height: 22px; padding: 0; font-size: 14px; font-weight: 900; line-height: 1;
+  background: linear-gradient(180deg, #2d8a56, #195432);
+  border: 1px solid #7cffad; border-radius: 3px; color: #fff; cursor: pointer;
+}
+.ark-stat-plus:disabled { opacity: 0.3; background: #1e2a38; border-color: #415163; cursor: default; }
+.ark-stat-plus:active:not(:disabled) { transform: scale(0.92); filter: brightness(1.25); }
+
+/* Responsive Portrait (>=640px height) & Compact Landscape */
+@media (max-height: 480px) {
+  #knhd-hotbar-wrap { bottom: 4px; }
+  .knhd-hb-slot { width: 38px; height: 38px; min-width: 38px; }
+  #modal-overlay { padding: 6px 8px 54px; }
+  .ark-item-grid.ark-grid-5 { max-height: 210px; }
+}
+@media (orientation: portrait) {
+  #knhd-hotbar-wrap { bottom: 6px; width: 98vw; }
+  #knhd-hotbar.hotbar-10 { gap: 2px; padding: 3px; justify-content: flex-start; }
+  .knhd-hb-slot { width: 33px; height: 33px; min-width: 33px; }
+  .knhd-hb-slot .hb-ic { font-size: 16px; }
+  .knhd-hb-slot .hb-ic img, .knhd-hb-slot .hb-ic svg { width: 20px; height: 20px; }
+  .knhd-hb-slot .hb-key { font-size: 6.5px; right: 1px; top: 0; }
+  .knhd-hb-slot .hb-qt { font-size: 6.5px; left: 1px; top: 0; }
+  .knhd-hb-slot .hb-ammo { font-size: 6px; bottom: 3px; }
+  #modal-overlay { padding: 8px 6px 56px !important; }
+  #modal-box.ark-split-mode { width: 97vw !important; max-height: calc(100vh - 68px) !important; }
+  .ark-split-grid.ark-v151 { grid-template-columns: 1fr !important; max-height: calc(100vh - 122px); overflow-y: auto; }
+  .ark-item-grid.ark-grid-5 { grid-template-columns: repeat(4, 1fr) !important; max-height: 240px; }
+  .hud-icon-row.hud-mini-bar { flex-wrap: nowrap; }
+  #hud-bottom-left { bottom: 50px !important; left: 6px !important; transform: scale(0.84); transform-origin: bottom left; }
+  #hud-bottom-right { bottom: 50px !important; right: 6px !important; transform: scale(0.82); transform-origin: bottom right; }
+}
+@media (orientation: landscape) and (max-width: 960px) {
+  .knhd-hb-slot { width: 40px; height: 40px; min-width: 40px; }
+  #hud-bottom-left { bottom: 56px !important; }
+  #hud-bottom-right { bottom: 56px !important; }
+}
+@media (orientation: landscape) and (min-width: 961px) {
+  #hud-bottom-left { bottom: 62px !important; }
+  #hud-bottom-right { bottom: 62px !important; }
 }
