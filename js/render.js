@@ -2620,9 +2620,16 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           ctx.fillRect(-18, 4, 36, 18);
         }
         ctx.restore();
-        // When facing DOWN, draw ONLY the front head/neck/crest/horns band OVER the front edge of the saddle
+        // When facing DOWN, draw head/neck/horns/front-wings OVER front of saddle.
+        // When facing UP, draw tail/raised-wings OVER rear of rider.
         if (msp && pDir === 'down' && window.KNG.ModelEngine && window.KNG.ModelEngine.drawCreatureHeadOverlay) {
           window.KNG.ModelEngine.drawCreatureHeadOverlay(ctx, state.activePet, {
+            spec: msp, x: p.x, y: p.y + 4 + climbOff, externalFlyLift: flyOff, waterSinkY: mSinkY, time: t, quality: q, dir: pDir,
+            moving, crouching: !!state.sitting, landed: !state.flying,
+            inWater: mInWater || !!state.swimming, skipShadow: true
+          });
+        } else if (msp && pDir === 'up' && window.KNG.ModelEngine && window.KNG.ModelEngine.drawCreatureTailOverlay) {
+          window.KNG.ModelEngine.drawCreatureTailOverlay(ctx, state.activePet, {
             spec: msp, x: p.x, y: p.y + 4 + climbOff, externalFlyLift: flyOff, waterSinkY: mSinkY, time: t, quality: q, dir: pDir,
             moving, crouching: !!state.sitting, landed: !state.flying,
             inWater: mInWater || !!state.swimming, skipShadow: true

@@ -173,6 +173,7 @@ window.KNG = window.KNG || {};
     const T = window.KNG.Taming;
     if (!T || !state.pets) return;
     const p = state.player;
+    const poolPets = (state.pets || []).filter(pt => !pt.ignoreWhistles);
     if (kind === 'attack') {
       let tgt = (state.lastHitEntity && !state.lastHitEntity.dead && !state.lastHitEntity.sleeping) ? state.lastHitEntity : null;
       if (!tgt) {
@@ -184,13 +185,13 @@ window.KNG = window.KNG || {};
         });
       }
       if (!tgt) { toast('Không có mục tiêu trong tầm 650px để hội đồng!', 'info'); return; }
-      const n = T.whistleAttackTarget(state.pets, state.zoneId, p.x, p.y, tgt);
+      const n = T.whistleAttackTarget(poolPets, state.zoneId, p.x, p.y, tgt);
       toast(`📣 Tập trung tấn công ${tgt.name}! (${n} thú)`, 'good');
     } else if (kind === 'follow') {
-      const n = T.whistleFollowAll(state.pets, state.zoneId, p.x, p.y);
+      const n = T.whistleFollowAll(poolPets, state.zoneId, p.x, p.y);
       toast(`🐾 Toàn quân Theo Tôi & ngừng đánh! (${n} thú)`, 'good');
     } else if (kind === 'stop') {
-      const n = T.whistleStopPassive(state.pets, state.zoneId, p.x, p.y);
+      const n = T.whistleStopPassive(poolPets, state.zoneId, p.x, p.y);
       toast(`🛑 Toàn quân Đứng Yên / Thụ Động! (${n} thú)`, 'info');
     }
     if (window.KNG.Audio) window.KNG.Audio.play('ui');
@@ -534,9 +535,25 @@ window.KNG = window.KNG || {};
     return getCreatureRadius(actor, sp);
   }
 
+  function getHurtboxRadius(actor, spec) {
+    return getBodyRadius(actor, spec);
+  }
+  function getPhysicsPushRadius(actor, spec) {
+    // Keep physical push cylinder compact (~60% of hurtbox) so collisions never shove targets out of bite reach
+    return Math.max(9, Math.round(getBodyRadius(actor, spec) * 0.60));
+  }
+  function isWithinVerticalReach(attacker, target, extraReach) {
+    const zA = (attacker && attacker.dropZ) || 0;
+    const zB = (target && target.dropZ) || 0;
+    return Math.abs(zA - zB) <= 64 + (extraReach || 0);
+  }
   function getEdgeDist(a, b, rA, rB) {
     return Math.max(0, Math.hypot(b.x - a.x, b.y - a.y) - rA - rB);
   }
+  window.KNG.getHurtboxRadius = getHurtboxRadius;
+  window.KNG.getPhysicsPushRadius = getPhysicsPushRadius;
+  window.KNG.getEdgeDist = getEdgeDist;
+  window.KNG.isWithinVerticalReach = isWithinVerticalReach;
 
   function getMouthOrigin(actor, spec, ang) {
     const R = window.KNG.Render;
@@ -656,15 +673,16 @@ window.KNG = window.KNG || {};
     return desiredAng;
   }
 
-  // Boids separation force so creatures fan out around targets instead of stacking on one pixel
+  // Boids separation force using compact physicsPushRadius (~60% of hurtbox) so targets stay within melee reach
   function computeSeparation(actor, pool, minDist) {
     let sx = 0, sy = 0;
-    const md = minDist || 54;
+    const rA = getPhysicsPushRadius(actor, actor && actor.spec);
     for (let i = 0; i < (pool || []).length; i++) {
       const o = pool[i];
       if (!o || o === actor || o.dead || o.sleeping || o.hackable) continue;
       const dx = actor.x - o.x, dy = actor.y - o.y;
       const d = Math.hypot(dx, dy);
+      const md = Math.min(minDist || 54, Math.max(24, rA + getPhysicsPushRadius(o, o.spec)));
       if (d > 0.1 && d < md) {
         const push = (md - d) / md;
         sx += (dx / d) * push; sy += (dy / d) * push;
@@ -3751,6 +3769,79 @@ window.KNG = window.KNG || {};
     if (lb) lb.textContent = label || 'E';
   }
 
+  // ===== v1.6.8: Edge-to-Edge Smart Interact Priority (Bag/Egg > Chest/Station > KO Wild > Tamed Pet) =====
+  function findBestInteractTarget() {
+    if (!state || !state.player) return null;
+    const p = state.player;
+    const zoneNow = window.KNG.ZONES[state.zoneId];
+    const aim = p.aimAngle || 0;
+    const cands = [];
+    const pushCand = (kind, ref, x, y, interactRadius, prioOffset, icon, label, maxDist) => {
+      const centerD = Math.hypot(x - p.x, y - p.y);
+      const edgeDist = Math.max(0, centerD - (interactRadius || 0));
+      if (edgeDist > (maxDist || MAX_INTERACT_DIST)) return;
+      let da = Math.atan2(y - p.y, x - p.x) - aim;
+      while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
+      const facingMod = Math.abs(da) <= 1.13 ? -28 : (Math.abs(da) >= 2.0 ? 35 : 0);
+      cands.push({ kind, ref, icon, label, edgeDist, score: edgeDist + facingMod + prioOffset });
+    };
+
+    // Priority 1 (-18): Ground Dropped Loot Bags & Wild Eggs
+    (state.droppedItems || []).forEach(b => {
+      if (b && b.zoneId === state.zoneId) pushCand('drop', b, b.x, b.y, 18, -18, '🎒', 'Lục Túi', 80);
+    });
+    (state.eggs || []).forEach((eg, idx) => {
+      if (eg && eg.zoneId === state.zoneId) pushCand('egg', { eg, idx }, eg.x, eg.y, 14, -18, '🥚', 'Nhặt Trứng', 72);
+    });
+
+    // Priority 2 (-15): Chests, Supply Drops, Structures (Vault/Forge/Incubator/Waypoint), Campfire/Workbench, Dummy
+    (state.entities || []).forEach(e => {
+      if (e.isDummy && !e.dead) pushCand('dummy', e, e.x, e.y, 20, -15, '🎯', 'Bù Nhìn', 82);
+    });
+    if (state.supplyDrop && state.supplyDrop.zoneId === state.zoneId && !state.supplyDrop.opened) {
+      pushCand('supply', state.supplyDrop, state.supplyDrop.x, state.supplyDrop.y, 26, -15, '🛸', 'Tiếp Tế', 74);
+    }
+    (state.chests || []).forEach(ch => {
+      if (ch.zoneId === state.zoneId && !ch.opened) pushCand('chest', ch, ch.x, ch.y, 20, -15, '📦', 'Mở Rương', 70);
+    });
+    (state.builds[state.zoneId] || []).forEach(b => {
+      if (b.type === 'campfire') pushCand('build', b, b.x, b.y, 22, -15, '🔥', 'Lửa Trại', 76);
+      else if (b.type === 'workbench') pushCand('build', b, b.x, b.y, 24, -15, '⚒', 'Bàn Rèn', 76);
+    });
+    if (zoneNow) {
+      const stList = (state.diving ? zoneNow.underwaterStructures : zoneNow.structures) || [];
+      stList.forEach(st => {
+        if (!st.interact) return;
+        const ic = st.interact === 'waypoint' ? '🌀' : st.interact === 'vault' ? '📦' : st.interact === 'incubator' ? '🥚' : st.interact === 'kraken_altar' ? '🔱' : '⚒';
+        const lb = st.interact === 'waypoint' ? 'Cổng' : st.interact === 'vault' ? 'Mở Rương' : st.interact === 'incubator' ? 'Lò Ấp' : st.interact === 'ruin_crate' ? 'Hòm Đồ' : st.interact === 'kraken_altar' ? 'Tế Đàn' : 'Bàn Rèn';
+        pushCand('structure', st, st.x, st.y, 34, -15, ic, lb, 85);
+      });
+    }
+
+    // Priority 3 (-10): KO / Sleeping / EMP / Baby Wild Creatures
+    const pWild = findPriorityWildTarget();
+    if (pWild) {
+      const ic = pWild.sleeping ? '💤' : (pWild.hackable ? '⚡' : '🍼');
+      const lb = pWild.sleeping ? 'Thuần Hóa' : (pWild.hackable ? 'Giải Mã' : 'Nhận Nuôi');
+      pushCand('wild', pWild, pWild.x, pWild.y, getBodyRadius(pWild, pWild.spec), -10, ic, lb, MAX_INTERACT_DIST);
+    }
+
+    // Priority 4 (0): Tamed Pets
+    (state.pets || []).forEach(pt => {
+      if (!pt || pt.zoneId !== state.zoneId || pt.hp <= 0) return;
+      if (state.mounted && state.activePet && state.activePet.uid === pt.uid) return;
+      const nsp = window.KNG.CREATURE_MAP[pt.creatureId];
+      const canRide = !!(window.KNG.canSpeciesRide && window.KNG.canSpeciesRide(nsp, pt) && pt.saddle);
+      const shortNm = (pt.name || '').slice(0, 10);
+      pushCand('pet', pt, pt.x, pt.y, getBodyRadius(pt, nsp), 0, canRide ? '🐎' : '📦', canRide ? `Cưỡi ${shortNm}` : `Kho ${shortNm}`, MAX_INTERACT_DIST);
+    });
+
+    if (!cands.length) return null;
+    cands.sort((a, b) => a.score - b.score);
+    return cands[0];
+  }
+  window.KNG.findBestInteractTarget = findBestInteractTarget;
+
   function updateInteractCandidate() {
     if (state.respawnTimer > 0) {
       state.interactCandidate = null;
@@ -3762,124 +3853,84 @@ window.KNG = window.KNG || {};
       setInteractBtnState('🐎', 'Xuống', true);
       return;
     }
-    const p = state.player;
-    const nearDrop = (state.droppedItems || []).find(d => d.zoneId === state.zoneId && Math.hypot(d.x - p.x, d.y - p.y) <= 92);
-    if (nearDrop) {
-      state.interactCandidate = null;
-      setInteractBtnState('✋', 'Nhặt', true);
-      return;
-    }
-    const nearDum = (state.entities || []).find(e => e.isDummy && !e.dead && Math.hypot(e.x - p.x, e.y - p.y) <= 95);
-    if (nearDum) {
-      state.interactCandidate = nearDum;
-      setInteractBtnState('🎯', 'Bù nhìn', true);
-      return;
-    }
-    const pWild = findPriorityWildTarget();
-    if (pWild) {
-      state.interactCandidate = pWild;
-      setInteractBtnState(pWild.sleeping ? '💤' : (pWild.hackable ? '⚡' : '✋'), pWild.sleeping ? 'Thuần' : (pWild.hackable ? 'Giải mã' : 'Bắt'), true);
-      return;
-    }
-    const pPet = getNearActivePet();
-    if (pPet) {
-      state.interactCandidate = pPet;
-      const nsp = window.KNG.CREATURE_MAP[pPet.creatureId];
-      const canRide = !!(window.KNG.canSpeciesRide && window.KNG.canSpeciesRide(nsp, pPet) && pPet.saddle);
-      setInteractBtnState(canRide ? '🐎' : '📦', canRide ? 'Cưỡi' : 'Kho thú', true);
+    const best = findBestInteractTarget();
+    if (best) {
+      state.interactCandidate = best.kind === 'pet' || best.kind === 'wild' || best.kind === 'dummy' ? best.ref : null;
+      setInteractBtnState(best.icon, best.label, true);
       return;
     }
     state.interactCandidate = null;
-    const zoneNow = window.KNG.ZONES[state.zoneId];
-    if (zoneNow) {
-      const fire = (state.builds[state.zoneId] || []).find(b => b.type === 'campfire' && Math.hypot(b.x - p.x, b.y - p.y) <= 96);
-      if (fire) { setInteractBtnState('🔥', 'Lửa', true); return; }
-      const stList = (state.diving ? zoneNow.underwaterStructures : zoneNow.structures) || [];
-      const nearSt = stList.find(st => st.interact && Math.hypot(st.x - p.x, st.y - p.y) <= 96);
-      if (nearSt) {
-        if (nearSt.interact === 'waypoint') setInteractBtnState('🌀', 'Cổng', true);
-        else if (nearSt.interact === 'vault') setInteractBtnState('📦', 'Rương', true);
-        else setInteractBtnState('⚒', 'Trạm', true);
-        return;
-      }
-    }
     setInteractBtnState('✋', 'E', false);
   }
 
   function interactE() {
     const p = state.player, zone = window.KNG.ZONES[state.zoneId];
-    // 0. Priority: Ground Dropped Loot Bags within 92px
-    if (pickupNearestDrop()) return;
-    // 0b. Relocatable / Resettable DPS Training Dummy in Camp
-    const nearDum = (state.entities || []).find(e => e.isDummy && !e.dead && Math.hypot(e.x - p.x, e.y - p.y) <= 95);
-    if (nearDum) { openModal('dummy', nearDum); return; }
-    // Strict Mobile Priority: 1. KO/Sleeping/EMP/Baby -> 2. Wild Eggs -> 3. Tamed Pet -> 4. World Props/Structures
-    const prioWild = findPriorityWildTarget();
-    if (prioWild) {
-      if (window.KNG.Taming.interactWild(prioWild, state, {
-        toast, floater, addTamedPet, closeModal,
-        openDinoInv: (ent) => openModal('dino_inv', ent)
-      })) return;
-    }
-    for (let i = state.eggs.length - 1; i >= 0; i--) {
-      const eg = state.eggs[i];
-      if (eg.zoneId === state.zoneId && Math.hypot(eg.x - p.x, eg.y - p.y) < 76) {
-        const sp = window.KNG.CREATURE_MAP[eg.creatureId];
-        state.eggs.splice(i, 1);
-        // Wild Egg Theft Aggro: anger all wild creatures of same species within 450px!
-        let angered = 0;
-        (state.entities || []).forEach(e => {
-          if (e.dead || e.sleeping || e.hackable || e.creatureId !== eg.creatureId) return;
-          if (Math.hypot(e.x - eg.x, e.y - eg.y) <= 450) {
-            e.provoked = 25; e.alertT = 2.0; e.aiTarget = { ref: p, kind: 'player' }; angered++;
-            floater(e.x, e.y - 42, '❗ TRỘM TRỨNG!', '#ff4a4a');
+    const best = findBestInteractTarget();
+    if (best) {
+      if (best.kind === 'drop') { pickupNearestDrop(); return; }
+      if (best.kind === 'dummy') { openModal('dummy', best.ref); return; }
+      if (best.kind === 'wild') {
+        if (window.KNG.Taming.interactWild(best.ref, state, {
+          toast, floater, addTamedPet, closeModal,
+          openDinoInv: (ent) => openModal('dino_inv', ent)
+        })) return;
+      }
+      if (best.kind === 'egg') {
+        const i = state.eggs.indexOf(best.ref.eg);
+        if (i >= 0) {
+          const eg = state.eggs[i];
+          const sp = window.KNG.CREATURE_MAP[eg.creatureId];
+          state.eggs.splice(i, 1);
+          let angered = 0;
+          (state.entities || []).forEach(e => {
+            if (e.dead || e.sleeping || e.hackable || e.creatureId !== eg.creatureId) return;
+            if (Math.hypot(e.x - eg.x, e.y - eg.y) <= 450) {
+              e.provoked = 25; e.alertT = 2.0; e.aiTarget = { ref: p, kind: 'player' }; angered++;
+              floater(e.x, e.y - 42, '❗ TRỘM TRỨNG!', '#ff4a4a');
+            }
+          });
+          if (eg.fertilized === false) {
+            const itemId = eg.itemId || (window.KNG.Taming.getEggItemId ? window.KNG.Taming.getEggItemId(sp) : 'egg_small');
+            addItem(itemId, 1);
+            const itName = (window.KNG.ITEMS[itemId] && window.KNG.ITEMS[itemId].name) || 'Trứng';
+            toast(`🥚 Đã nhặt ${itName} (Ăn / Nấu Kibble)!${angered ? ` ⚠️ ${angered} thú nổi giận!` : ''}`, angered ? 'bad' : 'good');
+          } else {
+            const timers = window.KNG.Taming.getBreedingTimers ? window.KNG.Taming.getBreedingTimers(sp) : { incubateSec: 60 };
+            const incLv = (state.campLevels && state.campLevels.incubator) || 1;
+            const bioLv = (state.campLevels && state.campLevels.bio_hatchery) || 1;
+            const nearFire = (state.builds[state.zoneId] || []).some(b => b.type === 'campfire' && Math.hypot(b.x - p.x, b.y - p.y) < 160);
+            const accel = 1 + (incLv - 1) * 0.1 + (bioLv - 1) * 0.15 + (nearFire ? 0.25 : 0);
+            const hatchMs = Math.max(8000, Math.round((timers.incubateSec * 1000) / Math.min(2.5, accel)));
+            const lv = eg.eggLevel || (sp && sp.lvMin) || 1;
+            state.incubating.push({ creatureId: eg.creatureId, eggLevel: lv, element: eg.element || null, inheritedStats: eg.inheritedStats || null, endsAt: Date.now() + hatchMs });
+            toast(`🥚 Đã nhặt Trứng Đã Thụ Tinh ${sp ? sp.name : ''} [Lv.${lv}] (${Math.round(hatchMs / 1000)}s)!${angered ? ` ⚠️ ${angered} thú truy đuổi!` : ''}`, angered ? 'bad' : 'good');
           }
-        });
-        if (eg.fertilized === false) {
-          const itemId = eg.itemId || (window.KNG.Taming.getEggItemId ? window.KNG.Taming.getEggItemId(sp) : 'egg_small');
-          addItem(itemId, 1);
-          const itName = (window.KNG.ITEMS[itemId] && window.KNG.ITEMS[itemId].name) || 'Trứng';
-          toast(`🥚 Đã nhặt ${itName} (Ăn / Nấu Kibble)!${angered ? ` ⚠️ ${angered} thú nổi giận!` : ''}`, angered ? 'bad' : 'good');
+          return;
+        }
+      }
+      if (best.kind === 'pet') {
+        const nearPet = best.ref;
+        const nsp = window.KNG.CREATURE_MAP[nearPet.creatureId];
+        if (window.KNG.canSpeciesRide && window.KNG.canSpeciesRide(nsp, nearPet) && nearPet.saddle) {
+          state.activePet = nearPet;
+          toggleMount();
         } else {
-          const timers = window.KNG.Taming.getBreedingTimers ? window.KNG.Taming.getBreedingTimers(sp) : { incubateSec: 60 };
-          const incLv = (state.campLevels && state.campLevels.incubator) || 1;
-          const bioLv = (state.campLevels && state.campLevels.bio_hatchery) || 1;
-          const nearFire = (state.builds[state.zoneId] || []).some(b => b.type === 'campfire' && Math.hypot(b.x - p.x, b.y - p.y) < 160);
-          const accel = 1 + (incLv - 1) * 0.1 + (bioLv - 1) * 0.15 + (nearFire ? 0.25 : 0);
-          const hatchMs = Math.max(8000, Math.round((timers.incubateSec * 1000) / Math.min(2.5, accel)));
-          const lv = eg.eggLevel || (sp && sp.lvMin) || 1;
-          state.incubating.push({ creatureId: eg.creatureId, eggLevel: lv, element: eg.element || null, inheritedStats: eg.inheritedStats || null, endsAt: Date.now() + hatchMs });
-          toast(`🥚 Đã nhặt Trứng Đã Thụ Tinh ${sp ? sp.name : ''} [Lv.${lv}] (${Math.round(hatchMs / 1000)}s)!${angered ? ` ⚠️ ${angered} thú truy đuổi!` : ''}`, angered ? 'bad' : 'good');
+          openModal('pet_detail', nearPet);
         }
         return;
       }
-    }
-    const nearPet = getNearActivePet();
-    if (nearPet) {
-      const nsp = window.KNG.CREATURE_MAP[nearPet.creatureId];
-      if (window.KNG.canSpeciesRide && window.KNG.canSpeciesRide(nsp, nearPet) && nearPet.saddle) {
-        state.activePet = nearPet;
-        toggleMount();
-      } else {
-        openModal('pet_detail', nearPet);
+      if (best.kind === 'supply') {
+        const sd = best.ref; sd.opened = true;
+        const rw = window.KNG.WEAPONS[Math.floor(Math.random() * window.KNG.WEAPONS.length)];
+        if (!state.ownedWeapons.includes(rw.id)) state.ownedWeapons.push(rw.id);
+        state.weaponRarities[rw.id] = sd.rarityId;
+        addItem('element_crystal', 4); addItem('energy_core', 1); addItem('kibble', 2); addItem('alloy', 6);
+        toast(`🛸 Mở Hòm Tiếp Tế [${sd.rarityName}]: ${rw.icon} ${rw.name} + Nguyên liệu hiếm!`, 'good');
+        saveGame(true); return;
       }
-      return;
-    }
-
-    if (state.supplyDrop && state.supplyDrop.zoneId === state.zoneId && !state.supplyDrop.opened && Math.hypot(state.supplyDrop.x - p.x, state.supplyDrop.y - p.y) < 82) {
-      const sd = state.supplyDrop; sd.opened = true;
-      const rw = window.KNG.WEAPONS[Math.floor(Math.random() * window.KNG.WEAPONS.length)];
-      if (!state.ownedWeapons.includes(rw.id)) state.ownedWeapons.push(rw.id);
-      state.weaponRarities[rw.id] = sd.rarityId;
-      addItem('element_crystal', 4); addItem('energy_core', 1); addItem('kibble', 2); addItem('alloy', 6);
-      toast(`🛸 Mở Hòm Tiếp Tế [${sd.rarityName}]: ${rw.icon} ${rw.name} + Nguyên liệu hiếm!`, 'good');
-      saveGame(true); return;
-    }
-    for (const st of ((state.diving ? zone.underwaterStructures : zone.structures) || [])) {
-      if (st.interact && Math.hypot(st.x - p.x, st.y - p.y) < 115) {
-        if (st.interact === 'kraken_altar') {
-          summonBoss('boss_leviathan'); return;
-        }
+      if (best.kind === 'structure') {
+        const st = best.ref;
+        if (st.interact === 'kraken_altar') { summonBoss('boss_leviathan'); return; }
         if (st.interact === 'waypoint') {
           if (!state.activatedWaypoints) state.activatedWaypoints = {};
           if (!state.activatedWaypoints[st.wpId]) {
@@ -3894,11 +3945,8 @@ window.KNG = window.KNG || {};
         if (st.interact === 'ruin_crate') {
           if (!state.ruinCrateCd) state.ruinCrateCd = {};
           const now = Date.now(), cdEnd = state.ruinCrateCd[st.ruinId] || 0;
-          if (cdEnd > now) {
-            toast(`⏳ Hòm Linh Kiện đang hồi lại (${Math.ceil((cdEnd - now) / 1000)}s).`, 'info');
-            return;
-          }
-          state.ruinCrateCd[st.ruinId] = now + 300000; // 5 minutes
+          if (cdEnd > now) { toast(`⏳ Hòm Linh Kiện đang hồi lại (${Math.ceil((cdEnd - now) / 1000)}s).`, 'info'); return; }
+          state.ruinCrateCd[st.ruinId] = now + 300000;
           addItem('alloy', 6); addItem('chip', 3); addItem('kibble', 2); addItem('tranq_dart', 8); addItem('element_crystal', 3);
           spawnParticles(st.x + 26, st.y - 4, 'dot', 10, '#ffd866');
           toast('📦 Lục soát Trạm Bỏ Hoang: +6 Hợp Kim, +3 Chip, +2 Kibble, +8 Đạn Mê, +3 Pha Lê!', 'good');
@@ -3906,14 +3954,11 @@ window.KNG = window.KNG || {};
         }
         openModal(st.interact); return;
       }
-    }
-    for (const b of (state.builds[state.zoneId] || [])) {
-      if ((b.type === 'campfire' || b.type === 'workbench') && Math.hypot(b.x - p.x, b.y - p.y) < 82) {
-        openModal(b.type === 'campfire' ? 'campfire' : 'craft'); return;
+      if (best.kind === 'build') {
+        openModal(best.ref.type === 'campfire' ? 'campfire' : 'craft'); return;
       }
-    }
-    for (const ch of state.chests) {
-      if (ch.zoneId === state.zoneId && !ch.opened && Math.hypot(ch.x - p.x, ch.y - p.y) < 74) {
+      if (best.kind === 'chest') {
+        const ch = best.ref;
         ch.opened = true; state.openedChests[ch.key] = true;
         const gold = ch.tier === 'gold' ? 400 : ch.tier === 'silver' ? 220 : 120;
         p.gold += gold; addItem('element_crystal', ch.tier === 'gold' ? 4 : 2); addItem('alloy', ch.tier === 'gold' ? 4 : 1);
@@ -4009,7 +4054,7 @@ window.KNG = window.KNG || {};
     const mode = state.whistleAim.mode;
     cancelWhistleAim();
     const petsHere = (state.pets || []).filter(pt => pt.zoneId === state.zoneId && pt.hp > 0);
-    const listeningPets = petsHere.filter(pt => Math.hypot(pt.x - state.player.x, pt.y - state.player.y) <= WHISTLE_HEARING_RANGE);
+    const listeningPets = petsHere.filter(pt => !pt.ignoreWhistles && Math.hypot(pt.x - state.player.x, pt.y - state.player.y) <= WHISTLE_HEARING_RANGE);
     const outOfRange = petsHere.length - listeningPets.length;
     if (mode === 'attack') {
       let best = null, bestD = 95;
@@ -5885,6 +5930,7 @@ window.KNG = window.KNG || {};
       { id: 'inv', icon: '🎒', label: 'Kho Đồ', cls: '' },
       { id: 'mount', icon: '🐎', label: (state.mounted && state.activePet && state.activePet.uid === pet.uid) ? 'Xuống yên' : 'Lên cưỡi', cls: '' },
       { id: 'follow', icon: '👣', label: mm === 'stay' ? 'Đi theo' : (mm === 'follow' ? 'Đứng yên' : 'Đi dạo'), cls: mm === 'stay' ? 'active' : '' },
+      { id: 'ignore_whistle', icon: pet.ignoreWhistles ? '🔕' : '🔔', label: pet.ignoreWhistles ? 'Đang lờ còi' : 'Phớt lờ còi', cls: pet.ignoreWhistles ? 'active' : '' },
       { id: 'dist', icon: '📏', label: `KC: ${pet.followDist === 'near' ? 'Gần' : pet.followDist === 'far' ? 'Xa' : 'Vừa'}`, cls: '' },
       { id: 'stance', icon: curCs.icon, label: curCs.label.split(' ').slice(0, 2).join(' '), cls: '' },
       { id: 'feed', icon: '🍖', label: 'Cho ăn', cls: '' },
@@ -5931,6 +5977,10 @@ window.KNG = window.KNG || {};
           pet.combatStance = nxt.id;
           toast(`${nxt.icon} ${pet.name}: Thái độ ${nxt.label}`, 'info');
           saveGame(true); openRadialWheel(pet);
+        } else if (act === 'ignore_whistle') {
+          pet.ignoreWhistles = !pet.ignoreWhistles;
+          toast(pet.ignoreWhistles ? `🔕 ${pet.name}: Bật Phớt lờ còi!` : `🔔 ${pet.name}: Nghe lệnh còi trở lại.`, 'info');
+          saveGame(true); openRadialWheel(pet);
         } else if (act === 'dist') {
           const order = ['near', 'med', 'far'];
           const cur = pet.followDist || 'med';
@@ -5954,6 +6004,8 @@ window.KNG = window.KNG || {};
     });
   }
   window.KNG.openCreatureRadialWheel = openRadialWheel;
+  window.KNG.openRadialWheel = openRadialWheel;
+  window.KNG.executeWhistleAim = executeWhistleAim;
 
   function resize() {
     viewW = window.innerWidth;

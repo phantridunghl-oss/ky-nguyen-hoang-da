@@ -739,6 +739,36 @@
       return true;
     },
 
+    drawCreatureTailOverlay(ctx, entity, opts) {
+      const tf = (entity && entity._lockedBodyTf) || Engine.computeBodyTransform(entity, opts);
+      if (!ctx || !tf || tf.dir !== 'up' || tf.isKO || tf.isCorpse) return false;
+      const palette = resolvePalette(tf.spec, entity);
+      const sheetEntry = getOrBuildSheet(tf.model, palette);
+      if (!sheetEntry) return false;
+      let frameIdx = 0;
+      if (tf.isAttacking) {
+        frameIdx = sheetEntry.frames.indexOf('attack');
+        if (frameIdx < 0) frameIdx = 0;
+      } else if (tf.isMoving) {
+        const step = Math.floor(tf.t * (tf.isCrouching ? 5 : 8.5) + tf.seed) % 2;
+        frameIdx = step === 0 ? sheetEntry.frames.indexOf('walk_a') : sheetEntry.frames.indexOf('walk_b');
+        if (frameIdx < 0) frameIdx = 0;
+      }
+      const fAlpha = (entity && entity.hitFlash > 0.005) ? Math.min(0.85, (entity.hitFlash / 0.12) * 0.85) : 0;
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.translate(tf.pivotX, tf.anchorY);
+      ctx.rotate(tf.rot);
+      ctx.scale(tf.scaleX, tf.scaleY);
+      // Clip rear tail / raised wing band so it renders cleanly behind the rider when moving UP
+      ctx.beginPath();
+      ctx.rect(-tf.drawW * 0.55, -tf.drawH * 0.36, tf.drawW * 1.1, tf.drawH * 0.42);
+      ctx.clip();
+      drawSheetCell(ctx, sheetEntry, 'up', frameIdx, -tf.drawW / 2, -tf.drawH + 4 * tf.totalScale, tf.drawW, tf.drawH, fAlpha, false);
+      ctx.restore();
+      return true;
+    },
+
     drawLockedSaddle(ctx, tf, spec) {
       if (!ctx || !tf || !tf.saddle) return;
       const s = tf.saddle;
@@ -750,7 +780,7 @@
       ctx.translate(s.x, s.y);
       if (s.rot) ctx.rotate(s.rot);
       if (s.viewMode === 'front' || s.viewMode === 'back') {
-        const hw = Math.max(6, Math.round(9 * s.scaleY));
+        const hw = Math.max(5, Math.round(13 * Math.abs(s.scaleX || s.scaleY * 0.58)));
         const hh = Math.max(4, Math.round(6 * s.scaleY));
         ctx.fillStyle = '#0b0d12';
         ctx.fillRect(-hw - 1, -hh, (hw + 1) * 2, hh + 3);
