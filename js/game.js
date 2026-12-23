@@ -2,7 +2,7 @@ window.KNG = window.KNG || {};
 
 (function() {
   let SAVE_KEY = 'kng_save_guest';
-  const SAVE_VERSION = '1.5.0';
+  const SAVE_VERSION = '1.5.1';
   const BASE_MAX_LEVEL = 200;
   const ABSOLUTE_MAX_LEVEL = 300;
   const MAX_PLAYER_LEVEL = ABSOLUTE_MAX_LEVEL;
@@ -46,7 +46,7 @@ window.KNG = window.KNG || {};
   let activeEnhTab = 'upgrade', selectedEnhKey = 'w:fists';
   let adminUnlocked = false, currentModal = null, gmTab = 'player';
   let statAllocMult = 1, showResetConfirm = false;
-  const GAME_VERSION = '1.5.0';
+  const GAME_VERSION = '1.5.1';
   function escHtml(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;')
@@ -65,6 +65,21 @@ window.KNG = window.KNG || {};
   const _c141 = window.KNG.CombatV141 || null;
   const weaponCtrl = _c141 ? new _c141.WeaponCombatController() : null;
   const touchNav = _c141 ? new _c141.TouchNavigationController() : null;
+  const _p145 = window.KNHD_PATCH_V145 || window.KNG.PatchV145 || null;
+  const tapAim = (_p145 && _p145.TapAimController) ? new _p145.TapAimController() : null;
+  const mobileInteract = (_p145 && _p145.MobileInteractSystem) ? new _p145.MobileInteractSystem() : null;
+  const hotbarCtrl = (_p145 && _p145.HotbarAndHandHolding) ? new _p145.HotbarAndHandHolding() : null;
+  function screenToWorld(cx, cy) {
+    if (!canvas || !state) return null;
+    const r = canvas.getBoundingClientRect();
+    const z = state.camZoom || 1.0;
+    return { x: (cx - r.left - viewW / 2) / z + state.camX, y: (cy - r.top - viewH / 2) / z + state.camY };
+  }
+  function worldToScreen(wx, wy) {
+    if (!state) return null;
+    const z = state.camZoom || 1.0;
+    return { x: (wx - state.camX) * z + viewW / 2, y: (wy - state.camY) * z + viewH / 2 };
+  }
   let gameStarted = false;
   function getInvAmmoAdapter(w) {
     return {
@@ -3258,12 +3273,40 @@ window.KNG = window.KNG || {};
   }
 
   function updateInteractCandidate() {
-    if (state.respawnTimer > 0 || state.mounted) { state.interactCandidate = null; return; }
+    if (state.respawnTimer > 0 || state.mounted) {
+      state.interactCandidate = null;
+      if (mobileInteract) mobileInteract.updateTarget(null);
+      return;
+    }
+    const p = state.player;
+    const nearDrop = (state.droppedItems || []).find(d => d.zoneId === state.zoneId && Math.hypot(d.x - p.x, d.y - p.y) <= 92);
+    if (nearDrop) {
+      state.interactCandidate = null;
+      if (mobileInteract) mobileInteract.updateTarget({ kind: 'drop', icon: '✋', label: 'Nhặt đồ' });
+      return;
+    }
+    const nearDum = (state.entities || []).find(e => e.isDummy && !e.dead && Math.hypot(e.x - p.x, e.y - p.y) <= 95);
+    if (nearDum) {
+      state.interactCandidate = nearDum;
+      if (mobileInteract) mobileInteract.updateTarget({ kind: 'dummy', icon: '🎯', label: 'Bù nhìn' });
+      return;
+    }
     const pWild = findPriorityWildTarget();
-    if (pWild) { state.interactCandidate = pWild; return; }
+    if (pWild) {
+      state.interactCandidate = pWild;
+      if (mobileInteract) mobileInteract.updateTarget({ kind: 'wild', icon: pWild.sleeping ? '💤' : (pWild.hackable ? '⚡' : '✋'), label: pWild.sleeping ? 'Thuần hóa' : (pWild.hackable ? 'Giải mã' : 'Bắt thú') });
+      return;
+    }
     const pPet = getNearActivePet();
-    if (pPet) { state.interactCandidate = pPet; return; }
+    if (pPet) {
+      state.interactCandidate = pPet;
+      const nsp = window.KNG.CREATURE_MAP[pPet.creatureId];
+      const canRide = !!(window.KNG.canSpeciesRide && window.KNG.canSpeciesRide(nsp, pPet) && pPet.saddle);
+      if (mobileInteract) mobileInteract.updateTarget({ kind: 'pet', ref: pPet, icon: canRide ? '🐎' : '📦', label: canRide ? 'Cưỡi' : 'Kho thú' });
+      return;
+    }
     state.interactCandidate = null;
+    if (mobileInteract) mobileInteract.updateTarget(null);
   }
 
   function interactE() {
@@ -3497,6 +3540,17 @@ window.KNG = window.KNG || {};
     const w = getWeapon();
     document.getElementById('eq-weapon-icon').innerHTML = hdIcon(w.id, w.icon, 20);
     document.getElementById('eq-weapon-name').textContent = w.name;
+    if (hotbarCtrl) {
+      const wList = (state.ownedWeapons || []).map(wid => {
+        const wObj = window.KNG.WEAPONS.find(x => x.id === wid);
+        return wObj ? { id: wObj.id, icon: wObj.icon, name: wObj.name, durPct: 100 } : null;
+      }).filter(Boolean);
+      const plList = (window.KNG.FIELD_DEPLOYABLES || []).slice(0, 2).map(def => {
+        const maxC = Math.min(...Object.entries(def.cost).map(([k, v]) => Math.floor((state.inv[k] || 0) / Math.max(1, v))));
+        return { id: def.id, icon: def.icon, name: def.name, qty: Math.max(0, maxC) };
+      });
+      hotbarCtrl.sync({ weapons: wList, activeWeaponId: w.id, placeables: plList, ghostPlaceId: state.ghostPlaceId || null });
+    }
     const rs = weaponCtrl ? weaponCtrl.getHudState(w.id, w, getInvAmmoAdapter(w)) : null;
     if (rs && rs.isRanged) {
       const resTxt = w.ammo ? rs.reserve : '∞';
@@ -3906,7 +3960,17 @@ window.KNG = window.KNG || {};
     if (keys[getBind('left')] || keys['ArrowLeft']) ix -= 1;
     if (keys[getBind('right')] || keys['ArrowRight']) ix += 1;
     if (joy.active) { ix = joy.dx; iy = joy.dy; }
-    if (touchNav) {
+    if (tapAim) {
+      const aimRes = tapAim.update(dt, p.x, p.y, screenToWorld, !!(state.attackAim && state.attackAim.dragged));
+      if (aimRes.hasAim) {
+        p.aimAngle = aimRes.angle;
+        p.faceX = Math.cos(aimRes.angle) >= 0 ? 1 : -1;
+        p.dir = aimRes.dir || p.dir;
+      }
+      state.tapAim = tapAim;
+      state.worldToScreen = worldToScreen;
+      state.tapMoveTarget = null;
+    } else if (touchNav) {
       if (Math.abs(ix) > 0.05 || Math.abs(iy) > 0.05) {
         touchNav.cancel();
       } else if (touchNav.active) {
@@ -6851,8 +6915,32 @@ window.KNG = window.KNG || {};
           return;
         }
       }
+      if (tapAim) return;
       if (touchNav) touchNav.startTouch(t0.identifier, wx, wy);
     }, { passive: true });
+    if (tapAim) {
+      tapAim.bindCanvas(
+        canvas,
+        screenToWorld,
+        () => running && !currentModal && !(state.spyglass && state.spyglass.active),
+        (wx, wy) => {
+          const dx = wx - state.player.x, dy = wy - state.player.y;
+          if (dx * dx + dy * dy > 4) {
+            state.player.aimAngle = Math.atan2(dy, dx);
+            state.player.faceX = dx >= 0 ? 1 : -1;
+            state.player.dir = Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 'right' : 'left') : (dy >= 0 ? 'down' : 'up');
+          }
+        },
+        () => {
+          if (state.ghostPlaceId) {
+            const gid = state.ghostPlaceId; state.ghostPlaceId = null;
+            deployFieldItem(gid);
+          } else {
+            performAttack();
+          }
+        }
+      );
+    }
     canvas.addEventListener('touchmove', e => {
       if (!touchNav || !touchNav.holding || currentModal) return;
       const t = findTouch(e.changedTouches, touchNav.touchId);
@@ -6883,6 +6971,26 @@ window.KNG = window.KNG || {};
     bindTapBtn(document.getElementById('btn-gm-hud'), () => { if (state.isAdmin) openModal('admin'); });
     bindTapBtn(document.getElementById('btn-place-fire'), () => deployFieldItem('campfire'));
     bindTapBtn(document.getElementById('btn-place-gate'), () => deployFieldItem('dino_gate'));
+    if (mobileInteract) {
+      mobileInteract.init({
+        onTap: () => interactE(),
+        onHold: (tgt) => {
+          if (tgt && tgt.kind === 'pet' && tgt.ref) openModal('pet_detail', tgt.ref);
+          else interactE();
+        }
+      });
+      mobileInteract.bindAttackButtonHold('#btn-attack');
+    }
+    if (hotbarCtrl) {
+      hotbarCtrl.init({
+        onSelectWeapon: (wid) => {
+          if (state.ownedWeapons.includes(wid)) { state.player.weaponId = wid; state.ghostPlaceId = null; updateHUD(); }
+        },
+        onStowWeapon: () => { state.player.weaponId = 'fists'; updateHUD(); },
+        onSelectPlace: (pid) => { state.ghostPlaceId = pid || null; },
+        onDeployPlace: (pid) => { state.ghostPlaceId = null; deployFieldItem(pid); updateHUD(); }
+      });
+    }
     document.getElementById('modal-close').onclick = closeModal;
 
     // MOBA Skill Cancel Zone helper

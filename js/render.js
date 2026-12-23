@@ -2978,6 +2978,12 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       ctx.fillStyle = '#ffe994'; ctx.fillText('🔄 NẠP', p.x, ry - 4);
       ctx.restore();
     }
+    // Ghost Preview for Hotbar Quick-Deploy (Campfire / Dino Gate)
+    if (state.ghostPlaceId && window.KNHD_PATCH_V145 && window.KNHD_PATCH_V145.HotbarAndHandHolding) {
+      const gx = p.x + Math.cos(p.aimAngle || 0) * 58;
+      const gy = p.y + Math.sin(p.aimAngle || 0) * 58;
+      window.KNHD_PATCH_V145.HotbarAndHandHolding.drawGhostPreview(ctx, state.ghostPlaceId, gx, gy, true, t);
+    }
     // DPS Training Dummy Relocation Ghost Preview
     if (state.relocatingDummy && state.zoneId === 'camp') {
       const gx = (state.mouseWorld && state.mouseWorld.x) || (p.x + Math.cos(p.aimAngle || 0) * 70);
@@ -3113,6 +3119,11 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       if (nb.south && window.KNG.ZONES[nb.south]) drawHint(zone.height - p.y, '▼ ' + window.KNG.ZONES[nb.south].name, vw / 2, vh - 26, 'center');
       if (nb.west && window.KNG.ZONES[nb.west]) drawHint(p.x, '◀ ' + window.KNG.ZONES[nb.west].name, 22, vh / 2, 'left');
       if (nb.east && window.KNG.ZONES[nb.east]) drawHint(zone.width - p.x, window.KNG.ZONES[nb.east].name + ' ▶', vw - 22, vh / 2, 'right');
+    }
+
+    // Tap-Aim 360° / Double-Tap Attack Pixel Marker (Screen Space)
+    if (state.tapAim && state.worldToScreen && typeof state.tapAim.drawAimMarker === 'function') {
+      state.tapAim.drawAimMarker(ctx, state.worldToScreen);
     }
 
     // HD Pixel Binocular Scope Overlay (Screen Space)
