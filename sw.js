@@ -1,4 +1,4 @@
-const CACHE_NAME = 'knhd-cache-v1.5.1';
+const CACHE_NAME = 'knhd-cache-v1.5.2';
 const ASSETS = [
   './',
   './index.html',
@@ -80,6 +80,7 @@ const ASSETS = [
   './data/models/knhd_patch_ark_weight_stats.js',
   './data/models/knhd_patch_v145_final.js',
   './data/models/ark_hud_crafting_overhaul.js',
+  './data/models/pixelfx_vfx_engine.js',
   './js/auth.js',
   './js/render.js',
   './js/taming.js',

@@ -2631,6 +2631,9 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           ctx.restore();
         }
         const pDots = (p.respawnShield > 0 ? '🛡️ ' : '') + (state.sitting ? '🧘 ' : '') + (state.climbing ? '🧗 ' : '') + (p.statusEffects ? Object.keys(p.statusEffects).map(k => (window.KNG.DOT_DEFS && window.KNG.DOT_DEFS[k] ? window.KNG.DOT_DEFS[k].icon : '')).join('') : '');
+        if (p.statusEffects && window.KNG.PixelFxVFX) {
+          window.KNG.PixelFxVFX.drawStatusOverlay(ctx, p, riderX, riderY + 10, t, 0.9);
+        }
         drawNameplate(ctx, riderX, riderY - 24, p.lv, (state.isGM ? '[GM] ' : '') + p.name, p.hp, p.maxHp, { nameColor: state.isGM ? '#ff8e8e' : '#ffe875', barColor: '#42e88a', statusText: pDots.trim() });
       }
     });
@@ -2665,8 +2668,10 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       };
     }
 
-    // Parabolic lobbed projectiles (ground shadow + lifted boulder/orb) & regular projectiles
+    // PixelFxVFX sprite projectiles (fallback to legacy shapes)
+    const pfx = window.KNG.PixelFxVFX;
     (state.projectiles || []).forEach(pr => {
+      if (pfx && pfx.drawProjectileSprite(ctx, pr, t)) return;
       if (pr.parabolic) {
         const zH = pr.zHeight || 0;
         const shSc = Math.max(0.45, 1 - zH * 0.006);
@@ -2857,6 +2862,8 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       }
       ctx.restore();
     });
+    // Render pooled offscreen-baked PixelFxVFX effects (viewport-culled, zero putImageData)
+    if (pfx) pfx.render(ctx, state.camX, state.camY, vw, vh, state.camZoom || 1, (state.settings && state.settings.quality) || 'high');
     // Particles (wood chips, stone sparks, leaves, blood, mecha sparks, food crumbs, shell casings, egg shells, hearts, O2 bubbles)
     (state.particles || []).forEach(pt => {
       const k = Math.max(0, pt.life / pt.maxLife);

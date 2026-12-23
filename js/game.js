@@ -46,7 +46,7 @@ window.KNG = window.KNG || {};
   let activeEnhTab = 'upgrade', selectedEnhKey = 'w:fists';
   let adminUnlocked = false, currentModal = null, gmTab = 'player';
   let statAllocMult = 1, showResetConfirm = false;
-  const GAME_VERSION = '1.5.1';
+  const GAME_VERSION = '1.5.2';
   function escHtml(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;')
@@ -764,6 +764,15 @@ window.KNG = window.KNG || {};
     const col = prof.projColor || (spec && spec.accent) || '#fff6b8';
     const fxX = tx !== undefined ? tx : ((attacker ? attacker.x : 0) + Math.cos(ang) * ((prof.bodyRadius || 20) + 18));
     const fxY = ty !== undefined ? ty : ((attacker ? attacker.y : 0) + Math.sin(ang) * ((prof.bodyRadius || 20) + 14) - 8);
+    const pfxA = window.KNG.PixelFxVFX;
+    if (pfxA) {
+      const elemPal = (attacker && attacker.element) || (spec && spec.mecha ? 'aether' : 'default');
+      if (style === 'claw_smash') pfxA.spawn('claw-swipe', fxX, fxY, { angle: ang, palette: elemPal, scale: 0.9 });
+      else if (style === 'tail_whip') pfxA.spawn('heavy-cleave', fxX, fxY, { angle: ang, palette: elemPal, scale: 1.05 });
+      else if (style === 'horn_ram') pfxA.spawn('ground-slam', fxX, fxY, { angle: ang, palette: elemPal, scale: 0.85 });
+      else if (style === 'sting_peck') pfxA.spawn('acid-splash', fxX, fxY, { angle: ang, palette: 'poison', scale: 0.8 });
+      else pfxA.spawn('claw-swipe', fxX, fxY, { angle: ang, palette: elemPal, scale: 0.8 });
+    }
     if (style === 'bite_crunch') {
       const mOrig = attacker ? getMouthOrigin(attacker, spec, ang) : { x: fxX, y: fxY };
       state.fx.push({ kind: 'bite', x: (mOrig.x + fxX) * 0.5, y: (mOrig.y + fxY) * 0.5, color: '#ffffff', life: 0.24, maxLife: 0.24 });
@@ -913,6 +922,10 @@ window.KNG = window.KNG || {};
       const R0 = spSkill.range || 150;
       state.fx.push({ kind: 'earthshaker', x: anchor.x, y: anchor.y, r: R0, color: col, life: 0.5, maxLife: 0.5 });
       state.fx.push({ kind: 'ground_crack', x: anchor.x, y: anchor.y + 6, r: 64, color: '#d9c5a0', life: 0.45, maxLife: 0.45 });
+      if (window.KNG.PixelFxVFX) {
+        window.KNG.PixelFxVFX.spawn('ground-slam', anchor.x, anchor.y, { scale: 1.25, palette: 'earth', state, hitStop: 0.045, shake: 0.28 });
+        window.KNG.PixelFxVFX.spawn('earth-spike', anchor.x, anchor.y, { scale: 1.1, palette: 'earth' });
+      }
       if (Math.hypot(anchor.x - state.player.x, anchor.y - state.player.y) < 600) state.camShake = Math.max(state.camShake || 0, 0.28);
       if (selfRef) { selfRef.attackStyle = 'tail_whip'; selfRef.lungeT = 1.0; selfRef.lungeAng = ang; }
       forEachFoe(anchor.x, anchor.y, R0, (t, k) => {
@@ -1223,6 +1236,7 @@ window.KNG = window.KNG || {};
     }
     if (idx < 0) return false;
     const bag = state.droppedItems.splice(idx, 1)[0];
+    if (window.KNG.PixelFxVFX) window.KNG.PixelFxVFX.spawn('collect-burst', bag.x, bag.y, { scale: 0.9, palette: 'gold' });
     let total = 0;
     Object.entries(bag.items || {}).forEach(([k, q]) => { if (q > 0) { addItem(k, q); total += q; } });
     toast(`🎒 Đã nhặt ${total} vật phẩm từ túi rơi!`, 'good');
@@ -1405,6 +1419,7 @@ window.KNG = window.KNG || {};
       state.player.hp = Math.min(state.player.maxHp, state.player.hp + healAmt);
       state.player.food = Math.min(state.player.maxFood, state.player.food + (it.foodRestore || 15));
       state.player.eatT = 0.55;
+      if (window.KNG.PixelFxVFX && healAmt >= 15) window.KNG.PixelFxVFX.spawn('heal', state.player.x, state.player.y - 8, { scale: 0.85, palette: 'heal' });
       spawnParticles(state.player.x, state.player.y - 16, 'dot', 6, '#e0a96d');
       floater(state.player.x, state.player.y - 36, `+${healAmt} HP`, '#7cf09e');
       return true;
@@ -2511,6 +2526,10 @@ window.KNG = window.KNG || {};
       state.player.x = spPos.x;
       state.player.y = spPos.y;
       state.camX = state.player.x; state.camY = state.player.y;
+      if (window.KNG.PixelFxVFX) {
+        window.KNG.PixelFxVFX.clear();
+        window.KNG.PixelFxVFX.spawn('respawn-beam', spPos.x, spPos.y, { scale: 1.0, palette: 'aether' });
+      }
       clampCamera(zone);
 
       // 2. Restore target zone's cached wild entities & eggs (with elapsed-time catch-up & gradual refill!)
@@ -2649,6 +2668,14 @@ window.KNG = window.KNG || {};
     if (opts.crit) dmg = Math.round(dmg * 1.9);
     ent.hp -= dmg;
     ent.hitFlash = 0.1;
+    if (window.KNG.PixelFxVFX) {
+      const pfxD = window.KNG.PixelFxVFX;
+      if (opts.crit) {
+        pfxD.spawn('critical-hit', ent.x, ent.y - 12, { scale: 0.95, palette: opts.elem || 'gold', state, hitStop: 0.04, shake: 0.14 });
+      } else {
+        pfxD.spawn('hit-flash', ent.x, ent.y - 12, { scale: 0.65, palette: ent.mecha ? 'aether' : (opts.elem || 'default') });
+      }
+    }
     spawnParticles(ent.x, ent.y - 10, 'dot', ent.mecha ? 5 : 4, ent.mecha ? '#2ae8ff' : '#e83845');
     if (dmg > 0) {
       if (!ent.damageContributors) ent.damageContributors = {};
@@ -2733,6 +2760,15 @@ window.KNG = window.KNG || {};
       ent.dead = true;
       dropTargetsOnEntity(ent);
       if (state.grabbedEntity === ent) state.grabbedEntity = null;
+      if (window.KNG.PixelFxVFX) {
+        window.KNG.PixelFxVFX.spawn(ent.isBoss ? 'dark-explosion' : 'poof', ent.x, ent.y - 8, {
+          scale: ent.isBoss ? 1.55 : 0.95,
+          palette: ent.element || (ent.isBoss ? 'shadow' : 'default'),
+          state: ent.isBoss ? state : null,
+          hitStop: ent.isBoss ? 0.055 : 0,
+          shake: ent.isBoss ? 0.35 : 0
+        });
+      }
       state.fx.push({ x: ent.x, y: ent.y, r: 44, color: ent.element ? window.KNG.ELEMENTS[ent.element].color : '#ffe169', life: 0.35, maxLife: 0.35 });
       const expGain = ent.isBoss ? ent.spec.exp : Math.round(ent.spec.exp * (1 + ent.lv * 0.06));
       grantExp(expGain, { skipPet: true });
@@ -3033,6 +3069,19 @@ window.KNG = window.KNG || {};
 
     if (w.mode === 'melee') {
       p.swingT = 1.0;
+      if (window.KNG.PixelFxVFX) {
+        const wid = String(w.id || '');
+        const mfx = wid.includes('scythe') ? 'scythe-reap'
+          : wid.includes('club') || wid.includes('hammer') ? 'hammer-smash'
+            : wid.includes('axe') || wid.includes('pick') || wid.includes('ignis_blade') ? 'heavy-cleave'
+              : wid.includes('sword') || wid.includes('plasma') ? 'double-slash'
+                : wid.includes('spear') ? 'dagger-flurry' : 'claw-swipe';
+        window.KNG.PixelFxVFX.spawn(mfx, p.x + Math.cos(ang) * 20, p.y - 8 + Math.sin(ang) * 20, {
+          angle: ang,
+          palette: subElem || (wid.includes('plasma') ? 'aether' : 'default'),
+          scale: wid.includes('boss_') ? 1.15 : 0.92
+        });
+      }
       state.fx.push({ kind: 'slash', x: p.x + Math.cos(ang) * 18, y: p.y + Math.sin(ang) * 18, r: Math.min(82, w.range * 0.85), ang, color: w.color, lineW: w.iceWave ? 10 : 8, life: 0.24, maxLife: 0.24 });
       let hitEnemy = false;
       state.entities.forEach(e => {
@@ -3068,6 +3117,9 @@ window.KNG = window.KNG || {};
       p.recoil = state.sitting ? 0.65 : 1.0;
       state.camShake = Math.max(state.camShake || 0, 0.2);
       const ex = p.x + Math.cos(ang) * w.range, ey = p.y - 10 + Math.sin(ang) * w.range;
+      if (window.KNG.PixelFxVFX) {
+        window.KNG.PixelFxVFX.spawnBeam('arcane-beam', p.x, p.y - 10, ex, ey, { palette: 'aether', state, hitStop: 0.04, shake: 0.22 });
+      }
       state.fx.push({ line: true, x: p.x, y: p.y - 10, tx: ex, ty: ey, color: '#00f7ff', lineW: 10, life: 0.24, maxLife: 0.24 });
       state.fx.push({ line: true, x: p.x, y: p.y - 10, tx: ex, ty: ey, color: '#ffffff', lineW: 3, life: 0.22, maxLife: 0.22 });
       const dx = ex - p.x, dy = ey - (p.y - 10), l2 = Math.max(1, dx * dx + dy * dy);
@@ -3086,6 +3138,10 @@ window.KNG = window.KNG || {};
       state.projectiles.push({
         x: p.x, y: p.y - 10, vx: Math.cos(ang) * w.speed, vy: Math.sin(ang) * w.speed,
         life: w.range / w.speed, dmg: baseDmg, color: projColor, radius: w.splashR ? 8 : (w.mode === 'harpoon' ? 6 : 5),
+        vfxId: (w.id && (w.id.includes('bow') || w.id.includes('xbow'))) ? (w.elem === 'ice' ? 'ice-lance' : 'arrow')
+          : (w.id && w.id.includes('cannon') || w.id === 'grenade_launcher') ? 'cannon-shot'
+            : (w.id && (w.id.includes('plasma') || w.id.includes('emp'))) ? 'plasma-ball'
+              : (w.chainLightning ? 'energy-disc' : 'bullet-tracer'),
         elem: subElem, status: w.splashR ? 'burn' : (w.chainLightning ? 'shock' : undefined),
         splashR: w.splashR || 0, chainLightning: !!w.chainLightning, armorPierce: !!w.armorPierce,
         torpor: bonusTorpor || undefined, emp: bonusEmp || undefined, crit: w.crit && Math.random() < w.crit, harpoon: w.mode === 'harpoon'
@@ -3194,19 +3250,23 @@ window.KNG = window.KNG || {};
     if (hero.skillType === 'arrow_fan') {
       p.speedBuff = 3.5;
       p.recoil = 1.0;
+      if (window.KNG.PixelFxVFX) window.KNG.PixelFxVFX.spawn('fire-ring', p.x, p.y, { scale: 0.75, palette: 'nature' });
       for (let i = -3; i <= 3; i++) {
         const a = castAngle + i * 0.16;
-        state.projectiles.push({ x: p.x, y: p.y - 10, vx: Math.cos(a) * 650, vy: Math.sin(a) * 650, life: 0.75, dmg: p.atk * 1.9 + 20, color: '#8dff75', radius: 5 });
+        state.projectiles.push({ x: p.x, y: p.y - 10, vx: Math.cos(a) * 650, vy: Math.sin(a) * 650, life: 0.75, dmg: p.atk * 1.9 + 20, color: '#8dff75', radius: 5, vfxId: 'arrow', elem: 'nature' });
       }
     } else if (hero.skillType === 'beast_aura') {
       state.tameAuraTimer = 8;
+      if (window.KNG.PixelFxVFX) window.KNG.PixelFxVFX.spawn('healing-ring', p.x, p.y, { scale: 1.25, palette: 'gold' });
       if (state.activePet) { state.activePet.hp = state.activePet.maxHp; floater(state.activePet.x, state.activePet.y - 32, 'Hào Quang x2 DMG!', '#ffd866'); }
       state.fx.push({ x: p.x, y: p.y, r: 135, color: '#ffd866', life: 0.55, maxLife: 0.55 });
     } else if (hero.skillType === 'deploy_turret') {
       state.turrets.push({ x: castX, y: castY, life: 18, cd: 0.1 });
+      if (window.KNG.PixelFxVFX) window.KNG.PixelFxVFX.spawn('emp-blast', castX, castY, { scale: 0.85, palette: 'aether' });
       state.fx.push({ x: castX, y: castY, r: 52, color: '#2ae8ff', life: 0.35, maxLife: 0.35 });
     } else if (hero.skillType === 'jet_shield') {
       p.shield = Math.max(p.shield, Math.round(p.maxHp * 0.45));
+      if (window.KNG.PixelFxVFX) window.KNG.PixelFxVFX.spawn('frost-nova', p.x, p.y, { scale: 1.2, palette: 'aether', state, hitStop: 0.035, shake: 0.18 });
       state.fx.push({ x: p.x, y: p.y, r: 145, color: '#7a8eff', life: 0.45, maxLife: 0.45 });
       state.entities.forEach(e => {
         if (!e.dead && Math.hypot(e.x - p.x, e.y - p.y) < 150) {
@@ -4078,6 +4138,9 @@ window.KNG = window.KNG || {};
   }
 
   function step(dt) {
+    if (window.KNG.PixelFxVFX) window.KNG.PixelFxVFX.update(dt, state);
+    if (state.camShake > 0) state.camShake = state.settings.screenShake === false ? 0 : Math.max(0, state.camShake - dt);
+    if (state.hitStop > 0) return;
     state.time += dt;
     const p = state.player, zone = window.KNG.ZONES[state.zoneId];
     if (p.qCd > 0) p.qCd = Math.max(0, p.qCd - dt);
@@ -5256,6 +5319,7 @@ window.KNG = window.KNG || {};
                 });
                 if (!nextT) break;
                 seen.add(nextT.id); chained++;
+                if (window.KNG.PixelFxVFX) window.KNG.PixelFxVFX.spawnBeam('chain-lightning', prevX, prevY, nextT.x, nextT.y - 10, { palette: 'lightning' });
                 state.fx.push({ line: true, x: prevX, y: prevY, tx: nextT.x, ty: nextT.y - 10, color: '#5ef2ff', lineW: 4, life: 0.2, maxLife: 0.2 });
                 damageEntity(nextT, Math.round(pr.dmg * 0.6), { attackerId: pr.attackerId, elem: 'lightning', color: '#5ef2ff' });
                 applyStatus(nextT, 'shock', 1, pr.attackerId);
@@ -5263,6 +5327,13 @@ window.KNG = window.KNG || {};
               }
             }
             if (pr.splashR > 0) {
+              if (window.KNG.PixelFxVFX) {
+                const spId = pr.elem === 'ice' ? 'frost-nova'
+                  : pr.elem === 'poison' || pr.elem === 'acid' ? 'acid-splash'
+                    : pr.emp ? 'emp-blast'
+                      : pr.elem === 'shadow' ? 'dark-explosion' : 'big-explosion';
+                window.KNG.PixelFxVFX.spawn(spId, pr.x, pr.y, { scale: Math.max(0.75, Math.min(1.6, pr.splashR / 72)), palette: pr.elem || 'fire', state, shake: 0.16 });
+              }
               state.fx.push({ x: pr.x, y: pr.y, r: pr.splashR, color: pr.color, lineW: 4, life: 0.24, maxLife: 0.24 });
               (state.entities || []).forEach(o => {
                 if (o !== e && !o.dead && (!pr.fromPlayerPet || (!o.sleeping && !o.hackable)) && Math.hypot(o.x - pr.x, o.y - pr.y) <= pr.splashR) {
@@ -5916,6 +5987,7 @@ window.KNG = window.KNG || {};
         state.incubating.splice(idx, 1);
         const lv = eg.eggLevel || Math.max(1, Math.min(sp.lvMax, state.player.lv));
         spawnParticles(state.player.x + 28, state.player.y + 8, 'shell', 10, '#fff9e6');
+        if (window.KNG.PixelFxVFX) window.KNG.PixelFxVFX.spawn('egg-hatch', state.player.x + 28, state.player.y + 8, { scale: 1.05, palette: 'gold' });
         addTamedPet(sp, lv, eg.element || null, eg.mutated ? 'Ấp Trứng Đột Biến!' : 'Ấp Trứng (Hãy Imprint +20%!)', 1.0, true, { inheritedStats: eg.inheritedStats, mutated: eg.mutated });
         openModal('campfire', 'keep_tab');
       });

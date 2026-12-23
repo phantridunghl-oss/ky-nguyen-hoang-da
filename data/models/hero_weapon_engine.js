@@ -780,6 +780,26 @@
           } else if (typeof opts.fallbackDrawWeapon === 'function') {
             opts.fallbackDrawWeapon(ctx, player, activeWeapon, anchors.handX, anchors.handY);
           }
+          // Optional PixelFxVFX muzzle flash hook on recoil
+          if (player.recoil > 0.72 && activeWeapon.mode !== 'melee' && global.KNG && global.KNG.PixelFxVFX) {
+            const mx = anchors.handX + Math.cos(aimAngle) * 14 * scale;
+            const my = anchors.handY + Math.sin(aimAngle) * 14 * scale;
+            const pal = activeWeapon.elem || (activeWeapon.id && activeWeapon.id.includes('plasma') ? 'aether' : 'fire');
+            const seq = global.KNG.PixelFxVFX.getBakedSequence('hit-flash', pal);
+            if (seq && seq.frames.length) {
+              const img = seq.frames[Math.min(seq.frames.length - 1, Math.floor((1 - player.recoil) * seq.frames.length))];
+              if (img) {
+                ctx.save();
+                ctx.imageSmoothingEnabled = false;
+                ctx.globalAlpha = 0.85;
+                ctx.translate(Math.round(mx), Math.round(my));
+                ctx.rotate(aimAngle);
+                ctx.scale(0.55, 0.55);
+                ctx.drawImage(img, seq.ox, seq.oy, seq.w, seq.h);
+                ctx.restore();
+              }
+            }
+          }
         }
       };
 

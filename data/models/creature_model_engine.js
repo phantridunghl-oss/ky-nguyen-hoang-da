@@ -763,6 +763,9 @@
         if (isKO) drawSleepZzz(ctx, headPt.x, headPt.y, t, totalScale, isMecha);
         if (isAlert && !isKO) drawAlertMark(ctx, headPt.x, headPt.y, totalScale);
         if (isRoaring) drawRoarWaves(ctx, headPt.x, headPt.y, entity.roarT, palette.accent);
+        if (entity && entity.statusEffects && window.KNG && window.KNG.PixelFxVFX) {
+          window.KNG.PixelFxVFX.drawStatusOverlay(ctx, entity, cx, cy + flyOff + hopY + 6 * totalScale, t, totalScale);
+        }
         if (isEating) {
           const mouthPt = Engine.getAnchor({ x: cx, y: cy + flyOff + hopY, scale: baseScale, isElite, isBaby }, spec, 'mouthAnchor', dir);
           drawFeedHearts(ctx, mouthPt.x, mouthPt.y, t, totalScale);
