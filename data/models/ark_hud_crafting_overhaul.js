@@ -26,8 +26,11 @@
   }
 
   function getIconHTML(id, fallback, px, rarity) {
-    if (global.KNG.UIHooks && typeof global.KNG.UIHooks.getIconHTML === 'function') {
-      const html = global.KNG.UIHooks.getIconHTML(id, {
+    const fn = (global.KNG.UIHooks && typeof global.KNG.UIHooks.getIconHTML === 'function')
+      ? global.KNG.UIHooks.getIconHTML
+      : (typeof global.KNG.getItemIconHTML === 'function' ? global.KNG.getItemIconHTML : null);
+    if (fn) {
+      const html = fn(id, {
         px: px || 24,
         rarity: rarity || null,
         autoRarity: !rarity,
@@ -208,6 +211,7 @@
       head: (prevSlots.head && saved.ownedArmors.includes(prevSlots.head)) ? prevSlots.head : null,
       chest: (prevSlots.chest && saved.ownedArmors.includes(prevSlots.chest)) ? prevSlots.chest : armorId,
       hands: (prevSlots.hands && saved.ownedArmors.includes(prevSlots.hands)) ? prevSlots.hands : null,
+      legs: (prevSlots.legs && saved.ownedArmors.includes(prevSlots.legs)) ? prevSlots.legs : null,
       feet: (prevSlots.feet && saved.ownedArmors.includes(prevSlots.feet)) ? prevSlots.feet : null,
       offhand: (prevSlots.offhand && ((saved.inv[prevSlots.offhand] || 0) > 0 || saved.ownedWeapons.includes(prevSlots.offhand))) ? prevSlots.offhand : null,
       seal: (prevSlots.seal && (saved.inv[prevSlots.seal] || 0) > 0) ? prevSlots.seal : null
@@ -823,7 +827,8 @@
     const slotMeta = [
       ['head', 'Mũ', '🪖'],
       ['chest', 'Giáp Thân', '🦺'],
-      ['hands', 'Quần/Găng', '🧤'],
+      ['hands', 'Găng Tay', '🧤'],
+      ['legs', 'Quần Giáp', '👖'],
       ['feet', 'Giày', '🥾'],
       ['offhand', 'Tay Phụ', '🛡️'],
       ['seal', 'Ấn Boss', '👑']
@@ -842,15 +847,16 @@
           ${renderOne(slotMeta[0])}
           ${renderOne(slotMeta[1])}
           ${renderOne(slotMeta[2])}
+          ${renderOne(slotMeta[3])}
         </div>
         <div class="ark-preview-box">
           <canvas id="ark-preview-canvas" width="96" height="96"></canvas>
           <div class="preview-name">${escHtml(p.name || 'Thợ Săn')}</div>
         </div>
         <div class="ark-eq-col">
-          ${renderOne(slotMeta[3])}
           ${renderOne(slotMeta[4])}
           ${renderOne(slotMeta[5])}
+          ${renderOne(slotMeta[6])}
         </div>
       </div>
       <div class="ark-summary-strip">

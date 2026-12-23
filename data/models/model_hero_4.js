@@ -1,281 +1,272 @@
-/**
- * ============================================================================
- * TƯỚNG #04: CHIẾN BINH THIẾT GIÁP (id: 'vanguard') — "Pháo Đài Sống"
- * File: js/models/model_hero_4.js (Đợt 2/3)
- * ----------------------------------------------------------------------------
- * Ngoại hình đặc trưng:
- *  - Tóc ngắn màu bạc thép + vương miện/băng trán thiết giáp xanh lam viền vàng (#ffe28a)
- *  - Bộ giáp nền hiệp sĩ xanh lam cobalt (#7a8eff), cầu vai lớn, áo choàng hoàng gia (#2c3d7a)
- *  - Giáp ống chân & găng sắt chắc nịch toát khí chất "Pháo Đài Sống"
- *  - Đầy đủ 4 hướng (down, up, left, right) & trọn bộ động tác (idle, walk, run,
- *    crouch_walk, ride_saddle, swim, dive, dead) trên lưới 48x48 HD Pixel Art.
- * ============================================================================
- */
+/* ==========================================================================
+ * KỶ NGUYÊN HOANG DÃ — HERO #4: CHIẾN BINH THIẾT GIÁP (`vanguard`) — v1.8.0 HD 2.5D
+ * Đường dẫn: data/models/model_hero_4.js
+ * --------------------------------------------------------------------------
+ * Chuẩn HD Pixel Art 2.5D Tự Nhiên & Sống Động (120–240FPS+):
+ *  - Lưới chuẩn 48x48 (FOOT_X = 24, FOOT_Y = 44, SADDLE_Y = 34)
+ *  - Đổ bóng thể tích 3 sắc độ (Rim Highlight -> Base -> Mid-Shadow -> Deep)
+ *  - Tách chi xa tối hơn 20% (farColor / isFarLimb)
+ *  - 0% ctx.shadowBlur — viền 1px sắc nét do HeroEngine.getBakedFrame xử lý
+ *  - Phong cách Pháo Đài Sống: giáp nền thép xám-đỏ thẫm vững chãi, áo choàng
+ *    ngắn đỏ chiến trận bay theo gió, lõi phản lực xanh băng trước ngực
+ *  - Tương thích hệ Giáp Rời 6 Slot (head/chest/hands/legs/feet/offhand)
+ * ========================================================================== */
 (function (global) {
   'use strict';
 
   const Engine = global.KNG && global.KNG.HeroEngine;
   if (!Engine) return;
 
-  // Bảng màu 4 cấp độ chuẩn Chiến Binh Thiết Giáp (khớp data/heroes.js)
   const PAL = {
-    // Da
-    skinD: '#bf8c6c', skinM: '#e3b494', skinL: '#f7cfb2', skinS: '#ffe8d6',
-    // Tóc bạc bạch kim chiến binh
-    hairD: '#6d788c', hairM: '#9aa7bd', hairL: '#ccd6e8', hairS: '#edf2fa',
-    // Áo choàng chiến trận xanh dương hoàng gia
-    capeD: '#1a254d', capeM: '#2c3d7a', capeL: '#445cb0', capeS: '#5f7be0',
-    // Thiết giáp xanh cobalt (#7a8eff)
-    plateD: '#384682', plateM: '#5a6ec4', plateL: '#7a8eff', plateS: '#b8c4ff',
-    // Viền vàng hoàng gia (#ffe28a)
-    goldD: '#a67d24', goldM: '#dbb044', goldL: '#ffe28a', goldS: '#fff6cc',
-    // Thép tối bên trong khớp
-    steelD: '#1e2433', steelM: '#333d54', steelL: '#516080',
-    // Mắt xanh lam kiên nghị
-    eye: '#4d79ff'
+    skin: '#deb494',
+    skinShade: '#ba8c6c',
+    hair: '#2b303a',
+    hairLight: '#4e5666',
+    hairDark: '#181b21',
+    eye: '#38bdf8',
+    plate: '#4a5568',
+    plateLight: '#7a889e',
+    plateDark: '#262c38',
+    under: '#232830',
+    crimson: '#a82834',
+    crimsonLight: '#d94553',
+    crimsonDark: '#66141d',
+    trim: '#cbd5e1',
+    boots: '#2d3440',
+    bootsLight: '#556073',
+    bootsDark: '#181c24',
+    core: '#38e8ff',
+    coreHalo: 'rgba(56, 232, 255, 0.4)'
   };
 
-  /** Vẽ chân giáp sắt nặng (đứng / đi / chạy / ngồi rón rén) */
-  function drawStandingLegs(ctx, rig, px) {
+  function hasSlot(meta, slot) {
+    return !!(meta && meta.loadout && meta.loadout[slot]);
+  }
+
+  function hidesHair(meta) {
+    return !!(meta && meta.hidesHair);
+  }
+
+  // ------------------------------------------------------------------------
+  // 1. ÁO CHOÀNG ĐỎ CHIẾN TRẬN BAY THEO GIÓ
+  // ------------------------------------------------------------------------
+  function drawBackCape(ctx, rig, px, meta) {
+    if (rig.dead || hasSlot(meta, 'chest')) return;
+    const tx = rig.torsoX;
+    const ty = rig.torsoY;
+    const tw = rig.torsoW;
+    const th = rig.torsoH;
+    const isSide = rig.isSide;
+    const sway = rig.capeSway || 0;
+    const lift = rig.capeLift || 0;
+
+    if (rig.dir === 'down' || isSide) {
+      const cx = rig.dir === 'right' ? tx - 3 + sway : rig.dir === 'left' ? tx + tw - 1 - sway : tx - 1;
+      const cw = isSide ? 4 : tw + 2;
+      const ch = Math.max(7, th + 3 - lift);
+      px.shadedBox(ctx, cx, ty + 1, cw, ch, PAL.crimsonLight, isSide ? px.farColor(PAL.crimson) : PAL.crimson, PAL.crimsonDark);
+      px.hline(ctx, cx + sway, ty + ch, cw, PAL.trim);
+    }
+  }
+
+  // ------------------------------------------------------------------------
+  // 2. CHÂN VỮNG CHÃI & ỦNG TỪ TÍNH (TÁCH CHI XA -20%)
+  // ------------------------------------------------------------------------
+  function drawLegsAndBoots(ctx, rig, px, meta) {
+    const wearLegs = hasSlot(meta, 'legs');
+    const wearFeet = hasSlot(meta, 'feet');
     const hipY = rig.hipY;
-    if (rig.isSide) {
-      const backX = 21 + rig.legRX;
-      const frontX = 23 + rig.legLX;
-      const legH = rig.crouch ? 7 : 10;
+    const isSide = rig.isSide;
+    const farL = rig.farSide === 'L';
+    const farR = rig.farSide === 'R';
+    const baseLegH = rig.riding ? 5 : rig.crouch ? 6 : 8;
+    const legCol = wearLegs ? PAL.under : PAL.plate;
+    const bootCol = wearFeet ? PAL.bootsDark : PAL.boots;
 
-      if (rig.crouch) {
-        px.shadedBox(ctx, backX, hipY, 4, 4, PAL.steelM, PAL.steelD, PAL.steelD);
-        px.shadedBox(ctx, backX - 1, hipY + 3, 5, 5, PAL.plateM, PAL.plateD, PAL.plateD);
-      } else {
-        px.shadedBox(ctx, backX, hipY + rig.legRY, 4, 5, PAL.steelM, PAL.steelD, PAL.steelD);
-        px.shadedBox(ctx, backX, hipY + 5 + rig.legRY, 5, legH - 4, PAL.plateM, PAL.plateD, PAL.plateD);
-      }
+    if (isSide) {
+      const cx = rig.torsoX + 2;
+      const lxB = cx + (rig.dir === 'right' ? rig.legLX : rig.legRX);
+      const lyB = hipY - 1 + (rig.dir === 'right' ? rig.legLY : rig.legRY);
+      const lxF = cx + (rig.dir === 'right' ? rig.legRX : rig.legLX);
+      const lyF = hipY - 1 + (rig.dir === 'right' ? rig.legRY : rig.legLY);
 
-      if (rig.crouch) {
-        px.shadedBox(ctx, frontX + 1, hipY, 4, 4, PAL.steelL, PAL.steelM, PAL.steelD);
-        px.shadedBox(ctx, frontX, hipY + 3, 5, 5, PAL.plateS, PAL.plateL, PAL.plateD);
-        px.hline(ctx, frontX, hipY + 3, 4, PAL.goldL);
-      } else {
-        px.shadedBox(ctx, frontX, hipY + rig.legLY, 4, 5, PAL.steelL, PAL.steelM, PAL.steelD);
-        px.shadedBox(ctx, frontX, hipY + 5 + rig.legLY, 5, legH - 4, PAL.plateS, PAL.plateL, PAL.plateD);
-        px.hline(ctx, frontX, hipY + 5 + rig.legLY, 4, PAL.goldL); // Viền đầu gối vàng
-      }
+      px.volumetricLimb(ctx, lxB, lyB, 4, baseLegH - 3, legCol, true);
+      px.volumetricLimb(ctx, lxB, lyB + baseLegH - 3, 5, 3, bootCol, true);
+
+      px.volumetricLimb(ctx, lxF, lyF, 4, baseLegH - 3, legCol, false);
+      px.volumetricLimb(ctx, lxF, lyF + baseLegH - 3, 5, 3, bootCol, false);
+      if (!wearFeet) px.hline(ctx, lxF, lyF + baseLegH - 2, 4, PAL.crimsonLight);
       return;
     }
 
-    const legH = rig.crouch ? 8 : 11;
-    const lx = 19, rx = 25;
-    // Chân trái
-    px.shadedBox(ctx, lx, hipY + rig.legLY, 4, legH - 5, PAL.steelL, PAL.steelM, PAL.steelD);
-    px.shadedBox(ctx, lx, hipY + (legH - 5) + rig.legLY, 4, 5, PAL.plateS, PAL.plateL, PAL.plateD);
-    px.hline(ctx, lx, hipY + (legH - 5) + rig.legLY, 4, PAL.goldL);
-    // Chân phải
-    px.shadedBox(ctx, rx, hipY + rig.legRY, 4, legH - 5, PAL.steelL, PAL.steelM, PAL.steelD);
-    px.shadedBox(ctx, rx, hipY + (legH - 5) + rig.legRY, 4, 5, PAL.plateS, PAL.plateL, PAL.plateD);
-    px.hline(ctx, rx, hipY + (legH - 5) + rig.legRY, 4, PAL.goldL);
+    const lx = rig.torsoX + 1 + rig.legLX;
+    const rx = rig.torsoX + rig.torsoW - 5 + rig.legRX;
+    const ly = hipY - 1 + rig.legLY;
+    const ry = hipY - 1 + rig.legRY;
+
+    px.volumetricLimb(ctx, lx, ly, 4, baseLegH - 3, legCol, farL);
+    px.volumetricLimb(ctx, lx, ly + baseLegH - 3, 4, 3, bootCol, farL);
+    if (!wearFeet) px.hline(ctx, lx, ly + baseLegH - 3, 4, PAL.trim);
+
+    px.volumetricLimb(ctx, rx, ry, 4, baseLegH - 3, legCol, farR);
+    px.volumetricLimb(ctx, rx, ry + baseLegH - 3, 4, 3, bootCol, farR);
+    if (!wearFeet) px.hline(ctx, rx, ry + baseLegH - 3, 4, PAL.trim);
   }
 
-  /** Tư thế NGỒI CƯỠI TRÊN YÊN THÚ (ride_saddle): đùi bọc giáp gập chữ L kẹp yên */
-  function drawRidingLegs(ctx, rig, px) {
-    const hipY = rig.hipY;
-    if (rig.isSide) {
-      px.shadedBox(ctx, 22, hipY, 7, 4, PAL.steelL, PAL.steelM, PAL.steelD);
-      px.shadedBox(ctx, 26, hipY + 3, 4, 4, PAL.plateS, PAL.plateL, PAL.plateD);
-      px.hline(ctx, 26, hipY + 3, 4, PAL.goldL);
-      px.shadedBox(ctx, 26, hipY + 6, 5, 3, PAL.plateL, PAL.plateM, PAL.plateD);
-    } else {
-      px.shadedBox(ctx, 16, hipY, 5, 4, PAL.steelL, PAL.steelM, PAL.steelD);
-      px.shadedBox(ctx, 15, hipY + 3, 4, 5, PAL.plateS, PAL.plateL, PAL.plateD);
-      px.hline(ctx, 15, hipY + 3, 4, PAL.goldL);
-
-      px.shadedBox(ctx, 27, hipY, 5, 4, PAL.steelL, PAL.steelM, PAL.steelD);
-      px.shadedBox(ctx, 29, hipY + 3, 4, 5, PAL.plateS, PAL.plateL, PAL.plateD);
-      px.hline(ctx, 29, hipY + 3, 4, PAL.goldL);
-    }
-  }
-
-  /** Tư thế LẶN ĐÁY BIỂN nằm ngang (dive) */
-  function drawDivePose(ctx, rig, px) {
-    const kick = rig.legLY;
-    if (rig.isSide) {
-      px.shadedBox(ctx, 7, 22 + kick, 7, 3, PAL.plateL, PAL.plateM, PAL.plateD);
-      px.shadedBox(ctx, 13, 21 + Math.round(kick * 0.5), 6, 4, PAL.steelL, PAL.steelM, PAL.steelD);
-      px.shadedBox(ctx, 8, 26 - kick, 7, 3, PAL.plateM, PAL.plateD, PAL.plateD);
-      px.shadedBox(ctx, 14, 25 - Math.round(kick * 0.5), 5, 3, PAL.steelM, PAL.steelD, PAL.steelD);
-      px.shadedRound(ctx, 18, 21, 11, 8, PAL.plateS, PAL.plateL, PAL.plateD);
-      px.hline(ctx, 20, 22, 7, PAL.goldL);
-      px.shadedBox(ctx, 25, 27 + Math.round(kick * 0.5), 6, 3, PAL.plateL, PAL.plateM, PAL.plateD);
-      px.shadedRound(ctx, 28, 16, 9, 9, PAL.skinL, PAL.skinM, PAL.skinD);
-      px.shadedRound(ctx, 27, 15, 9, 5, PAL.hairS, PAL.hairL, PAL.hairM);
-      px.hline(ctx, 28, 18, 7, PAL.goldL);
-      px.drawEye(ctx, 34, 20, PAL.eye, false, true);
-    } else {
-      drawNormalBody(ctx, rig, px, true);
-    }
-  }
-
-  /** Tư thế GỤC XUỐNG HẾT MÁU (dead) */
-  function drawDeadPose(ctx, rig, px) {
-    px.shadedRound(ctx, 10, 35, 10, 8, PAL.capeL, PAL.capeM, PAL.capeD);
-    px.shadedRound(ctx, 18, 35, 12, 8, PAL.plateL, PAL.plateM, PAL.plateD);
-    px.shadedBox(ctx, 29, 36, 7, 4, PAL.steelM, PAL.steelD, PAL.steelD);
-    px.shadedBox(ctx, 35, 35, 4, 6, PAL.plateL, PAL.plateM, PAL.plateD);
-    px.shadedRound(ctx, 11, 33, 9, 9, PAL.skinM, PAL.skinD, PAL.skinD);
-    px.shadedRound(ctx, 10, 32, 9, 5, PAL.hairL, PAL.hairM, PAL.hairD);
-    px.hline(ctx, 13, 37, 2, '#14131c');
-    px.hline(ctx, 16, 37, 2, '#14131c');
-  }
-
-  /** Vẽ cơ thể đầy đủ cho mọi tư thế thường */
-  function drawNormalBody(ctx, rig, px, isDiveVertical) {
-    const dir = rig.dir;
-    const isUp = (dir === 'up');
+  // ------------------------------------------------------------------------
+  // 3. THÂN GIÁP VAI RỘNG & LÕI PHẢN LỰC NGỰC
+  // ------------------------------------------------------------------------
+  function drawTorso(ctx, rig, px, meta) {
+    const tx = rig.torsoX;
+    const ty = rig.torsoY;
+    const tw = rig.torsoW;
+    const th = rig.torsoH;
     const isSide = rig.isSide;
-    const hx = rig.headX, hy = rig.headY;
-    const tx = rig.torsoX, ty = rig.torsoY, th = rig.torsoH;
-    const sway = rig.capeSway;
+    const expand = rig.chestExpand || 0;
 
-    // ------------------------------------------------------------------------
-    // LỚP 1: ÁO CHOÀNG HIỆP SĨ HOÀNG GIA PHÍA SAU
-    // ------------------------------------------------------------------------
-    if (!isUp) {
-      if (isSide) {
-        px.shadedRound(ctx, tx - 5 + sway, ty + 1, 7, th + 3 - rig.capeLift, PAL.capeS, PAL.capeL, PAL.capeM);
-        px.hline(ctx, tx - 4 + sway, ty + th + 2 - rig.capeLift, 5, PAL.goldL);
-      } else {
-        px.shadedRound(ctx, tx - 3 + Math.min(0, sway), ty + 1, 18, th + 2, PAL.capeM, PAL.capeD, PAL.capeD);
-        px.hline(ctx, tx - 2, ty + th + 2, 16, PAL.goldM);
+    px.volumetricBox(ctx, tx - (expand && !isSide ? 1 : 0), ty, tw + (expand && !isSide ? 2 : 0), th, PAL.plate, {
+      rimHex: PAL.plateLight
+    });
+
+    if (!hasSlot(meta, 'chest')) {
+      // Đệm vai rộng uy dũng của Chiến Binh Thiết Giáp
+      if (!isSide) {
+        px.shadedBox(ctx, tx - 2, ty, 3, 4, PAL.plateLight, PAL.plate, PAL.plateDark);
+        px.shadedBox(ctx, tx + tw - 1, ty, 3, 4, PAL.plateLight, PAL.plate, PAL.plateDark);
+        px.hline(ctx, tx - 2, ty, 3, PAL.crimsonLight);
+        px.hline(ctx, tx + tw - 1, ty, 3, PAL.crimsonLight);
+      }
+      if (rig.dir === 'down') {
+        // Viền chữ V & lõi phản lực trước ngực
+        px.hline(ctx, tx + 2, ty + 2, tw - 4, PAL.crimson);
+        px.rect(ctx, tx + Math.floor(tw / 2) - 1, ty + 3, 2, 3, PAL.core);
+      } else if (rig.dir === 'up') {
+        px.rect(ctx, tx + 2, ty + 2, tw - 4, 6, PAL.plateDark);
+        px.vline(ctx, tx + Math.floor(tw / 2), ty + 3, 4, PAL.core);
       }
     }
 
-    // ------------------------------------------------------------------------
-    // LỚP 2: CHÂN
-    // ------------------------------------------------------------------------
-    if (!rig.swimming) {
-      if (rig.riding) {
-        drawRidingLegs(ctx, rig, px);
-      } else {
-        drawStandingLegs(ctx, rig, px);
-      }
-    } else if (isDiveVertical) {
-      drawStandingLegs(ctx, rig, px);
+    // Đai lưng thép
+    px.hline(ctx, tx, ty + th - 3, tw, PAL.plateDark);
+    px.hline(ctx, tx, ty + th - 2, tw, PAL.crimson);
+    if (rig.dir === 'down') px.rect(ctx, tx + Math.floor(tw / 2) - 1, ty + th - 3, 2, 2, PAL.trim);
+  }
+
+  // ------------------------------------------------------------------------
+  // 4. TAY & BAO TAY PHÁO ĐÀI (CHI XA TỐI 20%)
+  // ------------------------------------------------------------------------
+  function drawArm(ctx, x, y, isFar, wearHands, px) {
+    const sleeveCol = isFar ? px.farColor(PAL.plate) : PAL.plate;
+    const fistCol = wearHands ? PAL.under : PAL.boots;
+    px.volumetricLimb(ctx, x, y, 3, 4, sleeveCol, isFar);
+    px.volumetricLimb(ctx, x, y + 4, 3, 3, fistCol, isFar);
+    if (!wearHands) px.hline(ctx, x, y + 4, 3, isFar ? px.farColor(PAL.crimson) : PAL.crimsonLight);
+  }
+
+  function drawArms(ctx, rig, px, meta, pass) {
+    const wearHands = hasSlot(meta, 'hands');
+    const tx = rig.torsoX;
+    const ty = rig.torsoY;
+    const tw = rig.torsoW;
+    if (rig.isSide) {
+      const fx = tx + 2 + (rig.dir === 'right' ? rig.armLX : rig.armRX);
+      const fy = ty + 1 + (rig.dir === 'right' ? rig.armLY : rig.armRY);
+      const nx = tx + 3 + (rig.dir === 'right' ? rig.armRX : rig.armLX);
+      const ny = ty + 1 + (rig.dir === 'right' ? rig.armRY : rig.armLY);
+      if (pass === 'back') drawArm(ctx, fx, fy, true, wearHands, px);
+      if (pass === 'front') drawArm(ctx, nx, ny, false, wearHands, px);
+      return;
     }
-
-    // ------------------------------------------------------------------------
-    // LỚP 3: THIẾT GIÁP NGỰC COBALT, CẦU VAI LỚN & GĂNG SẮT
-    // ------------------------------------------------------------------------
-    if (isSide) {
-      const backArmX = tx + 4 + rig.armRX;
-      const backArmY = ty + 2 + rig.armRY;
-      if (rig.riding) {
-        px.shadedBox(ctx, tx + 6, ty + 3, 6, 3, PAL.plateM, PAL.plateD, PAL.plateD);
-        px.rect(ctx, tx + 11, ty + 3, 2, 3, PAL.goldM);
-      } else {
-        px.shadedBox(ctx, backArmX, backArmY, 3, 8, PAL.plateM, PAL.plateD, PAL.plateD);
-        px.rect(ctx, backArmX, backArmY + 6, 3, 3, PAL.steelD);
-      }
-
-      // Thân thiết giáp dày dặn
-      px.shadedRound(ctx, tx, ty, 10, th, PAL.plateS, PAL.plateL, PAL.plateD);
-      // Viền ngực vàng + đai chiến binh
-      px.hline(ctx, tx + 2, ty + 2, 7, PAL.goldL);
-      px.rect(ctx, tx, ty + th - 4, 10, 3, PAL.steelD);
-      px.rect(ctx, tx + 7, ty + th - 4, 3, 3, PAL.goldL);
-
-      // Cầu vai lớn + tay trước bọc găng sắt
-      const frontArmX = tx + 3 + rig.armLX;
-      const frontArmY = ty + 2 + rig.armLY;
-      px.shadedRound(ctx, tx + 1, ty - 1, 6, 5, PAL.plateS, PAL.plateL, PAL.plateM);
-      px.hline(ctx, tx + 2, ty + 3, 4, PAL.goldL);
-      px.shadedBox(ctx, frontArmX, frontArmY + 2, 4, 6, PAL.plateL, PAL.plateM, PAL.plateD);
-      px.hline(ctx, frontArmX, frontArmY + 6, 4, PAL.goldM);
-    } else if (isUp) {
-      // GÓC QUAY LƯNG (up): Cầu vai lớn + áo choàng hoàng gia rộng viền vàng
-      px.shadedBox(ctx, tx - 3, ty + 2 + rig.armLY, 3, 8, PAL.plateM, PAL.plateD, PAL.plateD);
-      px.shadedBox(ctx, tx + 12, ty + 2 + rig.armRY, 3, 8, PAL.plateM, PAL.plateD, PAL.plateD);
-
-      px.shadedRound(ctx, tx - 2 + Math.round(sway * 0.5), ty + 1, 16, th + 2, PAL.capeS, PAL.capeL, PAL.capeM);
-      // Biểu tượng khiên vàng thêu giữa lưng áo choàng
-      px.rect(ctx, tx + 4 + Math.round(sway * 0.5), ty + 4, 4, 5, PAL.goldL);
-      px.rect(ctx, tx + 5 + Math.round(sway * 0.5), ty + 5, 2, 3, PAL.capeD);
-      px.hline(ctx, tx - 1 + Math.round(sway * 0.5), ty + th + 1, 14, PAL.goldL);
-      // Hai cầu vai thiết giáp rộng
-      px.shadedRound(ctx, tx - 3, ty - 1, 5, 5, PAL.plateS, PAL.plateL, PAL.plateM);
-      px.shadedRound(ctx, tx + 10, ty - 1, 5, 5, PAL.plateS, PAL.plateL, PAL.plateM);
-      px.hline(ctx, tx + 1, ty, 10, PAL.goldL);
-    } else {
-      // GÓC CHÍNH DIỆN (down)
-      px.shadedRound(ctx, tx - 1, ty, 14, th, PAL.plateS, PAL.plateL, PAL.plateD);
-      // Biểu tượng chữ V hoàng gia bằng vàng trên ngực giáp
-      px.line(ctx, tx + 2, ty + 2, tx + 6, ty + 6, PAL.goldL);
-      px.line(ctx, tx + 10, ty + 2, tx + 6, ty + 6, PAL.goldL);
-      px.rect(ctx, tx + 5, ty + 3, 2, 2, PAL.goldS);
-      // Đai giáp thép + khóa vàng + vạt giáp che đùi
-      px.rect(ctx, tx - 1, ty + th - 4, 14, 3, PAL.steelD);
-      px.rect(ctx, tx + 5, ty + th - 4, 2, 3, PAL.goldL);
-      px.shadedBox(ctx, tx + 4, ty + th - 1, 4, 3, PAL.capeL, PAL.capeM, PAL.capeD);
-
-      // Hai cầu vai lớn + hai cánh tay găng sắt
-      const laY = ty + 2 + rig.armLY;
-      const raY = ty + 2 + rig.armRY;
-      px.shadedRound(ctx, tx - 4, ty - 1, 5, 5, PAL.plateS, PAL.plateL, PAL.plateM);
-      px.hline(ctx, tx - 3, ty + 3, 3, PAL.goldL);
-      px.shadedRound(ctx, tx + 11, ty - 1, 5, 5, PAL.plateS, PAL.plateL, PAL.plateM);
-      px.hline(ctx, tx + 12, ty + 3, 3, PAL.goldL);
-
-      px.shadedBox(ctx, tx - 3, laY + 2, 3, 6, PAL.plateL, PAL.plateM, PAL.plateD);
-      px.hline(ctx, tx - 3, laY + 6, 3, PAL.goldM);
-      px.shadedBox(ctx, tx + 12, raY + 2, 3, 6, PAL.plateL, PAL.plateM, PAL.plateD);
-      px.hline(ctx, tx + 12, raY + 6, 3, PAL.goldM);
-    }
-
-    // ------------------------------------------------------------------------
-    // LỚP 4: ĐẦU, TÓC BẠC CHIẾN BINH & VÒNG TRÁN THIẾT GIÁP VIỀN VÀNG
-    // ------------------------------------------------------------------------
-    if (isSide) {
-      px.shadedRound(ctx, hx + 1, hy + 1, 10, 10, PAL.skinL, PAL.skinM, PAL.skinD, PAL.skinS);
-      px.rect(ctx, hx + 4, hy + 6, 2, 2, PAL.skinD);
-      px.drawEye(ctx, hx + 8, hy + 6, PAL.eye, rig.blink, true);
-      // Tóc bạc cắt gọn dứt khoát
-      px.shadedRound(ctx, hx, hy, 11, 5, PAL.hairS, PAL.hairL, PAL.hairM);
-      px.shadedBox(ctx, hx - 1, hy + 3, 5, 6, PAL.hairL, PAL.hairM, PAL.hairD);
-      // Vòng trán thiết giáp + cánh thép bên thái dương
-      px.hline(ctx, hx, hy + 3, 10, PAL.plateL);
-      px.hline(ctx, hx, hy + 4, 10, PAL.goldL);
-      px.rect(ctx, hx + 3, hy + 1, 3, 3, PAL.goldS);
-    } else if (isUp) {
-      px.shadedRound(ctx, hx, hy, 12, 11, PAL.hairS, PAL.hairL, PAL.hairM);
-      px.hline(ctx, hx + 2, hy + 9, 8, PAL.hairD);
-      px.rect(ctx, hx, hy + 3, 12, 2, PAL.plateL);
-      px.hline(ctx, hx, hy + 5, 12, PAL.goldL);
-    } else {
-      px.shadedRound(ctx, hx, hy + 1, 12, 10, PAL.skinL, PAL.skinM, PAL.skinD, PAL.skinS);
-      px.drawEye(ctx, hx + 2, hy + 5, PAL.eye, rig.blink, false);
-      px.drawEye(ctx, hx + 8, hy + 5, PAL.eye, rig.blink, false);
-      // Tóc bạc bạch kim
-      px.shadedRound(ctx, hx - 1, hy - 1, 14, 5, PAL.hairS, PAL.hairL, PAL.hairM);
-      px.rect(ctx, hx - 1, hy + 3, 2, 4, PAL.hairM);
-      px.rect(ctx, hx + 11, hy + 3, 2, 4, PAL.hairM);
-      // Vòng trán thiết giáp + huy hiệu khiên vàng ở giữa trán
-      px.hline(ctx, hx, hy + 2, 12, PAL.plateL);
-      px.hline(ctx, hx, hy + 3, 12, PAL.goldL);
-      px.rect(ctx, hx + 5, hy + 1, 2, 3, PAL.goldS);
+    if (pass === 'front') {
+      drawArm(ctx, tx - 3 + rig.armLX, ty + 1 + rig.armLY, rig.farSide === 'L', wearHands, px);
+      drawArm(ctx, tx + tw + rig.armRX, ty + 1 + rig.armRY, rig.farSide === 'R', wearHands, px);
     }
   }
 
-  // Đăng ký Model Tướng #04 ('vanguard') vào HeroEngine
+  // ------------------------------------------------------------------------
+  // 5. ĐẦU, TÓC NGẮN THÉP & VẾT SẸO CHIẾN BINH
+  // ------------------------------------------------------------------------
+  function drawHead(ctx, rig, px, meta) {
+    const hx = rig.headX;
+    const hy = rig.headY;
+    const hw = rig.headW;
+    const hh = rig.headH;
+    const isSide = rig.isSide;
+    const hideHair = hidesHair(meta);
+    const hSway = rig.hairSwayX || 0;
+
+    px.shadedRound(ctx, hx, hy + 1, hw, hh - 1, '#f0cbb0', PAL.skin, PAL.skinShade, '#fff0e2');
+
+    if (rig.dir === 'down') {
+      px.drawEye(ctx, hx + 2, hy + 6, PAL.eye, rig.blink, false, rig.eyeGlanceX, rig.eyeGlanceY);
+      px.drawEye(ctx, hx + hw - 5, hy + 6, PAL.eye, rig.blink, false, rig.eyeGlanceX, rig.eyeGlanceY);
+      // Vết sẹo chiến trận mảnh trên má phải
+      px.vline(ctx, hx + hw - 3, hy + 7, 2, '#a35d4f');
+      px.hline(ctx, hx + 4, hy + 9, 4, '#8c5a44');
+    } else if (isSide) {
+      const ex = rig.dir === 'right' ? hx + hw - 4 : hx + 2;
+      px.drawEye(ctx, ex, hy + 6, PAL.eye, rig.blink, true, rig.eyeGlanceX, rig.eyeGlanceY);
+    }
+
+    if (!hideHair) {
+      // Tóc ngắn vuốt ngược gọn gàng
+      px.shadedRound(ctx, hx - 1, hy - 1, hw + 2, 5, PAL.hairLight, PAL.hair, PAL.hairDark, '#6d768a');
+      if (rig.dir === 'down') {
+        px.rect(ctx, hx, hy + 3, 2, 2, PAL.hairDark);
+        px.rect(ctx, hx + hw - 2, hy + 3, 2, 2, PAL.hairDark);
+        if (!hasSlot(meta, 'head')) {
+          px.hline(ctx, hx, hy + 2, hw, PAL.crimson);
+          px.dot(ctx, hx + Math.floor(hw / 2), hy + 2, PAL.trim);
+        }
+      } else if (rig.dir === 'up') {
+        px.volumetricBox(ctx, hx, hy + 1, hw, hh - 2, PAL.hair, { rimHex: PAL.hairLight });
+        px.dot(ctx, hx + 4 + hSway, hy + 7, PAL.hairLight);
+      } else {
+        const backX = rig.dir === 'right' ? hx - 1 : hx + hw - 2;
+        px.rect(ctx, backX, hy + 2, 3, 5, PAL.hairDark);
+        if (!hasSlot(meta, 'head')) px.hline(ctx, hx, hy + 2, hw, PAL.crimson);
+      }
+    }
+  }
+
+  function drawEmissive(ctx, rig, px, meta) {
+    if (rig.dead || hasSlot(meta, 'chest')) return;
+    const tx = rig.torsoX;
+    const ty = rig.torsoY;
+    const tw = rig.torsoW;
+    if (rig.dir === 'down') {
+      px.rimGlowPixel(ctx, tx + Math.floor(tw / 2) - 1, ty + 3, 2, 3, PAL.core, PAL.coreHalo);
+    } else if (rig.dir === 'up') {
+      px.rimGlowPixel(ctx, tx + Math.floor(tw / 2), ty + 3, 1, 4, PAL.core, PAL.coreHalo);
+    }
+  }
+
+  function drawDeadPose(ctx, rig, px) {
+    px.shadedRound(ctx, 10, 31, 28, 8, PAL.plateLight, PAL.plate, PAL.plateDark);
+    px.shadedBox(ctx, 14, 33, 8, 5, PAL.crimsonLight, PAL.crimson, PAL.crimsonDark);
+    px.shadedRound(ctx, 8, 28, 9, 9, '#f0cbb0', PAL.skin, PAL.skinShade);
+    px.rect(ctx, 7, 27, 9, 4, PAL.hair);
+    px.dot(ctx, 11, 33, '#261a16');
+    px.dot(ctx, 13, 33, '#261a16');
+    px.shadedBox(ctx, 30, 33, 9, 5, PAL.bootsLight, PAL.boots, PAL.bootsDark);
+  }
+
   Engine.registerHero('vanguard', {
     id: 'vanguard',
     name: 'Chiến Binh Thiết Giáp',
     palette: PAL,
-    draw(ctx, rig, px) {
+    draw: function (ctx, rig, px, meta) {
       if (rig.dead) {
         drawDeadPose(ctx, rig, px);
-      } else if (rig.diving) {
-        drawDivePose(ctx, rig, px);
       } else {
-        drawNormalBody(ctx, rig, px, false);
+        drawBackCape(ctx, rig, px, meta);
+        drawArms(ctx, rig, px, meta, 'back');
+        drawLegsAndBoots(ctx, rig, px, meta);
+        drawTorso(ctx, rig, px, meta);
+        drawArms(ctx, rig, px, meta, 'front');
+        drawHead(ctx, rig, px, meta);
       }
-    }
+    },
+    drawEmissive: drawEmissive
   });
 })(typeof window !== 'undefined' ? window : globalThis);

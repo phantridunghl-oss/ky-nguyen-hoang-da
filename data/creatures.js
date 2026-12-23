@@ -1,5 +1,7 @@
 window.KNG = window.KNG || {};
 
+window.KNG.ARK_CREATURE_BALANCE_VERSION = '1.8.0';
+
 window.KNG.ELEMENTS = {
   fire: { name: 'Hỏa', color: '#ff6026', glow: 'rgba(255,96,38,0.45)', icon: '🔥' },
   ice: { name: 'Băng', color: '#47e4ff', glow: 'rgba(71,228,255,0.45)', icon: '❄️' },
@@ -7,69 +9,527 @@ window.KNG.ELEMENTS = {
   poison: { name: 'Độc', color: '#6eff42', glow: 'rgba(110,255,66,0.45)', icon: '☣️' }
 };
 
-// 38 Species (30 Prehistoric + 8 Mecha) with sizeTier (1=Small, 2=Medium, 3=Apex) & diet (herb/carn/passive/mecha)
+// ===== ARK v1.8.0 Growth Presets (Wild vs Tamed per Level) =====
+// Wild HP growth >= 0.065 ensures wild HP always outpaces Torpor (0.06/lv),
+// guaranteeing tranquilizable creatures ALWAYS knock out before dying at any level.
+const WILD_GROWTH = {
+  small:  { hp: 0.065, atk: 0.040, sta: 0.045, weight: 0.025 },
+  medium: { hp: 0.070, atk: 0.045, sta: 0.050, weight: 0.030 },
+  large:  { hp: 0.075, atk: 0.050, sta: 0.055, weight: 0.035 },
+  apex:   { hp: 0.080, atk: 0.055, sta: 0.060, weight: 0.035 },
+  dragon: { hp: 0.082, atk: 0.058, sta: 0.060, weight: 0.035 },
+  mecha:  { hp: 0.085, atk: 0.060, sta: 0.065, weight: 0.040 }
+};
+
+const TAMED_GROWTH = {
+  small:  { hp: 0.054, atk: 0.022, sta: 0.10, weight: 0.040, food: 0.10, oxy: 0.10 },
+  medium: { hp: 0.056, atk: 0.024, sta: 0.10, weight: 0.042, food: 0.10, oxy: 0.10 },
+  large:  { hp: 0.058, atk: 0.025, sta: 0.10, weight: 0.048, food: 0.10, oxy: 0.10 },
+  apex:   { hp: 0.060, atk: 0.028, sta: 0.10, weight: 0.042, food: 0.10, oxy: 0.10 },
+  dragon: { hp: 0.062, atk: 0.030, sta: 0.10, weight: 0.045, food: 0.10, oxy: 0.10 },
+  mecha:  { hp: 0.064, atk: 0.030, sta: 0.11, weight: 0.050, food: 0.10, oxy: 0.10 }
+};
+
+// 45 Species (37 Prehistoric + 8 Mecha) + 5 Super Bosses = 50 Species
+// Balanced strictly to ARK v1.8.0 Food Chain, Torpor/EMP thresholds, Food Drain & EXP Rewards
 window.KNG.CREATURES = [
-  // HỆ CẠN (21)
-  { id: 'dodo', name: 'Dodo', habitat: 'land', shape: 'bird', diet: 'passive', sizeTier: 1, color: '#8f9ea8', accent: '#ffe169', hp: 40, atk: 0, spd: 80, lvMin: 1, lvMax: 6, requiredLevel: 1, method: 'baby', preferredFood: 'berry', grabbable: true, exp: 16, drops: { meat: 1, feather: 2 }, icon: '🦤' },
-  { id: 'compy', name: 'Compy', habitat: 'land', shape: 'raptor', diet: 'carn', sizeTier: 1, color: '#64c95b', accent: '#ffe169', hp: 55, atk: 9, spd: 145, lvMin: 1, lvMax: 10, requiredLevel: 1, method: 'baby', preferredFood: 'cooked_meat', grabbable: true, exp: 26, drops: { meat: 1, hide: 1 }, icon: '🦎' },
-  { id: 'dilo', name: 'Dilophosaurus', habitat: 'land', shape: 'raptor', diet: 'carn', sizeTier: 1, color: '#429e6d', accent: '#ff9436', hp: 75, atk: 12, spd: 136, lvMin: 2, lvMax: 14, requiredLevel: 2, method: 'tranq', preferredFood: 'cooked_meat', grabbable: true, exp: 34, drops: { meat: 2, venom: 1 }, icon: '🦎' },
-  { id: 'raptor', name: 'Velociraptor', habitat: 'land', shape: 'raptor', diet: 'carn', sizeTier: 1, color: '#c45a3d', accent: '#ffe18a', hp: 95, atk: 17, spd: 158, lvMin: 4, lvMax: 22, requiredLevel: 5, method: 'tranq', preferredFood: 'prime_meat', grabbable: true, exp: 48, drops: { meat: 2, hide: 2 }, icon: '🦖' },
-  { id: 'deinonychus', name: 'Deinonychus', habitat: 'land', shape: 'raptor', diet: 'carn', sizeTier: 1, color: '#3b808f', accent: '#ff7059', hp: 115, atk: 21, spd: 162, lvMin: 8, lvMax: 28, requiredLevel: 10, method: 'egg', preferredFood: 'prime_meat', grabbable: true, exp: 60, drops: { meat: 2, feather: 3 }, icon: '🦖' },
-  { id: 'sabertooth', name: 'Sói Răng Kiếm', habitat: 'land', shape: 'quad', diet: 'carn', sizeTier: 2, liveBirth: true, color: '#e69b3a', accent: '#fff4d4', hp: 165, atk: 24, spd: 150, lvMin: 10, lvMax: 32, requiredLevel: 12, method: 'tranq', preferredFood: 'prime_meat', exp: 84, drops: { meat: 3, fur: 2, hide: 2 }, icon: '🐺' },
-  { id: 'pachy', name: 'Pachy', habitat: 'land', shape: 'raptor', diet: 'herb', sizeTier: 1, color: '#c48f5a', accent: '#f5dfb8', hp: 110, atk: 13, spd: 118, lvMin: 2, lvMax: 16, requiredLevel: 2, method: 'tranq', preferredFood: 'berry', grabbable: true, exp: 38, drops: { meat: 2, hide: 1, ancient_horn: 1 }, icon: '🦕' },
-  { id: 'parasaur', name: 'Parasaurolophus', habitat: 'land', shape: 'raptor', diet: 'passive', sizeTier: 2, color: '#6ba882', accent: '#f0b84d', hp: 130, atk: 10, spd: 126, lvMin: 2, lvMax: 16, requiredLevel: 3, method: 'tranq', preferredFood: 'berry', exp: 42, drops: { meat: 2, hide: 2 }, icon: '🦕' },
-  { id: 'stego', name: 'Stegosaurus', habitat: 'land', shape: 'stego', diet: 'herb', sizeTier: 2, color: '#6ba346', accent: '#f08a35', hp: 220, atk: 20, spd: 86, lvMin: 6, lvMax: 28, requiredLevel: 8, method: 'egg', preferredFood: 'berry', gatherBonus: 'wood_berry', exp: 74, drops: { meat: 3, hide: 2, ancient_horn: 2 }, icon: '🦕' },
-  { id: 'triceratops', name: 'Triceratops', habitat: 'land', shape: 'trike', diet: 'herb', sizeTier: 2, color: '#c97e42', accent: '#f7e4b5', hp: 215, atk: 22, spd: 95, lvMin: 5, lvMax: 26, requiredLevel: 6, method: 'tranq', preferredFood: 'berry', gatherBonus: 'wood_berry', exp: 70, drops: { meat: 3, hide: 2, ancient_horn: 2 }, icon: '🦏' },
-  { id: 'emperor_scorp', name: 'Bò Cạp Đế Vương', habitat: 'land', shape: 'crab', diet: 'carn', sizeTier: 2, color: '#783b26', accent: '#7eff47', hp: 175, atk: 23, spd: 112, lvMin: 14, lvMax: 36, requiredLevel: 16, method: 'tranq', preferredFood: 'cooked_meat', grabbable: true, exp: 88, drops: { chitin: 4, venom: 2 }, icon: '🦂' },
-  { id: 'elk', name: 'Hươu Sừng Tấm', habitat: 'land', shape: 'quad', diet: 'passive', sizeTier: 2, liveBirth: true, color: '#a87449', accent: '#f5e4c6', hp: 120, atk: 12, spd: 152, lvMin: 4, lvMax: 20, requiredLevel: 4, method: 'baby', preferredFood: 'berry', exp: 46, drops: { meat: 2, hide: 2, fur: 2, ancient_horn: 1 }, icon: '🦌' },
-  { id: 'cave_bear', name: 'Gấu Hang Động', habitat: 'land', shape: 'mammoth', diet: 'carn', sizeTier: 2, liveBirth: true, color: '#6b4d3b', accent: '#c9a687', hp: 270, atk: 30, spd: 102, lvMin: 18, lvMax: 44, requiredLevel: 20, method: 'tranq', preferredFood: 'prime_meat', exp: 122, drops: { meat: 4, hide: 3, fur: 4, prime_meat: 1 }, icon: '🐻' },
-  { id: 'woolly_rhino', name: 'Tê Giác Lông Mượt', habitat: 'land', shape: 'trike', diet: 'herb', sizeTier: 2, liveBirth: true, color: '#9c8b7a', accent: '#fff0d1', hp: 310, atk: 31, spd: 98, lvMin: 24, lvMax: 48, requiredLevel: 26, method: 'tranq', preferredFood: 'berry', exp: 138, drops: { meat: 4, hide: 3, fur: 5, ancient_horn: 1 }, icon: '🦏' },
-  { id: 'mammoth', name: 'Voi Ma Mút', habitat: 'land', shape: 'mammoth', diet: 'herb', sizeTier: 3, liveBirth: true, color: '#7a543e', accent: '#fff0d1', hp: 410, atk: 36, spd: 86, lvMin: 26, lvMax: 54, requiredLevel: 28, method: 'tranq', preferredFood: 'berry', gatherBonus: 'wood_berry', exp: 162, drops: { meat: 5, hide: 3, fur: 5, prime_meat: 1 }, icon: '🦣' },
-  { id: 'lava_beetle', name: 'Bọ Dung Nham', habitat: 'land', shape: 'crab', diet: 'passive', sizeTier: 1, color: '#a82c1d', accent: '#ffd242', hp: 240, atk: 30, spd: 108, lvMin: 30, lvMax: 58, requiredLevel: 32, method: 'baby', preferredFood: 'kibble', grabbable: true, exp: 165, drops: { chitin: 4, sulfur: 2, lava_stone: 2 }, icon: '🪲' },
-  { id: 'ankylosaurus', name: 'Ankylosaurus', habitat: 'land', shape: 'trike', diet: 'herb', sizeTier: 2, color: '#8f7e6b', accent: '#e0c9a4', hp: 320, atk: 27, spd: 86, lvMin: 20, lvMax: 48, requiredLevel: 22, method: 'egg', preferredFood: 'kibble', gatherBonus: 'stone_alloy', exp: 130, drops: { meat: 3, hide: 2, ancient_horn: 2, chitin: 3 }, icon: '🐢' },
-  { id: 'allosaurus', name: 'Allosaurus', habitat: 'land', shape: 'rex', diet: 'carn', sizeTier: 3, color: '#8a3e33', accent: '#ffb84d', hp: 380, atk: 36, spd: 122, lvMin: 24, lvMax: 54, requiredLevel: 28, method: 'egg', preferredFood: 'prime_meat', exp: 178, drops: { prime_meat: 1, hide: 3, bone: 3 }, icon: '🦖' },
-  { id: 'carno', name: 'Carnotaurus', habitat: 'land', shape: 'rex', diet: 'carn', sizeTier: 2, color: '#9e472d', accent: '#ffd485', hp: 330, atk: 33, spd: 130, lvMin: 20, lvMax: 50, requiredLevel: 24, method: 'tranq', preferredFood: 'prime_meat', exp: 158, drops: { meat: 4, hide: 3, bone: 2 }, icon: '🦖' },
-  { id: 'spinosaurus', name: 'Spinosaurus', habitat: 'land', shape: 'rex', diet: 'carn', sizeTier: 3, color: '#2b8a82', accent: '#ff7d38', hp: 460, atk: 44, spd: 122, lvMin: 30, lvMax: 64, requiredLevel: 35, method: 'egg', preferredFood: 'prime_meat', exp: 215, drops: { prime_meat: 2, bone: 4, oil: 2 }, icon: '🦖' },
-  { id: 'trex', name: 'T-Rex', habitat: 'land', shape: 'rex', diet: 'carn', sizeTier: 3, color: '#b83b32', accent: '#ffd659', hp: 530, atk: 48, spd: 118, lvMin: 36, lvMax: 72, requiredLevel: 40, method: 'egg', preferredFood: 'prime_meat', exp: 255, drops: { prime_meat: 2, hide: 4, bone: 5 }, icon: '🦖' },
+  // ================= HỆ CẠN (21) =================
+  {
+    id: 'dodo', name: 'Dodo', habitat: 'land', shape: 'bird', diet: 'passive', sizeTier: 1, tier: 'small',
+    color: '#8f9ea8', accent: '#ffe169',
+    hp: 45, atk: 2, spd: 78, weight: 55, sta: 100, food: 450, oxy: 150,
+    baseTorpor: 35, torporDrain: 4.2, foodDrain: 1.4,
+    lvMin: 1, lvMax: 12, requiredLevel: 1, method: 'baby', preferredFood: 'berry', grabbable: true,
+    exp: 14, xpReward: 14, drops: { meat: 1, feather: 2 }, icon: '🦤'
+  },
+  {
+    id: 'compy', name: 'Compy', habitat: 'land', shape: 'raptor', diet: 'carn', sizeTier: 1, tier: 'small',
+    color: '#64c95b', accent: '#ffe169',
+    hp: 58, atk: 8, spd: 144, weight: 45, sta: 110, food: 420, oxy: 150,
+    baseTorpor: 45, torporDrain: 4.5, foodDrain: 1.5,
+    lvMin: 1, lvMax: 16, requiredLevel: 1, method: 'baby', preferredFood: 'cooked_meat', grabbable: true,
+    exp: 22, xpReward: 22, drops: { meat: 1, hide: 1 }, icon: '🦎'
+  },
+  {
+    id: 'dilo', name: 'Dilophosaurus', habitat: 'land', shape: 'raptor', diet: 'carn', sizeTier: 1, tier: 'small',
+    color: '#429e6d', accent: '#ff9436',
+    hp: 95, atk: 12, spd: 134, weight: 85, sta: 120, food: 500, oxy: 150,
+    baseTorpor: 75, torporDrain: 3.8, foodDrain: 1.6,
+    lvMin: 2, lvMax: 22, requiredLevel: 2, method: 'tranq', preferredFood: 'cooked_meat', grabbable: true,
+    exp: 32, xpReward: 32, drops: { meat: 2, venom: 1 }, icon: '🦎'
+  },
+  {
+    id: 'raptor', name: 'Velociraptor', habitat: 'land', shape: 'raptor', diet: 'carn', sizeTier: 1, tier: 'medium',
+    color: '#c45a3d', accent: '#ffe18a',
+    hp: 165, atk: 19, spd: 156, weight: 165, sta: 210, food: 950, oxy: 150,
+    baseTorpor: 150, torporDrain: 3.0, foodDrain: 2.0,
+    lvMin: 4, lvMax: 30, requiredLevel: 5, method: 'tranq', preferredFood: 'prime_meat', grabbable: true,
+    exp: 58, xpReward: 58, drops: { meat: 2, hide: 2 }, icon: '🦖'
+  },
+  {
+    id: 'deinonychus', name: 'Deinonychus', habitat: 'land', shape: 'raptor', diet: 'carn', sizeTier: 1, tier: 'medium',
+    color: '#3b808f', accent: '#ff7059',
+    hp: 195, atk: 24, spd: 160, weight: 175, sta: 225, food: 1050, oxy: 150,
+    baseTorpor: 175, torporDrain: 3.0, foodDrain: 2.0,
+    lvMin: 8, lvMax: 36, requiredLevel: 10, method: 'egg', preferredFood: 'prime_meat', grabbable: true,
+    exp: 76, xpReward: 76, drops: { meat: 2, feather: 3 }, icon: '🦖'
+  },
+  {
+    id: 'sabertooth', name: 'Sói Răng Kiếm', habitat: 'land', shape: 'quad', diet: 'carn', sizeTier: 2, tier: 'medium', liveBirth: true,
+    color: '#e69b3a', accent: '#fff4d4',
+    hp: 235, atk: 27, spd: 150, weight: 230, sta: 240, food: 1200, oxy: 150,
+    baseTorpor: 215, torporDrain: 2.6, foodDrain: 2.1,
+    lvMin: 10, lvMax: 42, requiredLevel: 12, method: 'tranq', preferredFood: 'prime_meat',
+    exp: 94, xpReward: 94, drops: { meat: 3, fur: 2, hide: 2 }, icon: '🐺'
+  },
+  {
+    id: 'pachy', name: 'Pachy', habitat: 'land', shape: 'raptor', diet: 'herb', sizeTier: 1, tier: 'small',
+    color: '#c48f5a', accent: '#f5dfb8',
+    hp: 150, atk: 14, spd: 120, weight: 160, sta: 165, food: 850, oxy: 150,
+    baseTorpor: 120, torporDrain: 3.2, foodDrain: 1.6,
+    lvMin: 2, lvMax: 22, requiredLevel: 2, method: 'tranq', preferredFood: 'berry', grabbable: true,
+    exp: 42, xpReward: 42, drops: { meat: 2, hide: 1, ancient_horn: 1 }, icon: '🦕'
+  },
+  {
+    id: 'parasaur', name: 'Parasaurolophus', habitat: 'land', shape: 'raptor', diet: 'passive', sizeTier: 2, tier: 'medium',
+    color: '#6ba882', accent: '#f0b84d',
+    hp: 185, atk: 11, spd: 128, weight: 320, sta: 240, food: 1200, oxy: 150,
+    baseTorpor: 145, torporDrain: 2.6, foodDrain: 1.8,
+    lvMin: 2, lvMax: 24, requiredLevel: 3, method: 'tranq', preferredFood: 'berry',
+    exp: 46, xpReward: 46, drops: { meat: 2, hide: 2 }, icon: '🦕'
+  },
+  {
+    id: 'stego', name: 'Stegosaurus', habitat: 'land', shape: 'stego', diet: 'herb', sizeTier: 2, tier: 'medium',
+    color: '#6ba346', accent: '#f08a35',
+    hp: 440, atk: 24, spd: 86, weight: 440, sta: 240, food: 2000, oxy: 150,
+    baseTorpor: 340, torporDrain: 1.6, foodDrain: 2.3,
+    lvMin: 6, lvMax: 34, requiredLevel: 8, method: 'egg', preferredFood: 'berry', gatherBonus: 'wood_berry',
+    exp: 92, xpReward: 92, drops: { meat: 3, hide: 2, ancient_horn: 2 }, icon: '🦕'
+  },
+  {
+    id: 'triceratops', name: 'Triceratops', habitat: 'land', shape: 'trike', diet: 'herb', sizeTier: 2, tier: 'medium',
+    color: '#c97e42', accent: '#f7e4b5',
+    hp: 350, atk: 26, spd: 96, weight: 380, sta: 220, food: 1600, oxy: 150,
+    baseTorpor: 270, torporDrain: 1.9, foodDrain: 2.2,
+    lvMin: 5, lvMax: 32, requiredLevel: 6, method: 'tranq', preferredFood: 'berry', gatherBonus: 'wood_berry',
+    exp: 86, xpReward: 86, drops: { meat: 3, hide: 2, ancient_horn: 2 }, icon: '🦏'
+  },
+  {
+    id: 'emperor_scorp', name: 'Bò Cạp Đế Vương', habitat: 'land', shape: 'crab', diet: 'carn', sizeTier: 2, tier: 'medium',
+    color: '#783b26', accent: '#7eff47',
+    hp: 250, atk: 25, spd: 112, weight: 240, sta: 220, food: 1150, oxy: 150,
+    baseTorpor: 210, torporDrain: 2.5, foodDrain: 2.0,
+    lvMin: 14, lvMax: 42, requiredLevel: 16, method: 'tranq', preferredFood: 'cooked_meat', grabbable: true,
+    exp: 96, xpReward: 96, drops: { chitin: 4, venom: 2 }, icon: '🦂'
+  },
+  {
+    id: 'elk', name: 'Hươu Sừng Tấm', habitat: 'land', shape: 'quad', diet: 'passive', sizeTier: 2, tier: 'medium', liveBirth: true,
+    color: '#a87449', accent: '#f5e4c6',
+    hp: 175, atk: 14, spd: 152, weight: 260, sta: 280, food: 1100, oxy: 150,
+    baseTorpor: 140, torporDrain: 2.8, foodDrain: 1.9,
+    lvMin: 4, lvMax: 26, requiredLevel: 4, method: 'baby', preferredFood: 'berry',
+    exp: 52, xpReward: 52, drops: { meat: 2, hide: 2, fur: 2, ancient_horn: 1 }, icon: '🦌'
+  },
+  {
+    id: 'cave_bear', name: 'Gấu Hang Động', habitat: 'land', shape: 'mammoth', diet: 'carn', sizeTier: 2, tier: 'medium', liveBirth: true,
+    color: '#6b4d3b', accent: '#c9a687',
+    hp: 440, atk: 38, spd: 106, weight: 460, sta: 320, food: 1800, oxy: 180,
+    baseTorpor: 360, torporDrain: 2.1, foodDrain: 2.4,
+    lvMin: 18, lvMax: 50, requiredLevel: 20, method: 'tranq', preferredFood: 'prime_meat',
+    exp: 156, xpReward: 156, drops: { meat: 4, hide: 3, fur: 4, prime_meat: 1 }, icon: '🐻'
+  },
+  {
+    id: 'woolly_rhino', name: 'Tê Giác Lông Mượt', habitat: 'land', shape: 'trike', diet: 'herb', sizeTier: 2, tier: 'medium', liveBirth: true,
+    color: '#9c8b7a', accent: '#fff0d1',
+    hp: 490, atk: 36, spd: 100, weight: 560, sta: 260, food: 2100, oxy: 150,
+    baseTorpor: 390, torporDrain: 1.9, foodDrain: 2.4,
+    lvMin: 24, lvMax: 54, requiredLevel: 26, method: 'tranq', preferredFood: 'berry',
+    exp: 164, xpReward: 164, drops: { meat: 4, hide: 3, fur: 5, ancient_horn: 1 }, icon: '🦏'
+  },
+  {
+    id: 'mammoth', name: 'Voi Ma Mút', habitat: 'land', shape: 'mammoth', diet: 'herb', sizeTier: 3, tier: 'large', liveBirth: true,
+    color: '#7a543e', accent: '#fff0d1',
+    hp: 740, atk: 42, spd: 86, weight: 720, sta: 300, food: 2800, oxy: 150,
+    baseTorpor: 560, torporDrain: 1.4, foodDrain: 2.6,
+    lvMin: 26, lvMax: 60, requiredLevel: 28, method: 'tranq', preferredFood: 'berry', gatherBonus: 'wood_berry',
+    exp: 215, xpReward: 215, drops: { meat: 5, hide: 3, fur: 5, prime_meat: 1 }, icon: '🦣'
+  },
+  {
+    id: 'lava_beetle', name: 'Bọ Dung Nham', habitat: 'land', shape: 'crab', diet: 'passive', sizeTier: 1, tier: 'small',
+    color: '#a82c1d', accent: '#ffd242',
+    hp: 290, atk: 28, spd: 106, weight: 260, sta: 180, food: 1000, oxy: 150,
+    baseTorpor: 240, torporDrain: 2.6, foodDrain: 1.9,
+    lvMin: 30, lvMax: 60, requiredLevel: 32, method: 'baby', preferredFood: 'kibble', grabbable: true,
+    exp: 155, xpReward: 155, drops: { chitin: 4, sulfur: 2, lava_stone: 2 }, icon: '🪲'
+  },
+  {
+    id: 'ankylosaurus', name: 'Ankylosaurus', habitat: 'land', shape: 'trike', diet: 'herb', sizeTier: 2, tier: 'large',
+    color: '#8f7e6b', accent: '#e0c9a4',
+    hp: 540, atk: 34, spd: 86, weight: 520, sta: 220, food: 2200, oxy: 150,
+    baseTorpor: 420, torporDrain: 1.5, foodDrain: 2.3,
+    lvMin: 20, lvMax: 54, requiredLevel: 22, method: 'egg', preferredFood: 'kibble', gatherBonus: 'stone_alloy',
+    exp: 152, xpReward: 152, drops: { meat: 3, hide: 2, ancient_horn: 2, chitin: 3 }, icon: '🐢'
+  },
+  {
+    id: 'allosaurus', name: 'Allosaurus', habitat: 'land', shape: 'rex', diet: 'carn', sizeTier: 3, tier: 'large',
+    color: '#8a3e33', accent: '#ffb84d',
+    hp: 560, atk: 44, spd: 122, weight: 390, sta: 320, food: 2200, oxy: 150,
+    baseTorpor: 480, torporDrain: 2.2, foodDrain: 2.5,
+    lvMin: 24, lvMax: 60, requiredLevel: 28, method: 'egg', preferredFood: 'prime_meat',
+    exp: 205, xpReward: 205, drops: { prime_meat: 1, hide: 3, bone: 3 }, icon: '🦖'
+  },
+  {
+    id: 'carno', name: 'Carnotaurus', habitat: 'land', shape: 'rex', diet: 'carn', sizeTier: 2, tier: 'medium',
+    color: '#9e472d', accent: '#ffd485',
+    hp: 430, atk: 38, spd: 130, weight: 320, sta: 280, food: 1650, oxy: 150,
+    baseTorpor: 360, torporDrain: 2.3, foodDrain: 2.3,
+    lvMin: 20, lvMax: 54, requiredLevel: 24, method: 'tranq', preferredFood: 'prime_meat',
+    exp: 168, xpReward: 168, drops: { meat: 4, hide: 3, bone: 2 }, icon: '🦖'
+  },
+  {
+    id: 'spinosaurus', name: 'Spinosaurus', habitat: 'land', shape: 'rex', diet: 'carn', sizeTier: 3, tier: 'apex',
+    color: '#2b8a82', accent: '#ff7d38',
+    hp: 820, atk: 54, spd: 124, weight: 480, sta: 380, food: 2700, oxy: 480,
+    baseTorpor: 760, torporDrain: 2.7, foodDrain: 2.8,
+    lvMin: 30, lvMax: 72, requiredLevel: 35, method: 'egg', preferredFood: 'prime_meat',
+    exp: 295, xpReward: 295, drops: { prime_meat: 2, bone: 4, oil: 2 }, icon: '🦖'
+  },
+  {
+    id: 'trex', name: 'T-Rex', habitat: 'land', shape: 'rex', diet: 'carn', sizeTier: 3, tier: 'apex',
+    color: '#b83b32', accent: '#ffd659',
+    hp: 1050, atk: 62, spd: 118, weight: 540, sta: 400, food: 3000, oxy: 150,
+    baseTorpor: 960, torporDrain: 1.8, foodDrain: 2.9,
+    lvMin: 36, lvMax: 80, requiredLevel: 40, method: 'egg', preferredFood: 'prime_meat',
+    exp: 350, xpReward: 350, drops: { prime_meat: 2, hide: 4, bone: 5 }, icon: '🦖'
+  },
 
-  // HỆ NƯỚC (10)
-  { id: 'coelacanth', name: 'Cá Coelacanth', habitat: 'water', shape: 'aqua', diet: 'passive', sizeTier: 1, color: '#3b9eb5', accent: '#b8f2ff', hp: 35, atk: 0, spd: 95, lvMin: 1, lvMax: 10, requiredLevel: 1, method: 'baby', preferredFood: 'berry', grabbable: true, exp: 16, drops: { fish: 2 }, icon: '🐟' },
-  { id: 'giant_frog', name: 'Ếch Khổng Lồ', habitat: 'water', shape: 'crab', diet: 'carn', sizeTier: 1, color: '#45a858', accent: '#ffe17a', hp: 125, atk: 15, spd: 112, lvMin: 4, lvMax: 20, requiredLevel: 5, method: 'baby', preferredFood: 'cooked_meat', grabbable: true, exp: 52, drops: { meat: 2, venom: 1 }, icon: '🐸' },
-  { id: 'swamp_spider', name: 'Nhện Đầm Lầy', habitat: 'water', shape: 'crab', diet: 'carn', sizeTier: 1, color: '#4f3859', accent: '#9eff42', hp: 155, atk: 21, spd: 118, lvMin: 12, lvMax: 32, requiredLevel: 14, method: 'tranq', preferredFood: 'cooked_meat', grabbable: true, exp: 78, drops: { chitin: 3, venom: 2 }, icon: '🕷' },
-  { id: 'giant_beaver', name: 'Hải Ly Khổng Lồ', habitat: 'water', shape: 'quad', diet: 'herb', sizeTier: 1, liveBirth: true, color: '#8f613b', accent: '#e0c29b', hp: 115, atk: 12, spd: 105, lvMin: 4, lvMax: 18, requiredLevel: 6, method: 'tranq', preferredFood: 'berry', gatherBonus: 'wood_berry', exp: 48, drops: { meat: 2, hide: 2, fur: 2 }, icon: '🦫' },
-  { id: 'sarco', name: 'Cá Sấu Chúa', habitat: 'water', shape: 'aqua', diet: 'carn', sizeTier: 2, color: '#2b704e', accent: '#b8e08d', hp: 310, atk: 34, spd: 126, lvMin: 18, lvMax: 44, requiredLevel: 22, method: 'tranq', preferredFood: 'prime_meat', exp: 135, drops: { meat: 4, hide: 3, prime_meat: 1 }, icon: '🐊' },
-  { id: 'giant_turtle', name: 'Rùa Khổng Lồ', habitat: 'water', shape: 'trike', diet: 'herb', sizeTier: 2, color: '#3b8a6b', accent: '#c9b37d', hp: 310, atk: 20, spd: 90, lvMin: 14, lvMax: 38, requiredLevel: 16, method: 'egg', preferredFood: 'berry', exp: 95, drops: { meat: 2, hide: 2, shell: 3, ancient_horn: 1 }, icon: '🐢' },
-  { id: 'electric_ray', name: 'Cá Đuối Điện', habitat: 'water', shape: 'aqua', diet: 'carn', sizeTier: 2, color: '#2875a8', accent: '#ffe545', hp: 210, atk: 28, spd: 134, lvMin: 20, lvMax: 46, requiredLevel: 24, method: 'tranq', preferredFood: 'fish', exp: 118, drops: { fish: 3, pearl: 1, element_crystal: 1 }, icon: '🐟' },
-  { id: 'megalodon', name: 'Cá Mập Megalodon', habitat: 'water', shape: 'aqua', diet: 'carn', sizeTier: 3, color: '#41658a', accent: '#d9ecff', hp: 380, atk: 40, spd: 136, lvMin: 26, lvMax: 58, requiredLevel: 30, method: 'tranq', preferredFood: 'prime_meat', exp: 185, drops: { fish: 5, prime_meat: 1, pearl: 2, oil: 2 }, icon: '🦈' },
-  { id: 'plesiosaur', name: 'Rắn Biển Plesiosaurus', habitat: 'water', shape: 'aqua', diet: 'carn', sizeTier: 3, color: '#246c9e', accent: '#8ff0ff', hp: 430, atk: 42, spd: 130, lvMin: 32, lvMax: 64, requiredLevel: 36, method: 'egg', preferredFood: 'prime_meat', exp: 215, drops: { meat: 4, prime_meat: 1, pearl: 2, oil: 2 }, icon: '🦕' },
-  { id: 'tusoteuthis', name: 'Bạch Tuộc Tusoteuthis', habitat: 'water', shape: 'crab', diet: 'carn', sizeTier: 3, color: '#6b2852', accent: '#ff70c6', hp: 560, atk: 52, spd: 122, lvMin: 40, lvMax: 74, requiredLevel: 44, method: 'tranq', preferredFood: 'kibble', exp: 275, drops: { prime_meat: 1, pearl: 4, oil: 4, venom: 3 }, icon: '🐙' },
+  // ================= HỆ NƯỚC (10) =================
+  {
+    id: 'coelacanth', name: 'Cá Coelacanth', habitat: 'water', shape: 'aqua', diet: 'passive', sizeTier: 1, tier: 'small',
+    color: '#3b9eb5', accent: '#b8f2ff',
+    hp: 40, atk: 0, spd: 92, weight: 40, sta: 100, food: 350, oxy: 999,
+    baseTorpor: 30, torporDrain: 4.5, foodDrain: 1.3,
+    lvMin: 1, lvMax: 14, requiredLevel: 1, method: 'baby', preferredFood: 'berry', grabbable: true,
+    exp: 14, xpReward: 14, drops: { fish: 2 }, icon: '🐟'
+  },
+  {
+    id: 'giant_frog', name: 'Ếch Khổng Lồ', habitat: 'water', shape: 'crab', diet: 'carn', sizeTier: 1, tier: 'small',
+    color: '#45a858', accent: '#ffe17a',
+    hp: 155, atk: 15, spd: 116, weight: 160, sta: 190, food: 750, oxy: 999,
+    baseTorpor: 135, torporDrain: 3.4, foodDrain: 1.7,
+    lvMin: 4, lvMax: 24, requiredLevel: 5, method: 'baby', preferredFood: 'cooked_meat', grabbable: true,
+    exp: 50, xpReward: 50, drops: { meat: 2, venom: 1 }, icon: '🐸'
+  },
+  {
+    id: 'swamp_spider', name: 'Nhện Đầm Lầy', habitat: 'water', shape: 'crab', diet: 'carn', sizeTier: 1, tier: 'small',
+    color: '#4f3859', accent: '#9eff42',
+    hp: 195, atk: 22, spd: 118, weight: 170, sta: 175, food: 850, oxy: 220,
+    baseTorpor: 160, torporDrain: 3.0, foodDrain: 1.8,
+    lvMin: 12, lvMax: 36, requiredLevel: 14, method: 'tranq', preferredFood: 'cooked_meat', grabbable: true,
+    exp: 82, xpReward: 82, drops: { chitin: 3, venom: 2 }, icon: '🕷'
+  },
+  {
+    id: 'giant_beaver', name: 'Hải Ly Khổng Lồ', habitat: 'water', shape: 'quad', diet: 'herb', sizeTier: 1, tier: 'small', liveBirth: true,
+    color: '#8f613b', accent: '#e0c29b',
+    hp: 175, atk: 16, spd: 106, weight: 340, sta: 180, food: 900, oxy: 360,
+    baseTorpor: 165, torporDrain: 3.2, foodDrain: 1.8,
+    lvMin: 4, lvMax: 24, requiredLevel: 6, method: 'tranq', preferredFood: 'berry', gatherBonus: 'wood_berry',
+    exp: 54, xpReward: 54, drops: { meat: 2, hide: 2, fur: 2 }, icon: '🦫'
+  },
+  {
+    id: 'sarco', name: 'Cá Sấu Chúa', habitat: 'water', shape: 'aqua', diet: 'carn', sizeTier: 2, tier: 'medium',
+    color: '#2b704e', accent: '#b8e08d',
+    hp: 410, atk: 36, spd: 126, weight: 330, sta: 320, food: 1500, oxy: 999,
+    baseTorpor: 350, torporDrain: 2.0, foodDrain: 2.2,
+    lvMin: 18, lvMax: 48, requiredLevel: 22, method: 'tranq', preferredFood: 'prime_meat',
+    exp: 148, xpReward: 148, drops: { meat: 4, hide: 3, prime_meat: 1 }, icon: '🐊'
+  },
+  {
+    id: 'giant_turtle', name: 'Rùa Khổng Lồ', habitat: 'water', shape: 'trike', diet: 'herb', sizeTier: 2, tier: 'medium',
+    color: '#3b8a6b', accent: '#c9b37d',
+    hp: 520, atk: 21, spd: 88, weight: 360, sta: 200, food: 1800, oxy: 999,
+    baseTorpor: 310, torporDrain: 1.5, foodDrain: 2.1,
+    lvMin: 14, lvMax: 42, requiredLevel: 16, method: 'egg', preferredFood: 'berry',
+    exp: 105, xpReward: 105, drops: { meat: 2, hide: 2, shell: 3, ancient_horn: 1 }, icon: '🐢'
+  },
+  {
+    id: 'electric_ray', name: 'Cá Đuối Điện', habitat: 'water', shape: 'aqua', diet: 'carn', sizeTier: 2, tier: 'medium',
+    color: '#2875a8', accent: '#ffe545',
+    hp: 270, atk: 30, spd: 134, weight: 220, sta: 260, food: 1200, oxy: 999,
+    baseTorpor: 230, torporDrain: 2.5, foodDrain: 2.0,
+    lvMin: 20, lvMax: 50, requiredLevel: 24, method: 'tranq', preferredFood: 'fish',
+    exp: 128, xpReward: 128, drops: { fish: 3, pearl: 1, element_crystal: 1 }, icon: '🐟'
+  },
+  {
+    id: 'megalodon', name: 'Cá Mập Megalodon', habitat: 'water', shape: 'aqua', diet: 'carn', sizeTier: 3, tier: 'large',
+    color: '#41658a', accent: '#d9ecff',
+    hp: 580, atk: 46, spd: 136, weight: 380, sta: 340, food: 2100, oxy: 999,
+    baseTorpor: 500, torporDrain: 2.2, foodDrain: 2.5,
+    lvMin: 26, lvMax: 64, requiredLevel: 30, method: 'tranq', preferredFood: 'prime_meat',
+    exp: 210, xpReward: 210, drops: { fish: 5, prime_meat: 1, pearl: 2, oil: 2 }, icon: '🦈'
+  },
+  {
+    id: 'plesiosaur', name: 'Rắn Biển Plesiosaurus', habitat: 'water', shape: 'aqua', diet: 'carn', sizeTier: 3, tier: 'large',
+    color: '#246c9e', accent: '#8ff0ff',
+    hp: 780, atk: 52, spd: 130, weight: 640, sta: 420, food: 2600, oxy: 999,
+    baseTorpor: 680, torporDrain: 2.1, foodDrain: 2.6,
+    lvMin: 32, lvMax: 70, requiredLevel: 36, method: 'egg', preferredFood: 'prime_meat',
+    exp: 265, xpReward: 265, drops: { meat: 4, prime_meat: 1, pearl: 2, oil: 2 }, icon: '🦕'
+  },
+  {
+    id: 'tusoteuthis', name: 'Bạch Tuộc Tusoteuthis', habitat: 'water', shape: 'crab', diet: 'carn', sizeTier: 3, tier: 'apex',
+    color: '#6b2852', accent: '#ff70c6',
+    hp: 1180, atk: 64, spd: 122, weight: 680, sta: 460, food: 3200, oxy: 999,
+    baseTorpor: 1050, torporDrain: 2.0, foodDrain: 3.0,
+    lvMin: 40, lvMax: 82, requiredLevel: 44, method: 'tranq', preferredFood: 'kibble',
+    exp: 390, xpReward: 390, drops: { prime_meat: 1, pearl: 4, oil: 4, venom: 3 }, icon: '🐙'
+  },
 
-  // HỆ BAY (7 — incl. Drone Trinh Sát)
-  { id: 'terror_bird', name: 'Chim Khủng Bố', habitat: 'air', shape: 'bird', diet: 'carn', sizeTier: 1, color: '#8f5e3b', accent: '#f7d894', hp: 145, atk: 19, spd: 144, lvMin: 6, lvMax: 28, requiredLevel: 8, method: 'baby', preferredFood: 'cooked_meat', grabbable: true, exp: 65, drops: { meat: 2, feather: 3 }, icon: '🦤' },
-  { id: 'pteranodon', name: 'Pteranodon', habitat: 'air', shape: 'bird', diet: 'passive', sizeTier: 2, color: '#d96c45', accent: '#ffe18a', hp: 175, atk: 20, spd: 152, lvMin: 10, lvMax: 34, requiredLevel: 12, method: 'tranq', preferredFood: 'prime_meat', exp: 84, drops: { meat: 2, feather: 4 }, icon: '🦅' },
-  { id: 'argentavis', name: 'Đại Bàng Argentavis', habitat: 'air', shape: 'bird', diet: 'carn', sizeTier: 2, color: '#6e5849', accent: '#f5d293', hp: 255, atk: 28, spd: 150, lvMin: 18, lvMax: 46, requiredLevel: 22, method: 'tranq', preferredFood: 'prime_meat', exp: 132, drops: { feather: 5, meat: 3 }, icon: '🦅' },
-  { id: 'quetzal', name: 'Quetzalcoatlus', habitat: 'air', shape: 'bird', diet: 'passive', sizeTier: 3, color: '#3f739e', accent: '#ffd366', hp: 380, atk: 34, spd: 154, lvMin: 30, lvMax: 64, requiredLevel: 34, method: 'egg', preferredFood: 'kibble', exp: 200, drops: { prime_meat: 1, feather: 7, bone: 3 }, icon: '🦅' },
-  { id: 'fire_drake', name: 'Rồng Lửa Drake', habitat: 'air', shape: 'bird', diet: 'carn', sizeTier: 3, color: '#cf3827', accent: '#ffdf4d', hp: 460, atk: 48, spd: 166, lvMin: 36, lvMax: 72, requiredLevel: 40, method: 'egg', preferredFood: 'kibble', exp: 268, drops: { prime_meat: 2, feather: 6, lava_stone: 3, element_crystal: 2 }, icon: '🐉' },
-  { id: 'ice_wyvern', name: 'Rồng Băng Wyvern', habitat: 'air', shape: 'bird', diet: 'carn', sizeTier: 3, color: '#3899cc', accent: '#d6f8ff', hp: 480, atk: 50, spd: 168, lvMin: 40, lvMax: 76, requiredLevel: 44, method: 'egg', preferredFood: 'kibble', exp: 285, drops: { prime_meat: 2, feather: 6, ice_crystal: 3, element_crystal: 2 }, icon: '🐉' },
-  { id: 'recon_drone', name: 'Drone Trinh Sát', habitat: 'air', shape: 'bird', diet: 'mecha', mecha: true, sizeTier: 1, color: '#3e5d7a', accent: '#2ae8ff', hp: 230, atk: 28, spd: 172, lvMin: 38, lvMax: 72, requiredLevel: 34, method: 'emp', preferredFood: 'energy_core', exp: 185, drops: { tech_scrap: 3, chip: 2, alloy: 2 }, icon: '🛸' },
+  // ================= HỆ BAY (7 — incl. Drone Trinh Sát) =================
+  {
+    id: 'terror_bird', name: 'Chim Khủng Bố', habitat: 'air', shape: 'bird', diet: 'carn', sizeTier: 1, tier: 'small',
+    color: '#8f5e3b', accent: '#f7d894',
+    hp: 180, atk: 20, spd: 146, weight: 165, sta: 185, food: 900, oxy: 150,
+    baseTorpor: 155, torporDrain: 3.2, foodDrain: 1.8,
+    lvMin: 6, lvMax: 30, requiredLevel: 8, method: 'baby', preferredFood: 'cooked_meat', grabbable: true,
+    exp: 68, xpReward: 68, drops: { meat: 2, feather: 3 }, icon: '🦤'
+  },
+  {
+    id: 'pteranodon', name: 'Pteranodon', habitat: 'air', shape: 'bird', diet: 'passive', sizeTier: 2, tier: 'medium',
+    color: '#d96c45', accent: '#ffe18a',
+    hp: 190, atk: 18, spd: 152, weight: 170, sta: 220, food: 950, oxy: 150,
+    baseTorpor: 150, torporDrain: 3.2, foodDrain: 1.9,
+    lvMin: 10, lvMax: 38, requiredLevel: 12, method: 'tranq', preferredFood: 'prime_meat',
+    exp: 78, xpReward: 78, drops: { meat: 2, feather: 4 }, icon: '🦅'
+  },
+  {
+    id: 'argentavis', name: 'Đại Bàng Argentavis', habitat: 'air', shape: 'bird', diet: 'carn', sizeTier: 2, tier: 'medium',
+    color: '#6e5849', accent: '#f5d293',
+    hp: 340, atk: 30, spd: 148, weight: 480, sta: 360, food: 1500, oxy: 150,
+    baseTorpor: 290, torporDrain: 2.2, foodDrain: 2.2,
+    lvMin: 18, lvMax: 52, requiredLevel: 22, method: 'tranq', preferredFood: 'prime_meat',
+    exp: 142, xpReward: 142, drops: { feather: 5, meat: 3 }, icon: '🦅'
+  },
+  {
+    id: 'quetzal', name: 'Quetzalcoatlus', habitat: 'air', shape: 'bird', diet: 'passive', sizeTier: 3, tier: 'apex',
+    color: '#3f739e', accent: '#ffd366',
+    hp: 860, atk: 38, spd: 148, weight: 920, sta: 520, food: 2400, oxy: 150,
+    baseTorpor: 820, torporDrain: 2.2, foodDrain: 2.5,
+    lvMin: 30, lvMax: 72, requiredLevel: 34, method: 'egg', preferredFood: 'kibble',
+    exp: 275, xpReward: 275, drops: { prime_meat: 1, feather: 7, bone: 3 }, icon: '🦅'
+  },
+  {
+    id: 'fire_drake', name: 'Rồng Lửa Drake', habitat: 'air', shape: 'bird', diet: 'carn', sizeTier: 3, tier: 'dragon',
+    color: '#cf3827', accent: '#ffdf4d',
+    hp: 1120, atk: 68, spd: 164, weight: 620, sta: 520, food: 2800, oxy: 150,
+    baseTorpor: 1020, torporDrain: 2.4, foodDrain: 2.9,
+    lvMin: 36, lvMax: 80, requiredLevel: 40, method: 'egg', preferredFood: 'kibble',
+    exp: 420, xpReward: 420, drops: { prime_meat: 2, feather: 6, lava_stone: 3, element_crystal: 2 }, icon: '🐉'
+  },
+  {
+    id: 'ice_wyvern', name: 'Rồng Băng Wyvern', habitat: 'air', shape: 'bird', diet: 'carn', sizeTier: 3, tier: 'dragon',
+    color: '#3899cc', accent: '#d6f8ff',
+    hp: 1180, atk: 70, spd: 166, weight: 640, sta: 540, food: 2900, oxy: 150,
+    baseTorpor: 1080, torporDrain: 2.4, foodDrain: 2.9,
+    lvMin: 40, lvMax: 84, requiredLevel: 44, method: 'egg', preferredFood: 'kibble',
+    exp: 445, xpReward: 445, drops: { prime_meat: 2, feather: 6, ice_crystal: 3, element_crystal: 2 }, icon: '🐉'
+  },
+  {
+    id: 'recon_drone', name: 'Drone Trinh Sát', habitat: 'air', shape: 'bird', diet: 'mecha', mecha: true, sizeTier: 1, tier: 'mecha',
+    color: '#3e5d7a', accent: '#2ae8ff',
+    hp: 320, atk: 34, spd: 172, weight: 190, sta: 340, food: 1200, oxy: 999,
+    torporImmune: true, baseTorpor: 0, torporDrain: 0, baseEmp: 130, empDrain: 2.8, foodDrain: 1.8,
+    lvMin: 38, lvMax: 76, requiredLevel: 34, method: 'emp', preferredFood: 'energy_core',
+    exp: 225, xpReward: 225, drops: { tech_scrap: 3, chip: 2, alloy: 2 }, icon: '🛸'
+  },
 
-  // HỆ CƠ KHÍ (7 Mecha Beasts)
-  { id: 'chrono_raptor', name: 'Chrono-Raptor', habitat: 'land', shape: 'raptor', diet: 'mecha', mecha: true, stealth: true, sizeTier: 2, color: '#3e5470', accent: '#c46bff', hp: 295, atk: 38, spd: 164, lvMin: 40, lvMax: 76, requiredLevel: 38, method: 'emp', preferredFood: 'energy_core', exp: 215, drops: { tech_scrap: 4, chip: 2, alloy: 3, oil: 1 }, icon: '🤖' },
-  { id: 'aether_trike', name: 'Aether-Triceratops', habitat: 'land', shape: 'trike', diet: 'mecha', mecha: true, domeShield: true, sizeTier: 3, color: '#46617d', accent: '#2ae8ff', hp: 540, atk: 44, spd: 108, lvMin: 48, lvMax: 84, requiredLevel: 46, method: 'emp', preferredFood: 'energy_core', exp: 290, drops: { tech_scrap: 5, chip: 3, alloy: 4, oil: 2, energy_core: 1 }, icon: '🛡️' },
-  { id: 'mecha_stego', name: 'Mecha-Stego', habitat: 'land', shape: 'stego', diet: 'mecha', mecha: true, sizeTier: 3, color: '#4e6378', accent: '#ffe14a', hp: 510, atk: 42, spd: 96, lvMin: 46, lvMax: 82, requiredLevel: 44, method: 'emp', preferredFood: 'energy_core', exp: 275, drops: { tech_scrap: 5, chip: 3, alloy: 4, oil: 2 }, icon: '🦕' },
-  { id: 'cyber_ptera', name: 'Cyber-Pteranodon', habitat: 'air', shape: 'bird', diet: 'mecha', mecha: true, sizeTier: 2, color: '#3c5675', accent: '#5be0ff', hp: 340, atk: 38, spd: 170, lvMin: 44, lvMax: 78, requiredLevel: 42, method: 'emp', preferredFood: 'energy_core', exp: 245, drops: { tech_scrap: 4, chip: 2, alloy: 3, oil: 1 }, icon: '🦅' },
-  { id: 'mecha_megalodon', name: 'Mecha-Megalodon', habitat: 'water', shape: 'aqua', diet: 'mecha', mecha: true, sizeTier: 3, color: '#324d69', accent: '#00f2ff', hp: 520, atk: 50, spd: 148, lvMin: 48, lvMax: 84, requiredLevel: 46, method: 'emp', preferredFood: 'energy_core', exp: 310, drops: { tech_scrap: 5, chip: 3, alloy: 5, oil: 2, energy_core: 1 }, icon: '🦈' },
-  { id: 'mecha_spino', name: 'Mecha-Spino', habitat: 'water', shape: 'rex', diet: 'mecha', mecha: true, sizeTier: 3, color: '#2b596e', accent: '#ff7ef2', hp: 620, atk: 56, spd: 132, lvMin: 52, lvMax: 88, requiredLevel: 50, method: 'emp', preferredFood: 'energy_core', exp: 345, drops: { tech_scrap: 6, chip: 4, alloy: 5, oil: 2, energy_core: 2 }, icon: '🦖' },
-  { id: 'aether_rex', name: 'Aether-Rex', habitat: 'land', shape: 'rex', diet: 'mecha', mecha: true, laserCannon: true, sizeTier: 3, color: '#354966', accent: '#ff52e5', hp: 720, atk: 62, spd: 126, lvMin: 56, lvMax: 94, requiredLevel: 54, method: 'emp', preferredFood: 'energy_core', exp: 395, drops: { tech_scrap: 8, chip: 5, alloy: 6, oil: 3, energy_core: 2 }, icon: '⚡' }
+  // ================= HỆ CƠ KHÍ (7 Mecha Beasts — Miễn nhiễm Torpor, Dùng EMP) =================
+  {
+    id: 'chrono_raptor', name: 'Chrono-Raptor', habitat: 'land', shape: 'raptor', diet: 'mecha', mecha: true, stealth: true, sizeTier: 2, tier: 'mecha',
+    color: '#3e5470', accent: '#c46bff',
+    hp: 460, atk: 48, spd: 164, weight: 270, sta: 360, food: 1600, oxy: 999,
+    torporImmune: true, baseTorpor: 0, torporDrain: 0, baseEmp: 190, empDrain: 2.6, foodDrain: 2.0,
+    lvMin: 40, lvMax: 80, requiredLevel: 38, method: 'emp', preferredFood: 'energy_core',
+    exp: 285, xpReward: 285, drops: { tech_scrap: 4, chip: 2, alloy: 3, oil: 1 }, icon: '🤖'
+  },
+  {
+    id: 'aether_trike', name: 'Aether-Triceratops', habitat: 'land', shape: 'trike', diet: 'mecha', mecha: true, domeShield: true, sizeTier: 3, tier: 'mecha',
+    color: '#46617d', accent: '#2ae8ff',
+    hp: 940, atk: 56, spd: 108, weight: 660, sta: 380, food: 2500, oxy: 999,
+    torporImmune: true, baseTorpor: 0, torporDrain: 0, baseEmp: 350, empDrain: 1.9, foodDrain: 2.4,
+    lvMin: 48, lvMax: 90, requiredLevel: 46, method: 'emp', preferredFood: 'energy_core',
+    exp: 405, xpReward: 405, drops: { tech_scrap: 5, chip: 3, alloy: 4, oil: 2, energy_core: 1 }, icon: '🛡️'
+  },
+  {
+    id: 'mecha_stego', name: 'Mecha-Stego', habitat: 'land', shape: 'stego', diet: 'mecha', mecha: true, sizeTier: 3, tier: 'mecha',
+    color: '#4e6378', accent: '#ffe14a',
+    hp: 860, atk: 52, spd: 96, weight: 680, sta: 360, food: 2400, oxy: 999,
+    torporImmune: true, baseTorpor: 0, torporDrain: 0, baseEmp: 320, empDrain: 1.9, foodDrain: 2.3,
+    lvMin: 46, lvMax: 86, requiredLevel: 44, method: 'emp', preferredFood: 'energy_core',
+    exp: 375, xpReward: 375, drops: { tech_scrap: 5, chip: 3, alloy: 4, oil: 2 }, icon: '🦕'
+  },
+  {
+    id: 'cyber_ptera', name: 'Cyber-Pteranodon', habitat: 'air', shape: 'bird', diet: 'mecha', mecha: true, sizeTier: 2, tier: 'mecha',
+    color: '#3c5675', accent: '#5be0ff',
+    hp: 500, atk: 46, spd: 170, weight: 300, sta: 420, food: 1700, oxy: 999,
+    torporImmune: true, baseTorpor: 0, torporDrain: 0, baseEmp: 210, empDrain: 2.5, foodDrain: 2.0,
+    lvMin: 44, lvMax: 82, requiredLevel: 42, method: 'emp', preferredFood: 'energy_core',
+    exp: 305, xpReward: 305, drops: { tech_scrap: 4, chip: 2, alloy: 3, oil: 1 }, icon: '🦅'
+  },
+  {
+    id: 'mecha_megalodon', name: 'Mecha-Megalodon', habitat: 'water', shape: 'aqua', diet: 'mecha', mecha: true, sizeTier: 3, tier: 'mecha',
+    color: '#324d69', accent: '#00f2ff',
+    hp: 920, atk: 64, spd: 148, weight: 560, sta: 440, food: 2600, oxy: 999,
+    torporImmune: true, baseTorpor: 0, torporDrain: 0, baseEmp: 360, empDrain: 2.2, foodDrain: 2.4,
+    lvMin: 48, lvMax: 90, requiredLevel: 46, method: 'emp', preferredFood: 'energy_core',
+    exp: 425, xpReward: 425, drops: { tech_scrap: 5, chip: 3, alloy: 5, oil: 2, energy_core: 1 }, icon: '🦈'
+  },
+  {
+    id: 'mecha_spino', name: 'Mecha-Spino', habitat: 'water', shape: 'rex', diet: 'mecha', mecha: true, sizeTier: 3, tier: 'mecha',
+    color: '#2b596e', accent: '#ff7ef2',
+    hp: 1150, atk: 72, spd: 132, weight: 640, sta: 480, food: 3000, oxy: 999,
+    torporImmune: true, baseTorpor: 0, torporDrain: 0, baseEmp: 420, empDrain: 2.3, foodDrain: 2.6,
+    lvMin: 52, lvMax: 94, requiredLevel: 50, method: 'emp', preferredFood: 'energy_core',
+    exp: 485, xpReward: 485, drops: { tech_scrap: 6, chip: 4, alloy: 5, oil: 2, energy_core: 2 }, icon: '🦖'
+  },
+  {
+    id: 'aether_rex', name: 'Aether-Rex', habitat: 'land', shape: 'rex', diet: 'mecha', mecha: true, laserCannon: true, sizeTier: 3, tier: 'mecha',
+    color: '#354966', accent: '#ff52e5',
+    hp: 1380, atk: 82, spd: 126, weight: 740, sta: 520, food: 3400, oxy: 999,
+    torporImmune: true, baseTorpor: 0, torporDrain: 0, baseEmp: 480, empDrain: 2.0, foodDrain: 2.8,
+    lvMin: 56, lvMax: 100, requiredLevel: 54, method: 'emp', preferredFood: 'energy_core',
+    exp: 560, xpReward: 560, drops: { tech_scrap: 8, chip: 5, alloy: 6, oil: 3, energy_core: 2 }, icon: '⚡'
+  }
 ];
 
-// 5 Super Bosses (incl. Abyssal Leviathan Kraken)
+// Attach wildGrowth & tamedGrowth profiles to all 45 regular species
+window.KNG.CREATURES.forEach(c => {
+  const tk = c.tier || (c.mecha ? 'mecha' : (c.sizeTier >= 3 ? 'large' : c.sizeTier === 2 ? 'medium' : 'small'));
+  c.wildGrowth = Object.assign({}, WILD_GROWTH[tk] || WILD_GROWTH.medium);
+  c.tamedGrowth = Object.assign({}, TAMED_GROWTH[tk] || TAMED_GROWTH.medium);
+  if (typeof c.xpReward !== 'number') c.xpReward = c.exp || 20;
+  if (typeof c.torporImmune !== 'boolean') c.torporImmune = !!c.mecha;
+});
+
+// ================= 5 SUPER BOSSES (Raid Bosses — 100% Immune to Torpor & EMP) =================
 window.KNG.BOSSES = {
-  boss_arachne: { id: 'boss_arachne', name: 'Nữ Hoàng Độc Tơ Arachne', title: 'Chúa Tể Đầm Lầy', shape: 'crab', diet: 'carn', sizeTier: 3, color: '#59236e', accent: '#8aff42', elem: 'poison', hp: 3800, atk: 64, spd: 124, lv: 65, scale: 2.3, exp: 1800, zoneId: 'swamp', drops: { chitin: 12, venom: 8, element_crystal: 10, energy_core: 3, boss_tribute: 1 } },
-  boss_wendigo: { id: 'boss_wendigo', name: 'Cự Viên Wendigo Titan', title: 'Cự Viên Băng Đỉnh', shape: 'mammoth', diet: 'carn', sizeTier: 3, color: '#386f99', accent: '#b8f7ff', elem: 'ice', hp: 4600, atk: 74, spd: 126, lv: 75, scale: 2.35, exp: 2200, zoneId: 'snow_peaks', drops: { prime_meat: 6, fur: 12, hide: 8, ice_crystal: 10, element_crystal: 12, boss_tribute: 1 } },
-  boss_ignis_rex: { id: 'boss_ignis_rex', name: 'Hỏa Long Vương Ignis Rex', title: 'Hỏa Long Vương', shape: 'rex', diet: 'carn', sizeTier: 3, color: '#cf2a1b', accent: '#ffe04a', elem: 'fire', hp: 5600, atk: 84, spd: 128, lv: 85, scale: 2.45, exp: 2700, zoneId: 'steel_ruins', drops: { prime_meat: 8, hide: 10, bone: 10, lava_stone: 10, element_crystal: 14, boss_tribute: 1 } },
-  boss_chronos_prime: { id: 'boss_chronos_prime', name: 'Thần Lõi Chronos Prime', title: 'Thần Lõi Kỷ Nguyên Thép', shape: 'rex', diet: 'mecha', mecha: true, laserCannon: true, sizeTier: 3, color: '#263854', accent: '#00f7ff', elem: 'lightning', hp: 8600, atk: 102, spd: 136, lv: 100, scale: 2.7, exp: 5000, zoneId: 'steel_ruins', drops: { tech_scrap: 24, alloy: 28, oil: 10, element_crystal: 24, energy_core: 10, chip: 15 } },
-  boss_leviathan: { id: 'boss_leviathan', name: 'Leviathan Kraken', title: 'Thủy Thần Vực Thẳm', shape: 'kraken', habitat: 'water', diet: 'carn', sizeTier: 3, color: '#1b3b6f', accent: '#36f5ff', elem: 'ice', hp: 7200, atk: 92, spd: 122, lv: 95, scale: 2.6, exp: 4200, zoneId: 'deep_ocean', underwaterOnly: true, drops: { prime_meat: 6, black_pearl: 12, pearl: 16, element_crystal: 18, energy_core: 6, boss_tribute: 2 } }
+  boss_arachne: {
+    id: 'boss_arachne', name: 'Nữ Hoàng Độc Tơ Arachne', title: 'Chúa Tể Đầm Lầy',
+    shape: 'crab', diet: 'carn', sizeTier: 3, tier: 'boss', isBoss: true,
+    color: '#59236e', accent: '#8aff42', elem: 'poison',
+    hp: 8500, atk: 88, spd: 124, armor: 35, lv: 65, scale: 2.3,
+    torporImmune: true, empImmune: true, baseTorpor: 0, torporDrain: 0, foodDrain: 0,
+    exp: 4500, xpReward: 4500, zoneId: 'swamp',
+    drops: { chitin: 16, venom: 12, element_crystal: 14, energy_core: 4, boss_tribute: 1 }
+  },
+  boss_wendigo: {
+    id: 'boss_wendigo', name: 'Cự Viên Wendigo Titan', title: 'Cự Viên Băng Đỉnh',
+    shape: 'mammoth', diet: 'carn', sizeTier: 3, tier: 'boss', isBoss: true,
+    color: '#386f99', accent: '#b8f7ff', elem: 'ice',
+    hp: 11500, atk: 104, spd: 126, armor: 45, lv: 75, scale: 2.35,
+    torporImmune: true, empImmune: true, baseTorpor: 0, torporDrain: 0, foodDrain: 0,
+    exp: 6200, xpReward: 6200, zoneId: 'snow_peaks',
+    drops: { prime_meat: 10, fur: 16, hide: 12, ice_crystal: 14, element_crystal: 18, boss_tribute: 1 }
+  },
+  boss_ignis_rex: {
+    id: 'boss_ignis_rex', name: 'Hỏa Long Vương Ignis Rex', title: 'Hỏa Long Vương',
+    shape: 'rex', diet: 'carn', sizeTier: 3, tier: 'boss', isBoss: true,
+    color: '#cf2a1b', accent: '#ffe04a', elem: 'fire',
+    hp: 15500, atk: 122, spd: 128, armor: 55, lv: 85, scale: 2.45,
+    torporImmune: true, empImmune: true, baseTorpor: 0, torporDrain: 0, foodDrain: 0,
+    exp: 8500, xpReward: 8500, zoneId: 'steel_ruins',
+    drops: { prime_meat: 12, hide: 14, bone: 14, lava_stone: 14, element_crystal: 22, energy_core: 5, boss_tribute: 1 }
+  },
+  boss_chronos_prime: {
+    id: 'boss_chronos_prime', name: 'Thần Lõi Chronos Prime', title: 'Thần Lõi Kỷ Nguyên Thép',
+    shape: 'rex', diet: 'mecha', mecha: true, laserCannon: true, sizeTier: 3, tier: 'boss', isBoss: true,
+    color: '#263854', accent: '#00f7ff', elem: 'lightning',
+    hp: 26000, atk: 158, spd: 136, armor: 80, lv: 100, scale: 2.7,
+    torporImmune: true, empImmune: true, baseTorpor: 0, torporDrain: 0, foodDrain: 0,
+    exp: 16000, xpReward: 16000, zoneId: 'steel_ruins',
+    drops: { tech_scrap: 32, alloy: 36, oil: 14, element_crystal: 36, energy_core: 14, chip: 22, boss_tribute: 2 }
+  },
+  boss_leviathan: {
+    id: 'boss_leviathan', name: 'Leviathan Kraken', title: 'Thủy Thần Vực Thẳm',
+    shape: 'kraken', habitat: 'water', diet: 'carn', sizeTier: 3, tier: 'boss', isBoss: true,
+    color: '#1b3b6f', accent: '#36f5ff', elem: 'ice',
+    hp: 20000, atk: 138, spd: 122, armor: 65, lv: 95, scale: 2.6,
+    torporImmune: true, empImmune: true, baseTorpor: 0, torporDrain: 0, foodDrain: 0,
+    exp: 11500, xpReward: 11500, zoneId: 'deep_ocean', underwaterOnly: true,
+    drops: { prime_meat: 10, black_pearl: 18, pearl: 22, element_crystal: 28, energy_core: 8, boss_tribute: 2 }
+  }
+};
+
+// ================= ARK v1.8.0 Creature Stat, Torpor & EXP Helpers =================
+window.KNG.getCreatureMaxTorpor = function(spec, level) {
+  if (!spec || spec.torporImmune || spec.mecha || spec.isBoss || (spec.id && spec.id.startsWith('boss_'))) return 0;
+  const lv = Math.max(1, Math.floor(Number(level) || 1));
+  const base = Number(spec.baseTorpor) || 100;
+  return Math.round(base * (1 + (lv - 1) * 0.06));
+};
+
+window.KNG.getCreatureTorporDrain = function(spec, level) {
+  if (!spec || spec.torporImmune || spec.mecha || spec.isBoss || (spec.id && spec.id.startsWith('boss_'))) return 0;
+  const lv = Math.max(1, Math.floor(Number(level) || 1));
+  const baseDrain = Number(spec.torporDrain) || 2.2;
+  return Math.round(baseDrain * (1 + (lv - 1) * 0.012) * 100) / 100;
+};
+
+window.KNG.getCreatureFoodDrain = function(spec, level) {
+  if (!spec || spec.isBoss || (spec.id && spec.id.startsWith('boss_'))) return 0;
+  const lv = Math.max(1, Math.floor(Number(level) || 1));
+  const baseFoodDrain = Number(spec.foodDrain) || 2.0;
+  return Math.round(baseFoodDrain * (1 + (lv - 1) * 0.005) * 100) / 100;
+};
+
+window.KNG.getCreatureMaxEmp = function(spec, level) {
+  if (!spec || !spec.mecha || spec.empImmune || spec.isBoss || (spec.id && spec.id.startsWith('boss_'))) return 0;
+  const lv = Math.max(1, Math.floor(Number(level) || 1));
+  const base = Number(spec.baseEmp) || 180;
+  return Math.round(base * (1 + (lv - 1) * 0.04));
+};
+
+window.KNG.getCreatureKillXP = function(spec, level, opts) {
+  if (!spec) return 0;
+  opts = opts || {};
+  const isBoss = !!(spec.isBoss || (spec.id && spec.id.startsWith('boss_')));
+  const baseXP = Number(spec.xpReward != null ? spec.xpReward : spec.exp) || 20;
+  const lv = Math.max(1, Math.floor(Number(level || spec.lv) || 1));
+  if (isBoss) return Math.round(baseXP);
+  const eliteMult = opts.isElite ? 2.5 : 1.0;
+  const elemMult = opts.element ? 1.35 : 1.0;
+  const babyMult = opts.isBaby ? 0.5 : 1.0;
+  return Math.max(5, Math.round(baseXP * (1 + (lv - 1) * 0.12) * eliteMult * elemMult * babyMult));
+};
+
+window.KNG.getCreatureWildStats = function(spec, level, opts) {
+  if (!spec) return { hp: 50, atk: 5, spd: 90, weight: 100, sta: 100, food: 500, oxy: 150, maxTorpor: 50, maxEmp: 0 };
+  opts = opts || {};
+  const lv = Math.max(1, Math.floor(Number(level || spec.lv) || 1));
+  const isBoss = !!(spec.isBoss || (spec.id && spec.id.startsWith('boss_')));
+  if (isBoss) {
+    return {
+      hp: spec.hp, atk: spec.atk, spd: spec.spd, armor: spec.armor || 40,
+      weight: 2000, sta: 1000, food: 5000, oxy: 999, maxTorpor: 0, maxEmp: 0
+    };
+  }
+  const wg = spec.wildGrowth || WILD_GROWTH.medium;
+  const elemMult = opts.element ? 1.45 : 1.0;
+  const eliteMult = opts.isElite ? 2.5 : 1.0;
+  const babyMult = opts.isBaby ? 0.65 : 1.0;
+  const multHp = (1 + (lv - 1) * wg.hp) * elemMult * eliteMult * babyMult;
+  const multAtk = (1 + (lv - 1) * wg.atk) * elemMult * (opts.isElite ? 1.85 : 1.0) * babyMult;
+  return {
+    hp: Math.max(30, Math.round(spec.hp * multHp)),
+    atk: Math.round(spec.atk * multAtk),
+    spd: Math.round(spec.spd || 100),
+    weight: Math.round((spec.weight || 150) * (1 + (lv - 1) * wg.weight)),
+    sta: Math.round((spec.sta || 150) * (1 + (lv - 1) * wg.sta)),
+    food: Math.round((spec.food || 1000) * (1 + (lv - 1) * 0.025)),
+    oxy: spec.oxy || 150,
+    maxTorpor: window.KNG.getCreatureMaxTorpor(spec, lv),
+    maxEmp: window.KNG.getCreatureMaxEmp(spec, lv)
+  };
 };
 
 // 6 DoT Status Effect Definitions (max 3 stacks each)
@@ -122,7 +582,7 @@ const MID_PRED_IDS = new Set(['raptor', 'deinonychus', 'sabertooth', 'dilo', 'ch
 const CLEAVE_IDS = new Set(['triceratops', 'stego', 'ankylosaurus', 'woolly_rhino', 'mammoth', 'pachy', 'elk', 'parasaur', 'giant_turtle', 'cave_bear', 'aether_trike', 'mecha_stego']);
 const GIANT_APEX_IDS = new Set(['carno', 'allosaurus', 'spinosaurus', 'trex', 'sarco', 'megalodon', 'plesiosaur', 'tusoteuthis', 'quetzal', 'fire_drake', 'ice_wyvern', 'mecha_megalodon', 'mecha_spino', 'aether_rex']);
 
-// 6 Anatomical Attack Styles for all 50 Creatures + 5 Bosses
+// 6 Anatomical Attack Styles for all 45 Creatures + 5 Bosses
 const ATTACK_STYLE_MAP = {
   bite_crunch: new Set(['trex', 'spinosaurus', 'allosaurus', 'carno', 'raptor', 'dilo', 'sarco', 'sabertooth', 'megalodon', 'plesiosaur', 'fire_drake', 'ice_wyvern', 'boss_ignis_rex', 'coelacanth']),
   tail_whip: new Set(['stego', 'ankylosaurus', 'mammoth', 'electric_ray', 'tusoteuthis', 'giant_turtle', 'parasaur', 'boss_leviathan']),
@@ -405,46 +865,46 @@ window.KNG.getSpeciesNormalizedScale = function(spec, modelDisplayH) {
 
 // Balanced Walk/Sprint/Water/Fly Speed Multipliers (relative to player walk = 1.0x)
 const SPECIES_SPEEDS = {
-  giant_turtle:   { walkMult: 0.68, sprintMult: 1.02, waterMult: 1.48 },
-  ankylosaurus:   { walkMult: 0.76, sprintMult: 1.15 },
-  stego:          { walkMult: 0.80, sprintMult: 1.22 },
-  lava_beetle:    { walkMult: 0.82, sprintMult: 1.26 },
-  dodo:           { walkMult: 0.75, sprintMult: 1.15 },
-  parasaur:       { walkMult: 1.15, sprintMult: 1.62 },
-  triceratops:    { walkMult: 0.98, sprintMult: 1.58 },
-  woolly_rhino:   { walkMult: 1.02, sprintMult: 1.65 },
-  mammoth:        { walkMult: 0.92, sprintMult: 1.45 },
-  pachy:          { walkMult: 1.08, sprintMult: 1.60 },
-  giant_beaver:   { walkMult: 0.96, sprintMult: 1.40, waterMult: 1.42 },
-  raptor:         { walkMult: 1.42, sprintMult: 2.05 },
-  deinonychus:    { walkMult: 1.38, sprintMult: 1.98 },
-  sabertooth:     { walkMult: 1.40, sprintMult: 2.00 },
-  elk:            { walkMult: 1.45, sprintMult: 2.10 },
-  terror_bird:    { walkMult: 1.35, sprintMult: 1.92 },
-  chrono_raptor:  { walkMult: 1.52, sprintMult: 2.15 },
-  trex:           { walkMult: 1.06, sprintMult: 1.55 },
-  spinosaurus:    { walkMult: 1.08, sprintMult: 1.56, waterMult: 1.35 },
-  allosaurus:     { walkMult: 1.12, sprintMult: 1.60 },
-  carno:          { walkMult: 1.22, sprintMult: 1.68 },
-  cave_bear:      { walkMult: 1.04, sprintMult: 1.52 },
-  aether_rex:     { walkMult: 1.10, sprintMult: 1.58 },
-  mecha_spino:    { walkMult: 1.10, sprintMult: 1.58, waterMult: 1.38 },
-  aether_trike:   { walkMult: 1.04, sprintMult: 1.64 },
-  mecha_stego:    { walkMult: 0.88, sprintMult: 1.34 },
-  pteranodon:     { walkMult: 1.02, sprintMult: 1.42, flyMult: 1.85 },
-  argentavis:     { walkMult: 0.96, sprintMult: 1.36, flyMult: 1.60 },
-  quetzal:        { walkMult: 0.88, sprintMult: 1.25, flyMult: 1.30 },
-  fire_drake:     { walkMult: 1.04, sprintMult: 1.48, flyMult: 1.72 },
-  ice_wyvern:     { walkMult: 1.04, sprintMult: 1.48, flyMult: 1.72 },
-  recon_drone:    { walkMult: 1.20, sprintMult: 1.62, flyMult: 1.90 },
-  cyber_ptera:    { walkMult: 1.15, sprintMult: 1.55, flyMult: 1.95 },
-  megalodon:      { walkMult: 0.72, sprintMult: 1.00, waterMult: 1.72 },
-  plesiosaur:     { walkMult: 0.78, sprintMult: 1.05, waterMult: 1.65 },
-  tusoteuthis:    { walkMult: 0.70, sprintMult: 0.95, waterMult: 1.55 },
-  electric_ray:   { walkMult: 0.76, sprintMult: 1.05, waterMult: 1.78 },
-  sarco:          { walkMult: 0.88, sprintMult: 1.28, waterMult: 1.60 },
-  coelacanth:     { walkMult: 0.70, sprintMult: 0.95, waterMult: 1.35 },
-  mecha_megalodon:{ walkMult: 0.78, sprintMult: 1.08, waterMult: 1.85 }
+  giant_turtle:    { walkMult: 0.68, sprintMult: 1.02, waterMult: 1.48 },
+  ankylosaurus:    { walkMult: 0.76, sprintMult: 1.15 },
+  stego:           { walkMult: 0.80, sprintMult: 1.22 },
+  lava_beetle:     { walkMult: 0.82, sprintMult: 1.26 },
+  dodo:            { walkMult: 0.75, sprintMult: 1.15 },
+  parasaur:        { walkMult: 1.15, sprintMult: 1.62 },
+  triceratops:     { walkMult: 0.98, sprintMult: 1.58 },
+  woolly_rhino:    { walkMult: 1.02, sprintMult: 1.65 },
+  mammoth:         { walkMult: 0.92, sprintMult: 1.45 },
+  pachy:           { walkMult: 1.08, sprintMult: 1.60 },
+  giant_beaver:    { walkMult: 0.96, sprintMult: 1.40, waterMult: 1.42 },
+  raptor:          { walkMult: 1.42, sprintMult: 2.05 },
+  deinonychus:     { walkMult: 1.38, sprintMult: 1.98 },
+  sabertooth:      { walkMult: 1.40, sprintMult: 2.00 },
+  elk:             { walkMult: 1.45, sprintMult: 2.10 },
+  terror_bird:     { walkMult: 1.35, sprintMult: 1.92 },
+  chrono_raptor:   { walkMult: 1.52, sprintMult: 2.15 },
+  trex:            { walkMult: 1.06, sprintMult: 1.55 },
+  spinosaurus:     { walkMult: 1.08, sprintMult: 1.56, waterMult: 1.35 },
+  allosaurus:      { walkMult: 1.12, sprintMult: 1.60 },
+  carno:           { walkMult: 1.22, sprintMult: 1.68 },
+  cave_bear:       { walkMult: 1.04, sprintMult: 1.52 },
+  aether_rex:      { walkMult: 1.10, sprintMult: 1.58 },
+  mecha_spino:     { walkMult: 1.10, sprintMult: 1.58, waterMult: 1.38 },
+  aether_trike:    { walkMult: 1.04, sprintMult: 1.64 },
+  mecha_stego:     { walkMult: 0.88, sprintMult: 1.34 },
+  pteranodon:      { walkMult: 1.02, sprintMult: 1.42, flyMult: 1.85 },
+  argentavis:      { walkMult: 0.96, sprintMult: 1.36, flyMult: 1.60 },
+  quetzal:         { walkMult: 0.88, sprintMult: 1.25, flyMult: 1.30 },
+  fire_drake:      { walkMult: 1.04, sprintMult: 1.48, flyMult: 1.72 },
+  ice_wyvern:      { walkMult: 1.04, sprintMult: 1.48, flyMult: 1.72 },
+  recon_drone:     { walkMult: 1.20, sprintMult: 1.62, flyMult: 1.90 },
+  cyber_ptera:     { walkMult: 1.15, sprintMult: 1.55, flyMult: 1.95 },
+  megalodon:       { walkMult: 0.72, sprintMult: 1.00, waterMult: 1.72 },
+  plesiosaur:      { walkMult: 0.78, sprintMult: 1.05, waterMult: 1.65 },
+  tusoteuthis:     { walkMult: 0.70, sprintMult: 0.95, waterMult: 1.55 },
+  electric_ray:    { walkMult: 0.76, sprintMult: 1.05, waterMult: 1.78 },
+  sarco:           { walkMult: 0.88, sprintMult: 1.28, waterMult: 1.60 },
+  coelacanth:      { walkMult: 0.70, sprintMult: 0.95, waterMult: 1.35 },
+  mecha_megalodon: { walkMult: 0.78, sprintMult: 1.08, waterMult: 1.85 }
 };
 window.KNG.getSpeciesSpeeds = function(spec) {
   if (!spec) return { walkMult: 1.0, sprintMult: 1.45, waterMult: 1.0, flyMult: 1.45 };

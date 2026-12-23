@@ -1,361 +1,331 @@
-/**
- * ============================================================================
- * TƯỚNG #01: THỢ SĂN RỪNG SÂU (id: 'hunter') — "Xạ Thủ Nguyên Thủy"
- * File: js/models/model_hero_1.js (Đợt 1/3)
- * ----------------------------------------------------------------------------
- * Ngoại hình đặc trưng:
- *  - Tóc nâu hạt dẻ rối gió kèm băng đô rừng & lông chim màu chanh sáng (#e0ff82)
- *  - Áo choàng/khăn choàng rừng sâu xẻ tà xanh lục bảo (#1e6e3a -> #42c96b)
- *  - Ống tên da đeo chéo sau lưng lộ 3 đuôi lông tên, giáp tay cung thủ không ngón
- *  - Đầy đủ 4 hướng (down, up, left, right) & trọn bộ động tác (idle, walk, run,
- *    crouch_walk, ride_saddle, swim, dive, dead) trên lưới 48x48 HD Pixel Art.
- * ============================================================================
- */
+/* ==========================================================================
+ * KỶ NGUYÊN HOANG DÃ — HERO #1: THỢ SĂN RỪNG SÂU (`hunter`) — v1.8.0 HD 2.5D
+ * Đường dẫn: data/models/model_hero_1.js
+ * --------------------------------------------------------------------------
+ * Chuẩn HD Pixel Art 2.5D Tự Nhiên & Sống Động (120–240FPS+):
+ *  - Lưới chuẩn 48x48 (FOOT_X = 24, FOOT_Y = 44, SADDLE_Y = 34)
+ *  - Đổ bóng thể tích 3 sắc độ (Rim Highlight -> Base -> Mid-Shadow -> Deep)
+ *  - Tách chi xa tối hơn 20% (farColor / isFarLimb)
+ *  - 0% ctx.shadowBlur — viền 1px sắc nét do HeroEngine.getBakedFrame xử lý
+ *  - Động học sống động: nhịp thở, chớp/liếc mắt, tóc & khăn/áo choàng bay,
+ *    bước chạy vòng cung (arc stride), đầy đủ 4 hướng & 8 pose
+ *  - Tương thích hệ Giáp Rời 6 Slot (head/chest/hands/legs/feet/offhand):
+ *    tự ẩn phần tóc trên đỉnh khi đội mũ kín (`meta.hidesHair`),
+ *    lộ đúng cơ thể/trang phục lót/tóc gốc ở các ô giáp trống.
+ * ========================================================================== */
 (function (global) {
   'use strict';
 
   const Engine = global.KNG && global.KNG.HeroEngine;
   if (!Engine) return;
 
-  // Bảng màu 4 cấp độ chuẩn Thợ Săn Rừng Sâu (khớp data/heroes.js)
   const PAL = {
-    // Da
-    skinD: '#c78d67', skinM: '#e8b690', skinL: '#fad2b0', skinS: '#ffe8d4',
-    // Tóc nâu hạt dẻ
-    hairD: '#2b1b12', hairM: '#4e3322', hairL: '#785038', hairS: '#9e6f50',
-    // Khăn choàng & Áo choàng rừng sâu
-    capeD: '#114224', capeM: '#1e6e3a', capeL: '#2f9650', capeS: '#42c96b',
-    // Áo chẽn thợ săn
-    tunicD: '#1d3328', tunicM: '#2d4d3c', tunicL: '#427057',
-    // Điểm nhấn lá non / lông chim
-    accD: '#8fb835', accM: '#c2eb59', accL: '#e0ff82',
-    // Đồ da (ống tên, dây đai, găng tay, giày bốt)
-    leathD: '#3b2415', leathM: '#613d25', leathL: '#8a5937', leathS: '#b57b50',
-    // Quần cơ động
-    pantD: '#1d2421', pantM: '#2d3833', pantL: '#42524a',
-    // Khóa đồng & mắt xanh lục
-    brass: '#f2c85b',
-    eye: '#35b864'
+    skin: '#e7b992',
+    skinShade: '#cc956e',
+    skinBlush: '#d98c72',
+    hair: '#4a2f1d',
+    hairLight: '#6e472b',
+    hairDark: '#2f1c11',
+    eye: '#2d6a4f',
+    tunic: '#356643',
+    tunicDark: '#23472d',
+    tunicLight: '#4e8a5d',
+    cloak: '#1f4d36',
+    cloakLight: '#316e4f',
+    cloakDark: '#122f21',
+    scarf: '#b84231',
+    scarfLight: '#dc634f',
+    scarfDark: '#7a261b',
+    leather: '#6d472c',
+    leatherLight: '#946642',
+    leatherDark: '#472c1a',
+    beltBuckle: '#e0b857',
+    pants: '#403830',
+    pantsLight: '#594e43',
+    pantsDark: '#29231e',
+    boots: '#3b2517',
+    bootsLight: '#5c3b25',
+    bootsDark: '#21140c',
+    quiver: '#7a4b2a',
+    arrowFletch: '#f2e8cf',
+    arrowTip: '#b8c4cc'
   };
 
-  /** Vẽ ống tên đeo chéo sau lưng (nhìn rõ ở góc up & side) */
-  function drawQuiverBack(ctx, x, y, px, isSide) {
-    if (isSide) {
-      // Ống tên nghiêng sau vai trái
-      px.shadedBox(ctx, x, y, 4, 10, PAL.leathL, PAL.leathM, PAL.leathD);
-      px.hline(ctx, x, y + 1, 4, PAL.leathS);
-      // 2 đuôi lông tên nhô lên
-      px.rect(ctx, x, y - 3, 2, 3, PAL.accL);
-      px.dot(ctx, x + 2, y - 2, '#f5f0e0');
-      px.dot(ctx, x + 3, y - 3, PAL.accM);
-    } else {
-      // Ống tên chéo từ vai phải xuống eo trái
-      px.line(ctx, x + 7, y, x + 1, y + 9, PAL.leathD);
-      px.line(ctx, x + 8, y, x + 2, y + 9, PAL.leathM);
-      px.line(ctx, x + 9, y + 1, x + 3, y + 9, PAL.leathL);
-      px.line(ctx, x + 6, y + 1, x + 9, y + 2, PAL.brass);
-      // 3 lông đuôi tên
-      px.rect(ctx, x + 6, y - 3, 2, 3, PAL.accL);
-      px.rect(ctx, x + 8, y - 4, 2, 3, '#f5f0e0');
-      px.rect(ctx, x + 10, y - 2, 2, 2, PAL.accM);
+  function hasSlot(meta, slot) {
+    return !!(meta && meta.loadout && meta.loadout[slot]);
+  }
+
+  function hidesHair(meta) {
+    return !!(meta && meta.hidesHair);
+  }
+
+  // ------------------------------------------------------------------------
+  // 1. ỐNG TÊN & ÁO CHOÀNG RỪNG BAY PHÍA SAU LƯNG
+  // ------------------------------------------------------------------------
+  function drawBackCapeAndQuiver(ctx, rig, px, meta) {
+    if (rig.dead) return;
+    const isSide = rig.isSide;
+    const tx = rig.torsoX;
+    const ty = rig.torsoY;
+    const tw = rig.torsoW;
+    const th = rig.torsoH;
+    const sway = rig.capeSway || 0;
+    const lift = rig.capeLift || 0;
+
+    // Ống tên đeo chéo sau vai khi không mặc giáp ngực quá dày hoặc luôn hiển thị nhẹ
+    if (rig.dir === 'up' || isSide) {
+      const qx = rig.dir === 'right' ? tx - 2 : tx + tw - 2;
+      const qy = ty - 1;
+      px.volumetricBox(ctx, qx, qy + 1, 3, 7, PAL.quiver, { isFarLimb: isSide });
+      px.dot(ctx, qx, qy, PAL.arrowFletch);
+      px.dot(ctx, qx + 2, qy - 1, PAL.arrowFletch);
+      px.dot(ctx, qx + 1, qy - 1, PAL.arrowTip);
+    }
+
+    // Vạt áo choàng rừng bay phía sau (không vẽ đè lên giáp ngực khác nếu đang mix&match)
+    if (rig.dir === 'down' || isSide) {
+      const cx = rig.dir === 'right' ? tx - 2 + sway : rig.dir === 'left' ? tx + tw - 1 - sway : tx - 1;
+      const cw = isSide ? 4 : tw + 2;
+      const ch = Math.max(6, th + 2 - lift);
+      const cCol = isSide ? px.farColor(PAL.cloakDark) : PAL.cloakDark;
+      px.shadedBox(ctx, cx, ty + 2, cw, ch, isSide ? PAL.cloak : PAL.cloakLight, cCol, '#0c1f16');
+      // Đuôi rách chữ V đặc trưng thợ săn
+      if (!isSide) {
+        px.rect(ctx, cx + 1 + sway, ty + ch + 1, 3, 2, PAL.cloakDark);
+        px.rect(ctx, cx + cw - 4 + sway, ty + ch + 1, 3, 2, '#0c1f16');
+      } else {
+        px.dot(ctx, cx + sway, ty + ch + 1, PAL.cloakDark);
+      }
     }
   }
 
-  /** Vẽ chân & giày bốt ở tư thế đứng / đi / chạy / ngồi rón rén */
-  function drawStandingLegs(ctx, rig, px) {
+  // ------------------------------------------------------------------------
+  // 2. CHÂN, QUẦN & ỦNG DA (BƯỚC CHẠY VÒNG CUNG + TÁCH CHI XA -20%)
+  // ------------------------------------------------------------------------
+  function drawLegsAndBoots(ctx, rig, px, meta) {
+    const wearLegs = hasSlot(meta, 'legs');
+    const wearFeet = hasSlot(meta, 'feet');
     const hipY = rig.hipY;
-    if (rig.isSide) {
-      // Góc nghiêng (mặc định hướng phải; hướng trái được engine tự mirror)
-      const backX = 21 + rig.legRX;
-      const frontX = 23 + rig.legLX;
-      const legH = rig.crouch ? 7 : 10;
+    const isSide = rig.isSide;
+    const farL = rig.farSide === 'L';
+    const farR = rig.farSide === 'R';
 
-      // Chân sau (tối hơn để tạo chiều sâu 2.5D)
-      if (rig.crouch) {
-        px.shadedBox(ctx, backX, hipY, 4, 4, PAL.pantM, PAL.pantD, PAL.pantD);
-        px.shadedBox(ctx, backX - 1, hipY + 3, 5, 5, PAL.leathM, PAL.leathD, PAL.leathD);
-      } else {
-        px.shadedBox(ctx, backX, hipY + rig.legRY, 4, 5, PAL.pantM, PAL.pantD, PAL.pantD);
-        px.shadedBox(ctx, backX, hipY + 5 + rig.legRY, 5, legH - 4, PAL.leathM, PAL.leathD, PAL.leathD);
-      }
+    const baseLegH = rig.riding ? 5 : rig.crouch ? 6 : 8;
+    const legCol = wearLegs ? PAL.pantsDark : PAL.pants;
+    const bootCol = wearFeet ? PAL.bootsDark : PAL.boots;
 
-      // Chân trước (sáng hơn)
-      if (rig.crouch) {
-        px.shadedBox(ctx, frontX + 1, hipY, 4, 4, PAL.pantL, PAL.pantM, PAL.pantD);
-        px.shadedBox(ctx, frontX, hipY + 3, 5, 5, PAL.leathL, PAL.leathM, PAL.leathD);
-        px.hline(ctx, frontX + 1, hipY + 4, 3, PAL.leathS);
-      } else {
-        px.shadedBox(ctx, frontX, hipY + rig.legLY, 4, 5, PAL.pantL, PAL.pantM, PAL.pantD);
-        px.shadedBox(ctx, frontX, hipY + 5 + rig.legLY, 5, legH - 4, PAL.leathL, PAL.leathM, PAL.leathD);
-        px.hline(ctx, frontX, hipY + 5 + rig.legLY, 4, PAL.leathS); // Cổ bốt gập
+    if (isSide) {
+      const cx = rig.torsoX + 2;
+      const lxBack = cx + (rig.dir === 'right' ? rig.legLX : rig.legRX);
+      const lyBack = hipY - 1 + (rig.dir === 'right' ? rig.legLY : rig.legRY);
+      const lxFront = cx + (rig.dir === 'right' ? rig.legRX : rig.legLX);
+      const lyFront = hipY - 1 + (rig.dir === 'right' ? rig.legRY : rig.legLY);
+
+      // Chi xa (tối hơn 20%)
+      px.volumetricLimb(ctx, lxBack, lyBack, 4, baseLegH - 3, legCol, true);
+      px.volumetricLimb(ctx, lxBack - (rig.dir === 'left' ? 1 : 0), lyBack + baseLegH - 3, 5, 3, bootCol, true);
+      // Chi gần
+      px.volumetricLimb(ctx, lxFront, lyFront, 4, baseLegH - 3, legCol, false);
+      px.volumetricLimb(ctx, lxFront - (rig.dir === 'left' ? 1 : 0), lyFront + baseLegH - 3, 5, 3, bootCol, false);
+      // Dây buộc ủng da
+      if (!wearFeet) {
+        px.hline(ctx, lxFront, lyFront + baseLegH - 3, 4, PAL.leatherLight);
       }
       return;
     }
 
-    // Góc trước (down) hoặc sau (up)
-    const legH = rig.crouch ? 8 : 11;
-    const lx = 19, rx = 25;
+    const lx = rig.torsoX + 1 + rig.legLX;
+    const rx = rig.torsoX + rig.torsoW - 5 + rig.legRX;
+    const ly = hipY - 1 + rig.legLY;
+    const ry = hipY - 1 + rig.legRY;
+
     // Chân trái
-    px.shadedBox(ctx, lx, hipY + rig.legLY, 4, legH - 5, PAL.pantL, PAL.pantM, PAL.pantD);
-    px.shadedBox(ctx, lx, hipY + (legH - 5) + rig.legLY, 4, 5, PAL.leathL, PAL.leathM, PAL.leathD);
-    px.hline(ctx, lx, hipY + (legH - 5) + rig.legLY, 4, PAL.leathS);
+    px.volumetricLimb(ctx, lx, ly, 4, baseLegH - 3, legCol, farL);
+    px.volumetricLimb(ctx, lx, ly + baseLegH - 3, 4, 3, bootCol, farL);
+    if (!wearFeet) px.hline(ctx, lx, ly + baseLegH - 3, 4, PAL.leatherLight);
+
     // Chân phải
-    px.shadedBox(ctx, rx, hipY + rig.legRY, 4, legH - 5, PAL.pantL, PAL.pantM, PAL.pantD);
-    px.shadedBox(ctx, rx, hipY + (legH - 5) + rig.legRY, 4, 5, PAL.leathL, PAL.leathM, PAL.leathD);
-    px.hline(ctx, rx, hipY + (legH - 5) + rig.legRY, 4, PAL.leathS);
+    px.volumetricLimb(ctx, rx, ry, 4, baseLegH - 3, legCol, farR);
+    px.volumetricLimb(ctx, rx, ry + baseLegH - 3, 4, 3, bootCol, farR);
+    if (!wearFeet) px.hline(ctx, rx, ry + baseLegH - 3, 4, PAL.leatherLight);
   }
 
-  /**
-   * Vẽ chân tư thế NGỒI CƯỠI TRÊN YÊN THÚ (ride_saddle)
-   * Đùi co gập chữ L kẹp hai bên yên — KHÔNG đứng thẳng thõng xuống!
-   */
-  function drawRidingLegs(ctx, rig, px) {
-    const hipY = rig.hipY;
-    if (rig.isSide) {
-      // Đùi đưa ngang về trước, đầu gối gập vuông xuống bốt đặt trên bàn đạp
-      px.shadedBox(ctx, 22, hipY, 7, 4, PAL.pantL, PAL.pantM, PAL.pantD);       // Đùi ngang
-      px.shadedBox(ctx, 26, hipY + 3, 4, 4, PAL.leathL, PAL.leathM, PAL.leathD); // Bắp chân gập xuống
-      px.shadedBox(ctx, 26, hipY + 6, 5, 3, PAL.leathS, PAL.leathM, PAL.leathD); // Mũi giày hướng trước
-    } else {
-      // Hướng trước / sau: 2 đùi dang nhẹ kẹp 2 bên hông yên thú
-      // Đùi trái
-      px.shadedBox(ctx, 16, hipY, 5, 4, PAL.pantL, PAL.pantM, PAL.pantD);
-      px.shadedBox(ctx, 15, hipY + 3, 4, 5, PAL.leathL, PAL.leathM, PAL.leathD);
-      px.hline(ctx, 15, hipY + 3, 4, PAL.leathS);
-      // Đùi phải
-      px.shadedBox(ctx, 27, hipY, 5, 4, PAL.pantL, PAL.pantM, PAL.pantD);
-      px.shadedBox(ctx, 29, hipY + 3, 4, 5, PAL.leathL, PAL.leathM, PAL.leathD);
-      px.hline(ctx, 29, hipY + 3, 4, PAL.leathS);
-    }
-  }
-
-  /** Vẽ tư thế LẶN ĐÁY BIỂN nằm ngang (dive) */
-  function drawDivePose(ctx, rig, px) {
-    const kick = rig.legLY;
-    if (rig.isSide) {
-      // Dáng bơi lặn nằm ngang: chân trái đạp bên trái, đầu hướng bên phải
-      // 2 chân đạp so le
-      px.shadedBox(ctx, 7, 22 + kick, 7, 3, PAL.leathL, PAL.leathM, PAL.leathD);
-      px.shadedBox(ctx, 13, 21 + Math.round(kick * 0.5), 6, 4, PAL.pantL, PAL.pantM, PAL.pantD);
-      px.shadedBox(ctx, 8, 26 - kick, 7, 3, PAL.leathM, PAL.leathD, PAL.leathD);
-      px.shadedBox(ctx, 14, 25 - Math.round(kick * 0.5), 5, 3, PAL.pantM, PAL.pantD, PAL.pantD);
-      // Thân nằm ngang
-      px.shadedRound(ctx, 18, 21, 11, 8, PAL.tunicL, PAL.tunicM, PAL.tunicD);
-      px.shadedBox(ctx, 18, 20, 9, 3, PAL.capeS, PAL.capeL, PAL.capeM); // Khăn choàng bay theo nước
-      // Tay quạt nước
-      px.shadedBox(ctx, 25, 27 + Math.round(kick * 0.5), 6, 3, PAL.leathL, PAL.leathM, PAL.leathD);
-      px.rect(ctx, 30, 27 + Math.round(kick * 0.5), 2, 3, PAL.skinM);
-      // Đầu hướng phải
-      px.shadedRound(ctx, 28, 16, 9, 9, PAL.skinL, PAL.skinM, PAL.skinD);
-      px.shadedRound(ctx, 27, 15, 9, 5, PAL.hairL, PAL.hairM, PAL.hairD);
-      px.hline(ctx, 28, 18, 7, PAL.capeL); // Băng đô
-      px.drawEye(ctx, 34, 20, PAL.eye, false, true);
-    } else {
-      // Lặn góc trước / sau: thân hơi thuôn, chân đạp phía sau
-      drawNormalBody(ctx, rig, px, true);
-    }
-  }
-
-  /** Vẽ tư thế GỤC XUỐNG HẾT MÁU (dead) */
-  function drawDeadPose(ctx, rig, px) {
-    // Nằm ngang gọn sát mặt đất (y = 33..43)
-    px.shadedRound(ctx, 10, 35, 10, 8, PAL.capeL, PAL.capeM, PAL.capeD); // Áo choàng phủ vai
-    px.shadedRound(ctx, 18, 35, 12, 8, PAL.tunicL, PAL.tunicM, PAL.tunicD); // Thân
-    px.shadedBox(ctx, 29, 36, 7, 4, PAL.pantM, PAL.pantD, PAL.pantD); // Chân
-    px.shadedBox(ctx, 35, 35, 4, 6, PAL.leathL, PAL.leathM, PAL.leathD); // Bốt
-    // Đầu gục bên trái
-    px.shadedRound(ctx, 11, 33, 9, 9, PAL.skinM, PAL.skinD, PAL.skinD);
-    px.shadedRound(ctx, 10, 32, 9, 5, PAL.hairL, PAL.hairM, PAL.hairD);
-    px.hline(ctx, 13, 37, 2, '#14131c'); // Nhắm mắt
-    px.hline(ctx, 16, 37, 2, '#14131c');
-  }
-
-  /** Vẽ cơ thể đầy đủ cho các tư thế thường (idle, walk, run, crouch_walk, ride_saddle, swim) */
-  function drawNormalBody(ctx, rig, px, isDiveVertical) {
-    const dir = rig.dir;
-    const isUp = (dir === 'up');
+  // ------------------------------------------------------------------------
+  // 3. THÂN ÁO RỪNG, ĐAI DA & KHĂN CHOÀNG ĐỎ
+  // ------------------------------------------------------------------------
+  function drawTorso(ctx, rig, px, meta) {
+    const tx = rig.torsoX;
+    const ty = rig.torsoY;
+    const tw = rig.torsoW;
+    const th = rig.torsoH;
     const isSide = rig.isSide;
-    const hx = rig.headX, hy = rig.headY;
-    const tx = rig.torsoX, ty = rig.torsoY, th = rig.torsoH;
-    const sway = rig.capeSway;
+    const expand = rig.chestExpand || 0;
 
-    // ------------------------------------------------------------------------
-    // LỚP 1: ÁO CHOÀNG SAU LƯNG (khi nhìn hướng trước hoặc nghiêng)
-    // ------------------------------------------------------------------------
-    if (!isUp) {
-      if (isSide) {
-        // Tà áo choàng bay phía sau lưng
-        px.shadedRound(ctx, tx - 5 + sway, ty + 1, 7, th + 3 - rig.capeLift, PAL.capeL, PAL.capeM, PAL.capeD);
-        px.hline(ctx, tx - 4 + sway, ty + th + 2 - rig.capeLift, 5, PAL.accM); // Viền lá non
-        drawQuiverBack(ctx, tx - 3, ty, px, true);
-      } else {
-        // Hai mép áo choàng lộ ra sau vai ở góc trước
-        px.shadedRound(ctx, tx - 3 + Math.min(0, sway), ty + 1, 18, th + 2, PAL.capeM, PAL.capeD, PAL.capeD);
-        px.hline(ctx, tx - 2, ty + th + 2, 16, PAL.accD);
-      }
+    // Áo lót thợ săn xanh rừng
+    px.volumetricBox(ctx, tx - (expand && !isSide ? 1 : 0), ty, tw + (expand && !isSide ? 2 : 0), th, PAL.tunic, {
+      rimHex: PAL.tunicLight
+    });
+
+    // Dây da đeo chéo ngực
+    if (rig.dir === 'down') {
+      px.line(ctx, tx + 1, ty + 1, tx + tw - 2, ty + th - 3, PAL.leather);
+      px.dot(ctx, tx + 2, ty + 2, PAL.leatherLight);
+      px.dot(ctx, tx + tw - 3, ty + th - 4, PAL.leatherLight);
+    } else if (rig.dir === 'up') {
+      px.line(ctx, tx + tw - 2, ty + 1, tx + 1, ty + th - 3, PAL.leatherDark);
     }
 
-    // ------------------------------------------------------------------------
-    // LỚP 2: CHÂN (đứng / chạy / ngồi rón rén / cưỡi yên thú)
-    // ------------------------------------------------------------------------
-    if (!rig.swimming) {
-      if (rig.riding) {
-        drawRidingLegs(ctx, rig, px);
-      } else {
-        drawStandingLegs(ctx, rig, px);
-      }
-    } else if (isDiveVertical) {
-      drawStandingLegs(ctx, rig, px);
+    // Thắt lưng da + khóa đồng
+    px.hline(ctx, tx, ty + th - 3, tw, PAL.leatherDark);
+    px.hline(ctx, tx, ty + th - 2, tw, PAL.leather);
+    if (rig.dir === 'down') {
+      px.rect(ctx, tx + Math.floor(tw / 2) - 1, ty + th - 3, 2, 2, PAL.beltBuckle);
     }
 
-    // ------------------------------------------------------------------------
-    // LỚP 3: THÂN TRÊN, ÁO CHẼN RỪNG & ĐAI DA
-    // ------------------------------------------------------------------------
-    if (isSide) {
-      // Tay sau (mờ/tối hơn)
-      const backArmX = tx + 4 + rig.armRX;
-      const backArmY = ty + 2 + rig.armRY;
-      if (rig.riding) {
-        // Tay sau vươn ra nắm dây cương
-        px.shadedBox(ctx, tx + 6, ty + 3, 6, 3, PAL.tunicM, PAL.tunicD, PAL.tunicD);
-        px.rect(ctx, tx + 11, ty + 3, 2, 3, PAL.skinD);
-      } else {
-        px.shadedBox(ctx, backArmX, backArmY, 3, 8, PAL.tunicM, PAL.tunicD, PAL.tunicD);
-        px.rect(ctx, backArmX, backArmY + 6, 3, 2, PAL.leathD);
-      }
-
-      // Thân nghiêng
-      px.shadedRound(ctx, tx + 1, ty, 9, th, PAL.tunicL, PAL.tunicM, PAL.tunicD);
-      // Thắt lưng da + khóa đồng
-      px.rect(ctx, tx + 1, ty + th - 4, 9, 2, PAL.leathM);
-      px.rect(ctx, tx + 8, ty + th - 4, 2, 2, PAL.brass);
-      // Khăn choàng cổ xanh lục bảo
-      px.shadedRound(ctx, tx, ty - 1, 10, 4, PAL.capeS, PAL.capeL, PAL.capeM);
-      px.hline(ctx, tx + 1, ty + 2, 8, PAL.accL);
-
-      // Tay trước (mang găng cung thủ da)
-      const frontArmX = tx + 3 + rig.armLX;
-      const frontArmY = ty + 2 + rig.armLY;
-      px.shadedBox(ctx, frontArmX, frontArmY, 4, 5, PAL.tunicL, PAL.tunicM, PAL.tunicD);
-      px.shadedBox(ctx, frontArmX, frontArmY + 5, 4, 3, PAL.leathL, PAL.leathM, PAL.leathD);
-      px.rect(ctx, frontArmX + 1, frontArmY + 8, 2, 2, PAL.skinM);
-    } else if (isUp) {
-      // GÓC QUAY LƯNG (up): Áo choàng xẻ tà lớn + Ống tên đeo chéo
-      px.shadedBox(ctx, tx - 2, ty + 2 + rig.armLY, 3, 8, PAL.tunicM, PAL.tunicD, PAL.tunicD);
-      px.shadedBox(ctx, tx + 11, ty + 2 + rig.armRY, 3, 8, PAL.tunicM, PAL.tunicD, PAL.tunicD);
-      px.rect(ctx, tx - 2, ty + 9 + rig.armLY, 3, 2, PAL.leathM);
-      px.rect(ctx, tx + 11, ty + 9 + rig.armRY, 3, 2, PAL.leathM);
-
-      // Thân áo choàng lớn phủ lưng
-      px.shadedRound(ctx, tx - 2 + Math.round(sway * 0.5), ty, 16, th + 2, PAL.capeS, PAL.capeL, PAL.capeM);
-      // Nếp gấp tạo khối cho áo choàng
-      px.vline(ctx, tx + 2, ty + 3, th - 2, PAL.capeD);
-      px.vline(ctx, tx + 9, ty + 3, th - 2, PAL.capeD);
-      px.hline(ctx, tx - 1 + Math.round(sway * 0.5), ty + th + 1, 14, PAL.accL); // Viền đuôi áo choàng
-      // Cổ khăn choàng
-      px.shadedBox(ctx, tx, ty - 1, 12, 3, PAL.capeS, PAL.capeM, PAL.capeD);
-      // Ống tên đeo chéo nổi bật trên lưng
-      drawQuiverBack(ctx, tx + 1, ty + 1, px, false);
-    } else {
-      // GÓC CHÍNH DIỆN (down)
-      // Thân áo chẽn thợ săn
-      px.shadedRound(ctx, tx, ty, 12, th, PAL.tunicL, PAL.tunicM, PAL.tunicD);
-      // Vạt áo chẽn xẻ giữa
-      px.vline(ctx, tx + 6, ty + 3, th - 3, PAL.tunicD);
-      // Dây đeo ống tên chéo qua ngực
-      px.line(ctx, tx + 2, ty + 1, tx + 9, ty + th - 4, PAL.leathM);
-      px.line(ctx, tx + 3, ty + 1, tx + 10, ty + th - 4, PAL.leathL);
-      // Đai lưng da + khóa đồng sáng
-      px.rect(ctx, tx, ty + th - 4, 12, 2, PAL.leathM);
-      px.rect(ctx, tx + 5, ty + th - 4, 2, 2, PAL.brass);
-      // Khăn choàng cổ xanh lục bảo + vạt khăn rủ trước ngực
-      px.shadedRound(ctx, tx - 1, ty - 1, 14, 4, PAL.capeS, PAL.capeL, PAL.capeM);
-      px.shadedBox(ctx, tx + 1 + Math.round(sway * 0.5), ty + 2, 4, 5, PAL.capeL, PAL.capeM, PAL.capeD);
-      px.hline(ctx, tx + 1 + Math.round(sway * 0.5), ty + 6, 4, PAL.accL);
-
-      // Hai cánh tay + găng cung thủ
-      const laY = ty + 2 + rig.armLY;
-      const raY = ty + 2 + rig.armRY;
-      // Tay trái
-      px.shadedBox(ctx, tx - 3, laY, 3, 5, PAL.tunicL, PAL.tunicM, PAL.tunicD);
-      px.shadedBox(ctx, tx - 3, laY + 5, 3, 3, PAL.leathL, PAL.leathM, PAL.leathD);
-      px.rect(ctx, tx - 3, laY + 8, 3, 2, PAL.skinM);
-      // Tay phải
-      px.shadedBox(ctx, tx + 12, raY, 3, 5, PAL.tunicL, PAL.tunicM, PAL.tunicD);
-      px.shadedBox(ctx, tx + 12, raY + 5, 3, 3, PAL.leathL, PAL.leathM, PAL.leathD);
-      px.rect(ctx, tx + 12, raY + 8, 3, 2, PAL.skinM);
-    }
-
-    // ------------------------------------------------------------------------
-    // LỚP 4: ĐẦU, KHUÔN MẶT, TÓC RỐI GIÓ & LÔNG CHIM THỢ SĂN
-    // ------------------------------------------------------------------------
-    if (isSide) {
-      // Đầu góc nghiêng
-      px.shadedRound(ctx, hx + 1, hy + 1, 10, 10, PAL.skinL, PAL.skinM, PAL.skinD, PAL.skinS);
-      // Tai
-      px.rect(ctx, hx + 4, hy + 6, 2, 2, PAL.skinD);
-      // Mắt xanh lục sắc sảo
-      px.drawEye(ctx, hx + 8, hy + 6, PAL.eye, rig.blink, true);
-      // Mái tóc nâu hạt dẻ + phần gáy xù gió
-      px.shadedRound(ctx, hx, hy, 11, 5, PAL.hairL, PAL.hairM, PAL.hairD, PAL.hairS);
-      px.shadedBox(ctx, hx - 1, hy + 3, 5, 7, PAL.hairL, PAL.hairM, PAL.hairD);
-      px.rect(ctx, hx - 2 + Math.min(0, sway), hy + 5, 2, 4, PAL.hairD); // Lọn tóc bay sau gáy
-      px.rect(ctx, hx + 8, hy + 3, 3, 2, PAL.hairM); // Tóc mái che trán
-      // Băng đô rừng + 2 dải băng bay sau
-      px.hline(ctx, hx, hy + 3, 10, PAL.capeS);
-      px.hline(ctx, hx, hy + 4, 10, PAL.capeM);
-      px.rect(ctx, hx - 3 + sway, hy + 4, 3, 2, PAL.capeL);
-      // Lông chim chanh sáng đặc trưng của Thợ Săn
-      px.line(ctx, hx + 3, hy + 2, hx - 1, hy - 2, PAL.accL);
-      px.line(ctx, hx + 4, hy + 2, hx, hy - 2, PAL.accM);
-    } else if (isUp) {
-      // Đầu quay lưng: tóc dày + băng đô nút thắt + lông chim
-      px.shadedRound(ctx, hx, hy, 12, 11, PAL.hairL, PAL.hairM, PAL.hairD, PAL.hairS);
-      px.hline(ctx, hx + 2, hy + 9, 8, PAL.hairD); // Gáy tóc
-      // Băng đô xanh có 2 dải buông sau gáy
-      px.rect(ctx, hx, hy + 4, 12, 2, PAL.capeS);
-      px.rect(ctx, hx + 5, hy + 5, 2, 4, PAL.capeL);
-      px.rect(ctx, hx + 7 + Math.round(sway * 0.5), hy + 6, 2, 4, PAL.capeM);
-      // Lông chim bên trái đầu
-      px.line(ctx, hx + 2, hy + 2, hx - 1, hy - 2, PAL.accL);
-      px.line(ctx, hx + 3, hy + 2, hx, hy - 2, PAL.accM);
-    } else {
-      // Đầu chính diện
-      px.shadedRound(ctx, hx, hy + 1, 12, 10, PAL.skinL, PAL.skinM, PAL.skinD, PAL.skinS);
-      // Má ửng nhẹ tạo sức sống
-      px.dot(ctx, hx + 2, hy + 8, '#e39a84');
-      px.dot(ctx, hx + 9, hy + 8, '#e39a84');
-      // Cặp mắt xanh lục biểu cảm
-      px.drawEye(ctx, hx + 2, hy + 5, PAL.eye, rig.blink, false);
-      px.drawEye(ctx, hx + 8, hy + 5, PAL.eye, rig.blink, false);
-      // Tóc mái rối gió 3 lớp
-      px.shadedRound(ctx, hx - 1, hy - 1, 14, 5, PAL.hairL, PAL.hairM, PAL.hairD, PAL.hairS);
-      px.rect(ctx, hx - 1, hy + 3, 2, 4, PAL.hairD); // Tóc mai trái
-      px.rect(ctx, hx + 11, hy + 3, 2, 4, PAL.hairD); // Tóc mai phải
-      px.rect(ctx, hx + 2, hy + 3, 3, 2, PAL.hairM); // Lọn mái giữa
-      px.rect(ctx, hx + 7, hy + 3, 3, 2, PAL.hairM);
-      // Băng đô rừng + lông chim chanh
-      px.hline(ctx, hx, hy + 2, 12, PAL.capeS);
-      px.hline(ctx, hx, hy + 3, 12, PAL.capeM);
-      px.dot(ctx, hx + 5, hy + 2, PAL.accL);
-      px.dot(ctx, hx + 6, hy + 2, PAL.accL);
-      px.line(ctx, hx + 1, hy + 2, hx - 2, hy - 2, PAL.accL);
-      px.line(ctx, hx + 2, hy + 2, hx - 1, hy - 2, PAL.accM);
+    // Khăn quàng đỏ đặc trưng của hunter
+    if (!hasSlot(meta, 'chest')) {
+      px.volumetricBox(ctx, tx - (isSide ? 0 : 1), ty, tw + (isSide ? 0 : 2), 3, PAL.scarf, {
+        rimHex: PAL.scarfLight
+      });
+      // Đuôi khăn bay theo gió
+      const tailX = rig.dir === 'right' ? tx - 2 + rig.capeSway : tx + tw - 2 + rig.capeSway;
+      px.shadedBox(ctx, tailX, ty + 2, 2, 4 - Math.min(2, rig.capeLift), PAL.scarfLight, PAL.scarf, PAL.scarfDark);
     }
   }
 
-  // Đăng ký Model Tướng #01 ('hunter') vào HeroEngine
+  // ------------------------------------------------------------------------
+  // 4. TAY & BÀN TAY (CHI XA TỐI 20%)
+  // ------------------------------------------------------------------------
+  function drawArm(ctx, x, y, isFar, wearHands, px) {
+    const sleeveCol = isFar ? px.farColor(PAL.tunic) : PAL.tunic;
+    const gloveCol = wearHands ? (isFar ? px.farColor(PAL.leatherDark) : PAL.leatherDark) : (isFar ? px.farColor(PAL.skin) : PAL.skin);
+    px.volumetricLimb(ctx, x, y, 3, 4, sleeveCol, isFar);
+    if (!wearHands) {
+      // Bao tay da ngắn thợ săn
+      px.rect(ctx, x, y + 3, 3, 2, isFar ? px.farColor(PAL.leather) : PAL.leather);
+    }
+    px.volumetricLimb(ctx, x, y + 5, 3, 2, gloveCol, isFar);
+  }
+
+  function drawArmsFrontOrBack(ctx, rig, px, meta, pass) {
+    const wearHands = hasSlot(meta, 'hands');
+    const tx = rig.torsoX;
+    const ty = rig.torsoY;
+    const tw = rig.torsoW;
+    const isSide = rig.isSide;
+
+    if (isSide) {
+      const farArmX = tx + 2 + (rig.dir === 'right' ? rig.armLX : rig.armRX);
+      const farArmY = ty + 1 + (rig.dir === 'right' ? rig.armLY : rig.armRY);
+      const nearArmX = tx + 3 + (rig.dir === 'right' ? rig.armRX : rig.armLX);
+      const nearArmY = ty + 1 + (rig.dir === 'right' ? rig.armRY : rig.armLY);
+      if (pass === 'back') drawArm(ctx, farArmX, farArmY, true, wearHands, px);
+      if (pass === 'front') drawArm(ctx, nearArmX, nearArmY, false, wearHands, px);
+      return;
+    }
+
+    if (pass === 'front') {
+      drawArm(ctx, tx - 3 + rig.armLX, ty + 1 + rig.armLY, rig.farSide === 'L', wearHands, px);
+      drawArm(ctx, tx + tw + rig.armRX, ty + 1 + rig.armRY, rig.farSide === 'R', wearHands, px);
+    }
+  }
+
+  // ------------------------------------------------------------------------
+  // 5. ĐẦU, MẮT CHỚP/LIẾC & TÓC GỐC (TỰ ẨN ĐỈNH TÓC KHI ĐỘI MŨ KÍN)
+  // ------------------------------------------------------------------------
+  function drawHead(ctx, rig, px, meta) {
+    const hx = rig.headX;
+    const hy = rig.headY;
+    const hw = rig.headW;
+    const hh = rig.headH;
+    const isSide = rig.isSide;
+    const hideHair = hidesHair(meta);
+    const hSway = rig.hairSwayX || 0;
+    const hLift = rig.hairLiftY || 0;
+
+    // Khuôn mặt / da đầu
+    px.shadedRound(ctx, hx, hy + 1, hw, hh - 1, '#f4cfb0', PAL.skin, PAL.skinShade, '#fff0e0');
+
+    // Gương mặt
+    if (rig.dir === 'down') {
+      px.drawEye(ctx, hx + 2, hy + 6, PAL.eye, rig.blink, false, rig.eyeGlanceX, rig.eyeGlanceY);
+      px.drawEye(ctx, hx + hw - 5, hy + 6, PAL.eye, rig.blink, false, rig.eyeGlanceX, rig.eyeGlanceY);
+      px.dot(ctx, hx + 1, hy + 8, PAL.skinBlush);
+      px.dot(ctx, hx + hw - 2, hy + 8, PAL.skinBlush);
+      px.hline(ctx, hx + 5, hy + 9, 2, '#9c6248');
+    } else if (isSide) {
+      const ex = rig.dir === 'right' ? hx + hw - 4 : hx + 2;
+      px.drawEye(ctx, ex, hy + 6, PAL.eye, rig.blink, true, rig.eyeGlanceX, rig.eyeGlanceY);
+      px.dot(ctx, rig.dir === 'right' ? hx + hw - 2 : hx + 1, hy + 8, PAL.skinBlush);
+    }
+
+    // Tóc nâu gọn gàng kiểu thợ săn + đuôi tóc bay nhẹ theo gió
+    if (!hideHair) {
+      px.shadedRound(ctx, hx - 1, hy - 1, hw + 2, 5, PAL.hairLight, PAL.hair, PAL.hairDark, '#8a5d3b');
+      if (rig.dir === 'down') {
+        // Mái tóc chéo tự nhiên
+        px.rect(ctx, hx, hy + 3, 3, 2, PAL.hair);
+        px.rect(ctx, hx + 4, hy + 3, 3, 1, PAL.hairLight);
+        px.rect(ctx, hx + hw - 2, hy + 3, 2, 2, PAL.hairDark);
+        // Lông chim nhỏ cài băng trán da khi không đội mũ
+        if (!hasSlot(meta, 'head')) {
+          px.hline(ctx, hx, hy + 3, hw, PAL.leather);
+          px.dot(ctx, hx + hw - 2, hy + 2, '#f0d788');
+          px.vline(ctx, hx + hw - 1, hy - 2 + hLift, 4, '#d9534f');
+          px.dot(ctx, hx + hw - 1, hy - 2 + hLift, '#fff3cd');
+        }
+      } else if (rig.dir === 'up') {
+        px.volumetricBox(ctx, hx, hy + 1, hw, hh - 2, PAL.hair, { rimHex: PAL.hairLight });
+        px.rect(ctx, hx + 3 + hSway, hy + 7 + hLift, 5, 4, PAL.hairDark);
+        if (!hasSlot(meta, 'head')) {
+          px.hline(ctx, hx, hy + 3, hw, PAL.leather);
+        }
+      } else {
+        const backX = rig.dir === 'right' ? hx - 1 : hx + hw - 2;
+        px.rect(ctx, backX, hy + 3, 3, 5, PAL.hairDark);
+        // Đuôi tóc bay sau gáy
+        px.rect(ctx, backX + (rig.dir === 'right' ? -1 : 2) + hSway, hy + 4 + hLift, 2, 4, PAL.hair);
+        if (!hasSlot(meta, 'head')) {
+          px.hline(ctx, hx, hy + 3, hw, PAL.leather);
+          px.vline(ctx, backX + 1, hy - 2 + hLift, 4, '#d9534f');
+        }
+      }
+    } else if (rig.dir === 'up') {
+      px.rect(ctx, hx + 2, hy + 7, hw - 4, 2, PAL.hairDark);
+    }
+  }
+
+  // ------------------------------------------------------------------------
+  // 6. TƯ THẾ NGÃ (`dead`) & BƠI/LẶN (`swim` / `dive`)
+  // ------------------------------------------------------------------------
+  function drawDeadPose(ctx, rig, px) {
+    px.shadedRound(ctx, 10, 31, 28, 8, PAL.tunicLight, PAL.tunic, PAL.tunicDark);
+    px.shadedBox(ctx, 12, 33, 6, 6, PAL.scarfLight, PAL.scarf, PAL.scarfDark);
+    px.shadedRound(ctx, 8, 28, 9, 9, '#f4cfb0', PAL.skin, PAL.skinShade);
+    px.rect(ctx, 7, 27, 9, 4, PAL.hair);
+    px.dot(ctx, 11, 33, '#261a16');
+    px.dot(ctx, 13, 33, '#261a16');
+    px.shadedBox(ctx, 30, 33, 9, 5, PAL.bootsLight, PAL.boots, PAL.bootsDark);
+  }
+
+  function drawNormalBody(ctx, rig, px, meta) {
+    drawBackCapeAndQuiver(ctx, rig, px, meta);
+    drawArmsFrontOrBack(ctx, rig, px, meta, 'back');
+    drawLegsAndBoots(ctx, rig, px, meta);
+    drawTorso(ctx, rig, px, meta);
+    drawArmsFrontOrBack(ctx, rig, px, meta, 'front');
+    drawHead(ctx, rig, px, meta);
+  }
+
   Engine.registerHero('hunter', {
     id: 'hunter',
     name: 'Thợ Săn Rừng Sâu',
     palette: PAL,
-    draw(ctx, rig, px) {
+    draw: function (ctx, rig, px, meta) {
       if (rig.dead) {
         drawDeadPose(ctx, rig, px);
-      } else if (rig.diving) {
-        drawDivePose(ctx, rig, px);
       } else {
-        drawNormalBody(ctx, rig, px, false);
+        drawNormalBody(ctx, rig, px, meta);
       }
     }
   });

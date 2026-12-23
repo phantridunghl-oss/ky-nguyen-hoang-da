@@ -1,508 +1,611 @@
-/* ============================================================================
- * KỶ NGUYÊN HOANG DÃ: KÝ ỨC THÉP
- * item_icon_engine.js — 32x32 HD Pixel Art Item Icon Baking & Caching Engine
- * ----------------------------------------------------------------------------
- * - Crisp 32x32 pixel-art rasterization (imageSmoothingEnabled = false)
- * - Automatic 1px dark silhouette outline + optional outer elemental/rarity glow
- * - 3-4 layer shading primitives (pixel-quantized ovals, triangles, polygons,
- *   Bresenham lines, Bayer dither, beveled blocks)
- * - Dual-mode cache: HTMLCanvasElement (World drops / Canvas UI) + DataURL PNG
- *   (<img class="kng-item-icon"> for 3-column Backpack / Pet Inv / Tech Tree)
- * - Full rarity frame support (common -> uncommon -> rare -> epic -> legendary)
- * ============================================================================ */
-
-window.KNG = window.KNG || {};
-window.CUSTOM_ITEM_ICONS = window.CUSTOM_ITEM_ICONS || {};
-
-(function () {
+/* ==========================================================================
+ * KỶ NGUYÊN HOANG DÃ — HD PIXEL ART ITEM ICON ENGINE (v1.8.0)
+ * Đường dẫn: data/models/item_icon_engine.js
+ * --------------------------------------------------------------------------
+ * Chuẩn HD Pixel Art 32x32 / 48x48 (120–240FPS+, 0% ctx.shadowBlur):
+ *  - Tương thích 100% với ui_world_icons_hook.js, icons_resources_consumables.js,
+ *    icons_weapons_armors_ammo.js và ark_hud_crafting_overhaul.js
+ *  - Hỗ trợ viền 1px sắc nét (#100e18), đổ bóng 3 sắc độ (Rim -> Base -> Mid -> Deep)
+ *  - 5 khung độ hiếm chuẩn data/items.js: common, uncommon, rare, epic, legendary
+ *  - Bổ sung getDefaultRarity(id), huy hiệu nguyên tố/trứng thụ tinh,
+ *    và vẽ vật phẩm rơi trên bản đồ (`drawWorldDrop`) có bóng tiếp đất sắc nét.
+ * ========================================================================== */
+(function (global) {
   'use strict';
 
-  const ICON_SIZE = 32;
-  const DEFAULT_OUTLINE = [11, 13, 19, 255]; // Deep obsidian-navy 1px outline
+  const KNG = (global.KNG = global.KNG || {});
+  const CUSTOM_ICONS = (global.CUSTOM_ITEM_ICONS = global.CUSTOM_ITEM_ICONS || {});
 
-  // Rarity visual palettes (synced with window.KNG.RARITIES)
+  const VERSION = '1.8.0';
+  const SIZE = 32;
+  const OUTLINE_RGBA = [16, 14, 24, 255];
+
   const RARITY_STYLES = {
-    common:    { border: '#cfd6e0', hi: '#ffffff', bgA: '#1d222c', bgB: '#12151c', glow: 'rgba(230,232,236,0.18)' },
-    uncommon:  { border: '#5be068', hi: '#b8ffbe', bgA: '#162b1c', bgB: '#0d1a11', glow: 'rgba(91,224,104,0.28)' },
-    rare:      { border: '#45b8ff', hi: '#b5e4ff', bgA: '#13273b', bgB: '#0b1624', glow: 'rgba(69,184,255,0.32)' },
-    epic:      { border: '#c46bff', hi: '#ecc7ff', bgA: '#27173b', bgB: '#150c22', glow: 'rgba(196,107,255,0.36)' },
-    legendary: { border: '#ffae2b', hi: '#fff1a8', bgA: '#3b2410', bgB: '#1f1207', glow: 'rgba(255,174,43,0.45)' },
-    boss:      { border: '#ff5a36', hi: '#ffd670', bgA: '#3d1515', bgB: '#1c090c', glow: 'rgba(255,90,54,0.48)' }
+    common: {
+      border: '#94a3b8',
+      borderHi: '#cbd5e1',
+      borderLo: '#475569',
+      bgTop: '#242c3a',
+      bgBot: '#131822',
+      sparkle: null
+    },
+    uncommon: {
+      border: '#22c55e',
+      borderHi: '#86efac',
+      borderLo: '#14532d',
+      bgTop: '#163024',
+      bgBot: '#0c1a14',
+      sparkle: '#86efac'
+    },
+    rare: {
+      border: '#38bdf8',
+      borderHi: '#bae6fd',
+      borderLo: '#0c4a6e',
+      bgTop: '#142c44',
+      bgBot: '#0a1626',
+      sparkle: '#7dd3fc'
+    },
+    epic: {
+      border: '#c084fc',
+      borderHi: '#f3e8ff',
+      borderLo: '#581c87',
+      bgTop: '#2c1842',
+      bgBot: '#140b21',
+      sparkle: '#e9d5ff'
+    },
+    legendary: {
+      border: '#facc15',
+      borderHi: '#fef9c3',
+      borderLo: '#854d0e',
+      bgTop: '#3d2a10',
+      bgBot: '#1c1207',
+      sparkle: '#fef08a'
+    }
   };
 
-  // ========= COLOR HELPERS =========
+  const ELEMENT_COLORS = {
+    fire: { core: '#fb923c', hi: '#fef08a' },
+    ice: { core: '#38bdf8', hi: '#e0f2fe' },
+    volt: { core: '#c084fc', hi: '#fef08a' },
+    venom: { core: '#84cc16', hi: '#ecfccb' },
+    aether: { core: '#38f9ff', hi: '#ffffff' }
+  };
+
+  // ------------------------------------------------------------------------
+  // 1. TIỆN ÍCH MÀU SẮC & BỘ VẼ PIXEL ART `DRAW`
+  // ------------------------------------------------------------------------
+  function clamp255(v) {
+    return v < 0 ? 0 : v > 255 ? 255 : v | 0;
+  }
+
   function hexToRgb(hex) {
-    if (!hex) return [200, 200, 200];
-    if (Array.isArray(hex)) return hex;
-    let s = String(hex).replace('#', '').trim();
-    if (s.length === 3) s = s[0] + s[0] + s[1] + s[1] + s[2] + s[2];
-    const v = parseInt(s, 16);
-    if (isNaN(v)) return [200, 200, 200];
-    return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+    if (typeof hex !== 'string' || hex.charCodeAt(0) !== 35) return [180, 180, 180];
+    let h = hex.slice(1);
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    if (h.length !== 6) return [180, 180, 180];
+    const n = parseInt(h, 16);
+    if (Number.isNaN(n)) return [180, 180, 180];
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
   }
 
   function rgbToHex(r, g, b) {
-    const cl = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
-    return '#' + cl(r) + cl(g) + cl(b);
+    return (
+      '#' +
+      ((1 << 24) | (clamp255(r) << 16) | (clamp255(g) << 8) | clamp255(b))
+        .toString(16)
+        .slice(1)
+    );
   }
 
   function shade(hex, factor) {
-    const [r, g, b] = hexToRgb(hex);
-    return rgbToHex(r * factor, g * factor, b * factor);
+    const rgb = hexToRgb(hex);
+    const f = factor == null ? 1 : factor;
+    return rgbToHex(Math.round(rgb[0] * f), Math.round(rgb[1] * f), Math.round(rgb[2] * f));
   }
 
   function mixHex(hexA, hexB, t) {
-    const a = hexToRgb(hexA), b = hexToRgb(hexB);
-    const k = Math.max(0, Math.min(1, t));
-    return rgbToHex(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k);
+    const a = hexToRgb(hexA);
+    const b = hexToRgb(hexB);
+    const k = Math.max(0, Math.min(1, t == null ? 0.5 : t));
+    return rgbToHex(
+      Math.round(a[0] + (b[0] - a[0]) * k),
+      Math.round(a[1] + (b[1] - a[1]) * k),
+      Math.round(a[2] + (b[2] - a[2]) * k)
+    );
   }
 
-  // ========= CRISP PIXEL-ART PRIMITIVES (ZERO ANTI-ALIASING) =========
   function px(ctx, x, y, w, h, color) {
-    if (color) ctx.fillStyle = color;
-    const rx = Math.round(x), ry = Math.round(y);
-    const rw = Math.round(w), rh = Math.round(h);
-    if (rw <= 0 || rh <= 0) return;
-    ctx.fillRect(rx, ry, rw, rh);
+    if (!color || w <= 0 || h <= 0) return;
+    ctx.fillStyle = color;
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
   }
 
   function dot(ctx, x, y, color) {
-    if (color) ctx.fillStyle = color;
+    if (!color) return;
+    ctx.fillStyle = color;
     ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
   }
 
   function hline(ctx, x, y, len, color) {
-    if (color) ctx.fillStyle = color;
-    if (len > 0) ctx.fillRect(Math.round(x), Math.round(y), Math.round(len), 1);
+    if (!color || len <= 0) return;
+    ctx.fillStyle = color;
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(len), 1);
   }
 
   function vline(ctx, x, y, len, color) {
-    if (color) ctx.fillStyle = color;
-    if (len > 0) ctx.fillRect(Math.round(x), Math.round(y), 1, Math.round(len));
+    if (!color || len <= 0) return;
+    ctx.fillStyle = color;
+    ctx.fillRect(Math.round(x), Math.round(y), 1, Math.round(len));
   }
 
-  // Bresenham pixel-perfect line
   function line(ctx, x0, y0, x1, y1, color, thick) {
-    if (color) ctx.fillStyle = color;
+    if (!color) return;
+    ctx.fillStyle = color;
+    const t = Math.max(1, Math.round(thick || 1));
     let ix0 = Math.round(x0), iy0 = Math.round(y0);
     const ix1 = Math.round(x1), iy1 = Math.round(y1);
-    const dx = Math.abs(ix1 - ix0), sx = ix0 < ix1 ? 1 : -1;
-    const dy = -Math.abs(iy1 - iy0), sy = iy0 < iy1 ? 1 : -1;
-    let err = dx + dy;
-    const t = Math.max(1, Math.round(thick || 1));
-    const off = Math.floor(t / 2);
+    const dx = Math.abs(ix1 - ix0), dy = Math.abs(iy1 - iy0);
+    const sx = ix0 < ix1 ? 1 : -1, sy = iy0 < iy1 ? 1 : -1;
+    let err = dx - dy;
     while (true) {
-      ctx.fillRect(ix0 - off, iy0 - off, t, t);
+      ctx.fillRect(ix0, iy0, t, t);
       if (ix0 === ix1 && iy0 === iy1) break;
-      const e2 = 2 * err;
-      if (e2 >= dy) { err += dy; ix0 += sx; }
-      if (e2 <= dx) { err += dx; iy0 += sy; }
+      const e2 = err << 1;
+      if (e2 > -dy) { err -= dy; ix0 += sx; }
+      if (e2 < dx) { err += dx; iy0 += sy; }
     }
   }
 
-  // Pixel-quantized filled ellipse (crisp edges, zero blurry AA)
   function oval(ctx, cx, cy, rx, ry, color) {
-    if (color) ctx.fillStyle = color;
-    const x0 = Math.floor(cx - rx), x1 = Math.ceil(cx + rx);
-    const y0 = Math.floor(cy - ry), y1 = Math.ceil(cy + ry);
-    const rx2 = Math.max(0.25, rx * rx), ry2 = Math.max(0.25, ry * ry);
-    for (let y = y0; y <= y1; y++) {
-      const dy = y + 0.5 - cy;
-      const dy2 = (dy * dy) / ry2;
-      if (dy2 > 1.0) continue;
-      for (let x = x0; x <= x1; x++) {
-        const dx = x + 0.5 - cx;
-        if ((dx * dx) / rx2 + dy2 <= 1.0) {
-          ctx.fillRect(x, y, 1, 1);
+    if (!color || rx <= 0 || ry <= 0) return;
+    ctx.fillStyle = color;
+    const irx = Math.ceil(rx), iry = Math.ceil(ry);
+    const rx2 = rx * rx, ry2 = ry * ry;
+    for (let dy = -iry; dy <= iry; dy++) {
+      for (let dx = -irx; dx <= irx; dx++) {
+        if ((dx * dx) / rx2 + (dy * dy) / ry2 <= 1.0) {
+          ctx.fillRect(Math.round(cx + dx), Math.round(cy + dy), 1, 1);
         }
       }
     }
   }
 
-  // Pixel-quantized hollow ellipse ring
   function ring(ctx, cx, cy, rx, ry, color, thickness) {
-    if (color) ctx.fillStyle = color;
-    const th = thickness || 1.25;
-    const x0 = Math.floor(cx - rx - 1), x1 = Math.ceil(cx + rx + 1);
-    const y0 = Math.floor(cy - ry - 1), y1 = Math.ceil(cy + ry + 1);
-    const irx = Math.max(0.2, rx - th), iry = Math.max(0.2, ry - th);
-    for (let y = y0; y <= y1; y++) {
-      for (let x = x0; x <= x1; x++) {
-        const dx = x + 0.5 - cx, dy = y + 0.5 - cy;
-        const outD = (dx * dx) / (rx * rx) + (dy * dy) / (ry * ry);
-        const inD = (dx * dx) / (irx * irx) + (dy * dy) / (iry * iry);
-        if (outD <= 1.0 && inD >= 1.0) ctx.fillRect(x, y, 1, 1);
+    if (!color || rx <= 0 || ry <= 0) return;
+    ctx.fillStyle = color;
+    const th = Math.max(1, thickness || 1.2);
+    const irx = Math.ceil(rx), iry = Math.ceil(ry);
+    const inRx = Math.max(0.5, rx - th), inRy = Math.max(0.5, ry - th);
+    for (let dy = -iry; dy <= iry; dy++) {
+      for (let dx = -irx; dx <= irx; dx++) {
+        const outer = (dx * dx) / (rx * rx) + (dy * dy) / (ry * ry);
+        const inner = (dx * dx) / (inRx * inRx) + (dy * dy) / (inRy * inRy);
+        if (outer <= 1.0 && inner >= 1.0) {
+          ctx.fillRect(Math.round(cx + dx), Math.round(cy + dy), 1, 1);
+        }
       }
     }
   }
 
-  // Pixel-quantized polygon fill via scanline
   function poly(ctx, pts, color) {
-    if (!pts || pts.length < 3) return;
-    if (color) ctx.fillStyle = color;
-    let minY = 999, maxY = -999;
-    for (let i = 0; i < pts.length; i++) {
-      if (pts[i][1] < minY) minY = pts[i][1];
-      if (pts[i][1] > maxY) maxY = pts[i][1];
+    if (!color || !Array.isArray(pts) || pts.length < 3) return;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(Math.round(pts[0][0]), Math.round(pts[0][1]));
+    for (let i = 1; i < pts.length; i++) {
+      ctx.lineTo(Math.round(pts[i][0]), Math.round(pts[i][1]));
     }
-    minY = Math.max(0, Math.floor(minY));
-    maxY = Math.min(ICON_SIZE - 1, Math.ceil(maxY));
-    for (let y = minY; y <= maxY; y++) {
-      const py = y + 0.5;
-      const xs = [];
-      for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-        const yi = pts[i][1], yj = pts[j][1];
-        if ((yi <= py && yj > py) || (yj <= py && yi > py)) {
-          const xi = pts[i][0], xj = pts[j][0];
-          xs.push(xi + ((py - yi) / (yj - yi)) * (xj - xi));
-        }
-      }
-      xs.sort((a, b) => a - b);
-      for (let k = 0; k < xs.length - 1; k += 2) {
-        const xStart = Math.max(0, Math.floor(xs[k] + 0.25));
-        const xEnd = Math.min(ICON_SIZE - 1, Math.floor(xs[k + 1] - 0.25));
-        if (xEnd >= xStart) ctx.fillRect(xStart, y, xEnd - xStart + 1, 1);
-      }
-    }
+    ctx.closePath();
+    ctx.fill();
   }
 
   function tri(ctx, x0, y0, x1, y1, x2, y2, color) {
     poly(ctx, [[x0, y0], [x1, y1], [x2, y2]], color);
   }
 
-  // Checkerboard / ordered dither fill for organic shading
   function dither(ctx, x, y, w, h, color, phase) {
-    if (color) ctx.fillStyle = color;
-    const x0 = Math.round(x), y0 = Math.round(y);
-    const x1 = x0 + Math.round(w), y1 = y0 + Math.round(h);
+    if (!color || w <= 0 || h <= 0) return;
+    ctx.fillStyle = color;
     const p = phase ? 1 : 0;
-    for (let py = y0; py < y1; py++) {
-      for (let px0 = x0; px0 < x1; px0++) {
-        if (((px0 + py) & 1) === p) ctx.fillRect(px0, py, 1, 1);
+    const rx = Math.round(x), ry = Math.round(y), rw = Math.round(w), rh = Math.round(h);
+    for (let py = 0; py < rh; py++) {
+      for (let px0 = (py + p) & 1; px0 < rw; px0 += 2) {
+        ctx.fillRect(rx + px0, ry + py, 1, 1);
       }
     }
   }
 
-  // 3-tone beveled block (top-left lit, bottom-right shaded)
   function bevelRect(ctx, x, y, w, h, mid, hi, sh) {
-    px(ctx, x, y, w, h, mid);
+    const rx = Math.round(x), ry = Math.round(y), rw = Math.round(w), rh = Math.round(h);
+    if (rw <= 0 || rh <= 0) return;
+    ctx.fillStyle = mid;
+    ctx.fillRect(rx, ry, rw, rh);
     if (hi) {
-      hline(ctx, x, y, w, hi);
-      vline(ctx, x, y, h, hi);
+      ctx.fillStyle = hi;
+      ctx.fillRect(rx, ry, rw, 1);
+      if (rh > 1) ctx.fillRect(rx, ry, 1, rh - 1);
     }
     if (sh) {
-      hline(ctx, x, y + h - 1, w, sh);
-      vline(ctx, x + w - 1, y, h, sh);
+      ctx.fillStyle = sh;
+      if (rh > 1) ctx.fillRect(rx, ry + rh - 1, rw, 1);
+      if (rw > 1) ctx.fillRect(rx + rw - 1, ry + 1, 1, rh - 1);
     }
   }
 
-  // 4-point star specular sparkle
+  function volumetricRect(ctx, x, y, w, h, baseHex) {
+    const hi = mixHex(baseHex, '#ffffff', 0.34);
+    const midSh = shade(baseHex, 0.78);
+    const deep = shade(baseHex, 0.56);
+    bevelRect(ctx, x, y, w, h, baseHex, hi, deep);
+    if (w >= 4 && h >= 4) {
+      hline(ctx, x + 1, y + h - 2, w - 2, midSh);
+    }
+  }
+
   function sparkle(ctx, cx, cy, color, coreColor) {
-    dot(ctx, cx, cy, coreColor || '#ffffff');
-    dot(ctx, cx - 1, cy, color || '#fff7cc');
-    dot(ctx, cx + 1, cy, color || '#fff7cc');
-    dot(ctx, cx, cy - 1, color || '#fff7cc');
-    dot(ctx, cx, cy + 1, color || '#fff7cc');
+    const x = Math.round(cx), y = Math.round(cy);
+    ctx.fillStyle = color || '#fef08a';
+    ctx.fillRect(x - 2, y, 5, 1);
+    ctx.fillRect(x, y - 2, 1, 5);
+    ctx.fillStyle = coreColor || '#ffffff';
+    ctx.fillRect(x, y, 1, 1);
+  }
+
+  function rimGlowPixel(ctx, x, y, w, h, coreHex, haloHex) {
+    if (haloHex) {
+      px(ctx, x - 1, y, w + 2, h, haloHex);
+      px(ctx, x, y - 1, w, h + 2, haloHex);
+    }
+    px(ctx, x, y, w, h, coreHex);
   }
 
   const DRAW = {
-    px, dot, hline, vline, line, oval, ring, poly, tri, dither, bevelRect, sparkle,
-    shade, mixHex, hexToRgb, size: ICON_SIZE
+    hexToRgb: hexToRgb,
+    rgbToHex: rgbToHex,
+    shade: shade,
+    mixHex: mixHex,
+    px: px,
+    dot: dot,
+    hline: hline,
+    vline: vline,
+    line: line,
+    oval: oval,
+    ring: ring,
+    poly: poly,
+    tri: tri,
+    dither: dither,
+    bevelRect: bevelRect,
+    volumetricRect: volumetricRect,
+    sparkle: sparkle,
+    rimGlowPixel: rimGlowPixel
   };
 
-  // ========= 1PX CRISP PIXEL OUTLINE PASS =========
+  // ------------------------------------------------------------------------
+  // 2. OFFSCREEN CANVAS, VIỀN 1PX & KHUNG ĐỘ HIẾM (0% shadowBlur)
+  // ------------------------------------------------------------------------
+  function createCanvas(w, h) {
+    if (typeof document !== 'undefined' && document.createElement) {
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      return c;
+    }
+    if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h);
+    return null;
+  }
+
   function applyOutline(srcCanvas, outlineRgba) {
-    const w = srcCanvas.width, h = srcCanvas.height;
-    const out = document.createElement('canvas');
-    out.width = w; out.height = h;
+    const w = srcCanvas.width || SIZE;
+    const h = srcCanvas.height || SIZE;
+    const out = createCanvas(w, h);
+    if (!out) return srcCanvas;
     const octx = out.getContext('2d');
+    const sctx = srcCanvas.getContext('2d', { willReadFrequently: true });
+    if (!octx || !sctx || typeof sctx.getImageData !== 'function') return srcCanvas;
     octx.imageSmoothingEnabled = false;
-    const sdata = srcCanvas.getContext('2d').getImageData(0, 0, w, h).data;
-    const oimg = octx.createImageData(w, h);
-    const od = oimg.data;
-    const ol = outlineRgba || DEFAULT_OUTLINE;
+
+    const rgba = outlineRgba || OUTLINE_RGBA;
+    const s = sctx.getImageData(0, 0, w, h).data;
+    const dstImg = octx.createImageData(w, h);
+    const d = dstImg.data;
 
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
-        const i = (y * w + x) * 4;
-        if (sdata[i + 3] > 32) {
-          od[i] = sdata[i];
-          od[i + 1] = sdata[i + 1];
-          od[i + 2] = sdata[i + 2];
-          od[i + 3] = sdata[i + 3];
+        const i = (y * w + x) << 2;
+        if (s[i + 3] > 20) {
+          d[i] = s[i];
+          d[i + 1] = s[i + 1];
+          d[i + 2] = s[i + 2];
+          d[i + 3] = s[i + 3];
         } else {
-          const hit =
-            (x > 0 && sdata[i - 4 + 3] > 32) ||
-            (x < w - 1 && sdata[i + 4 + 3] > 32) ||
-            (y > 0 && sdata[i - w * 4 + 3] > 32) ||
-            (y < h - 1 && sdata[i + w * 4 + 3] > 32);
-          if (hit) {
-            od[i] = ol[0];
-            od[i + 1] = ol[1];
-            od[i + 2] = ol[2];
-            od[i + 3] = ol[3];
+          let touch = false;
+          if (x > 0 && s[i - 1] > 20) touch = true;
+          else if (x < w - 1 && s[i + 7] > 20) touch = true;
+          else if (y > 0 && s[i - (w << 2) + 3] > 20) touch = true;
+          else if (y < h - 1 && s[i + (w << 2) + 3] > 20) touch = true;
+          if (touch) {
+            d[i] = rgba[0];
+            d[i + 1] = rgba[1];
+            d[i + 2] = rgba[2];
+            d[i + 3] = rgba[3];
           }
         }
       }
     }
-    octx.putImageData(oimg, 0, 0);
+    octx.putImageData(dstImg, 0, 0);
     return out;
   }
 
-  // ========= OPTIONAL RARITY FRAME & GLOW COMPOSITOR =========
   function composeWithFrame(spriteCanvas, opts) {
-    const rarity = opts && opts.rarity;
-    const glowColor = opts && opts.glow;
-    const scale = Math.max(1, Math.round((opts && opts.scale) || 1));
-    const w = ICON_SIZE * scale, h = ICON_SIZE * scale;
-
-    if (!rarity && !glowColor && scale === 1) return spriteCanvas;
-
-    const out = document.createElement('canvas');
-    out.width = w; out.height = h;
+    const o = opts || {};
+    const scale = Math.max(1, Math.min(3, Math.round(o.scale || 1)));
+    const outSize = SIZE * scale;
+    const out = createCanvas(outSize, outSize);
+    if (!out) return spriteCanvas;
     const ctx = out.getContext('2d');
+    if (!ctx) return spriteCanvas;
     ctx.imageSmoothingEnabled = false;
 
-    const rs = rarity && RARITY_STYLES[rarity];
-    if (rs) {
-      // Dark slot gradient backing
-      const g = ctx.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0, rs.bgA);
-      g.addColorStop(1, rs.bgB);
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, w, h);
+    const rStyle = o.rarity && RARITY_STYLES[o.rarity] ? RARITY_STYLES[o.rarity] : null;
+    if (rStyle) {
+      const grad = ctx.createLinearGradient(0, 0, 0, outSize);
+      grad.addColorStop(0, rStyle.bgTop);
+      grad.addColorStop(1, rStyle.bgBot);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, outSize, outSize);
 
-      // Soft inner rarity aura behind icon
-      const rg = ctx.createRadialGradient(w / 2, h / 2, w * 0.08, w / 2, h / 2, w * 0.52);
-      rg.addColorStop(0, rs.glow);
-      rg.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = rg;
-      ctx.fillRect(0, 0, w, h);
-    } else if (glowColor) {
-      const rg = ctx.createRadialGradient(w / 2, h / 2, w * 0.1, w / 2, h / 2, w * 0.48);
-      rg.addColorStop(0, glowColor);
-      rg.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = rg;
-      ctx.fillRect(0, 0, w, h);
+      // Viền độ hiếm 3 sắc độ sắc nét
+      ctx.fillStyle = rStyle.border;
+      ctx.fillRect(0, 0, outSize, scale);
+      ctx.fillRect(0, outSize - scale, outSize, scale);
+      ctx.fillRect(0, 0, scale, outSize);
+      ctx.fillRect(outSize - scale, 0, scale, outSize);
+
+      // Highlight góc trên-trái
+      ctx.fillStyle = rStyle.borderHi;
+      ctx.fillRect(scale, scale, outSize - scale * 2, scale);
+      ctx.fillRect(scale, scale, scale, outSize - scale * 2);
+
+      // Bóng viền dưới-phải
+      ctx.fillStyle = rStyle.borderLo;
+      ctx.fillRect(scale, outSize - scale * 2, outSize - scale * 2, scale);
+      ctx.fillRect(outSize - scale * 2, scale, scale, outSize - scale * 2);
     }
 
-    // Crisp integer-scaled icon draw
-    ctx.drawImage(spriteCanvas, 0, 0, ICON_SIZE, ICON_SIZE, 0, 0, w, h);
+    const pad = rStyle ? scale * 2 : 0;
+    ctx.drawImage(spriteCanvas, 0, 0, SIZE, SIZE, pad, pad, outSize - pad * 2, outSize - pad * 2);
 
-    if (rs) {
-      // Pixel-crisp 1px rarity border + corner gleam
-      const b = Math.max(1, scale);
-      ctx.fillStyle = rs.border;
-      ctx.fillRect(0, 0, w, b);
-      ctx.fillRect(0, h - b, w, b);
-      ctx.fillRect(0, 0, b, h);
-      ctx.fillRect(w - b, 0, b, h);
-
-      // Corner highlight accents for Epic / Legendary / Boss
-      if (rarity === 'epic' || rarity === 'legendary' || rarity === 'boss') {
-        const c = b * 2;
-        ctx.fillStyle = rs.hi;
-        ctx.fillRect(0, 0, c, b); ctx.fillRect(0, 0, b, c);
-        ctx.fillRect(w - c, 0, c, b); ctx.fillRect(w - b, 0, b, c);
-        ctx.fillRect(0, h - b, c, b); ctx.fillRect(0, h - c, b, c);
-        ctx.fillRect(w - c, h - b, c, b); ctx.fillRect(w - b, h - c, b, c);
-      }
+    // Huy hiệu trứng đã thụ tinh (trái tim phát sáng nhỏ)
+    if (o.fertilized) {
+      const fx = outSize - 7 * scale;
+      const fy = 3 * scale;
+      ctx.fillStyle = '#f43f5e';
+      ctx.fillRect(fx, fy, 4 * scale, 3 * scale);
+      ctx.fillRect(fx + scale, fy + 3 * scale, 2 * scale, scale);
+      ctx.fillStyle = '#ffe4e6';
+      ctx.fillRect(fx + scale, fy + scale, scale, scale);
     }
+
+    // Huy hiệu nguyên tố góc dưới-phải
+    if (o.element && ELEMENT_COLORS[o.element]) {
+      const ec = ELEMENT_COLORS[o.element];
+      const ex = outSize - 6 * scale;
+      const ey = outSize - 6 * scale;
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(ex - scale, ey - scale, 5 * scale, 5 * scale);
+      ctx.fillStyle = ec.core;
+      ctx.fillRect(ex, ey, 3 * scale, 3 * scale);
+      ctx.fillStyle = ec.hi;
+      ctx.fillRect(ex, ey, scale, scale);
+    }
+
+    // Lấp lánh pixel cho hiếm/sử thi/huyền thoại
+    if (rStyle && rStyle.sparkle) {
+      ctx.save();
+      ctx.scale(scale, scale);
+      sparkle(ctx, 6, 6, rStyle.sparkle, '#ffffff');
+      if (o.rarity === 'legendary') sparkle(ctx, 25, 25, '#fde047', '#ffffff');
+      ctx.restore();
+    }
+
     return out;
   }
 
-  // ========= FALLBACK ICON (FOR ANY UNREGISTERED ID) =========
   function drawFallbackIcon(ctx, d, id) {
-    // Neat pixel-art wooden crate with question emblem
-    d.bevelRect(ctx, 6, 6, 20, 20, '#8f5e34', '#c98e55', '#52341b');
-    d.px(ctx, 8, 8, 16, 16, '#754b27');
-    d.line(ctx, 8, 8, 23, 23, '#52341b');
-    d.line(ctx, 23, 8, 8, 23, '#52341b');
-    d.px(ctx, 13, 10, 6, 2, '#ffe066');
-    d.px(ctx, 17, 12, 2, 3, '#ffe066');
-    d.px(ctx, 15, 15, 2, 2, '#ffe066');
-    d.px(ctx, 15, 19, 2, 2, '#ffe066');
+    // Biểu tượng hộp di vật mặc định sắc nét nếu ID chưa đăng ký
+    const hash = String(id || 'item').split('').reduce(function (a, ch) {
+      return ((a << 5) - a + ch.charCodeAt(0)) | 0;
+    }, 0);
+    const hues = ['#64748b', '#0ea5e9', '#10b981', '#f59e0b', '#a855f7'];
+    const base = hues[Math.abs(hash) % hues.length];
+    d.volumetricRect(ctx, 7, 7, 18, 18, base);
+    d.hline(ctx, 9, 15, 14, '#f8fafc');
+    d.vline(ctx, 15, 9, 14, '#f8fafc');
   }
 
-  // ========= ENGINE CORE =========
+  // ------------------------------------------------------------------------
+  // 3. ENGINE CHÍNH: window.KNG.ItemIcons
+  // ------------------------------------------------------------------------
   const Engine = {
-    SIZE: ICON_SIZE,
+    VERSION: VERSION,
+    SIZE: SIZE,
     DRAW: DRAW,
     RARITY_STYLES: RARITY_STYLES,
-    _registry: window.CUSTOM_ITEM_ICONS,
-    _canvasCache: Object.create(null),
-    _urlCache: Object.create(null),
+    _registry: CUSTOM_ICONS,
+    _canvasCache: new Map(),
+    _urlCache: new Map(),
 
-    register(id, drawFn, meta) {
+    register: function (id, drawFn, meta) {
       if (!id || typeof drawFn !== 'function') return;
-      this._registry[id] = { fn: drawFn, meta: meta || {} };
-      // Invalidate any cached entries for this id
-      const prefix = id + '|';
-      Object.keys(this._canvasCache).forEach((k) => {
-        if (k.indexOf(prefix) === 0) delete this._canvasCache[k];
-      });
-      Object.keys(this._urlCache).forEach((k) => {
-        if (k.indexOf(prefix) === 0) delete this._urlCache[k];
-      });
+      this._registry[id] = {
+        id: id,
+        draw: drawFn,
+        meta: Object.assign({ rarity: null, glow: null }, meta || {})
+      };
+      this.clearCache();
     },
 
-    registerBatch(map, sharedMeta) {
-      if (!map) return;
-      Object.keys(map).forEach((id) => {
-        const entry = map[id];
-        if (typeof entry === 'function') {
-          this.register(id, entry, sharedMeta);
-        } else if (entry && typeof entry.draw === 'function') {
-          this.register(id, entry.draw, Object.assign({}, sharedMeta, entry.meta));
+    registerBatch: function (map, sharedMeta) {
+      if (!map || typeof map !== 'object') return;
+      const keys = Object.keys(map);
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        if (typeof map[k] === 'function') {
+          this._registry[k] = {
+            id: k,
+            draw: map[k],
+            meta: Object.assign({ rarity: null, glow: null }, sharedMeta || {})
+          };
         }
-      });
+      }
+      this.clearCache();
     },
 
-    has(id) {
-      return !!this._registry[id];
+    has: function (id) {
+      return !!(id && this._registry[id]);
     },
 
-    list() {
+    list: function () {
       return Object.keys(this._registry);
     },
 
-    _cacheKey(id, opts) {
-      if (!opts) return id + '|raw';
-      return [
-        id,
-        opts.rarity || '',
-        opts.scale || 1,
-        opts.glow || '',
-        opts.fertilized ? 'F' : '',
-        opts.element || '',
-        opts.color || '',
-        opts.outline || ''
-      ].join('|');
+    getDefaultRarity: function (id) {
+      if (!id) return 'common';
+      const rec = this._registry[id];
+      if (rec && rec.meta && rec.meta.rarity) return rec.meta.rarity;
+      const s = String(id);
+      if (/^boss_|aether|chronos|kibble_exceptional|egg_special|saddle_quantum|super_emp/.test(s)) return 'legendary';
+      if (/quantum|plasma|ion_|cryopod|energy_core|element_crystal|black_pearl|kibble_superior|seal_|tribute/.test(s)) return 'epic';
+      if (/steel|alloy|chip|crystal|amber|gold_ore|kibble_regular|sniper|shotgun|rifle|tranq|emp_|acid_|diving_suit/.test(s)) return 'rare';
+      if (/iron_|chitin|fur|pearl|obsidian|resin|sulfur|venom|kibble_basic|xbow|pistol|harpoon|saddle_/.test(s)) return 'uncommon';
+      return 'common';
     },
 
-    bakeBase(id, opts) {
-      const entry = this._registry[id];
-      const raw = document.createElement('canvas');
-      raw.width = ICON_SIZE;
-      raw.height = ICON_SIZE;
+    _cacheKey: function (id, opts) {
+      const o = opts || {};
+      return (
+        id + '|' +
+        (o.rarity || '') + '|' +
+        (o.fertilized ? '1' : '0') + '|' +
+        (o.element || '') + '|' +
+        (o.scale || 1)
+      );
+    },
+
+    bakeBase: function (id, opts) {
+      const raw = createCanvas(SIZE, SIZE);
+      if (!raw) return null;
       const ctx = raw.getContext('2d');
+      if (!ctx) return null;
       ctx.imageSmoothingEnabled = false;
 
-      if (entry && entry.fn) {
-        entry.fn(ctx, DRAW, opts || {});
+      const rec = this._registry[id];
+      if (rec && typeof rec.draw === 'function') {
+        rec.draw(ctx, DRAW, opts || {});
       } else {
         drawFallbackIcon(ctx, DRAW, id);
       }
 
-      const meta = (entry && entry.meta) || {};
-      let ol = DEFAULT_OUTLINE;
-      if (opts && opts.outline) {
-        const rgb = hexToRgb(opts.outline);
-        ol = [rgb[0], rgb[1], rgb[2], 255];
-      } else if (meta.outline) {
-        const rgb = hexToRgb(meta.outline);
-        ol = [rgb[0], rgb[1], rgb[2], 255];
+      const outlined = applyOutline(raw, OUTLINE_RGBA);
+
+      // Hiệu ứng phát sáng pixel sắc nét sau viền nếu meta có `glow`
+      if (rec && rec.meta && rec.meta.glow && outlined && outlined.getContext) {
+        const octx = outlined.getContext('2d');
+        if (octx) {
+          octx.imageSmoothingEnabled = false;
+          sparkle(octx, 25, 7, rec.meta.glow, '#ffffff');
+        }
       }
-      return applyOutline(raw, ol);
+      return outlined;
     },
 
-    getCanvas(id, opts) {
-      const key = this._cacheKey(id, opts);
-      if (this._canvasCache[key]) return this._canvasCache[key];
+    getCanvas: function (id, opts) {
+      const o = opts || {};
+      const key = this._cacheKey(id, o);
+      const cached = this._canvasCache.get(key);
+      if (cached) return cached;
 
-      const entry = this._registry[id];
-      const meta = (entry && entry.meta) || {};
-      const mergedOpts = Object.assign({}, opts);
-      if (!mergedOpts.glow && meta.glow) mergedOpts.glow = meta.glow;
+      const base = this.bakeBase(id, o);
+      if (!base) return null;
+      const finalCanvas =
+        o.rarity || o.fertilized || o.element || (o.scale && o.scale > 1)
+          ? composeWithFrame(base, o)
+          : base;
 
-      const base = this.bakeBase(id, mergedOpts);
-      const finalCanvas = composeWithFrame(base, mergedOpts);
-      this._canvasCache[key] = finalCanvas;
+      if (this._canvasCache.size > 1024) this._canvasCache.clear();
+      this._canvasCache.set(key, finalCanvas);
       return finalCanvas;
     },
 
-    getDataURL(id, opts) {
+    getDataURL: function (id, opts) {
       const key = this._cacheKey(id, opts);
-      if (this._urlCache[key]) return this._urlCache[key];
-      const c = this.getCanvas(id, opts);
-      const url = c.toDataURL('image/png');
-      this._urlCache[key] = url;
+      const cached = this._urlCache.get(key);
+      if (cached) return cached;
+      const cv = this.getCanvas(id, opts);
+      if (!cv || typeof cv.toDataURL !== 'function') return '';
+      const url = cv.toDataURL('image/png');
+      if (this._urlCache.size > 1024) this._urlCache.clear();
+      this._urlCache.set(key, url);
       return url;
     },
 
-    // Ready-to-use <img> HTML string for Backpack / Pet Inventory / Crafting / Tech Tree
-    getImgHTML(id, opts) {
-      opts = opts || {};
-      const pxSize = opts.px || 28;
-      const cls = opts.className ? 'kng-item-icon ' + opts.className : 'kng-item-icon';
-      const title = opts.title || (window.KNG.ITEMS && window.KNG.ITEMS[id] ? window.KNG.ITEMS[id].name : id);
-      if (!this.has(id) && opts.fallbackEmoji) {
-        return `<span class="${cls}" title="${title}">${opts.fallbackEmoji}</span>`;
-      }
-      const src = this.getDataURL(id, opts);
-      return `<img src="${src}" alt="${title}" width="${pxSize}" height="${pxSize}" class="${cls}" style="width:${pxSize}px;height:${pxSize}px;image-rendering:pixelated;image-rendering:crisp-edges;vertical-align:middle;object-fit:contain;pointer-events:none;" />`;
+    getImgHTML: function (id, opts) {
+      const o = opts || {};
+      const url = this.getDataURL(id, o);
+      const pxSize = o.px || 32;
+      const cls = o.className ? ' class="' + o.className + '"' : '';
+      return (
+        '<img' + cls +
+        ' src="' + url + '"' +
+        ' width="' + pxSize + '" height="' + pxSize + '"' +
+        ' style="image-rendering:pixelated;vertical-align:middle;" alt="' + id + '" />'
+      );
     },
 
-    // Direct draw onto any Canvas 2D context (UI panels or HUD)
-    drawOnCanvas(ctx, id, dx, dy, dw, dh, opts) {
-      const c = this.getCanvas(id, opts);
+    drawOnCanvas: function (ctx, id, dx, dy, dw, dh, opts) {
+      if (!ctx) return false;
+      const cv = this.getCanvas(id, opts);
+      if (!cv) return false;
       ctx.save();
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(c, Math.round(dx), Math.round(dy), Math.round(dw || ICON_SIZE), Math.round(dh || ICON_SIZE));
+      ctx.drawImage(cv, Math.round(dx), Math.round(dy), Math.round(dw || SIZE), Math.round(dh || SIZE));
       ctx.restore();
+      return true;
     },
 
-    // Draw item dropped on the world ground (with shadow, gentle hover bob & rarity/fertilized aura)
-    drawWorldDrop(ctx, id, x, y, size, time, opts) {
-      opts = opts || {};
-      const sz = size || 28;
+    drawWorldDrop: function (ctx, id, x, y, size, time, opts) {
+      if (!ctx) return false;
+      const s = size || 28;
       const t = time || 0;
-      const bob = Math.sin(t * 4.2 + x * 0.05) * 2.5;
-      const rs = opts.rarity && RARITY_STYLES[opts.rarity];
-      const c = this.getCanvas(id, Object.assign({}, opts, { rarity: null }));
+      const bob = Math.round(Math.sin(t * 4.2 + (x + y) * 0.05) * 2.5);
+      const cv = this.getCanvas(id, opts);
+      if (!cv) return false;
 
       ctx.save();
       ctx.imageSmoothingEnabled = false;
-
-      // Ground contact shadow
-      ctx.fillStyle = 'rgba(10, 12, 18, 0.34)';
+      // Bóng tiếp đất elip 2 tầng sắc nét (0% shadowBlur)
+      ctx.fillStyle = 'rgba(10, 14, 24, 0.34)';
       ctx.beginPath();
-      ctx.ellipse(Math.round(x), Math.round(y + sz * 0.32), sz * 0.34, sz * 0.14, 0, 0, Math.PI * 2);
+      ctx.ellipse(Math.round(x), Math.round(y + s * 0.34), Math.round(s * 0.34), Math.round(s * 0.14), 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Optional rarity or fertilized ground aura
-      if (rs && opts.rarity !== 'common') {
-        const pulse = 0.65 + 0.35 * Math.sin(t * 5.5 + x);
-        ctx.fillStyle = rs.glow;
-        ctx.globalAlpha = pulse;
-        ctx.beginPath();
-        ctx.arc(x, y - 2 + bob, sz * 0.56, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.globalAlpha = 1;
-      } else if (opts.fertilized) {
-        const pulse = 0.32 + 0.18 * Math.sin(t * 6 + x);
-        ctx.fillStyle = `rgba(255, 138, 43, ${pulse.toFixed(2)})`;
-        ctx.beginPath();
-        ctx.arc(x, y - 2 + bob, sz * 0.58, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      ctx.drawImage(c, Math.round(x - sz / 2), Math.round(y - sz * 0.62 + bob), sz, sz);
+      ctx.drawImage(cv, Math.round(x - s * 0.5), Math.round(y - s * 0.5 + bob), Math.round(s), Math.round(s));
       ctx.restore();
+      return true;
     },
 
-    prewarm(ids, opts) {
-      const list = ids || this.list();
-      for (let i = 0; i < list.length; i++) {
-        this.getDataURL(list[i], opts);
+    prewarm: function (ids, opts) {
+      if (!Array.isArray(ids)) return;
+      for (let i = 0; i < ids.length; i++) {
+        this.getCanvas(ids[i], opts);
       }
     },
 
-    clearCache() {
-      this._canvasCache = Object.create(null);
-      this._urlCache = Object.create(null);
+    clearCache: function () {
+      this._canvasCache.clear();
+      this._urlCache.clear();
     }
   };
 
-  window.KNG.ItemIcons = Engine;
-})();
+  KNG.ItemIcons = Engine;
+})(typeof window !== 'undefined' ? window : globalThis);

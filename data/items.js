@@ -1,5 +1,7 @@
 window.KNG = window.KNG || {};
 
+window.KNG.ARK_ITEM_BALANCE_VERSION = '1.8.0';
+
 // 5 Equipment & Blueprint Rarity Tiers
 window.KNG.RARITIES = [
   { id: 'common', name: 'Thô sơ', color: '#e6e8ec', mult: 1.0 },
@@ -9,163 +11,213 @@ window.KNG.RARITIES = [
   { id: 'legendary', name: 'Truyền thuyết', color: '#ffae2b', mult: 2.3 }
 ];
 
-// 38 Materials + Foods + Tactical/Utility Items + Ammo + Saddles + 6 Seals
+// 41 Materials + Foods + Tactical/Utility Items + Ammo + Saddles + 6 Seals (with ARK weight & maxStack)
 window.KNG.ITEMS = {
-  // === 38 MATERIALS ===
-  wood: { name: 'Gỗ Thường', icon: '🪵', type: 'mat' },
-  ancient_wood: { name: 'Gỗ Cổ Thụ', icon: '🌳', type: 'mat' },
-  bamboo: { name: 'Tre Trúc', icon: '🎋', type: 'mat' },
-  fiber: { name: 'Sợi Thực Vật', icon: '🧵', type: 'mat' },
-  thatch: { name: 'Rơm / Cành Khô', icon: '🌾', type: 'mat' },
-  seed: { name: 'Hạt Giống', icon: '🌱', type: 'mat' },
-  resin: { name: 'Nhựa Cây', icon: '🍯', type: 'mat' },
-  stone: { name: 'Đá Cuội', icon: '🪨', type: 'mat' },
-  flint: { name: 'Đá Lửa', icon: '🪨', type: 'mat' },
-  limestone: { name: 'Đá Vôi', icon: '◻️', type: 'mat' },
-  granite: { name: 'Đá Hoa Cương', icon: '🧱', type: 'mat' },
-  obsidian: { name: 'Hắc Diện Thạch', icon: '⬛', type: 'mat' },
-  iron_ore: { name: 'Quặng Sắt', icon: '⛓', type: 'mat' },
-  iron_ingot: { name: 'Thỏi Sắt', icon: '🧲', type: 'mat' },
-  gold_ore: { name: 'Quặng Vàng', icon: '🪙', type: 'mat' },
-  crystal: { name: 'Pha Lê Trắng', icon: '💠', type: 'mat' },
-  red_crystal: { name: 'Pha Lê Đỏ', icon: '♦️', type: 'mat' },
-  blue_crystal: { name: 'Pha Lê Xanh', icon: '🔹', type: 'mat' },
-  amber: { name: 'Hổ Phách Cổ', icon: '🟠', type: 'mat' },
-  hide: { name: 'Da Thú', icon: '🧶', type: 'mat' },
-  fur: { name: 'Lông Thú Dày', icon: '🦊', type: 'mat' },
-  feather: { name: 'Lông Vũ', icon: '🪶', type: 'mat' },
-  bone: { name: 'Xương Cổ', icon: '🦴', type: 'mat' },
-  ancient_horn: { name: 'Sừng Cổ Đại', icon: '📯', type: 'mat' },
-  chitin: { name: 'Vỏ Cứng Chitin', icon: '🐚', type: 'mat' },
-  pearl: { name: 'Ngọc Trai Trắng', icon: '🫧', type: 'mat' },
-  black_pearl: { name: 'Ngọc Trai Đen', icon: '⚫', type: 'mat' },
-  shell: { name: 'Vỏ Sò', icon: '🦪', type: 'mat' },
-  ice_crystal: { name: 'Tinh Thể Băng', icon: '🧊', type: 'mat' },
-  lava_stone: { name: 'Đá Dung Nham', icon: '🌋', type: 'mat' },
-  sulfur: { name: 'Lưu Huỳnh', icon: '🟡', type: 'mat' },
-  venom: { name: 'Tuyến Độc', icon: '☠️', type: 'mat' },
-  venom_fang: { name: 'Nanh Độc', icon: '🦷', type: 'mat' },
-  acid_gland: { name: 'Tuyến Axit', icon: '🧪', type: 'mat' },
-  oil: { name: 'Dầu Thô', icon: '🛢', type: 'mat' },
-  alloy: { name: 'Hợp Kim Cổ', icon: '🔩', type: 'mat' },
-  chip: { name: 'Chip Mạch', icon: '💾', type: 'mat' },
-  optic_wire: { name: 'Dây Dẫn Quang', icon: '🔌', type: 'mat' },
-  energy_core: { name: 'Lõi Quang Tử', icon: '🔋', type: 'mat' },
-  element_crystal: { name: 'Tinh Thể Nguyên Tố', icon: '💎', type: 'mat' },
-  tech_scrap: { name: 'Linh Kiện Thép', icon: '⚙️', type: 'mat' },
+  // === MATERIALS ===
+  wood: { name: 'Gỗ Thường', icon: '🪵', type: 'mat', weight: 0.5, maxStack: 100 },
+  ancient_wood: { name: 'Gỗ Cổ Thụ', icon: '🌳', type: 'mat', weight: 0.8, maxStack: 100 },
+  bamboo: { name: 'Tre Trúc', icon: '🎋', type: 'mat', weight: 0.35, maxStack: 100 },
+  fiber: { name: 'Sợi Thực Vật', icon: '🧵', type: 'mat', weight: 0.05, maxStack: 200 },
+  thatch: { name: 'Rơm / Cành Khô', icon: '🌾', type: 'mat', weight: 0.1, maxStack: 200 },
+  seed: { name: 'Hạt Giống', icon: '🌱', type: 'mat', weight: 0.05, maxStack: 100 },
+  resin: { name: 'Nhựa Cây', icon: '🍯', type: 'mat', weight: 0.25, maxStack: 100 },
+  stone: { name: 'Đá Cuội', icon: '🪨', type: 'mat', weight: 0.8, maxStack: 100 },
+  flint: { name: 'Đá Lửa', icon: '🪨', type: 'mat', weight: 0.35, maxStack: 100 },
+  limestone: { name: 'Đá Vôi', icon: '◻️', type: 'mat', weight: 0.75, maxStack: 100 },
+  granite: { name: 'Đá Hoa Cương', icon: '🧱', type: 'mat', weight: 1.0, maxStack: 100 },
+  obsidian: { name: 'Hắc Diện Thạch', icon: '⬛', type: 'mat', weight: 1.2, maxStack: 100 },
+  iron_ore: { name: 'Quặng Sắt', icon: '⛓', type: 'mat', weight: 1.0, maxStack: 100 },
+  iron_ingot: { name: 'Thỏi Sắt', icon: '🧲', type: 'mat', weight: 0.8, maxStack: 100 },
+  gold_ore: { name: 'Quặng Vàng', icon: '🪙', type: 'mat', weight: 1.1, maxStack: 100 },
+  crystal: { name: 'Pha Lê Trắng', icon: '💠', type: 'mat', weight: 0.9, maxStack: 100 },
+  red_crystal: { name: 'Pha Lê Đỏ', icon: '♦️', type: 'mat', weight: 0.95, maxStack: 100 },
+  blue_crystal: { name: 'Pha Lê Xanh', icon: '🔹', type: 'mat', weight: 0.95, maxStack: 100 },
+  amber: { name: 'Hổ Phách Cổ', icon: '🟠', type: 'mat', weight: 0.4, maxStack: 100 },
+  hide: { name: 'Da Thú', icon: '🧶', type: 'mat', weight: 0.2, maxStack: 200 },
+  fur: { name: 'Lông Thú Dày', icon: '🦊', type: 'mat', weight: 0.25, maxStack: 200 },
+  feather: { name: 'Lông Vũ', icon: '🪶', type: 'mat', weight: 0.1, maxStack: 200 },
+  bone: { name: 'Xương Cổ', icon: '🦴', type: 'mat', weight: 0.3, maxStack: 100 },
+  ancient_horn: { name: 'Sừng Cổ Đại', icon: '📯', type: 'mat', weight: 0.5, maxStack: 50 },
+  chitin: { name: 'Vỏ Cứng Chitin', icon: '🐚', type: 'mat', weight: 0.25, maxStack: 100 },
+  pearl: { name: 'Ngọc Trai Trắng', icon: '🫧', type: 'mat', weight: 0.2, maxStack: 100 },
+  black_pearl: { name: 'Ngọc Trai Đen', icon: '⚫', type: 'mat', weight: 0.3, maxStack: 100 },
+  shell: { name: 'Vỏ Sò', icon: '🦪', type: 'mat', weight: 0.25, maxStack: 100 },
+  ice_crystal: { name: 'Tinh Thể Băng', icon: '🧊', type: 'mat', weight: 0.6, maxStack: 100 },
+  lava_stone: { name: 'Đá Dung Nham', icon: '🌋', type: 'mat', weight: 1.0, maxStack: 100 },
+  sulfur: { name: 'Lưu Huỳnh', icon: '🟡', type: 'mat', weight: 0.5, maxStack: 100 },
+  venom: { name: 'Tuyến Độc', icon: '☠️', type: 'mat', weight: 0.3, maxStack: 100 },
+  venom_fang: { name: 'Nanh Độc', icon: '🦷', type: 'mat', weight: 0.25, maxStack: 100 },
+  acid_gland: { name: 'Tuyến Axit', icon: '🧪', type: 'mat', weight: 0.35, maxStack: 100 },
+  oil: { name: 'Dầu Thô', icon: '🛢', type: 'mat', weight: 0.6, maxStack: 100 },
+  alloy: { name: 'Hợp Kim Cổ', icon: '🔩', type: 'mat', weight: 0.9, maxStack: 100 },
+  chip: { name: 'Chip Mạch', icon: '💾', type: 'mat', weight: 0.2, maxStack: 100 },
+  optic_wire: { name: 'Dây Dẫn Quang', icon: '🔌', type: 'mat', weight: 0.2, maxStack: 100 },
+  energy_core: { name: 'Lõi Quang Tử', icon: '🔋', type: 'mat', weight: 0.5, maxStack: 50 },
+  element_crystal: { name: 'Tinh Thể Nguyên Tố', icon: '💎', type: 'mat', weight: 0.4, maxStack: 100 },
+  tech_scrap: { name: 'Linh Kiện Thép', icon: '⚙️', type: 'mat', weight: 0.5, maxStack: 100 },
 
-  // === FOODS & UTILITY CONSUMABLES ===
-  berry: { name: 'Quả Dại', icon: '🍒', type: 'food', heal: 12, foodRestore: 14, tamePower: 22, effKeep: 0.72 },
-  meat: { name: 'Thịt Sống', icon: '🥩', type: 'food', heal: 18, foodRestore: 20, tamePower: 28, effKeep: 0.78 },
-  fish: { name: 'Cá Tươi', icon: '🐟', type: 'food', heal: 16, foodRestore: 18, tamePower: 26, effKeep: 0.78 },
-  cooked_meat: { name: 'Thịt/Cá Nướng', icon: '🍖', type: 'food', heal: 40, foodRestore: 44, tamePower: 42, effKeep: 0.88 },
-  prime_meat: { name: 'Thịt Đùi Thượng Hạng', icon: '🍗', type: 'food', heal: 60, foodRestore: 58, tamePower: 68, effKeep: 0.96 },
-  kibble: { name: 'Bánh Dinh Dưỡng (Kibble)', icon: '🧁', type: 'food', heal: 75, foodRestore: 75, tamePower: 96, effKeep: 1.0 },
+  // === FOODS & UTILITY CONSUMABLES (ARK v1.8.0 Healing/Food/Stamina/Torpor/Weight) ===
+  berry: { name: 'Quả Dại', icon: '🍒', type: 'food', heal: 8, foodRestore: 12, staRestore: 4, tamePower: 20, effKeep: 0.72, weight: 0.1, maxStack: 100 },
+  meat: { name: 'Thịt Sống', icon: '🥩', type: 'food', heal: 12, foodRestore: 20, staRestore: 0, tamePower: 28, effKeep: 0.78, weight: 0.25, maxStack: 40 },
+  fish: { name: 'Cá Tươi', icon: '🐟', type: 'food', heal: 10, foodRestore: 18, staRestore: 0, tamePower: 26, effKeep: 0.78, weight: 0.2, maxStack: 40 },
+  cooked_meat: { name: 'Thịt/Cá Nướng', icon: '🍖', type: 'food', heal: 32, foodRestore: 45, staRestore: 6, tamePower: 42, effKeep: 0.88, weight: 0.2, maxStack: 40 },
+  prime_meat: { name: 'Thịt Đùi Thượng Hạng', icon: '🍗', type: 'food', heal: 55, foodRestore: 65, staRestore: 10, tamePower: 72, effKeep: 0.96, weight: 0.35, maxStack: 20 },
+  kibble: { name: 'Bánh Dinh Dưỡng (Kibble)', icon: '🧁', type: 'food', heal: 75, foodRestore: 80, staRestore: 20, tamePower: 98, effKeep: 1.0, weight: 0.1, maxStack: 50 },
   // 4 Unfertilized Eggs (food & Kibble ingredients)
-  egg_small: { name: 'Trứng Nhỏ (Chưa thụ tinh)', icon: '🥚', type: 'food', heal: 12, foodRestore: 28, staRestore: 12, tamePower: 26, effKeep: 0.8 },
-  egg_med: { name: 'Trứng Vừa (Chưa thụ tinh)', icon: '🥚', type: 'food', heal: 22, foodRestore: 45, staRestore: 20, tamePower: 34, effKeep: 0.85 },
-  egg_large: { name: 'Trứng Lớn (Chưa thụ tinh)', icon: '🥚', type: 'food', heal: 35, foodRestore: 70, staRestore: 32, tamePower: 46, effKeep: 0.9 },
-  egg_special: { name: 'Trứng Đặc Biệt (Chưa thụ tinh)', icon: '🥚', type: 'food', heal: 55, foodRestore: 95, staRestore: 45, tamePower: 60, effKeep: 0.94 },
+  egg_small: { name: 'Trứng Nhỏ (Chưa thụ tinh)', icon: '🥚', type: 'food', heal: 12, foodRestore: 28, staRestore: 12, tamePower: 26, effKeep: 0.8, weight: 0.25, maxStack: 40 },
+  egg_med: { name: 'Trứng Vừa (Chưa thụ tinh)', icon: '🥚', type: 'food', heal: 22, foodRestore: 45, staRestore: 20, tamePower: 34, effKeep: 0.85, weight: 0.45, maxStack: 30 },
+  egg_large: { name: 'Trứng Lớn (Chưa thụ tinh)', icon: '🥚', type: 'food', heal: 35, foodRestore: 70, staRestore: 32, tamePower: 46, effKeep: 0.9, weight: 0.75, maxStack: 20 },
+  egg_special: { name: 'Trứng Đặc Biệt (Chưa thụ tinh)', icon: '🥚', type: 'food', heal: 55, foodRestore: 95, staRestore: 45, tamePower: 60, effKeep: 0.94, weight: 1.0, maxStack: 10 },
   // 4 Kibble Tiers (2x speed, max +50% bonus level!)
-  kibble_basic: { name: 'Kibble Cơ Bản', icon: '🧁', type: 'food', heal: 45, foodRestore: 50, tamePower: 82, effKeep: 1.0, kibbleTier: 1 },
-  kibble_regular: { name: 'Kibble Trung Cấp', icon: '🧁', type: 'food', heal: 60, foodRestore: 65, tamePower: 95, effKeep: 1.0, kibbleTier: 2 },
-  kibble_superior: { name: 'Kibble Thượng Hạng', icon: '🧁', type: 'food', heal: 80, foodRestore: 80, tamePower: 112, effKeep: 1.0, kibbleTier: 3 },
-  kibble_exceptional: { name: 'Kibble Đặc Biệt', icon: '🧁', type: 'food', heal: 100, foodRestore: 100, tamePower: 130, effKeep: 1.0, kibbleTier: 4 },
-  heal_potion: { name: 'Thuốc Hồi Máu', icon: '🧪', type: 'food', heal: 150, foodRestore: 10 },
-  mindwipe_tonic: { name: 'Thuốc Tẩy Điểm Tiềm Năng', icon: '🔄', type: 'util', desc: 'Hoàn trả toàn bộ Điểm Tiềm Năng nhân vật & thú đang gọi để cộng lại.' },
-  protect_charm: { id: 'protect_charm', name: 'Bùa Bảo Hộ Cường Hóa', icon: '🛡️', type: 'util', weight: 0.2, desc: 'Đảm bảo tỉ lệ thành công 100% khi cường hóa +10 đến +15.' },
-  tame_booster: { name: 'Thuốc Tăng Tốc Thuần Hóa', icon: '💚', type: 'util', desc: 'Tăng gấp đôi tốc độ thuần hóa trong 60 giây.' },
-  pet_exp_potion: { name: 'Thuốc Tăng EXP Thú', icon: '✨', type: 'util', desc: 'Cộng ngay +800 EXP cho thú đang xuất chiến.' },
-  awakening_elixir: { name: 'Thuốc Thức Tỉnh Nguyên Tố', icon: '⚗️', type: 'util', desc: 'Tăng +20% HP & ATK vĩnh viễn cho thú đang gọi (1 lần).' },
-  flare: { name: 'Pháo Sáng', icon: '🎆', type: 'util', desc: 'Bắn tín hiệu pháo sáng soi rõ khu vực & thu hút đồng đội.' },
+  kibble_basic: { name: 'Kibble Cơ Bản', icon: '🧁', type: 'food', heal: 45, foodRestore: 50, staRestore: 12, tamePower: 82, effKeep: 1.0, kibbleTier: 1, weight: 0.1, maxStack: 50 },
+  kibble_regular: { name: 'Kibble Trung Cấp', icon: '🧁', type: 'food', heal: 60, foodRestore: 65, staRestore: 18, tamePower: 96, effKeep: 1.0, kibbleTier: 2, weight: 0.1, maxStack: 50 },
+  kibble_superior: { name: 'Kibble Thượng Hạng', icon: '🧁', type: 'food', heal: 80, foodRestore: 85, staRestore: 25, tamePower: 114, effKeep: 1.0, kibbleTier: 3, weight: 0.1, maxStack: 50 },
+  kibble_exceptional: { name: 'Kibble Đặc Biệt', icon: '🧁', type: 'food', heal: 105, foodRestore: 105, staRestore: 35, tamePower: 132, effKeep: 1.0, kibbleTier: 4, weight: 0.1, maxStack: 50 },
+  heal_potion: { name: 'Thuốc Hồi Máu', icon: '🧪', type: 'food', heal: 180, foodRestore: 12, staRestore: 20, weight: 0.25, maxStack: 20 },
+  mindwipe_tonic: { name: 'Thuốc Tẩy Điểm Tiềm Năng', icon: '🔄', type: 'util', weight: 0.3, maxStack: 5, desc: 'Hoàn trả toàn bộ Điểm Tiềm Năng nhân vật & thú đang gọi để cộng lại.' },
+  protect_charm: { id: 'protect_charm', name: 'Bùa Bảo Hộ Cường Hóa', icon: '🛡️', type: 'util', weight: 0.2, maxStack: 10, desc: 'Đảm bảo tỉ lệ thành công 100% khi cường hóa +10 đến +15.' },
+  tame_booster: { name: 'Thuốc Tăng Tốc Thuần Hóa', icon: '💚', type: 'util', weight: 0.25, maxStack: 10, desc: 'Tăng gấp đôi tốc độ thuần hóa trong 60 giây.' },
+  pet_exp_potion: { name: 'Thuốc Tăng EXP Thú', icon: '✨', type: 'util', weight: 0.25, maxStack: 20, desc: 'Cộng ngay +800 EXP cho thú đang xuất chiến.' },
+  awakening_elixir: { name: 'Thuốc Thức Tỉnh Nguyên Tố', icon: '⚗️', type: 'util', weight: 0.35, maxStack: 5, desc: 'Tăng +20% HP & ATK vĩnh viễn cho thú đang gọi (1 lần).' },
+  flare: { name: 'Pháo Sáng', icon: '🎆', type: 'util', weight: 0.2, maxStack: 30, desc: 'Bắn tín hiệu pháo sáng soi rõ khu vực & thu hút đồng đội.' },
 
   // === ARK TOOLS & TACTICAL ===
-  narcotic: { name: 'Thuốc Gây Mê Đậm Đặc', icon: '💉', type: 'tame', torporFill: 75 },
-  capsule: { name: 'Viên Nang Thu Thú', icon: '🔮', type: 'tame' },
-  cryopod: { name: 'Viên Nang Đông Lạnh Cryopod', icon: '❄️', type: 'utility', desc: 'Thu gọn thú cưng cất vào Balo mang đi xa rồi thả ra bất cứ đâu.' },
-  smoke_bomb: { name: 'Bom Khói', icon: '💨', type: 'util', desc: 'Tạo màn khói khiến quái mất mục tiêu 5 giây.' },
-  stun_grenade: { name: 'Lựu Đạn Choáng', icon: '💣', type: 'util', desc: 'Làm choáng mọi quái xung quanh trong 4 giây.' },
-  spyglass: { name: 'Ống Nhòm (Spyglass)', icon: '🔭', type: 'tool' },
-  flippers: { name: 'Chân Vịt Da Cá (Bơi 100%)', icon: '🤿', type: 'gear', desc: 'Xóa phạt làm chậm 55% khi bơi dưới nước.' },
-  grappling_hook: { name: 'Dây Móc Leo Núi', icon: '🪝', type: 'tool' },
-  hacker_tool: { name: 'Bộ Giải Mã Thú Cơ Khí', icon: '📟', type: 'tool' },
+  narcotic: { name: 'Thuốc Gây Mê Đậm Đặc', icon: '💉', type: 'tame', torporFill: 80, torporRestore: 80, torporDamage: 40, weight: 0.15, maxStack: 100 },
+  capsule: { name: 'Viên Nang Thu Thú', icon: '🔮', type: 'tame', weight: 0.35, maxStack: 30 },
+  cryopod: { name: 'Viên Nang Đông Lạnh Cryopod', icon: '❄️', type: 'utility', weight: 0.5, maxStack: 10, desc: 'Thu gọn thú cưng cất vào Balo mang đi xa rồi thả ra bất cứ đâu.' },
+  smoke_bomb: { name: 'Bom Khói', icon: '💨', type: 'util', weight: 0.3, maxStack: 20, desc: 'Tạo màn khói khiến quái mất mục tiêu 5 giây.' },
+  stun_grenade: { name: 'Lựu Đạn Choáng', icon: '💣', type: 'util', weight: 0.35, maxStack: 20, desc: 'Làm choáng mọi quái xung quanh trong 4 giây.' },
+  spyglass: { name: 'Ống Nhòm (Spyglass)', icon: '🔭', type: 'tool', weight: 0.6, maxStack: 1 },
+  flippers: { name: 'Chân Vịt Da Cá (Bơi 100%)', icon: '🤿', type: 'gear', weight: 1.2, maxStack: 1, desc: 'Xóa phạt làm chậm 55% khi bơi dưới nước.' },
+  grappling_hook: { name: 'Dây Móc Leo Núi', icon: '🪝', type: 'tool', weight: 1.0, maxStack: 5 },
+  hacker_tool: { name: 'Bộ Giải Mã Thú Cơ Khí', icon: '📟', type: 'tool', weight: 0.8, maxStack: 5 },
 
   // === AMMO ===
-  ammo: { name: 'Đạn Thường', icon: '🔹', type: 'ammo' },
-  tranq_dart: { name: 'Đạn Gây Mê', icon: '💉', type: 'ammo' },
-  emp_cell: { name: 'Pin EMP', icon: '⚡', type: 'ammo' },
-  super_emp_cell: { name: 'Đạn Siêu Xung EMP Cao Cấp', icon: '⚡', type: 'ammo', empPower: 145 },
-  plasma_cell: { name: 'Pin Plasma', icon: '🔷', type: 'ammo' },
-  acid_flask: { name: 'Bình Axit', icon: '🧫', type: 'ammo' },
+  ammo: { name: 'Đạn Thường', icon: '🔹', type: 'ammo', weight: 0.05, maxStack: 200 },
+  tranq_dart: { name: 'Đạn Gây Mê', icon: '💉', type: 'ammo', weight: 0.06, maxStack: 100 },
+  emp_cell: { name: 'Pin EMP', icon: '⚡', type: 'ammo', weight: 0.12, maxStack: 100, empPower: 90 },
+  super_emp_cell: { name: 'Đạn Siêu Xung EMP Cao Cấp', icon: '⚡', type: 'ammo', weight: 0.18, maxStack: 50, empPower: 180 },
+  plasma_cell: { name: 'Pin Plasma', icon: '🔷', type: 'ammo', weight: 0.15, maxStack: 100 },
+  acid_flask: { name: 'Bình Axit', icon: '🧫', type: 'ammo', weight: 0.2, maxStack: 50 },
 
-  // === SADDLES ===
-  saddle_land: { name: 'Yên Da Thô (Cạn)', icon: '🐎', type: 'saddle', habitat: 'land' },
-  saddle_water: { name: 'Yên Bọc Thép (Nước)', icon: '🐬', type: 'saddle', habitat: 'water' },
-  saddle_air: { name: 'Yên Hạng Nặng (Bay)', icon: '🪽', type: 'saddle', habitat: 'air' },
-  saddle_quantum: { name: 'Yên Quang Tử', icon: '💠', type: 'saddle', habitat: 'all' },
+  // === SADDLES (with base Armor matching ARK damage formula) ===
+  saddle_land: { name: 'Yên Da Thô (Cạn)', icon: '🐎', type: 'saddle', habitat: 'land', armor: 25, weight: 4.0, maxStack: 1 },
+  saddle_water: { name: 'Yên Bọc Thép (Nước)', icon: '🐬', type: 'saddle', habitat: 'water', armor: 35, weight: 5.0, maxStack: 1 },
+  saddle_air: { name: 'Yên Hạng Nặng (Bay)', icon: '🪽', type: 'saddle', habitat: 'air', armor: 40, weight: 4.5, maxStack: 1 },
+  saddle_quantum: { name: 'Yên Quang Tử', icon: '💠', type: 'saddle', habitat: 'all', armor: 75, weight: 6.0, maxStack: 1 },
 
   // === 6 SEALS + BOSS TRIBUTE ===
-  seal_moc: { name: 'Ấn Mộc Linh', icon: '🌿', type: 'seal' },
-  seal_doc: { name: 'Ấn Độc Chướng', icon: '☣️', type: 'seal' },
-  seal_nham: { name: 'Ấn Nham Thạch', icon: '🪨', type: 'seal' },
-  seal_hai: { name: 'Ấn Hải Triều', icon: '🌊', type: 'seal' },
-  seal_bang: { name: 'Ấn Băng Tâm', icon: '❄️', type: 'seal' },
-  seal_hoa: { name: 'Ấn Hỏa Ngục', icon: '🔥', type: 'seal' },
-  boss_tribute: { name: 'Cổ Vật Triệu Hồi Boss', icon: '🏺', type: 'seal' }
+  seal_moc: { name: 'Ấn Mộc Linh', icon: '🌿', type: 'seal', weight: 0.5, maxStack: 10 },
+  seal_doc: { name: 'Ấn Độc Chướng', icon: '☣️', type: 'seal', weight: 0.5, maxStack: 10 },
+  seal_nham: { name: 'Ấn Nham Thạch', icon: '🪨', type: 'seal', weight: 0.5, maxStack: 10 },
+  seal_hai: { name: 'Ấn Hải Triều', icon: '🌊', type: 'seal', weight: 0.5, maxStack: 10 },
+  seal_bang: { name: 'Ấn Băng Tâm', icon: '❄️', type: 'seal', weight: 0.5, maxStack: 10 },
+  seal_hoa: { name: 'Ấn Hỏa Ngục', icon: '🔥', type: 'seal', weight: 0.5, maxStack: 10 },
+  boss_tribute: { name: 'Cổ Vật Triệu Hồi Boss', icon: '🏺', type: 'seal', weight: 1.0, maxStack: 20 }
 };
 
-// 27 Weapons
+// 33 Weapons & Tools (27 standard + 6 Legendary Boss Weapons)
+// ARK v1.8.0 Torpor Ratios:
+//   - Fists: 1.5x | Spiked Club: 2.5x
+//   - Blowpipe / Air Tranq (Bow/Crossbow Tranq Arrow): torpor = 4.5x dmg
+//   - Tranq Rifle (Longneck Tranq Dart): torpor = 8.5x dmg
+//   - EMP Gun: empDamage calibrated to Mecha baseEmp (130–480)
 window.KNG.WEAPONS = [
-  { id: 'fists', name: 'Tay Không', icon: '✊', era: 'Đồ Đá', mode: 'melee', dmg: 8, range: 58, cd: 0.34, color: '#fff3d6' },
-  { id: 'stone_axe', name: 'Rìu Đá', icon: '🪓', era: 'Đồ Đá', mode: 'melee', dmg: 16, range: 64, cd: 0.36, color: '#cfd6e0', harvest: 'wood' },
-  { id: 'stone_pick', name: 'Cuốc Đá', icon: '⛏', era: 'Đồ Đá', mode: 'melee', dmg: 14, range: 64, cd: 0.36, color: '#b5bec9', harvest: 'stone' },
-  { id: 'bone_spear', name: 'Giáo Gỗ / Xương', icon: '🦴', era: 'Đồ Đá', mode: 'melee', dmg: 22, range: 76, cd: 0.34, color: '#f0e8d0' },
-  { id: 'spiked_club', name: 'Chùy Gai', icon: '🏏', era: 'Đồ Đá', mode: 'melee', dmg: 24, torpor: 18, range: 68, cd: 0.44, color: '#c48f5a' },
-  { id: 'bow', name: 'Cung Săn', icon: '🏹', era: 'Đồ Đá', mode: 'ranged', dmg: 19, range: 380, speed: 540, cd: 0.36, color: '#d9a45c' },
-  { id: 'blowpipe', name: 'Ống Thổi Mê', icon: '🎋', era: 'Đồ Đá', mode: 'tranq', dmg: 4, torpor: 36, range: 340, speed: 500, cd: 0.48, ammo: 'tranq_dart', color: '#9eff78' },
-  { id: 'iron_axe', name: 'Rìu Sắt', icon: '🪓', era: 'Kim Khí', mode: 'melee', dmg: 30, range: 68, cd: 0.34, color: '#a8d1f0', harvest: 'wood' },
-  { id: 'iron_pick', name: 'Cuốc Sắt', icon: '⛏', era: 'Kim Khí', mode: 'melee', dmg: 26, range: 68, cd: 0.34, color: '#98bdd9', harvest: 'stone' },
-  { id: 'iron_sword', name: 'Kiếm Thép', icon: '⚔️', era: 'Kim Khí', mode: 'melee', dmg: 38, range: 76, cd: 0.30, color: '#d9ebff' },
-  { id: 'repeat_xbow', name: 'Nỏ Liên Thanh', icon: '🏹', era: 'Kim Khí', mode: 'ranged', dmg: 26, range: 410, speed: 620, cd: 0.24, color: '#e6c27a' },
-  { id: 'harpoon_gun', name: 'Súng Lao Móc', icon: '🪝', era: 'Kim Khí', mode: 'harpoon', dmg: 36, range: 440, speed: 580, cd: 0.52, color: '#8ad4e8' },
-  { id: 'pistol', name: 'Súng Lục', icon: '🔫', era: 'Kim Khí', mode: 'ranged', dmg: 28, range: 440, speed: 700, cd: 0.26, ammo: 'ammo', color: '#ffe899' },
-  { id: 'fire_xbow', name: 'Nỏ Lửa', icon: '🔥', era: 'Hỏa Lực', mode: 'ranged', dmg: 31, range: 410, speed: 560, cd: 0.42, elem: 'fire', color: '#ff6d2e' },
-  { id: 'ice_xbow', name: 'Nỏ Băng', icon: '❄️', era: 'Hỏa Lực', mode: 'ranged', dmg: 29, range: 410, speed: 560, cd: 0.42, elem: 'ice', color: '#4ee6ff' },
-  { id: 'volt_xbow', name: 'Nỏ Điện', icon: '⚡', era: 'Hỏa Lực', mode: 'ranged', dmg: 33, range: 420, speed: 600, cd: 0.39, elem: 'lightning', color: '#ffe44a' },
-  { id: 'rifle', name: 'Súng Trường', icon: '🔫', era: 'Hỏa Lực', mode: 'ranged', dmg: 40, range: 510, speed: 780, cd: 0.23, ammo: 'ammo', color: '#ffd966' },
-  { id: 'shotgun', name: 'Shotgun', icon: '💥', era: 'Hỏa Lực', mode: 'spread', pellets: 5, dmg: 21, range: 270, speed: 640, cd: 0.62, ammo: 'ammo', color: '#ffae42' },
-  { id: 'sniper', name: 'Sniper', icon: '🎯', era: 'Hỏa Lực', mode: 'ranged', dmg: 105, range: 720, speed: 1020, cd: 0.88, crit: 0.4, ammo: 'ammo', color: '#fff3a1' },
-  { id: 'grenade_launcher', name: 'Súng Phóng Lựu', icon: '💣', era: 'Hỏa Lực', mode: 'ranged', dmg: 88, range: 480, speed: 460, cd: 0.85, elem: 'fire', ammo: 'ammo', color: '#ff8a3d' },
-  { id: 'air_tranq', name: 'Súng Hơi Gây Mê', icon: '💉', era: 'Kim Khí', mode: 'tranq', dmg: 8, torpor: 52, range: 420, speed: 580, cd: 0.46, ammo: 'tranq_dart', color: '#8dff75' },
-  { id: 'tranq_rifle', name: 'Súng Điện Từ Gây Mê', icon: '💉', era: 'Hỏa Lực', mode: 'tranq', dmg: 12, torpor: 82, range: 480, speed: 660, cd: 0.42, ammo: 'tranq_dart', color: '#5eff9e' },
-  { id: 'acid_gun', name: 'Súng Axit', icon: '🧪', era: 'Hỏa Lực', mode: 'ranged', dmg: 48, range: 440, speed: 540, cd: 0.35, ammo: 'acid_flask', elem: 'poison', color: '#6dff45' },
-  { id: 'emp_gun', name: 'Súng Xung Điện EMP', icon: '⚡', era: 'Quang Tử', mode: 'emp', dmg: 32, emp: 62, range: 470, speed: 660, cd: 0.48, ammo: 'emp_cell', color: '#2ae8ff' },
-  { id: 'plasma_sword', name: 'Kiếm Quang Tử', icon: '🗡', era: 'Quang Tử', mode: 'melee', dmg: 92, range: 96, cd: 0.26, color: '#00f2ff', elem: 'lightning' },
-  { id: 'plasma_rifle', name: 'Súng Plasma', icon: '🔷', era: 'Quang Tử', mode: 'ranged', dmg: 82, range: 580, speed: 860, cd: 0.24, ammo: 'plasma_cell', color: '#38f9ff' },
-  { id: 'ion_cannon', name: 'Đại Bác Ion', icon: '🌠', era: 'Quang Tử', mode: 'ranged', dmg: 145, range: 640, speed: 780, cd: 0.72, ammo: 'plasma_cell', elem: 'lightning', color: '#a8fbff' },
+  { id: 'fists', name: 'Tay Không', icon: '✊', era: 'Đồ Đá', mode: 'melee', dmg: 8, damage: 8, torpor: 12, torporDamage: 12, range: 58, cd: 0.34, durability: 0, weight: 0, reqLv: 1, color: '#fff3d6' },
+  { id: 'stone_axe', name: 'Rìu Đá', icon: '🪓', era: 'Đồ Đá', mode: 'melee', dmg: 16, damage: 16, range: 64, cd: 0.36, durability: 65, weight: 2.5, reqLv: 1, toolTier: 1, color: '#cfd6e0', harvest: 'wood' },
+  { id: 'stone_pick', name: 'Cuốc Đá', icon: '⛏', era: 'Đồ Đá', mode: 'melee', dmg: 14, damage: 14, range: 64, cd: 0.36, durability: 65, weight: 2.5, reqLv: 1, toolTier: 1, color: '#b5bec9', harvest: 'stone' },
+  { id: 'bone_spear', name: 'Giáo Gỗ / Xương', icon: '🦴', era: 'Đồ Đá', mode: 'melee', dmg: 24, damage: 24, range: 76, cd: 0.34, durability: 75, weight: 2.8, reqLv: 2, color: '#f0e8d0' },
+  { id: 'spiked_club', name: 'Chùy Gai', icon: '🏏', era: 'Đồ Đá', mode: 'melee', dmg: 14, damage: 14, torpor: 35, torporDamage: 35, range: 68, cd: 0.44, durability: 60, weight: 2.5, reqLv: 2, color: '#c48f5a' },
+  { id: 'bow', name: 'Cung Săn', icon: '🏹', era: 'Đồ Đá', mode: 'ranged', dmg: 22, damage: 22, range: 380, speed: 540, cd: 0.36, durability: 80, weight: 2.5, reqLv: 5, color: '#d9a45c' },
+  { id: 'blowpipe', name: 'Ống Thổi Mê', icon: '🎋', era: 'Đồ Đá', mode: 'tranq', dmg: 8, damage: 8, torpor: 36, torporDamage: 36, range: 340, speed: 500, cd: 0.48, durability: 80, weight: 1.8, reqLv: 1, ammo: 'tranq_dart', color: '#9eff78' },
+  { id: 'iron_axe', name: 'Rìu Sắt', icon: '🪓', era: 'Kim Khí', mode: 'melee', dmg: 34, damage: 34, range: 68, cd: 0.34, durability: 160, weight: 3.5, reqLv: 21, toolTier: 2, color: '#a8d1f0', harvest: 'wood' },
+  { id: 'iron_pick', name: 'Cuốc Sắt', icon: '⛏', era: 'Kim Khí', mode: 'melee', dmg: 30, damage: 30, range: 68, cd: 0.34, durability: 160, weight: 3.5, reqLv: 21, toolTier: 2, color: '#98bdd9', harvest: 'stone' },
+  { id: 'iron_sword', name: 'Kiếm Thép', icon: '⚔️', era: 'Kim Khí', mode: 'melee', dmg: 44, damage: 44, range: 76, cd: 0.30, durability: 180, weight: 4.0, reqLv: 21, color: '#d9ebff' },
+  { id: 'repeat_xbow', name: 'Nỏ Liên Thanh', icon: '🏹', era: 'Kim Khí', mode: 'ranged', dmg: 32, damage: 32, range: 410, speed: 620, cd: 0.24, durability: 150, weight: 3.8, reqLv: 28, color: '#e6c27a' },
+  { id: 'harpoon_gun', name: 'Súng Lao Móc', icon: '🪝', era: 'Kim Khí', mode: 'harpoon', dmg: 42, damage: 42, range: 440, speed: 580, cd: 0.52, durability: 140, weight: 4.2, reqLv: 38, color: '#8ad4e8' },
+  { id: 'pistol', name: 'Súng Lục', icon: '🔫', era: 'Kim Khí', mode: 'ranged', dmg: 34, damage: 34, range: 440, speed: 700, cd: 0.26, durability: 160, weight: 3.2, reqLv: 48, ammo: 'ammo', color: '#ffe899' },
+  { id: 'fire_xbow', name: 'Nỏ Lửa', icon: '🔥', era: 'Hỏa Lực', mode: 'ranged', dmg: 40, damage: 40, range: 410, speed: 560, cd: 0.42, durability: 170, weight: 4.0, reqLv: 61, elem: 'fire', color: '#ff6d2e' },
+  { id: 'ice_xbow', name: 'Nỏ Băng', icon: '❄️', era: 'Hỏa Lực', mode: 'ranged', dmg: 38, damage: 38, range: 410, speed: 560, cd: 0.42, durability: 170, weight: 4.0, reqLv: 61, elem: 'ice', color: '#4ee6ff' },
+  { id: 'volt_xbow', name: 'Nỏ Điện', icon: '⚡', era: 'Hỏa Lực', mode: 'ranged', dmg: 42, damage: 42, range: 420, speed: 600, cd: 0.39, durability: 170, weight: 4.0, reqLv: 61, elem: 'lightning', color: '#ffe44a' },
+  { id: 'rifle', name: 'Súng Trường', icon: '🔫', era: 'Hỏa Lực', mode: 'ranged', dmg: 48, damage: 48, range: 510, speed: 780, cd: 0.23, durability: 200, weight: 5.5, reqLv: 75, ammo: 'ammo', color: '#ffd966' },
+  { id: 'shotgun', name: 'Shotgun', icon: '💥', era: 'Hỏa Lực', mode: 'spread', pellets: 5, dmg: 26, damage: 26, range: 270, speed: 640, cd: 0.62, durability: 190, weight: 6.0, reqLv: 92, ammo: 'ammo', color: '#ffae42' },
+  { id: 'sniper', name: 'Sniper', icon: '🎯', era: 'Hỏa Lực', mode: 'ranged', dmg: 125, damage: 125, range: 720, speed: 1020, cd: 0.88, durability: 220, weight: 7.0, reqLv: 110, crit: 0.4, ammo: 'ammo', color: '#fff3a1' },
+  { id: 'grenade_launcher', name: 'Súng Phóng Lựu', icon: '💣', era: 'Hỏa Lực', mode: 'ranged', dmg: 105, damage: 105, range: 480, speed: 460, cd: 0.85, durability: 180, weight: 7.5, reqLv: 92, elem: 'fire', ammo: 'ammo', color: '#ff8a3d' },
+  { id: 'air_tranq', name: 'Súng Hơi Gây Mê', icon: '💉', era: 'Kim Khí', mode: 'tranq', dmg: 14, damage: 14, torpor: 63, torporDamage: 63, range: 420, speed: 580, cd: 0.46, durability: 120, weight: 3.0, reqLv: 26, ammo: 'tranq_dart', color: '#8dff75' },
+  { id: 'tranq_rifle', name: 'Súng Điện Từ Gây Mê', icon: '💉', era: 'Hỏa Lực', mode: 'tranq', dmg: 16, damage: 16, torpor: 136, torporDamage: 136, range: 480, speed: 660, cd: 0.42, durability: 180, weight: 4.5, reqLv: 65, ammo: 'tranq_dart', color: '#5eff9e' },
+  { id: 'acid_gun', name: 'Súng Axit', icon: '🧪', era: 'Hỏa Lực', mode: 'ranged', dmg: 58, damage: 58, range: 440, speed: 540, cd: 0.35, durability: 185, weight: 5.0, reqLv: 110, ammo: 'acid_flask', elem: 'poison', color: '#6dff45' },
+  { id: 'emp_gun', name: 'Súng Xung Điện EMP', icon: '⚡', era: 'Quang Tử', mode: 'emp', dmg: 24, damage: 24, emp: 120, empDamage: 120, range: 470, speed: 660, cd: 0.48, durability: 200, weight: 5.0, reqLv: 131, ammo: 'emp_cell', color: '#2ae8ff' },
+  { id: 'plasma_sword', name: 'Kiếm Quang Tử', icon: '🗡', era: 'Quang Tử', mode: 'melee', dmg: 110, damage: 110, range: 96, cd: 0.26, durability: 320, weight: 4.5, reqLv: 131, toolTier: 3, color: '#00f2ff', elem: 'lightning' },
+  { id: 'plasma_rifle', name: 'Súng Plasma', icon: '🔷', era: 'Quang Tử', mode: 'ranged', dmg: 96, damage: 96, range: 580, speed: 860, cd: 0.24, durability: 340, weight: 6.2, reqLv: 155, ammo: 'plasma_cell', color: '#38f9ff' },
+  { id: 'ion_cannon', name: 'Đại Bác Ion', icon: '🌠', era: 'Quang Tử', mode: 'ranged', dmg: 168, damage: 168, range: 640, speed: 780, cd: 0.72, durability: 380, weight: 8.5, reqLv: 180, ammo: 'plasma_cell', elem: 'lightning', color: '#a8fbff' },
   // 6 Legendary Boss Weapons (Di Vật Boss)
-  { id: 'boss_arachne_bow', name: 'Cung Kép Độc Nha Arachne', icon: '🏹', era: 'Di Vật Boss', mode: 'spread', pellets: 3, dmg: 138, range: 560, speed: 740, cd: 0.34, elem: 'poison', acid: true, color: '#7dff42', bossKey: 'boss_arachne' },
-  { id: 'boss_wendigo_scythe', name: 'Lưỡi Hái Hàn Băng Wendigo', icon: '❄️', era: 'Di Vật Boss', mode: 'melee', dmg: 168, range: 122, cd: 0.32, elem: 'ice', iceWave: true, color: '#5be8ff', bossKey: 'boss_wendigo' },
-  { id: 'boss_ignis_cannon', name: 'Đại Pháo Dung Nham Ignis', icon: '🌋', era: 'Di Vật Boss', mode: 'ranged', dmg: 215, range: 580, speed: 580, cd: 0.72, elem: 'fire', splashR: 92, ammo: 'plasma_cell', color: '#ff6a26', bossKey: 'boss_ignis_rex' },
-  { id: 'boss_ignis_blade', name: 'Đại Kiếm Hỏa Long', icon: '🔥', era: 'Di Vật Boss', mode: 'melee', dmg: 185, range: 118, cd: 0.30, elem: 'fire', color: '#ff9436', bossKey: 'boss_ignis_rex' },
-  { id: 'boss_leviathan_trident', name: 'Đinh Ba Lôi Thủy Leviathan', icon: '🔱', era: 'Di Vật Boss', mode: 'ranged', dmg: 195, range: 560, speed: 720, cd: 0.42, elem: 'lightning', chainLightning: true, infOxy: true, color: '#36f5ff', bossKey: 'boss_leviathan' },
-  { id: 'boss_aether_railgun', name: 'Súng Pháo Từ Trường Railgun Aether', icon: '⚡', era: 'Di Vật Boss', mode: 'ranged', dmg: 290, range: 760, speed: 1150, cd: 0.78, crit: 0.45, armorPierce: true, ammo: 'plasma_cell', elem: 'lightning', color: '#00f7ff', bossKey: 'boss_chronos_prime' }
+  { id: 'boss_arachne_bow', name: 'Cung Kép Độc Nha Arachne', icon: '🏹', era: 'Di Vật Boss', mode: 'spread', pellets: 3, dmg: 152, damage: 152, range: 560, speed: 740, cd: 0.34, durability: 420, weight: 5.5, reqLv: 65, elem: 'poison', acid: true, color: '#7dff42', bossKey: 'boss_arachne' },
+  { id: 'boss_wendigo_scythe', name: 'Lưỡi Hái Hàn Băng Wendigo', icon: '❄️', era: 'Di Vật Boss', mode: 'melee', dmg: 190, damage: 190, range: 122, cd: 0.32, durability: 460, weight: 6.5, reqLv: 75, elem: 'ice', iceWave: true, color: '#5be8ff', bossKey: 'boss_wendigo' },
+  { id: 'boss_ignis_cannon', name: 'Đại Pháo Dung Nham Ignis', icon: '🌋', era: 'Di Vật Boss', mode: 'ranged', dmg: 240, damage: 240, range: 580, speed: 580, cd: 0.72, durability: 500, weight: 9.0, reqLv: 85, elem: 'fire', splashR: 92, ammo: 'plasma_cell', color: '#ff6a26', bossKey: 'boss_ignis_rex' },
+  { id: 'boss_ignis_blade', name: 'Đại Kiếm Hỏa Long', icon: '🔥', era: 'Di Vật Boss', mode: 'melee', dmg: 210, damage: 210, range: 118, cd: 0.30, durability: 480, weight: 7.0, reqLv: 85, elem: 'fire', color: '#ff9436', bossKey: 'boss_ignis_rex' },
+  { id: 'boss_leviathan_trident', name: 'Đinh Ba Lôi Thủy Leviathan', icon: '🔱', era: 'Di Vật Boss', mode: 'ranged', dmg: 225, damage: 225, range: 560, speed: 720, cd: 0.42, durability: 520, weight: 7.2, reqLv: 95, elem: 'lightning', chainLightning: true, infOxy: true, color: '#36f5ff', bossKey: 'boss_leviathan' },
+  { id: 'boss_aether_railgun', name: 'Súng Pháo Từ Trường Railgun Aether', icon: '⚡', era: 'Di Vật Boss', mode: 'ranged', dmg: 325, damage: 325, range: 760, speed: 1150, cd: 0.78, durability: 600, weight: 9.5, reqLv: 100, crit: 0.45, armorPierce: true, ammo: 'plasma_cell', elem: 'lightning', color: '#00f7ff', bossKey: 'boss_chronos_prime' }
 ];
 
-// 6 Armor Sets
+// 11 Armor Sets (with separated head/chest/legs/hands/feet breakdown, durability, weight & thermal resist)
+// def === armor so js/game.js reads it seamlessly while ark_balance_engine.js applies: DamageTaken = RawDamage * (100 / (100 + TotalArmor))
 window.KNG.ARMORS = [
-  { id: 'armor_cloth', name: 'Giáp Vải Thô', icon: '👕', def: 3, hp: 18, spd: 8, color: '#d4c4a8' },
-  { id: 'armor_hide', name: 'Giáp Da Thú', icon: '🦺', def: 7, hp: 40, spd: 6, color: '#a87042' },
-  { id: 'armor_fur', name: 'Giáp Lông Thú', icon: '🧥', def: 13, hp: 80, spd: 4, color: '#d9c5a0' },
-  { id: 'armor_chitin', name: 'Giáp Vỏ Cứng', icon: '🛡️', def: 24, hp: 145, spd: 2, color: '#7ca39c' },
-  { id: 'diving_suit', name: 'Bộ Đồ Lặn Hải Triều', icon: '🤿', def: 28, hp: 165, spd: 4, swimMult: 1.25, waterStaMult: 0.3, diveLight: true, color: '#29b6e6' },
-  { id: 'armor_steel', name: 'Giáp Thép', icon: '🦾', def: 36, hp: 210, spd: 0, color: '#9bb2c9' },
-  { id: 'armor_quantum', name: 'Giáp Phản Lực Quang Tử', icon: '💠', def: 52, hp: 310, spd: 18, swimMult: 1.35, waterStaMult: 0.2, diveLight: true, color: '#35f0ff' },
+  {
+    id: 'armor_cloth', name: 'Giáp Vải Thô', icon: '👕', def: 15, armor: 15, hp: 20, spd: 8,
+    durability: 120, weight: 3.0, heatResist: 15, coldResist: 8, reqLv: 1, color: '#d4c4a8',
+    parts: { head: 3, chest: 4, legs: 4, hands: 2, feet: 2 }
+  },
+  {
+    id: 'armor_hide', name: 'Giáp Da Thú', icon: '🦺', def: 32, armor: 32, hp: 45, spd: 6,
+    durability: 220, weight: 6.5, heatResist: 10, coldResist: 25, reqLv: 8, color: '#a87042',
+    parts: { head: 6, chest: 9, legs: 8, hands: 5, feet: 4 }
+  },
+  {
+    id: 'armor_fur', name: 'Giáp Lông Thú', icon: '🧥', def: 48, armor: 48, hp: 85, spd: 3,
+    durability: 320, weight: 10.0, heatResist: -15, coldResist: 75, reqLv: 24, color: '#d9c5a0',
+    parts: { head: 10, chest: 14, legs: 12, hands: 6, feet: 6 }
+  },
+  {
+    id: 'armor_chitin', name: 'Giáp Vỏ Cứng', icon: '🛡️', def: 75, armor: 75, hp: 150, spd: 1,
+    durability: 450, weight: 11.5, heatResist: 12, coldResist: 15, reqLv: 40, color: '#7ca39c',
+    parts: { head: 15, chest: 22, legs: 18, hands: 10, feet: 10 }
+  },
+  {
+    id: 'diving_suit', name: 'Bộ Đồ Lặn Hải Triều', icon: '🤿', def: 80, armor: 80, hp: 170, spd: 4,
+    durability: 480, weight: 12.0, heatResist: 25, coldResist: 45, reqLv: 55, swimMult: 1.25, waterStaMult: 0.3, diveLight: true, color: '#29b6e6',
+    parts: { head: 16, chest: 24, legs: 20, hands: 10, feet: 10 }
+  },
+  {
+    id: 'armor_steel', name: 'Giáp Thép', icon: '🦾', def: 115, armor: 115, hp: 220, spd: -2,
+    durability: 720, weight: 16.5, heatResist: -8, coldResist: 20, reqLv: 72, color: '#9bb2c9',
+    parts: { head: 22, chest: 34, legs: 28, hands: 16, feet: 15 }
+  },
+  {
+    id: 'armor_quantum', name: 'Giáp Phản Lực Quang Tử', icon: '💠', def: 175, armor: 175, hp: 330, spd: 18,
+    durability: 1100, weight: 14.0, heatResist: 60, coldResist: 60, reqLv: 135, swimMult: 1.35, waterStaMult: 0.2, diveLight: true, color: '#35f0ff',
+    parts: { head: 34, chest: 52, legs: 42, hands: 24, feet: 23 }
+  },
   // 4 Legendary Boss Armor Sets
-  { id: 'armor_arachne', name: 'Giáp Tơ Bóng Đêm', icon: '🕸️', def: 46, hp: 260, spd: 14, poisonImmune: true, sneakSpdBonus: 0.15, color: '#7dff42', bossKey: 'boss_arachne' },
-  { id: 'armor_wendigo', name: 'Giáp Lông Bão Tuyết', icon: '❄️', def: 54, hp: 360, spd: 8, frostImmune: true, color: '#8ff0ff', bossKey: 'boss_wendigo' },
-  { id: 'armor_leviathan', name: 'Bộ Giáp Thâm Hải Áp Suất Cao', icon: '🐙', def: 60, hp: 410, spd: 12, swimMult: 1.5, waterStaMult: 0.12, diveLight: true, infOxy: true, color: '#2498d6', bossKey: 'boss_leviathan' },
-  { id: 'armor_aether', name: 'Giáp Cơ Khí Trợ Lực Aether', icon: '⚙️', def: 72, hp: 480, spd: 24, swimMult: 1.4, waterStaMult: 0.15, diveLight: true, infOxy: true, dashCdMult: 0.5, color: '#00f7ff', bossKey: 'boss_chronos_prime' }
+  {
+    id: 'armor_arachne', name: 'Giáp Tơ Bóng Đêm', icon: '🕸️', def: 150, armor: 150, hp: 280, spd: 14,
+    durability: 920, weight: 10.5, heatResist: 40, coldResist: 35, reqLv: 65, poisonImmune: true, sneakSpdBonus: 0.15, color: '#7dff42', bossKey: 'boss_arachne',
+    parts: { head: 30, chest: 44, legs: 36, hands: 20, feet: 20 }
+  },
+  {
+    id: 'armor_wendigo', name: 'Giáp Lông Bão Tuyết', icon: '❄️', def: 185, armor: 185, hp: 380, spd: 8,
+    durability: 1180, weight: 15.0, heatResist: 20, coldResist: 120, reqLv: 75, frostImmune: true, color: '#8ff0ff', bossKey: 'boss_wendigo',
+    parts: { head: 37, chest: 54, legs: 44, hands: 25, feet: 25 }
+  },
+  {
+    id: 'armor_leviathan', name: 'Bộ Giáp Thâm Hải Áp Suất Cao', icon: '🐙', def: 210, armor: 210, hp: 430, spd: 12,
+    durability: 1350, weight: 16.0, heatResist: 50, coldResist: 90, reqLv: 95, swimMult: 1.5, waterStaMult: 0.12, diveLight: true, infOxy: true, color: '#2498d6', bossKey: 'boss_leviathan',
+    parts: { head: 42, chest: 62, legs: 50, hands: 28, feet: 28 }
+  },
+  {
+    id: 'armor_aether', name: 'Giáp Cơ Khí Trợ Lực Aether', icon: '⚙️', def: 260, armor: 260, hp: 520, spd: 24,
+    durability: 1800, weight: 18.0, heatResist: 100, coldResist: 100, reqLv: 100, swimMult: 1.4, waterStaMult: 0.15, diveLight: true, infOxy: true, dashCdMult: 0.5, color: '#00f7ff', bossKey: 'boss_chronos_prime',
+    parts: { head: 52, chest: 76, legs: 62, hands: 35, feet: 35 }
+  }
 ];
 
 // 5-Tab Node-by-Node Tech Tree (incl. Boss Tekgrams!)
@@ -241,91 +293,91 @@ window.KNG.TUTORIAL_STEPS = [
   { id: 'tut_chest', title: '5. Mở 1 Rương Báu Ấn Ký', desc: 'Khám phá vùng đất mới và bấm E mở Rương Báu.', rewardExp: 500, rewardItems: { alloy: 6, element_crystal: 4, boss_tribute: 1 } }
 ];
 
-// Crafting Bench Recipes mapped to individual techNode IDs
+// Crafting Bench Recipes mapped to individual techNode IDs (with ARK v1.8.0 craftExp)
 window.KNG.RECIPES = [
   // Weapons
-  { outWeapon: 'stone_axe', techNode: 'w_stone_tools', cost: { wood: 3, stone: 2 } },
-  { outWeapon: 'stone_pick', techNode: 'w_stone_tools', cost: { wood: 3, stone: 3 } },
-  { outWeapon: 'bone_spear', techNode: 'w_spear', cost: { wood: 4, bone: 2 } },
-  { outWeapon: 'spiked_club', techNode: 'w_spear', cost: { wood: 4, fiber: 3 } },
-  { outWeapon: 'bow', techNode: 'w_bow', cost: { wood: 5, fiber: 4 } },
-  { out: 'iron_ingot', qty: 2, techNode: 'w_iron_tools', cost: { iron_ore: 2, wood: 1 } },
-  { outWeapon: 'iron_axe', techNode: 'w_iron_tools', cost: { iron_ingot: 3, wood: 3 } },
-  { outWeapon: 'iron_pick', techNode: 'w_iron_tools', cost: { iron_ingot: 3, wood: 3 } },
-  { outWeapon: 'iron_sword', techNode: 'w_iron_tools', cost: { iron_ingot: 4, hide: 2 } },
-  { outWeapon: 'repeat_xbow', techNode: 'w_repeat_xbow', cost: { wood: 6, iron_ingot: 3 } },
-  { outWeapon: 'harpoon_gun', techNode: 'w_harpoon', cost: { iron_ingot: 4, wood: 4 } },
-  { out: 'ammo', qty: 15, techNode: 'w_pistol', cost: { iron_ore: 1, sulfur: 1 } },
-  { outWeapon: 'pistol', techNode: 'w_pistol', cost: { iron_ingot: 4 } },
-  { outWeapon: 'fire_xbow', techNode: 'w_elem_xbow', cost: { wood: 6, lava_stone: 2, red_crystal: 2 } },
-  { outWeapon: 'ice_xbow', techNode: 'w_elem_xbow', cost: { wood: 6, ice_crystal: 2, blue_crystal: 2 } },
-  { outWeapon: 'volt_xbow', techNode: 'w_elem_xbow', cost: { wood: 6, chip: 2, element_crystal: 2 } },
-  { outWeapon: 'rifle', techNode: 'w_rifle', cost: { iron_ingot: 6, alloy: 3 } },
-  { outWeapon: 'shotgun', techNode: 'w_shotgun', cost: { iron_ingot: 6, alloy: 4 } },
-  { outWeapon: 'grenade_launcher', techNode: 'w_shotgun', cost: { alloy: 7, sulfur: 4 } },
-  { outWeapon: 'sniper', techNode: 'w_sniper', cost: { alloy: 6, crystal: 4 } },
-  { out: 'acid_flask', qty: 5, techNode: 'w_sniper', cost: { acid_gland: 1, berry: 3 } },
-  { outWeapon: 'acid_gun', techNode: 'w_sniper', cost: { alloy: 5, acid_gland: 2, crystal: 3 } },
-  { outWeapon: 'plasma_sword', techNode: 'w_plasma_sword', cost: { alloy: 8, optic_wire: 3, energy_core: 2 } },
-  { out: 'plasma_cell', qty: 6, techNode: 'w_plasma_rifle', cost: { alloy: 2, energy_core: 1 } },
-  { outWeapon: 'plasma_rifle', techNode: 'w_plasma_rifle', cost: { alloy: 10, optic_wire: 4, energy_core: 3 } },
-  { outWeapon: 'ion_cannon', techNode: 'w_ion_cannon', cost: { alloy: 14, chip: 6, energy_core: 4 } },
+  { outWeapon: 'stone_axe', techNode: 'w_stone_tools', craftExp: 14, cost: { wood: 3, stone: 2 } },
+  { outWeapon: 'stone_pick', techNode: 'w_stone_tools', craftExp: 14, cost: { wood: 3, stone: 3 } },
+  { outWeapon: 'bone_spear', techNode: 'w_spear', craftExp: 18, cost: { wood: 4, bone: 2 } },
+  { outWeapon: 'spiked_club', techNode: 'w_spear', craftExp: 18, cost: { wood: 4, fiber: 3 } },
+  { outWeapon: 'bow', techNode: 'w_bow', craftExp: 24, cost: { wood: 5, fiber: 4 } },
+  { out: 'iron_ingot', qty: 2, techNode: 'w_iron_tools', craftExp: 22, cost: { iron_ore: 2, wood: 1 } },
+  { outWeapon: 'iron_axe', techNode: 'w_iron_tools', craftExp: 52, cost: { iron_ingot: 3, wood: 3 } },
+  { outWeapon: 'iron_pick', techNode: 'w_iron_tools', craftExp: 52, cost: { iron_ingot: 3, wood: 3 } },
+  { outWeapon: 'iron_sword', techNode: 'w_iron_tools', craftExp: 65, cost: { iron_ingot: 4, hide: 2 } },
+  { outWeapon: 'repeat_xbow', techNode: 'w_repeat_xbow', craftExp: 78, cost: { wood: 6, iron_ingot: 3 } },
+  { outWeapon: 'harpoon_gun', techNode: 'w_harpoon', craftExp: 90, cost: { iron_ingot: 4, wood: 4 } },
+  { out: 'ammo', qty: 15, techNode: 'w_pistol', craftExp: 20, cost: { iron_ore: 1, sulfur: 1 } },
+  { outWeapon: 'pistol', techNode: 'w_pistol', craftExp: 95, cost: { iron_ingot: 4 } },
+  { outWeapon: 'fire_xbow', techNode: 'w_elem_xbow', craftExp: 120, cost: { wood: 6, lava_stone: 2, red_crystal: 2 } },
+  { outWeapon: 'ice_xbow', techNode: 'w_elem_xbow', craftExp: 120, cost: { wood: 6, ice_crystal: 2, blue_crystal: 2 } },
+  { outWeapon: 'volt_xbow', techNode: 'w_elem_xbow', craftExp: 125, cost: { wood: 6, chip: 2, element_crystal: 2 } },
+  { outWeapon: 'rifle', techNode: 'w_rifle', craftExp: 150, cost: { iron_ingot: 6, alloy: 3 } },
+  { outWeapon: 'shotgun', techNode: 'w_shotgun', craftExp: 165, cost: { iron_ingot: 6, alloy: 4 } },
+  { outWeapon: 'grenade_launcher', techNode: 'w_shotgun', craftExp: 185, cost: { alloy: 7, sulfur: 4 } },
+  { outWeapon: 'sniper', techNode: 'w_sniper', craftExp: 210, cost: { alloy: 6, crystal: 4 } },
+  { out: 'acid_flask', qty: 5, techNode: 'w_sniper', craftExp: 32, cost: { acid_gland: 1, berry: 3 } },
+  { outWeapon: 'acid_gun', techNode: 'w_sniper', craftExp: 195, cost: { alloy: 5, acid_gland: 2, crystal: 3 } },
+  { outWeapon: 'plasma_sword', techNode: 'w_plasma_sword', craftExp: 320, cost: { alloy: 8, optic_wire: 3, energy_core: 2 } },
+  { out: 'plasma_cell', qty: 6, techNode: 'w_plasma_rifle', craftExp: 48, cost: { alloy: 2, energy_core: 1 } },
+  { outWeapon: 'plasma_rifle', techNode: 'w_plasma_rifle', craftExp: 380, cost: { alloy: 10, optic_wire: 4, energy_core: 3 } },
+  { outWeapon: 'ion_cannon', techNode: 'w_ion_cannon', craftExp: 480, cost: { alloy: 14, chip: 6, energy_core: 4 } },
   // Armors
-  { outArmor: 'armor_cloth', techNode: 'a_cloth', cost: { fiber: 5 } },
-  { outArmor: 'armor_hide', techNode: 'a_hide', cost: { hide: 6, fiber: 4 } },
-  { outArmor: 'armor_fur', techNode: 'a_fur', cost: { fur: 8, hide: 4 } },
-  { outArmor: 'armor_chitin', techNode: 'a_chitin', cost: { chitin: 10, iron_ingot: 4 } },
-  { outArmor: 'diving_suit', techNode: 'a_diving', cost: { hide: 8, chitin: 6, pearl: 2, iron_ingot: 4 } },
-  { outArmor: 'armor_steel', techNode: 'a_steel', cost: { iron_ingot: 10, alloy: 3 } },
-  { outArmor: 'armor_quantum', techNode: 'a_quantum', cost: { alloy: 12, black_pearl: 2, energy_core: 3 } },
+  { outArmor: 'armor_cloth', techNode: 'a_cloth', craftExp: 10, cost: { fiber: 5 } },
+  { outArmor: 'armor_hide', techNode: 'a_hide', craftExp: 26, cost: { hide: 6, fiber: 4 } },
+  { outArmor: 'armor_fur', techNode: 'a_fur', craftExp: 60, cost: { fur: 8, hide: 4 } },
+  { outArmor: 'armor_chitin', techNode: 'a_chitin', craftExp: 92, cost: { chitin: 10, iron_ingot: 4 } },
+  { outArmor: 'diving_suit', techNode: 'a_diving', craftExp: 120, cost: { hide: 8, chitin: 6, pearl: 2, iron_ingot: 4 } },
+  { outArmor: 'armor_steel', techNode: 'a_steel', craftExp: 175, cost: { iron_ingot: 10, alloy: 3 } },
+  { outArmor: 'armor_quantum', techNode: 'a_quantum', craftExp: 420, cost: { alloy: 12, black_pearl: 2, energy_core: 3 } },
   // Taming & Saddles
-  { outWeapon: 'blowpipe', techNode: 'tm_blowpipe', cost: { bamboo: 2, fiber: 2 } },
-  { out: 'tranq_dart', qty: 8, techNode: 'tm_blowpipe', cost: { wood: 2, berry: 2 } },
-  { out: 'saddle_land', qty: 1, techNode: 'tm_saddle_land', cost: { hide: 6, wood: 5 } },
-  { out: 'narcotic', qty: 2, techNode: 'tm_air_tranq', cost: { berry: 4, resin: 1 } },
-  { outWeapon: 'air_tranq', techNode: 'tm_air_tranq', cost: { iron_ingot: 5, narcotic: 2 } },
-  { out: 'saddle_water', qty: 1, techNode: 'tm_saddle_water', cost: { hide: 6, chitin: 4, iron_ingot: 3 } },
-  { outWeapon: 'tranq_rifle', techNode: 'tm_tranq_rifle', cost: { alloy: 6, chip: 2, narcotic: 3 } },
-  { out: 'kibble', qty: 2, techNode: 'tm_kibble', cost: { cooked_meat: 2, berry: 4, element_crystal: 1 } },
-  { out: 'kibble_basic', qty: 2, techNode: 'tm_blowpipe', cost: { egg_small: 1, berry: 4, fiber: 3, cooked_meat: 1 } },
-  { out: 'kibble_regular', qty: 2, techNode: 'tm_kibble', cost: { egg_med: 1, berry: 5, fiber: 4, cooked_meat: 2 } },
-  { out: 'kibble_superior', qty: 2, techNode: 'tm_kibble', cost: { egg_large: 1, berry: 6, fiber: 5, prime_meat: 1 } },
-  { out: 'kibble_exceptional', qty: 2, techNode: 'tm_kibble', cost: { egg_special: 1, berry: 6, fiber: 5, prime_meat: 2 } },
-  { out: 'saddle_air', qty: 1, techNode: 'tm_saddle_air', cost: { hide: 6, feather: 8, alloy: 3 } },
-  { out: 'emp_cell', qty: 6, techNode: 'tm_emp_hacker', cost: { chip: 1, element_crystal: 1 } },
-  { outWeapon: 'emp_gun', techNode: 'tm_emp_hacker', cost: { alloy: 6, chip: 4, energy_core: 1 } },
-  { out: 'hacker_tool', qty: 1, techNode: 'tm_emp_hacker', cost: { alloy: 4, optic_wire: 2, energy_core: 1 } },
-  { out: 'capsule', qty: 2, techNode: 'tm_capsule', cost: { alloy: 2, crystal: 2 } },
-  { out: 'cryopod', qty: 1, techNode: 'tm_capsule', cost: { alloy: 3, ice_crystal: 2, energy_core: 1 } },
-  { out: 'saddle_quantum', qty: 1, techNode: 'tm_saddle_q', cost: { alloy: 8, black_pearl: 2, energy_core: 2 } },
-  { outPet: 'recon_drone', techNode: 'tm_saddle_q', cost: { alloy: 6, chip: 3, energy_core: 1 } },
-  { outPet: 'chrono_raptor', techNode: 'tm_saddle_q', cost: { alloy: 10, chip: 4, energy_core: 2 } },
-  { outPet: 'aether_trike', techNode: 'tm_saddle_q', cost: { alloy: 12, chip: 5, energy_core: 2 } },
-  { outPet: 'aether_rex', techNode: 'tm_saddle_q', cost: { alloy: 18, chip: 8, energy_core: 4 } },
+  { outWeapon: 'blowpipe', techNode: 'tm_blowpipe', craftExp: 15, cost: { bamboo: 2, fiber: 2 } },
+  { out: 'tranq_dart', qty: 8, techNode: 'tm_blowpipe', craftExp: 12, cost: { wood: 2, berry: 2 } },
+  { out: 'saddle_land', qty: 1, techNode: 'tm_saddle_land', craftExp: 42, cost: { hide: 6, wood: 5 } },
+  { out: 'narcotic', qty: 2, techNode: 'tm_air_tranq', craftExp: 18, cost: { berry: 4, resin: 1 } },
+  { outWeapon: 'air_tranq', techNode: 'tm_air_tranq', craftExp: 62, cost: { iron_ingot: 5, narcotic: 2 } },
+  { out: 'saddle_water', qty: 1, techNode: 'tm_saddle_water', craftExp: 95, cost: { hide: 6, chitin: 4, iron_ingot: 3 } },
+  { outWeapon: 'tranq_rifle', techNode: 'tm_tranq_rifle', craftExp: 145, cost: { alloy: 6, chip: 2, narcotic: 3 } },
+  { out: 'kibble', qty: 2, techNode: 'tm_kibble', craftExp: 55, cost: { cooked_meat: 2, berry: 4, element_crystal: 1 } },
+  { out: 'kibble_basic', qty: 2, techNode: 'tm_blowpipe', craftExp: 18, cost: { egg_small: 1, berry: 4, fiber: 3, cooked_meat: 1 } },
+  { out: 'kibble_regular', qty: 2, techNode: 'tm_kibble', craftExp: 35, cost: { egg_med: 1, berry: 5, fiber: 4, cooked_meat: 2 } },
+  { out: 'kibble_superior', qty: 2, techNode: 'tm_kibble', craftExp: 58, cost: { egg_large: 1, berry: 6, fiber: 5, prime_meat: 1 } },
+  { out: 'kibble_exceptional', qty: 2, techNode: 'tm_kibble', craftExp: 82, cost: { egg_special: 1, berry: 6, fiber: 5, prime_meat: 2 } },
+  { out: 'saddle_air', qty: 1, techNode: 'tm_saddle_air', craftExp: 165, cost: { hide: 6, feather: 8, alloy: 3 } },
+  { out: 'emp_cell', qty: 6, techNode: 'tm_emp_hacker', craftExp: 45, cost: { chip: 1, element_crystal: 1 } },
+  { outWeapon: 'emp_gun', techNode: 'tm_emp_hacker', craftExp: 290, cost: { alloy: 6, chip: 4, energy_core: 1 } },
+  { out: 'hacker_tool', qty: 1, techNode: 'tm_emp_hacker', craftExp: 220, cost: { alloy: 4, optic_wire: 2, energy_core: 1 } },
+  { out: 'capsule', qty: 2, techNode: 'tm_capsule', craftExp: 65, cost: { alloy: 2, crystal: 2 } },
+  { out: 'cryopod', qty: 1, techNode: 'tm_capsule', craftExp: 140, cost: { alloy: 3, ice_crystal: 2, energy_core: 1 } },
+  { out: 'saddle_quantum', qty: 1, techNode: 'tm_saddle_q', craftExp: 340, cost: { alloy: 8, black_pearl: 2, energy_core: 2 } },
+  { outPet: 'recon_drone', techNode: 'tm_saddle_q', craftExp: 320, cost: { alloy: 6, chip: 3, energy_core: 1 } },
+  { outPet: 'chrono_raptor', techNode: 'tm_saddle_q', craftExp: 420, cost: { alloy: 10, chip: 4, energy_core: 2 } },
+  { outPet: 'aether_trike', techNode: 'tm_saddle_q', craftExp: 480, cost: { alloy: 12, chip: 5, energy_core: 2 } },
+  { outPet: 'aether_rex', techNode: 'tm_saddle_q', craftExp: 680, cost: { alloy: 18, chip: 8, energy_core: 4 } },
   // Tools & Utility
-  { out: 'spyglass', qty: 1, techNode: 'tl_spyglass', cost: { wood: 3, crystal: 1 } },
-  { out: 'flippers', qty: 1, techNode: 'tl_flippers', cost: { hide: 6, shell: 3, fiber: 4 } },
-  { out: 'grappling_hook', qty: 1, techNode: 'tl_hook', cost: { iron_ingot: 3, fiber: 4 } },
-  { out: 'smoke_bomb', qty: 2, techNode: 'tl_grenades', cost: { sulfur: 1, wood: 2 } },
-  { out: 'stun_grenade', qty: 2, techNode: 'tl_grenades', cost: { sulfur: 2, iron_ore: 2 } },
-  { out: 'flare', qty: 3, techNode: 'tl_grenades', cost: { sulfur: 1, fiber: 2 } },
-  { out: 'tame_booster', qty: 1, techNode: 'tl_boosters', cost: { berry: 4, amber: 1 } },
-  { out: 'pet_exp_potion', qty: 1, techNode: 'tl_boosters', cost: { prime_meat: 2, element_crystal: 1 } },
-  { out: 'mindwipe_tonic', qty: 1, techNode: 'tl_mindwipe', cost: { element_crystal: 3, venom: 2 } },
-  { out: 'protect_charm', qty: 1, techNode: 'w_elem_xbow', craftTime: 14, cost: { crystal: 4, element_crystal: 3, black_pearl: 1 } },
-  { out: 'awakening_elixir', qty: 1, techNode: 'tl_mindwipe', cost: { element_crystal: 4, black_pearl: 1 } },
+  { out: 'spyglass', qty: 1, techNode: 'tl_spyglass', craftExp: 38, cost: { wood: 3, crystal: 1 } },
+  { out: 'flippers', qty: 1, techNode: 'tl_flippers', craftExp: 42, cost: { hide: 6, shell: 3, fiber: 4 } },
+  { out: 'grappling_hook', qty: 1, techNode: 'tl_hook', craftExp: 62, cost: { iron_ingot: 3, fiber: 4 } },
+  { out: 'smoke_bomb', qty: 2, techNode: 'tl_grenades', craftExp: 32, cost: { sulfur: 1, wood: 2 } },
+  { out: 'stun_grenade', qty: 2, techNode: 'tl_grenades', craftExp: 42, cost: { sulfur: 2, iron_ore: 2 } },
+  { out: 'flare', qty: 3, techNode: 'tl_grenades', craftExp: 24, cost: { sulfur: 1, fiber: 2 } },
+  { out: 'tame_booster', qty: 1, techNode: 'tl_boosters', craftExp: 65, cost: { berry: 4, amber: 1 } },
+  { out: 'pet_exp_potion', qty: 1, techNode: 'tl_boosters', craftExp: 72, cost: { prime_meat: 2, element_crystal: 1 } },
+  { out: 'mindwipe_tonic', qty: 1, techNode: 'tl_mindwipe', craftExp: 110, cost: { element_crystal: 3, venom: 2 } },
+  { out: 'protect_charm', qty: 1, techNode: 'w_elem_xbow', craftExp: 135, craftTime: 14, cost: { crystal: 4, element_crystal: 3, black_pearl: 1 } },
+  { out: 'awakening_elixir', qty: 1, techNode: 'tl_mindwipe', craftExp: 150, cost: { element_crystal: 4, black_pearl: 1 } },
   // 5 Super Boss Blueprint Recipes (Di Vật Boss)
-  { outWeapon: 'boss_arachne_bow', techNode: 'tek_arachne', cost: { chitin: 18, venom: 12, element_crystal: 8, boss_tribute: 1 } },
-  { outArmor: 'armor_arachne', techNode: 'tek_arachne', cost: { chitin: 16, hide: 12, venom: 8, boss_tribute: 1 } },
-  { outWeapon: 'boss_wendigo_scythe', techNode: 'tek_wendigo', cost: { ice_crystal: 14, alloy: 12, element_crystal: 10, boss_tribute: 1 } },
-  { outArmor: 'armor_wendigo', techNode: 'tek_wendigo', cost: { fur: 18, ice_crystal: 12, hide: 10, boss_tribute: 1 } },
-  { outWeapon: 'boss_ignis_cannon', techNode: 'tek_ignis', cost: { lava_stone: 16, alloy: 14, energy_core: 4, boss_tribute: 1 } },
-  { outWeapon: 'boss_ignis_blade', techNode: 'tek_ignis', cost: { lava_stone: 14, iron_ingot: 16, element_crystal: 10, boss_tribute: 1 } },
-  { outWeapon: 'boss_leviathan_trident', techNode: 'tek_leviathan', cost: { black_pearl: 12, pearl: 16, energy_core: 5, boss_tribute: 1 } },
-  { outArmor: 'armor_leviathan', techNode: 'tek_leviathan', cost: { black_pearl: 10, shell: 14, alloy: 12, boss_tribute: 1 } },
-  { outWeapon: 'boss_aether_railgun', techNode: 'tek_chronos', cost: { alloy: 24, chip: 14, energy_core: 8, element_crystal: 16 } },
-  { outArmor: 'armor_aether', techNode: 'tek_chronos', cost: { alloy: 22, chip: 12, energy_core: 7, black_pearl: 6 } },
-  { out: 'super_emp_cell', qty: 5, techNode: 'tek_chronos', cost: { alloy: 4, chip: 3, energy_core: 1 } }
+  { outWeapon: 'boss_arachne_bow', techNode: 'tek_arachne', craftExp: 560, cost: { chitin: 18, venom: 12, element_crystal: 8, boss_tribute: 1 } },
+  { outArmor: 'armor_arachne', techNode: 'tek_arachne', craftExp: 520, cost: { chitin: 16, hide: 12, venom: 8, boss_tribute: 1 } },
+  { outWeapon: 'boss_wendigo_scythe', techNode: 'tek_wendigo', craftExp: 640, cost: { ice_crystal: 14, alloy: 12, element_crystal: 10, boss_tribute: 1 } },
+  { outArmor: 'armor_wendigo', techNode: 'tek_wendigo', craftExp: 600, cost: { fur: 18, ice_crystal: 12, hide: 10, boss_tribute: 1 } },
+  { outWeapon: 'boss_ignis_cannon', techNode: 'tek_ignis', craftExp: 740, cost: { lava_stone: 16, alloy: 14, energy_core: 4, boss_tribute: 1 } },
+  { outWeapon: 'boss_ignis_blade', techNode: 'tek_ignis', craftExp: 680, cost: { lava_stone: 14, iron_ingot: 16, element_crystal: 10, boss_tribute: 1 } },
+  { outWeapon: 'boss_leviathan_trident', techNode: 'tek_leviathan', craftExp: 780, cost: { black_pearl: 12, pearl: 16, energy_core: 5, boss_tribute: 1 } },
+  { outArmor: 'armor_leviathan', techNode: 'tek_leviathan', craftExp: 720, cost: { black_pearl: 10, shell: 14, alloy: 12, boss_tribute: 1 } },
+  { outWeapon: 'boss_aether_railgun', techNode: 'tek_chronos', craftExp: 920, cost: { alloy: 24, chip: 14, energy_core: 8, element_crystal: 16 } },
+  { outArmor: 'armor_aether', techNode: 'tek_chronos', craftExp: 880, cost: { alloy: 22, chip: 12, energy_core: 7, black_pearl: 6 } },
+  { out: 'super_emp_cell', qty: 5, techNode: 'tek_chronos', craftExp: 180, cost: { alloy: 4, chip: 3, energy_core: 1 } }
 ];
 
 // 8 Substat Reroll / Elemental Infuse options for Equipment & Saddles
@@ -374,4 +426,17 @@ window.KNG.getRecipeCraftTime = function(recipe) {
   // Tier 1: Đồ Đá / basic / food
   if (recipe.out === 'tranq_dart' || recipe.out === 'kibble_basic') return 2.0;
   return 1.6;
+};
+
+// ARK v1.8.0 Crafting EXP Helper
+window.KNG.getRecipeCraftExp = function(recipe) {
+  if (!recipe) return 0;
+  if (typeof recipe.craftExp === 'number' && recipe.craftExp >= 0) return Math.round(recipe.craftExp);
+  const node = (window.KNG.TECH_NODES || []).find(x => x.id === recipe.techNode);
+  const era = node ? node.era : '';
+  if (era === 'Di Vật Boss') return 650;
+  if (era === 'Quang Tử') return 320;
+  if (era === 'Hỏa Lực') return 140;
+  if (era === 'Kim Khí') return 55;
+  return 15;
 };

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'knhd-cache-v1.7.0';
+const CACHE_NAME = 'knhd-cache-v1.8.0';
 const ASSETS = [
   './',
   './index.html',
@@ -66,12 +66,18 @@ const ASSETS = [
   './data/models/model_hero_3.js',
   './data/models/model_hero_4.js',
   './data/models/model_armors.js',
+  './data/models/model_armors_boss.js',
   './data/models/model_weapons.js',
+  './data/models/model_weapons_ranged_boss.js',
   './data/models/hero_render_hook.js',
   './data/models/item_icon_engine.js',
   './data/models/icons_resources_consumables.js',
   './data/models/icons_weapons_armors_ammo.js',
   './data/models/models_camp_buildings.js',
+  './data/models/models_camp_buildings_tech.js',
+  './data/models/models_camp_buildings_aether.js',
+  './data/models/models_env_flora.js',
+  './data/models/models_env_nodes_world.js',
   './data/models/ui_world_icons_hook.js',
   './data/models/knhd_unified_patch_v143.js',
   './data/models/knhd_patch_part1_mount_water_tp.js',
@@ -79,6 +85,7 @@ const ASSETS = [
   './data/models/knhd_patch_part3_ui_touch_stations.js',
   './data/models/knhd_patch_ark_weight_stats.js',
   './data/models/knhd_patch_v145_final.js',
+  './data/models/ark_balance_engine.js',
   './data/models/ark_hud_crafting_overhaul.js',
   './data/models/pixelfx_vfx_engine.js',
   './js/auth.js',
@@ -120,11 +127,7 @@ const ASSETS = [
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(async cache => {
-      try {
-        await cache.addAll(ASSETS);
-      } catch (e) {
-        await Promise.all(ASSETS.map(url => cache.add(url).catch(() => {})));
-      }
+      await Promise.allSettled(ASSETS.map(url => cache.add(url)));
     })
   );
   self.skipWaiting();

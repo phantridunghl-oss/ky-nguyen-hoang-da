@@ -1,891 +1,1361 @@
-/**
- * ============================================================================
- * KỶ NGUYÊN HOANG DÃ: KÝ ỨC THÉP — HD PIXEL ART HERO, ARMOR & WEAPON ENGINE
- * File: js/models/hero_weapon_engine.js (Đợt 1/3)
- * ----------------------------------------------------------------------------
- * Chuẩn mỹ thuật:
- *  - HD Pixel Art 48x48 sắc nét (imageSmoothingEnabled = false), viền 1px #0d0f17
- *  - Đổ bóng khối 3–4 cấp độ (không dithering vụn, không ctx.shadowBlur)
- *  - Lazy Offscreen Sprite Sheet Cache (chỉ bake 1 lần khi đổi Tướng/Giáp -> 120FPS+ Mobile)
- *  - Chuẩn Điểm Neo Đế Chân (Bottom-Center Foot Anchor: x = 24, y = 44)
- *  - Trọn bộ 4 hướng (down, up, left, right) & đầy đủ trạng thái:
- *    idle, walk, run, crouch_walk, ride_saddle, swim, dive, hurt, dash, dead
- * ============================================================================
- */
+/* ==========================================================================
+ * KỶ NGUYÊN HOANG DÃ — HERO, MODULAR ARMOR & 360° WEAPON ENGINE (v1.8.0)
+ * Đường dẫn: data/models/hero_weapon_engine.js
+ * --------------------------------------------------------------------------
+ * Chuẩn HD Pixel Art 2.5D Tự Nhiên & Sống Động (120–240FPS+):
+ *  - Lưới chuẩn 48x48 (FOOT_X = 24, FOOT_Y = 44, SADDLE_Y = 34)
+ *  - Đổ bóng thể tích 3 sắc độ (Base -> Mid-Shadow -> Rim Highlight)
+ *  - Tách chi xa tối hơn 20% (Depth Darkening) & viền 1px sắc nét
+ *  - 0% ctx.shadowBlur (Offscreen Canvas + Pre-baked Part/Frame Cache)
+ *  - Hệ thống Giáp Rời 6 Slot chuẩn ARK (head, chest, hands, legs, feet, offhand)
+ *    tương thích ngược 100% với armorId cũ và model_hero_1..4 / model_armors / model_weapons
+ *  - Động học 4 vị tướng: nhịp thở, chớp/liếc mắt, tóc/áo bay, bước chạy vòng cung,
+ *    và vung chém / bắn giật lực 3 pha (Windup -> Strike/Recoil -> Recovery) xoay 360°
+ * ========================================================================== */
 (function (global) {
   'use strict';
 
-  global.KNG = global.KNG || {};
-  global.CUSTOM_HERO_MODELS = global.CUSTOM_HERO_MODELS || {};
-  global.CUSTOM_ARMOR_MODELS = global.CUSTOM_ARMOR_MODELS || {};
-  global.CUSTOM_WEAPON_MODELS = global.CUSTOM_WEAPON_MODELS || {};
+  const KNG = (global.KNG = global.KNG || {});
+  const HERO_MODELS = (global.CUSTOM_HERO_MODELS = global.CUSTOM_HERO_MODELS || {});
+  const ARMOR_MODELS = (global.CUSTOM_ARMOR_MODELS = global.CUSTOM_ARMOR_MODELS || {});
+  const WEAPON_MODELS = (global.CUSTOM_WEAPON_MODELS = global.CUSTOM_WEAPON_MODELS || {});
 
-  const GRID = 48;            // Lưới pixel logic 48x48 HD
-  const FOOT_X = 24;          // Điểm neo giữa hai đế chân (trục X)
-  const FOOT_Y = 44;          // Điểm neo mặt tiếp đất đế giày (trục Y)
-  const SADDLE_Y = 34;        // Điểm neo đáy hông khi ngồi yên thú (ride_saddle)
-  const MAX_CACHE_ENTRIES = 512;
+  const VERSION = '1.8.0';
+  const GRID = 48;
+  const FOOT_X = 24;
+  const FOOT_Y = 44;
+  const SADDLE_Y = 34;
+  const MAX_CACHE_ENTRIES = 640;
+  const ARMOR_SLOTS = Object.freeze(['head', 'chest', 'hands', 'legs', 'feet', 'offhand']);
+  const OUTLINE_RGBA = [16, 14, 24, 255]; // #100e18 sắc nét, tự nhiên hơn đen tuyền
 
-  // ==========================================================================
-  // 1. PRIMITIVES PIXEL ART 3-4 CẤP ĐỘ (0% shadowBlur, 0% dithering vụn)
-  // ==========================================================================
+  // ------------------------------------------------------------------------
+  // 1. BỘ TIỆN ÍCH MÀU SẮC CÓ CACHE (0 GC TRONG GAME LOOP)
+  // ------------------------------------------------------------------------
+  const _colorCache = new Map();
+
+  function clamp255(v) {
+    return v < 0 ? 0 : v > 255 ? 255 : v | 0;
+  }
+
+  function parseHex(hex) {
+    if (typeof hex !== 'string' || hex.charCodeAt(0) !== 35) return null;
+    let h = hex.slice(1);
+    if (h.length === 3) {
+      h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    }
+    if (h.length !== 6) return null;
+    const n = parseInt(h, 16);
+    if (Number.isNaN(n)) return null;
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+
+  function rgbToHex(r, g, b) {
+    return (
+      '#' +
+      ((1 << 24) | (clamp255(r) << 16) | (clamp255(g) << 8) | clamp255(b))
+        .toString(16)
+        .slice(1)
+    );
+  }
+
+  function shiftHex(hex, mult, add) {
+    const key = hex + '|' + mult + '|' + add;
+    const cached = _colorCache.get(key);
+    if (cached !== undefined) return cached;
+    const rgb = parseHex(hex);
+    if (!rgb) return hex;
+    const out = rgbToHex(
+      Math.round(rgb[0] * mult + add),
+      Math.round(rgb[1] * mult + add),
+      Math.round(rgb[2] * mult + add)
+    );
+    if (_colorCache.size > 1024) _colorCache.clear();
+    _colorCache.set(key, out);
+    return out;
+  }
+
+  function darkenHex(hex, factor) {
+    return shiftHex(hex, factor == null ? 0.8 : factor, 0);
+  }
+
+  function lightenHex(hex, amount) {
+    const a = amount == null ? 28 : amount;
+    return shiftHex(hex, 1, a);
+  }
+
+  // Tạo bộ 3 sắc độ chuẩn thể tích: Rim Highlight -> Base -> Mid-Shadow -> Deep Shadow
+  function makeToneRamp(baseHex, isFarLimb) {
+    const base = isFarLimb ? darkenHex(baseHex, 0.8) : baseHex;
+    return {
+      rim: lightenHex(base, isFarLimb ? 16 : 30),
+      base: base,
+      mid: darkenHex(base, 0.78),
+      deep: darkenHex(base, 0.58)
+    };
+  }
+
+  // ------------------------------------------------------------------------
+  // 2. BỘ VẼ PIXEL ART HD 2.5D (PX) — 0% shadowBlur, 100% SẮC NÉT
+  // ------------------------------------------------------------------------
   const PX = {
-    GRID,
-    FOOT_X,
-    FOOT_Y,
-    SADDLE_Y,
+    GRID: GRID,
+    FOOT_X: FOOT_X,
+    FOOT_Y: FOOT_Y,
+    SADDLE_Y: SADDLE_Y,
+    darkenHex: darkenHex,
+    lightenHex: lightenHex,
+    makeToneRamp: makeToneRamp,
 
-    /** Hình chữ nhật nguyên pixel */
-    rect(ctx, x, y, w, h, color) {
-      if (w <= 0 || h <= 0 || !color) return;
-      ctx.fillStyle = color;
-      ctx.fillRect(x | 0, y | 0, w | 0, h | 0);
+    // Tách chi xa tối hơn đúng 20%
+    farColor: function (hex) {
+      return darkenHex(hex, 0.8);
     },
 
-    /** 1 pixel đơn */
-    dot(ctx, x, y, color) {
+    rect: function (ctx, x, y, w, h, color) {
+      if (!color || w <= 0 || h <= 0) return;
+      ctx.fillStyle = color;
+      ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    },
+
+    dot: function (ctx, x, y, color) {
       if (!color) return;
       ctx.fillStyle = color;
-      ctx.fillRect(x | 0, y | 0, 1, 1);
+      ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
     },
 
-    /** Đường ngang 1px */
-    hline(ctx, x, y, len, color) {
-      if (len <= 0 || !color) return;
+    hline: function (ctx, x, y, len, color) {
+      if (!color || len <= 0) return;
       ctx.fillStyle = color;
-      ctx.fillRect(x | 0, y | 0, len | 0, 1);
+      ctx.fillRect(Math.round(x), Math.round(y), Math.round(len), 1);
     },
 
-    /** Đường dọc 1px */
-    vline(ctx, x, y, len, color) {
-      if (len <= 0 || !color) return;
+    vline: function (ctx, x, y, len, color) {
+      if (!color || len <= 0) return;
       ctx.fillStyle = color;
-      ctx.fillRect(x | 0, y | 0, 1, len | 0);
+      ctx.fillRect(Math.round(x), Math.round(y), 1, Math.round(len));
     },
 
-    /**
-     * Khối hộp đổ bóng 3 cấp (Ánh sáng từ trên-trái xuống dưới-phải)
-     * cLight: cạnh sáng trên/trái | cMid: thân chính | cDark: cạnh tối dưới/phải
-     */
-    shadedBox(ctx, x, y, w, h, cLight, cMid, cDark) {
-      x |= 0; y |= 0; w |= 0; h |= 0;
-      if (w <= 0 || h <= 0) return;
+    // Khối hộp đổ bóng 3 sắc độ chuẩn tương thích ngược
+    shadedBox: function (ctx, x, y, w, h, cLight, cMid, cDark) {
+      const rx = Math.round(x);
+      const ry = Math.round(y);
+      const rw = Math.round(w);
+      const rh = Math.round(h);
+      if (rw <= 0 || rh <= 0) return;
       ctx.fillStyle = cMid;
-      ctx.fillRect(x, y, w, h);
-      if (cLight && w >= 2 && h >= 2) {
-        ctx.fillStyle = cLight;
-        ctx.fillRect(x, y, w - 1, 1);
-        ctx.fillRect(x, y, 1, h - 1);
-      }
-      if (cDark && w >= 2 && h >= 2) {
-        ctx.fillStyle = cDark;
-        ctx.fillRect(x + 1, y + h - 1, w - 1, 1);
-        ctx.fillRect(x + w - 1, y + 1, 1, h - 1);
-      }
-    },
-
-    /**
-     * Khối bo góc pixel (cắt 4 góc 1px để tạo hình đầu, vai, mũ, ủng mềm mại)
-     * Tuyệt đối tránh cảm giác ghép hình vuông thô.
-     */
-    shadedRound(ctx, x, y, w, h, cLight, cMid, cDark, cSpec) {
-      x |= 0; y |= 0; w |= 0; h |= 0;
-      if (w < 3 || h < 3) {
-        this.shadedBox(ctx, x, y, w, h, cLight, cMid, cDark);
-        return;
-      }
-      ctx.fillStyle = cMid;
-      ctx.fillRect(x + 1, y, w - 2, h);
-      ctx.fillRect(x, y + 1, w, h - 2);
-
+      ctx.fillRect(rx, ry, rw, rh);
       if (cLight) {
         ctx.fillStyle = cLight;
-        ctx.fillRect(x + 1, y, w - 3, 1);
-        ctx.fillRect(x, y + 1, 1, h - 3);
+        ctx.fillRect(rx, ry, rw, 1);
+        if (rh > 2) ctx.fillRect(rx, ry, 1, rh - 1);
       }
       if (cDark) {
         ctx.fillStyle = cDark;
-        ctx.fillRect(x + 2, y + h - 1, w - 3, 1);
-        ctx.fillRect(x + w - 1, y + 2, 1, h - 3);
-      }
-      if (cSpec && w >= 5 && h >= 4) {
-        ctx.fillStyle = cSpec;
-        ctx.fillRect(x + 2, y + 1, Math.max(1, (w * 0.35) | 0), 1);
+        if (rh > 1) ctx.fillRect(rx, ry + rh - 1, rw, 1);
+        if (rw > 1) ctx.fillRect(rx + rw - 1, ry + 1, 1, Math.max(1, rh - 1));
       }
     },
 
-    /**
-     * Vẽ mắt HD Pixel Art 2x2 hoặc 2x3 có điểm sáng & chớp mắt
-     */
-    drawEye(ctx, x, y, irisCol, blink, isProfile) {
-      x |= 0; y |= 0;
-      if (blink) {
-        this.hline(ctx, x, y + 1, 2, '#1a1418');
+    // Khối bo góc đổ bóng 3 sắc độ + điểm sáng specular
+    shadedRound: function (ctx, x, y, w, h, cLight, cMid, cDark, cSpec) {
+      const rx = Math.round(x);
+      const ry = Math.round(y);
+      const rw = Math.round(w);
+      const rh = Math.round(h);
+      if (rw <= 2 || rh <= 2) {
+        this.shadedBox(ctx, rx, ry, rw, rh, cLight, cMid, cDark);
         return;
       }
-      if (isProfile) {
-        this.rect(ctx, x, y, 2, 2, '#14131c');
-        this.dot(ctx, x, y, '#ffffff');
-        this.dot(ctx, x + 1, y + 1, irisCol || '#2b7a4b');
-      } else {
-        this.rect(ctx, x, y, 2, 3, '#14131c');
-        this.dot(ctx, x, y, '#ffffff');
-        this.dot(ctx, x, y + 2, irisCol || '#2b7a4b');
-        this.dot(ctx, x + 1, y + 2, irisCol || '#2b7a4b');
+      ctx.fillStyle = cMid;
+      ctx.fillRect(rx + 1, ry, rw - 2, rh);
+      ctx.fillRect(rx, ry + 1, rw, rh - 2);
+      if (cLight) {
+        ctx.fillStyle = cLight;
+        ctx.fillRect(rx + 1, ry, rw - 2, 1);
+        ctx.fillRect(rx, ry + 1, 1, Math.max(1, rh - 3));
+      }
+      if (cDark) {
+        ctx.fillStyle = cDark;
+        ctx.fillRect(rx + 1, ry + rh - 1, rw - 2, 1);
+        ctx.fillRect(rx + rw - 1, ry + 2, 1, Math.max(1, rh - 3));
+      }
+      if (cSpec) {
+        ctx.fillStyle = cSpec;
+        ctx.fillRect(rx + 1, ry + 1, 1, 1);
       }
     },
 
-    /**
-     * Vẽ đoạn thẳng pixel Bresenham (dùng cho dây cung, dây cương, quai đeo chéo)
-     */
-    line(ctx, x0, y0, x1, y1, color) {
-      x0 |= 0; y0 |= 0; x1 |= 0; y1 |= 0;
+    // Khối thể tích v1.8.0: tự động sinh Base -> Mid-Shadow -> Rim Highlight + tùy chọn chi xa (-20%)
+    volumetricBox: function (ctx, x, y, w, h, baseHex, opts) {
+      const o = opts || {};
+      const ramp = makeToneRamp(baseHex, !!o.isFarLimb);
+      const rx = Math.round(x);
+      const ry = Math.round(y);
+      const rw = Math.round(w);
+      const rh = Math.round(h);
+      if (rw <= 0 || rh <= 0) return;
+
+      ctx.fillStyle = ramp.base;
+      ctx.fillRect(rx, ry, rw, rh);
+
+      // Mid-Shadow cạnh phải và dưới
+      if (rw >= 3) {
+        ctx.fillStyle = ramp.mid;
+        ctx.fillRect(rx + rw - Math.min(2, rw - 1), ry + 1, Math.min(2, rw - 1), Math.max(1, rh - 1));
+      }
+      if (rh >= 3) {
+        ctx.fillStyle = ramp.mid;
+        ctx.fillRect(rx + 1, ry + rh - 2, Math.max(1, rw - 1), 1);
+      }
+      // Deep shadow viền đáy
+      ctx.fillStyle = ramp.deep;
+      ctx.fillRect(rx, ry + rh - 1, rw, 1);
+      if (rw >= 2) ctx.fillRect(rx + rw - 1, ry + 1, 1, Math.max(1, rh - 1));
+
+      // Rim Highlight phía nguồn sáng (trên-trái)
+      if (!o.noRim) {
+        ctx.fillStyle = o.rimHex || ramp.rim;
+        ctx.fillRect(rx, ry, Math.max(1, rw - 1), 1);
+        if (rh >= 3) ctx.fillRect(rx, ry + 1, 1, Math.max(1, rh - 2));
+      }
+    },
+
+    // Vẽ chi (tay/chân) tự động tối 20% nếu là chi xa
+    volumetricLimb: function (ctx, x, y, w, h, baseHex, isFarLimb) {
+      this.volumetricBox(ctx, x, y, w, h, baseHex, { isFarLimb: !!isFarLimb });
+    },
+
+    // Dither 2x2 nhẹ cho vải, lông thú, chuyển sắc da
+    ditherPatch: function (ctx, x, y, w, h, colorA, colorB) {
+      const rx = Math.round(x);
+      const ry = Math.round(y);
+      const rw = Math.round(w);
+      const rh = Math.round(h);
+      if (rw <= 0 || rh <= 0) return;
+      ctx.fillStyle = colorA;
+      ctx.fillRect(rx, ry, rw, rh);
+      ctx.fillStyle = colorB;
+      for (let py = 0; py < rh; py++) {
+        for (let px = (py & 1); px < rw; px += 2) {
+          ctx.fillRect(rx + px, ry + py, 1, 1);
+        }
+      }
+    },
+
+    // Phát sáng pixel sắc nét (thay thế hoàn toàn ctx.shadowBlur)
+    rimGlowPixel: function (ctx, x, y, w, h, coreHex, haloHex) {
+      const rx = Math.round(x);
+      const ry = Math.round(y);
+      const rw = Math.round(w);
+      const rh = Math.round(h);
+      if (haloHex) {
+        ctx.fillStyle = haloHex;
+        ctx.fillRect(rx - 1, ry, rw + 2, rh);
+        ctx.fillRect(rx, ry - 1, rw, rh + 2);
+      }
+      ctx.fillStyle = coreHex;
+      ctx.fillRect(rx, ry, rw, rh);
+    },
+
+    // Mắt sống động: hỗ trợ chớp mắt + liếc mắt theo hướng ngắm/chuyển động
+    drawEye: function (ctx, x, y, irisCol, blink, isProfile, glanceX, glanceY) {
+      const rx = Math.round(x);
+      const ry = Math.round(y);
+      if (blink) {
+        ctx.fillStyle = '#261a16';
+        ctx.fillRect(rx, ry + 1, isProfile ? 2 : 3, 1);
+        return;
+      }
+      const gx = glanceX ? (glanceX > 0 ? 1 : -1) : 0;
+      const gy = glanceY ? (glanceY > 0 ? 1 : -1) : 0;
+      if (isProfile) {
+        ctx.fillStyle = '#f6f8ff';
+        ctx.fillRect(rx, ry, 2, 2);
+        ctx.fillStyle = irisCol || '#1c2430';
+        ctx.fillRect(rx + (gx < 0 ? 0 : 1), ry + (gy < 0 ? 0 : 0), 1, 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(rx, ry, 1, 1);
+      } else {
+        ctx.fillStyle = '#f6f8ff';
+        ctx.fillRect(rx, ry, 3, 2);
+        const pupilX = rx + 1 + (gx !== 0 ? gx : 0);
+        const clampedX = pupilX < rx ? rx : pupilX > rx + 2 ? rx + 2 : pupilX;
+        ctx.fillStyle = irisCol || '#1c2430';
+        ctx.fillRect(clampedX, ry + (gy > 0 ? 1 : 0), 1, gy > 0 ? 1 : 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(rx, ry, 1, 1);
+      }
+    },
+
+    // Đường thẳng Bresenham sắc nét 1px
+    line: function (ctx, x0, y0, x1, y1, color) {
+      if (!color) return;
       ctx.fillStyle = color;
-      let dx = Math.abs(x1 - x0), sx = x0 < x1 ? 1 : -1;
-      let dy = -Math.abs(y1 - y0), sy = y0 < y1 ? 1 : -1;
-      let err = dx + dy;
+      let ix0 = Math.round(x0);
+      let iy0 = Math.round(y0);
+      const ix1 = Math.round(x1);
+      const iy1 = Math.round(y1);
+      const dx = Math.abs(ix1 - ix0);
+      const dy = Math.abs(iy1 - iy0);
+      const sx = ix0 < ix1 ? 1 : -1;
+      const sy = iy0 < iy1 ? 1 : -1;
+      let err = dx - dy;
       while (true) {
-        ctx.fillRect(x0, y0, 1, 1);
-        if (x0 === x1 && y0 === y1) break;
-        const e2 = 2 * err;
-        if (e2 >= dy) { err += dy; x0 += sx; }
-        if (e2 <= dx) { err += dx; y0 += sy; }
+        ctx.fillRect(ix0, iy0, 1, 1);
+        if (ix0 === ix1 && iy0 === iy1) break;
+        const e2 = err << 1;
+        if (e2 > -dy) {
+          err -= dy;
+          ix0 += sx;
+        }
+        if (e2 < dx) {
+          err += dx;
+          iy0 += sy;
+        }
       }
     }
   };
 
-  // ==========================================================================
-  // 2. KHUNG XƯƠNG DÙNG CHUNG (SHARED ANATOMICAL RIG) CHO HERO + ARMOR OVERLAY
-  // ==========================================================================
-  /**
-   * Tính toán tọa độ khớp xương trên lưới 48x48 theo từng pose, dir, frame (0..3).
-   * Mọi Tướng (model_hero_1..4) và Lớp Giáp (model_armors.js) đều bám đúng rig này
-   * để đảm bảo giáp phủ khít từng pixel mà không lệch khi chạy/ngồi/cưỡi thú!
-   */
-  function computeRig(pose, dir, frame) {
-    const f = ((frame | 0) % 4 + 4) % 4;
-    const isSide = (dir === 'left' || dir === 'right');
+  // ------------------------------------------------------------------------
+  // 3. OFFSCREEN CANVAS & PRE-BAKED OUTLINE PIPELINE (0 ALLOCATION/FRAME)
+  // ------------------------------------------------------------------------
+  let _rawCanvas = null;
+  let _rawCtx = null;
+  let _flashCanvas = null;
+  let _flashCtx = null;
 
-    // Khung đứng chuẩn (Bottom-Center Foot Anchor = 24, 44)
-    const rig = {
-      pose,
-      dir,
-      frame: f,
-      isSide,
-      // Điểm neo gốc các bộ phận (hệ tọa độ chuẩn hướng 'down'/'up' hoặc 'right', 'left' sẽ tự mirror)
-      headX: 18, headY: 9, headW: 12, headH: 11,
-      torsoX: 18, torsoY: 20, torsoW: 12, torsoH: 13,
-      hipY: 33,
-      footY: FOOT_Y,
-      leanX: 0,
-      // Độ lệch tay/chân theo nhịp bước
-      legLY: 0, legRY: 0,
-      legLX: 0, legRX: 0,
-      armLY: 0, armRY: 0,
-      armLX: 0, armRX: 0,
-      capeSway: 0,
-      capeLift: 0,
-      blink: false,
-      crouch: false,
-      riding: false,
-      swimming: false,
-      diving: false,
-      dead: false,
-      // Điểm neo cầm vũ khí & đeo sau lưng (trên lưới 48x48)
-      handX: isSide ? 28 : 31,
-      handY: 28,
-      offHandX: isSide ? 22 : 16,
-      offHandY: 28,
-      backX: 24,
-      backY: 25
-    };
-
-    if (pose === 'idle') {
-      const breathe = (f === 1 || f === 2) ? 1 : 0;
-      rig.headY += breathe;
-      rig.torsoY += breathe;
-      rig.armLY = breathe;
-      rig.armRY = breathe;
-      rig.capeSway = [0, 1, 0, -1][f];
-      rig.blink = (f === 3);
-      rig.handY += breathe;
-      rig.offHandY += breathe;
-    } else if (pose === 'walk') {
-      const bob = (f === 1 || f === 3) ? -1 : 0;
-      const stride = [0, 3, 0, -3][f];
-      rig.headY += bob;
-      rig.torsoY += bob;
-      if (isSide) {
-        rig.legLX = stride;
-        rig.legRX = -stride;
-        rig.legLY = f === 1 ? -1 : 0;
-        rig.legRY = f === 3 ? -1 : 0;
-        rig.armLX = -stride;
-        rig.armRX = stride;
-      } else {
-        rig.legLY = f === 1 ? -2 : (f === 3 ? 1 : 0);
-        rig.legRY = f === 3 ? -2 : (f === 1 ? 1 : 0);
-        rig.armLY = f === 1 ? 2 : (f === 3 ? -1 : 0);
-        rig.armRY = f === 3 ? 2 : (f === 1 ? -1 : 0);
-      }
-      rig.capeSway = [-1, 1, 1, -1][f];
-      rig.handY += bob;
-    } else if (pose === 'run') {
-      const bob = (f === 1 || f === 3) ? -2 : 0;
-      const stride = [2, 5, -2, -5][f];
-      rig.leanX = isSide ? 2 : 0;
-      rig.headX += rig.leanX;
-      rig.torsoX += (isSide ? 1 : 0);
-      rig.headY += 1 + bob;
-      rig.torsoY += 1 + bob;
-      if (isSide) {
-        rig.legLX = stride;
-        rig.legRX = -stride;
-        rig.legLY = f === 1 ? -2 : 0;
-        rig.legRY = f === 3 ? -2 : 0;
-        rig.armLX = -stride;
-        rig.armRX = stride;
-      } else {
-        rig.legLY = f === 1 ? -3 : (f === 3 ? 1 : 0);
-        rig.legRY = f === 3 ? -3 : (f === 1 ? 1 : 0);
-        rig.armLY = f === 1 ? 3 : (f === 3 ? -2 : 0);
-        rig.armRY = f === 3 ? 3 : (f === 1 ? -2 : 0);
-      }
-      rig.capeSway = isSide ? (-3 - (f % 2)) : [-2, 2, -2, 2][f];
-      rig.capeLift = 2;
-      rig.handX += rig.leanX;
-      rig.handY += 1 + bob;
-    } else if (pose === 'crouch_walk') {
-      // Ngồi rón rén (Z): hạ thấp đầu gối và trọng tâm cơ thể 5px
-      rig.crouch = true;
-      const bob = (f === 1 || f === 3) ? 1 : 0;
-      const stride = [0, 2, 0, -2][f];
-      rig.leanX = isSide ? 2 : 0;
-      rig.headX += rig.leanX;
-      rig.headY = 14 + bob;
-      rig.torsoY = 24 + bob;
-      rig.torsoH = 11;
-      rig.hipY = 35 + bob;
-      if (isSide) {
-        rig.legLX = stride;
-        rig.legRX = -stride;
-        rig.armLX = -stride;
-        rig.armRX = stride;
-      } else {
-        rig.legLY = f === 1 ? -1 : 0;
-        rig.legRY = f === 3 ? -1 : 0;
-      }
-      rig.capeSway = [-1, 0, 1, 0][f];
-      rig.handX += rig.leanX;
-      rig.handY = 31 + bob;
-      rig.offHandY = 31 + bob;
-      rig.backY = 28 + bob;
-    } else if (pose === 'ride_saddle') {
-      // Tư thế ngồi yên kỵ sĩ: đùi gập chữ L kẹp hai bên yên, 1 tay nắm cương, 1 tay cầm vũ khí
-      rig.riding = true;
-      const saddleBob = (f === 1 || f === 3) ? -1 : 0;
-      rig.headY = 8 + saddleBob;
-      rig.torsoY = 19 + saddleBob;
-      rig.torsoH = 12;
-      rig.hipY = 31 + saddleBob;
-      rig.capeSway = isSide ? (-2 - (f % 2)) : [-1, 1, 0, -1][f];
-      rig.capeLift = 1;
-      rig.handX = isSide ? 29 : 31;
-      rig.handY = 26 + saddleBob;
-      rig.offHandX = isSide ? 31 : 17; // Tay nắm dây cương phía trước
-      rig.offHandY = 27 + saddleBob;
-      rig.backY = 24 + saddleBob;
-    } else if (pose === 'swim') {
-      // Bơi mặt nước: thân trên nổi, tay quạt nước, phần dưới clipped trong nước
-      rig.swimming = true;
-      const bob = [0, 1, 2, 1][f];
-      rig.headY = 13 + bob;
-      rig.torsoY = 24 + bob;
-      rig.armLX = [0, 3, 1, -2][f];
-      rig.armRX = [0, -2, 1, 3][f];
-      rig.armLY = [0, -2, 1, 0][f];
-      rig.armRY = [0, 0, 1, -2][f];
-      rig.handY = 29 + bob;
-    } else if (pose === 'dive') {
-      // Lặn đáy biển (C): dáng nằm ngang đạp chân vịt + bình O2 sau lưng
-      rig.diving = true;
-      const kick = [-2, 0, 2, 0][f];
-      rig.headY = 16;
-      rig.torsoY = 22;
-      rig.legLY = kick;
-      rig.legRY = -kick;
-      rig.armLY = -kick;
-      rig.armRY = kick;
-      rig.handX = isSide ? 33 : 30;
-      rig.handY = 24;
-    } else if (pose === 'dead') {
-      // Gục xuống nằm ngang chờ hồi sinh 5s
-      rig.dead = true;
-      rig.headY = 33;
-      rig.torsoY = 35;
-      rig.blink = true;
+  function createOffscreenCanvas(w, h) {
+    if (typeof document !== 'undefined' && document.createElement) {
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      return c;
     }
-
-    return rig;
+    if (typeof OffscreenCanvas !== 'undefined') {
+      return new OffscreenCanvas(w, h);
+    }
+    return null;
   }
 
-  // ==========================================================================
-  // 3. VIỀN TỐI 1PX SẮC CẠNH (OUTLINE POST-PASS) & HIT-FLASH 0.12s
-  // ==========================================================================
-  const OUTLINE_R = 13, OUTLINE_G = 15, OUTLINE_B = 23; // #0d0f17
+  function ensureRawCanvas() {
+    if (!_rawCanvas) {
+      _rawCanvas = createOffscreenCanvas(GRID, GRID);
+      if (_rawCanvas) {
+        _rawCtx = _rawCanvas.getContext('2d', { willReadFrequently: true });
+        if (_rawCtx) _rawCtx.imageSmoothingEnabled = false;
+      }
+    }
+    if (_rawCtx) _rawCtx.clearRect(0, 0, GRID, GRID);
+    return _rawCtx;
+  }
 
+  function ensureFlashCanvas(w, h) {
+    if (!_flashCanvas || _flashCanvas.width < w || _flashCanvas.height < h) {
+      _flashCanvas = createOffscreenCanvas(Math.max(w, GRID), Math.max(h, GRID));
+      if (_flashCanvas) {
+        _flashCtx = _flashCanvas.getContext('2d');
+        if (_flashCtx) _flashCtx.imageSmoothingEnabled = false;
+      }
+    }
+    if (_flashCtx) _flashCtx.clearRect(0, 0, _flashCanvas.width, _flashCanvas.height);
+    return _flashCanvas;
+  }
+
+  // Áp viền 1px sắc nét bằng thao tác trực tiếp trên ImageData (nhanh, không dùng shadowBlur)
   function applyCrispOutline(srcCanvas) {
-    const w = srcCanvas.width, h = srcCanvas.height;
-    const out = document.createElement('canvas');
-    out.width = w;
-    out.height = h;
-    const octx = out.getContext('2d');
+    const outCanvas = createOffscreenCanvas(GRID, GRID);
+    if (!outCanvas) return srcCanvas;
+    const octx = outCanvas.getContext('2d');
+    if (!octx) return srcCanvas;
     octx.imageSmoothingEnabled = false;
 
-    const sdata = srcCanvas.getContext('2d').getImageData(0, 0, w, h).data;
-    const oimg = octx.createImageData(w, h);
-    const od = oimg.data;
+    const sctx = srcCanvas.getContext('2d', { willReadFrequently: true });
+    if (!sctx || typeof sctx.getImageData !== 'function') {
+      octx.drawImage(srcCanvas, 0, 0);
+      return outCanvas;
+    }
 
-    for (let y = 0; y < h; y++) {
-      const rowOff = y * w;
-      for (let x = 0; x < w; x++) {
-        const i = (rowOff + x) * 4;
-        if (sdata[i + 3] > 24) {
-          od[i] = sdata[i];
-          od[i + 1] = sdata[i + 1];
-          od[i + 2] = sdata[i + 2];
-          od[i + 3] = 255;
+    const srcData = sctx.getImageData(0, 0, GRID, GRID);
+    const s = srcData.data;
+    const dstData = octx.createImageData(GRID, GRID);
+    const d = dstData.data;
+
+    const oR = OUTLINE_RGBA[0];
+    const oG = OUTLINE_RGBA[1];
+    const oB = OUTLINE_RGBA[2];
+    const oA = OUTLINE_RGBA[3];
+
+    for (let y = 0; y < GRID; y++) {
+      const rowOff = y * GRID;
+      for (let x = 0; x < GRID; x++) {
+        const idx = (rowOff + x) << 2;
+        if (s[idx + 3] > 20) {
+          d[idx] = s[idx];
+          d[idx + 1] = s[idx + 1];
+          d[idx + 2] = s[idx + 2];
+          d[idx + 3] = s[idx + 3];
         } else {
-          // Kiểm tra 4 láng giềng trực giao để tạo viền 1px mảnh, sắc cạnh
-          const hit =
-            (x > 0 && sdata[i - 4 + 3] > 24) ||
-            (x < w - 1 && sdata[i + 4 + 3] > 24) ||
-            (y > 0 && sdata[i - w * 4 + 3] > 24) ||
-            (y < h - 1 && sdata[i + w * 4 + 3] > 24);
-          if (hit) {
-            od[i] = OUTLINE_R;
-            od[i + 1] = OUTLINE_G;
-            od[i + 2] = OUTLINE_B;
-            od[i + 3] = 255;
+          // Kiểm tra 4 lân cận (4-neighborhood) cho viền pixel 1px sắc gọn
+          let touch = false;
+          if (x > 0 && s[idx - 1] > 20) touch = true;
+          else if (x < GRID - 1 && s[idx + 7] > 20) touch = true;
+          else if (y > 0 && s[idx - (GRID << 2) + 3] > 20) touch = true;
+          else if (y < GRID - 1 && s[idx + (GRID << 2) + 3] > 20) touch = true;
+
+          if (touch) {
+            d[idx] = oR;
+            d[idx + 1] = oG;
+            d[idx + 2] = oB;
+            d[idx + 3] = oA;
           }
         }
       }
     }
-    octx.putImageData(oimg, 0, 0);
-    return out;
-  }
 
-  // Scratch canvas dùng chung cho Hit-Flash trắng 0.12s (0 cấp phát mỗi frame)
-  let _flashCanvas = null;
-  let _flashCtx = null;
-
-  function ensureFlashCanvas(w, h) {
-    if (typeof document === 'undefined') return null;
-    if (!_flashCanvas) {
-      _flashCanvas = document.createElement('canvas');
-      _flashCanvas.width = w;
-      _flashCanvas.height = h;
-      _flashCtx = _flashCanvas.getContext('2d');
-      _flashCtx.imageSmoothingEnabled = false;
-    } else if (_flashCanvas.width !== w || _flashCanvas.height !== h) {
-      _flashCanvas.width = w;
-      _flashCanvas.height = h;
-      _flashCtx.imageSmoothingEnabled = false;
-    }
-    return _flashCanvas;
+    octx.putImageData(dstData, 0, 0);
+    return outCanvas;
   }
 
   function drawSpriteWithTint(ctx, sprite, dx, dy, dw, dh, tintColor, tintAlpha) {
-    ctx.drawImage(sprite, dx, dy, dw, dh);
-    if (tintAlpha > 0.01 && tintColor) {
-      const fc = ensureFlashCanvas(sprite.width, sprite.height);
-      if (!fc) return;
-      _flashCtx.globalCompositeOperation = 'source-over';
-      _flashCtx.clearRect(0, 0, fc.width, fc.height);
-      _flashCtx.drawImage(sprite, 0, 0);
-      _flashCtx.globalCompositeOperation = 'source-in';
-      _flashCtx.fillStyle = tintColor;
-      _flashCtx.fillRect(0, 0, fc.width, fc.height);
-      _flashCtx.globalCompositeOperation = 'source-over';
-      ctx.save();
-      ctx.globalAlpha = Math.min(0.92, tintAlpha);
-      ctx.drawImage(fc, dx, dy, dw, dh);
-      ctx.restore();
-    }
-  }
-
-  // ==========================================================================
-  // 4. LỚP ĐỒ LẶN / KÍNH LẶN & BÌNH O2 MẶC ĐỊNH KHI LẶN ĐÁY BIỂN (C)
-  // ==========================================================================
-  function drawDefaultDiveOverlay(ctx, rig, armorId) {
-    const dir = rig.dir;
-    const isUp = dir === 'up';
-    const isSide = rig.isSide;
-    const isHighTech = (armorId === 'armor_leviathan' || armorId === 'armor_aether' || armorId === 'armor_quantum');
-    const tankMain = isHighTech ? '#1d78a6' : '#d99e26';
-    const tankLight = isHighTech ? '#4be8ff' : '#ffe066';
-    const tankDark = isHighTech ? '#104463' : '#8c5e0f';
-
-    // Bình dưỡng khí O2 sau lưng (khi lặn nằm ngang hoặc quay lưng)
-    if (rig.diving) {
-      if (isSide) {
-        // Thân nằm ngang đầu bên phải -> bình O2 trên lưng
-        PX.shadedRound(ctx, 15, 16, 11, 5, tankLight, tankMain, tankDark);
-        PX.rect(ctx, 25, 17, 2, 3, '#c8d6e5'); // Van áp suất
-        // Kính lặn xanh ngọc trước mắt
-        PX.rect(ctx, 32, 18, 4, 4, '#243447');
-        PX.rect(ctx, 33, 19, 3, 2, '#6df7ff');
-        PX.dot(ctx, 34, 19, '#ffffff');
-      } else if (isUp) {
-        // 2 bình O2 song song trên lưng
-        PX.shadedRound(ctx, 18, 21, 5, 11, tankLight, tankMain, tankDark);
-        PX.shadedRound(ctx, 25, 21, 5, 11, tankLight, tankMain, tankDark);
-        PX.hline(ctx, 19, 20, 10, '#c8d6e5');
-      } else {
-        // Mặt trước: kính lặn & ống thở
-        PX.rect(ctx, 19, rig.headY + 4, 10, 4, '#243447');
-        PX.rect(ctx, 20, rig.headY + 5, 8, 2, '#6df7ff');
-        PX.hline(ctx, 21, rig.headY + 5, 3, '#ffffff');
-        PX.rect(ctx, 23, rig.headY + 8, 2, 2, '#3d4c5c');
-      }
+    if (!sprite) return;
+    const fc = ensureFlashCanvas(sprite.width, sprite.height);
+    if (!fc || !_flashCtx) {
+      ctx.drawImage(sprite, dx, dy, dw, dh);
       return;
     }
+    _flashCtx.save();
+    _flashCtx.globalCompositeOperation = 'source-over';
+    _flashCtx.globalAlpha = 1;
+    _flashCtx.clearRect(0, 0, sprite.width, sprite.height);
+    _flashCtx.drawImage(sprite, 0, 0);
+    _flashCtx.globalCompositeOperation = 'source-atop';
+    _flashCtx.fillStyle = tintColor;
+    _flashCtx.globalAlpha = tintAlpha == null ? 0.65 : tintAlpha;
+    _flashCtx.fillRect(0, 0, sprite.width, sprite.height);
+    _flashCtx.restore();
 
-    // Khi đang bơi/đứng mà mặc đồ lặn (diving_suit) nhưng chưa có model_armors.js (Đợt 2)
-    if (armorId === 'diving_suit') {
-      if (isUp) {
-        PX.shadedRound(ctx, 19, rig.torsoY + 1, 4, 9, tankLight, tankMain, tankDark);
-        PX.shadedRound(ctx, 25, rig.torsoY + 1, 4, 9, tankLight, tankMain, tankDark);
-      } else if (isSide) {
-        PX.shadedRound(ctx, rig.torsoX - 3, rig.torsoY + 2, 4, 9, tankLight, tankMain, tankDark);
-        PX.rect(ctx, rig.headX + 8, rig.headY + 4, 4, 3, '#243447');
-        PX.rect(ctx, rig.headX + 9, rig.headY + 5, 3, 2, '#6df7ff');
+    ctx.drawImage(fc, 0, 0, sprite.width, sprite.height, dx, dy, dw, dh);
+  }
+
+  // ------------------------------------------------------------------------
+  // 4. HỆ THỐNG GIẢI MÃ GIÁP RỜI 6 SLOT (MODULAR ARMOR LOADOUT — CHUẨN ARK)
+  // ------------------------------------------------------------------------
+  function normalizeArmorId(id) {
+    if (!id || id === 'none' || id === 'null') return null;
+    return String(id);
+  }
+
+  // Giải mã từ string armorId cũ HOẶC object equipSlots rời thành loadout chuẩn 6 slot
+  function resolveArmorLoadout(armorInput, player) {
+    const loadout = {
+      head: null,
+      chest: null,
+      hands: null,
+      legs: null,
+      feet: null,
+      offhand: null,
+      legacyFullId: null,
+      isModular: false
+    };
+
+    // Trường hợp 1: truyền thẳng object 6 slot
+    if (armorInput && typeof armorInput === 'object') {
+      let anySlot = false;
+      for (let i = 0; i < ARMOR_SLOTS.length; i++) {
+        const s = ARMOR_SLOTS[i];
+        const v = normalizeArmorId(armorInput[s]);
+        if (v) {
+          loadout[s] = v;
+          anySlot = true;
+        }
+      }
+      if (anySlot) {
+        loadout.isModular = true;
+        return loadout;
+      }
+    }
+
+    // Trường hợp 2: đọc từ player.equipSlots nếu có mảnh giáp rời
+    const slots = player && player.equipSlots;
+    if (slots && typeof slots === 'object') {
+      let hasModularArmor = false;
+      for (let i = 0; i < ARMOR_SLOTS.length; i++) {
+        const s = ARMOR_SLOTS[i];
+        const rawVal = slots[s];
+        const id = normalizeArmorId(rawVal && typeof rawVal === 'object' ? rawVal.id : rawVal);
+        if (id && (ARMOR_MODELS[id] || id.indexOf('armor_') === 0 || id === 'diving_suit' || s === 'offhand')) {
+          loadout[s] = id;
+          hasModularArmor = true;
+        }
+      }
+      if (hasModularArmor) {
+        loadout.isModular = true;
+        // Nếu người chơi đang mặc armorId full-set cũ nhưng chỉ gắn thêm 1-2 món phụ kiện offhand
+        const fallbackFull = normalizeArmorId(typeof armorInput === 'string' ? armorInput : player && player.armorId);
+        if (fallbackFull && !loadout.head && !loadout.chest && !loadout.hands && !loadout.legs && !loadout.feet) {
+          loadout.head = fallbackFull;
+          loadout.chest = fallbackFull;
+          loadout.hands = fallbackFull;
+          loadout.legs = fallbackFull;
+          loadout.feet = fallbackFull;
+          loadout.legacyFullId = fallbackFull;
+        }
+        return loadout;
+      }
+    }
+
+    // Trường hợp 3: tương thích ngược 100% với armorId dạng chuỗi (v1.7.0)
+    const strId = normalizeArmorId(typeof armorInput === 'string' ? armorInput : player && player.armorId);
+    if (strId) {
+      loadout.head = strId;
+      loadout.chest = strId;
+      loadout.hands = strId;
+      loadout.legs = strId;
+      loadout.feet = strId;
+      loadout.legacyFullId = strId;
+    }
+    return loadout;
+  }
+
+  function serializeLoadoutKey(loadout) {
+    if (!loadout) return 'none';
+    if (!loadout.isModular && loadout.legacyFullId) return loadout.legacyFullId;
+    if (!loadout.head && !loadout.chest && !loadout.hands && !loadout.legs && !loadout.feet && !loadout.offhand) {
+      return 'none';
+    }
+    return (
+      (loadout.head || '-') + ',' +
+      (loadout.chest || '-') + ',' +
+      (loadout.hands || '-') + ',' +
+      (loadout.legs || '-') + ',' +
+      (loadout.feet || '-') + ',' +
+      (loadout.offhand || '-')
+    );
+  }
+
+  function loadoutHandlesDiveGear(loadout) {
+    if (!loadout) return false;
+    const headModel = loadout.head ? ARMOR_MODELS[loadout.head] : null;
+    const chestModel = loadout.chest ? ARMOR_MODELS[loadout.chest] : null;
+    if (headModel && headModel.handlesDiveGear) return true;
+    if (chestModel && chestModel.handlesDiveGear) return true;
+    if (loadout.head === 'diving_suit' || loadout.chest === 'diving_suit') return true;
+    return false;
+  }
+
+  // ------------------------------------------------------------------------
+  // 5. ĐỘNG HỌC RIG 4 VỊ TƯỚNG (THỞ, CHỚP/LIẾC MẮT, TÓC/ÁO BAY, BƯỚC VÒNG CUNG)
+  // ------------------------------------------------------------------------
+  function computeRig(pose, dir, frame, extra) {
+    const d = dir || 'down';
+    const f = ((frame | 0) % 4 + 4) % 4;
+    const isSide = d === 'left' || d === 'right';
+    const ex = extra || {};
+
+    const dead = pose === 'dead';
+    const diving = pose === 'dive';
+    const swimming = pose === 'swim';
+    const riding = pose === 'ride_saddle';
+    const crouch = pose === 'crouch_walk';
+    const running = pose === 'run';
+    const walking = pose === 'walk';
+
+    // 1. Nhịp thở (Breathing): 0 -> 0 -> 1 -> 0 ở trạng thái idle/crouch
+    const breathCycle = [0, 0, 1, 0][f];
+    const chestExpand = pose === 'idle' && f === 2 ? 1 : 0;
+
+    // 2. Chớp mắt & liếc mắt tự nhiên
+    const blink = !dead && (ex.forceBlink != null ? !!ex.forceBlink : (pose === 'idle' && f === 3));
+    const eyeGlanceX = ex.eyeGlanceX != null ? ex.eyeGlanceX : (pose === 'idle' && f === 1 ? (d === 'left' ? -1 : 1) : 0);
+    const eyeGlanceY = ex.eyeGlanceY != null ? ex.eyeGlanceY : 0;
+
+    // 3. Bước chạy vòng cung (Arc Stride) & độ nhún thân
+    let torsoBob = 0;
+    let leanX = 0;
+    let legLX = 0;
+    let legRX = 0;
+    let legLY = 0;
+    let legRY = 0;
+    let legArcL = 0;
+    let legArcR = 0;
+    let armLX = 0;
+    let armRX = 0;
+    let armLY = 0;
+    let armRY = 0;
+    let capeSway = 0;
+    let capeLift = 0;
+    let hairSwayX = 0;
+    let hairLiftY = 0;
+
+    if (pose === 'idle') {
+      torsoBob = breathCycle;
+      capeSway = [0, 1, 0, -1][f];
+      hairSwayX = [0, 1, 1, 0][f];
+    } else if (walking) {
+      // Bước đi vòng cung mềm 4 khung
+      torsoBob = [0, -1, 0, -1][f];
+      legLX = [-2, 0, 2, 0][f];
+      legRX = [2, 0, -2, 0][f];
+      legArcL = [0, -1, 0, 0][f];
+      legArcR = [0, 0, 0, -1][f];
+      legLY = legArcL;
+      legRY = legArcR;
+      armLX = [1, 0, -1, 0][f];
+      armRX = [-1, 0, 1, 0][f];
+      armLY = [0, -1, 0, 1][f];
+      armRY = [0, 1, 0, -1][f];
+      capeSway = [-1, -2, -1, 0][f];
+      capeLift = [0, 1, 0, 1][f];
+      hairSwayX = [-1, -1, 0, -1][f];
+      hairLiftY = [0, -1, 0, -1][f];
+    } else if (running) {
+      // Bước chạy vòng cung mạnh, thân hơi lao tới trước
+      torsoBob = [-1, -2, -1, -2][f];
+      leanX = isSide ? (d === 'right' ? 1 : -1) : 0;
+      legLX = [-3, 0, 3, 1][f];
+      legRX = [3, 1, -3, 0][f];
+      legArcL = [-1, -2, 0, 0][f];
+      legArcR = [0, 0, -1, -2][f];
+      legLY = legArcL;
+      legRY = legArcR;
+      armLX = [2, 0, -2, -1][f];
+      armRX = [-2, -1, 2, 0][f];
+      armLY = [-1, 0, 1, 0][f];
+      armRY = [1, 0, -1, 0][f];
+      capeSway = [-2, -3, -2, -3][f];
+      capeLift = [1, 2, 1, 2][f];
+      hairSwayX = [-2, -2, -1, -2][f];
+      hairLiftY = [-1, -2, -1, -1][f];
+    } else if (crouch) {
+      torsoBob = 3 + [0, 1, 0, 1][f];
+      leanX = isSide ? (d === 'right' ? 1 : -1) : 0;
+      legLX = [-1, 0, 1, 0][f];
+      legRX = [1, 0, -1, 0][f];
+      legLY = [0, -1, 0, 0][f];
+      legRY = [0, 0, 0, -1][f];
+      armLY = 2;
+      armRY = 2;
+      capeSway = [-1, 0, -1, 0][f];
+      hairSwayX = [-1, 0, -1, 0][f];
+    } else if (riding) {
+      torsoBob = [0, -1, 0, 1][f];
+      legLX = -1;
+      legRX = 1;
+      legLY = -3;
+      legRY = -3;
+      armLY = -1;
+      armRY = -1;
+      capeSway = [-2, -3, -2, -1][f];
+      capeLift = [1, 2, 1, 1][f];
+      hairSwayX = [-2, -2, -1, -2][f];
+    } else if (swimming || diving) {
+      torsoBob = [0, 1, 0, -1][f];
+      legLX = [-2, 1, 2, -1][f];
+      legRX = [2, -1, -2, 1][f];
+      legLY = [0, -1, 0, 1][f];
+      legRY = [0, 1, 0, -1][f];
+      armLX = [-2, 0, 2, 0][f];
+      armRX = [2, 0, -2, 0][f];
+      armLY = [-2, -1, -2, -1][f];
+      armRY = [-1, -2, -1, -2][f];
+      capeSway = [-2, -1, -2, -3][f];
+      capeLift = [2, 1, 2, 2][f];
+      hairSwayX = [-2, -1, -2, -1][f];
+      hairLiftY = [-1, -2, -1, -2][f];
+    }
+
+    const headW = isSide ? 11 : 12;
+    const headH = 11;
+    const torsoW = isSide ? 9 : 12;
+    const torsoH = crouch ? 10 : 12;
+
+    const baseHeadY = (riding ? 7 : 9) + torsoBob;
+    const baseTorsoY = baseHeadY + headH - 1;
+    const hipY = baseTorsoY + torsoH;
+    const footY = riding ? SADDLE_Y : FOOT_Y;
+
+    const headX = Math.round(FOOT_X - headW / 2) + leanX;
+    const torsoX = Math.round(FOOT_X - torsoW / 2) + leanX;
+
+    // Neo tay cầm vũ khí, tay phụ (offhand) và neo đeo vũ khí sau lưng
+    let handX = FOOT_X + (isSide ? (d === 'right' ? 5 : -5) : 7) + armRX;
+    let handY = baseTorsoY + 7 + armRY;
+    let offHandX = FOOT_X + (isSide ? (d === 'right' ? -4 : 4) : -7) + armLX;
+    let offHandY = baseTorsoY + 7 + armLY;
+    const backX = FOOT_X + leanX;
+    const backY = baseTorsoY + 5;
+
+    if (d === 'up') {
+      handX = FOOT_X + 7 + armRX;
+      handY = baseTorsoY + 5 + armRY;
+      offHandX = FOOT_X - 7 + armLX;
+      offHandY = baseTorsoY + 5 + armLY;
+    }
+
+    // Xác định chi gần / chi xa để tách độ sáng 20%
+    const farSide = d === 'right' ? 'L' : d === 'left' ? 'R' : 'none';
+
+    return {
+      pose: pose,
+      dir: d,
+      frame: f,
+      isSide: isSide,
+      headX: headX,
+      headY: baseHeadY,
+      headW: headW,
+      headH: headH,
+      torsoX: torsoX,
+      torsoY: baseTorsoY,
+      torsoW: torsoW,
+      torsoH: torsoH,
+      hipY: hipY,
+      footY: footY,
+      leanX: leanX,
+      legLY: legLY,
+      legRY: legRY,
+      legLX: legLX,
+      legRX: legRX,
+      legArcL: legArcL,
+      legArcR: legArcR,
+      armLY: armLY,
+      armRY: armRY,
+      armLX: armLX,
+      armRX: armRX,
+      breathCycle: breathCycle,
+      chestExpand: chestExpand,
+      torsoBob: torsoBob,
+      capeSway: capeSway,
+      capeLift: capeLift,
+      hairSwayX: hairSwayX,
+      hairLiftY: hairLiftY,
+      blink: blink,
+      eyeGlanceX: eyeGlanceX,
+      eyeGlanceY: eyeGlanceY,
+      farSide: farSide,
+      crouch: crouch,
+      riding: riding,
+      swimming: swimming,
+      diving: diving,
+      dead: dead,
+      handX: handX,
+      handY: handY,
+      offHandX: offHandX,
+      offHandY: offHandY,
+      backX: backX,
+      backY: backY
+    };
+  }
+
+  // ------------------------------------------------------------------------
+  // 6. ĐỘNG HỌC VUNG CHÉM / BẮN GIẬT LỰC 3 PHA (WINDUP -> STRIKE/RECOIL -> RECOVERY)
+  // ------------------------------------------------------------------------
+  function isRangedWeapon(weapon, weaponModel) {
+    if (weaponModel && weaponModel.kind) {
+      return weaponModel.kind === 'ranged' || weaponModel.kind === 'bow' || weaponModel.kind === 'gun';
+    }
+    if (!weapon) return false;
+    const t = weapon.type || weapon.kind || '';
+    if (t === 'ranged' || t === 'bow' || t === 'gun' || t === 'rifle' || t === 'crossbow') return true;
+    const id = weapon.id || '';
+    return /bow|xbow|gun|pistol|rifle|shotgun|sniper|cannon|launcher|blowpipe|tranq|railgun/.test(id);
+  }
+
+  function computeAttackPhase(player, weapon, weaponModel, time) {
+    const out = {
+      active: false,
+      phaseName: 'none',
+      progress: 0,
+      swingAngleOffset: 0,
+      recoilPx: 0,
+      bodyLeanX: 0,
+      muzzleFlash: 0,
+      trailAlpha: 0,
+      isRanged: isRangedWeapon(weapon, weaponModel)
+    };
+    if (!player) return out;
+
+    const atkCd = player.atkCd || 0;
+    if (atkCd <= 0.001) return out;
+
+    // Ước lượng tổng chu kỳ đòn đánh từ cooldown vũ khí hoặc mặc định 0.36s
+    const maxCd = Math.max(
+      0.16,
+      (weapon && (weapon.cd || weapon.cooldown || (weapon.fireRate ? 1 / weapon.fireRate : 0))) || 0.36
+    );
+    const p = Math.max(0, Math.min(1, 1 - atkCd / maxCd));
+    out.active = true;
+    out.progress = p;
+
+    if (out.isRanged) {
+      // Súng / Cung: Pha 1 Chuẩn bị & bóp cò (0..0.15) -> Pha 2 Giật lùi & Chớp nòng (0.15..0.50) -> Pha 3 Thu hồi (0.50..1.0)
+      if (p < 0.15) {
+        const k = p / 0.15;
+        out.phaseName = 'windup';
+        out.recoilPx = -1.2 * k;
+        out.muzzleFlash = k;
+        out.bodyLeanX = -0.5 * k;
+      } else if (p < 0.5) {
+        const k = (p - 0.15) / 0.35;
+        const kick = Math.sin(k * Math.PI);
+        out.phaseName = 'strike';
+        out.recoilPx = 5.5 * kick;
+        out.swingAngleOffset = -0.18 * kick;
+        out.muzzleFlash = Math.max(0, 1 - k * 2.2);
+        out.bodyLeanX = -1.5 * kick;
       } else {
-        PX.rect(ctx, rig.headX + 1, rig.headY + 4, 10, 4, '#243447');
-        PX.rect(ctx, rig.headX + 2, rig.headY + 5, 8, 2, '#6df7ff');
+        const k = (p - 0.5) / 0.5;
+        out.phaseName = 'recovery';
+        out.recoilPx = 1.4 * (1 - k);
+        out.swingAngleOffset = -0.05 * (1 - k);
+      }
+    } else {
+      // Cận chiến: Pha 1 Lấy đà Windup (0..0.24) -> Pha 2 Vung chém Strike (0.24..0.58) -> Pha 3 Thu thế Recovery (0.58..1.0)
+      if (p < 0.24) {
+        const k = p / 0.24;
+        const ease = k * k;
+        out.phaseName = 'windup';
+        out.swingAngleOffset = -1.15 * ease;
+        out.recoilPx = -2.0 * ease;
+        out.bodyLeanX = -1.2 * ease;
+      } else if (p < 0.58) {
+        const k = (p - 0.24) / 0.34;
+        // Chém quét mượt từ -1.15 rad sang +1.25 rad
+        const ease = 1 - Math.pow(1 - k, 3);
+        out.phaseName = 'strike';
+        out.swingAngleOffset = -1.15 + 2.4 * ease;
+        out.recoilPx = 2.5 * Math.sin(k * Math.PI);
+        out.bodyLeanX = 2.0 * Math.sin(k * Math.PI);
+        out.trailAlpha = Math.sin(k * Math.PI) * 0.78;
+      } else {
+        const k = (p - 0.58) / 0.42;
+        out.phaseName = 'recovery';
+        out.swingAngleOffset = 1.25 * (1 - k);
+        out.bodyLeanX = 0.6 * (1 - k);
+      }
+    }
+    return out;
+  }
+
+  // Vệt chém pixel 2.5D sắc nét (0% shadowBlur)
+  function drawMeleeSlashArc(ctx, cx, cy, angle, scale, alpha, weapon) {
+    if (alpha <= 0.05) return;
+    const radius = Math.round(16 * scale);
+    const tint = (weapon && weapon.vfxColor) || '#e8f6ff';
+    const edgeTint = (weapon && weapon.edgeColor) || '#7dd3fc';
+    ctx.save();
+    ctx.translate(Math.round(cx), Math.round(cy));
+    ctx.rotate(angle);
+    ctx.globalAlpha = alpha;
+    // Vẽ vệt cung bằng các ô pixel bậc thang sắc nét
+    const steps = 9;
+    for (let i = 0; i < steps; i++) {
+      const t = i / (steps - 1);
+      const a = -0.85 + t * 1.45;
+      const rOuter = radius + (i % 2);
+      const px = Math.round(Math.cos(a) * rOuter);
+      const py = Math.round(Math.sin(a) * rOuter);
+      const thick = Math.max(2, Math.round((1 - Math.abs(t - 0.55) * 1.4) * 3.5 * scale));
+      ctx.fillStyle = edgeTint;
+      ctx.fillRect(px - 1, py - 1, thick + 1, thick + 1);
+      ctx.fillStyle = tint;
+      ctx.fillRect(px, py, Math.max(1, thick - 1), Math.max(1, thick - 1));
+    }
+    ctx.restore();
+  }
+
+  // ------------------------------------------------------------------------
+  // 7. MẶC ĐỊNH ĐỒ LẶN KHI GIÁP KHÔNG TỰ XỬ LÝ
+  // ------------------------------------------------------------------------
+  function drawDefaultDiveOverlay(ctx, rig, loadout) {
+    if (rig.dead) return;
+    const hx = rig.headX;
+    const hy = rig.headY;
+    // Kính lặn pixel sắc nét với phản quang
+    if (rig.dir === 'up') {
+      PX.hline(ctx, hx + 1, hy + 4, rig.headW - 2, '#1f2937');
+      return;
+    }
+    const gx = rig.isSide ? (rig.dir === 'right' ? hx + 5 : hx + 1) : hx + 2;
+    const gw = rig.isSide ? 5 : 8;
+    PX.shadedBox(ctx, gx, hy + 3, gw, 4, '#93c5fd', '#38bdf8', '#0284c7');
+    PX.dot(ctx, gx + 1, hy + 4, '#ffffff');
+    // Ống thở
+    const snX = rig.dir === 'left' ? hx + 1 : hx + rig.headW - 2;
+    PX.vline(ctx, snX, hy - 2, 6, '#facc15');
+    PX.dot(ctx, snX, hy - 2, '#fef08a');
+  }
+
+  // ------------------------------------------------------------------------
+  // 8. LÕI RENDER TỪNG LỚP GIÁP RỜI (MODULAR + TƯƠNG THÍCH NGƯỢC)
+  // ------------------------------------------------------------------------
+  function renderArmorLayer(phase, ctx, rig, loadout, heroModel) {
+    if (!loadout) return;
+
+    // Nếu là full-set cũ và model giáp chưa tách `parts`, gọi trực tiếp drawBack/drawFront/drawEmissive cũ
+    if (!loadout.isModular && loadout.legacyFullId) {
+      const legacyModel = ARMOR_MODELS[loadout.legacyFullId];
+      if (legacyModel && !legacyModel.parts) {
+        if (phase === 'back' && typeof legacyModel.drawBack === 'function') {
+          legacyModel.drawBack(ctx, rig, PX, heroModel);
+        } else if (phase === 'front' && typeof legacyModel.drawFront === 'function') {
+          legacyModel.drawFront(ctx, rig, PX, heroModel);
+        } else if (phase === 'emissive' && typeof legacyModel.drawEmissive === 'function') {
+          legacyModel.drawEmissive(ctx, rig, PX, heroModel);
+        }
+        return;
+      }
+    }
+
+    // Thứ tự vẽ lớp chuẩn 2.5D từ dưới lên trên: feet -> legs -> chest -> hands -> head -> offhand
+    const drawOrder = ['feet', 'legs', 'chest', 'hands', 'head', 'offhand'];
+    const invokedLegacy = Object.create(null);
+
+    for (let i = 0; i < drawOrder.length; i++) {
+      const slot = drawOrder[i];
+      const armorId = loadout[slot];
+      if (!armorId) continue;
+
+      const model = ARMOR_MODELS[armorId];
+      if (!model) continue;
+
+      if (model.parts && model.parts[slot]) {
+        const part = model.parts[slot];
+        if (phase === 'back' && typeof part.drawBack === 'function') {
+          part.drawBack(ctx, rig, PX, heroModel, loadout);
+        } else if (phase === 'front' && typeof part.drawFront === 'function') {
+          part.drawFront(ctx, rig, PX, heroModel, loadout);
+        } else if (phase === 'emissive' && typeof part.drawEmissive === 'function') {
+          part.drawEmissive(ctx, rig, PX, heroModel, loadout);
+        }
+      } else if (!invokedLegacy[armorId]) {
+        // Fallback an toàn cho model giáp cũ khi người chơi đang phối đồ hỗn hợp
+        invokedLegacy[armorId] = true;
+        if (phase === 'back' && typeof model.drawBack === 'function') {
+          model.drawBack(ctx, rig, PX, heroModel);
+        } else if (phase === 'front' && typeof model.drawFront === 'function') {
+          model.drawFront(ctx, rig, PX, heroModel);
+        } else if (phase === 'emissive' && typeof model.drawEmissive === 'function') {
+          model.drawEmissive(ctx, rig, PX, heroModel);
+        }
       }
     }
   }
 
-  // ==========================================================================
-  // 5. LAZY OFFSCREEN SPRITE SHEET CACHE (120FPS+ MOBILE SAFE)
-  // ==========================================================================
+  // ------------------------------------------------------------------------
+  // 9. ENGINE CHÍNH: KNG.HeroEngine / HERO_WEAPON_ENGINE
+  // ------------------------------------------------------------------------
   const Engine = {
-    GRID,
-    FOOT_X,
-    FOOT_Y,
-    SADDLE_Y,
-    PX,
-    computeRig,
-    applyCrispOutline,
+    VERSION: VERSION,
+    GRID: GRID,
+    FOOT_X: FOOT_X,
+    FOOT_Y: FOOT_Y,
+    SADDLE_Y: SADDLE_Y,
+    ARMOR_SLOTS: ARMOR_SLOTS,
+    PX: PX,
 
     _cache: new Map(),
-    _hits: 0,
-    _misses: 0,
+    _cacheHits: 0,
+    _cacheMisses: 0,
 
-    /** Đăng ký Model Tướng HD */
-    registerHero(heroId, modelDef) {
+    computeRig: computeRig,
+    computeAttackPhase: computeAttackPhase,
+    resolveArmorLoadout: resolveArmorLoadout,
+
+    registerHero: function (heroId, modelDef) {
       if (!heroId || !modelDef) return;
-      global.CUSTOM_HERO_MODELS[heroId] = modelDef;
+      HERO_MODELS[heroId] = modelDef;
       this.invalidateHero(heroId);
     },
 
-    /** Đăng ký Lớp Giáp Trang Bị (Đợt 2: model_armors.js) */
-    registerArmor(armorId, armorDef) {
+    registerArmor: function (armorId, armorDef) {
       if (!armorId || !armorDef) return;
-      global.CUSTOM_ARMOR_MODELS[armorId] = armorDef;
+      ARMOR_MODELS[armorId] = armorDef;
       this.clearCache();
     },
 
-    /** Đăng ký Vũ Khí Cầm Tay 360° (Đợt 3: model_weapons.js) */
-    registerWeapon(weaponId, weaponDef) {
+    // Đăng ký riêng lẻ từng mảnh giáp rời (head/chest/hands/legs/feet/offhand)
+    registerArmorPart: function (armorId, slot, partDef) {
+      if (!armorId || !slot || !partDef) return;
+      if (ARMOR_SLOTS.indexOf(slot) === -1) return;
+      const existing = ARMOR_MODELS[armorId] || { id: armorId, parts: {} };
+      existing.parts = existing.parts || {};
+      existing.parts[slot] = partDef;
+      if (partDef.handlesDiveGear) existing.handlesDiveGear = true;
+      ARMOR_MODELS[armorId] = existing;
+      this.clearCache();
+    },
+
+    registerWeapon: function (weaponId, weaponDef) {
       if (!weaponId || !weaponDef) return;
-      global.CUSTOM_WEAPON_MODELS[weaponId] = weaponDef;
+      WEAPON_MODELS[weaponId] = weaponDef;
     },
 
-    hasHero(heroId) {
-      return !!global.CUSTOM_HERO_MODELS[heroId];
+    hasHero: function (heroId) {
+      return !!(heroId && HERO_MODELS[heroId]);
     },
 
-    /** Xóa cache riêng 1 Tướng khi hot-reload hoặc đổi trang bị */
-    invalidateHero(heroId) {
+    invalidateHero: function (heroId) {
+      if (!heroId) return;
       const prefix = heroId + '|';
-      for (const k of this._cache.keys()) {
-        if (k.startsWith(prefix)) this._cache.delete(k);
+      for (const key of this._cache.keys()) {
+        if (key.indexOf(prefix) === 0) {
+          this._cache.delete(key);
+        }
       }
     },
 
-    clearCache() {
+    clearCache: function () {
       this._cache.clear();
     },
 
-    getCacheStats() {
-      return { size: this._cache.size, hits: this._hits, misses: this._misses };
+    getCacheStats: function () {
+      return {
+        version: VERSION,
+        size: this._cache.size,
+        max: MAX_CACHE_ENTRIES,
+        hits: this._cacheHits,
+        misses: this._cacheMisses,
+        heroes: Object.keys(HERO_MODELS).length,
+        armors: Object.keys(ARMOR_MODELS).length,
+        weapons: Object.keys(WEAPON_MODELS).length
+      };
     },
 
-    /**
-     * Lấy (hoặc lazy-bake đúng 1 lần) Offscreen Canvas 48x48 của Tướng + Giáp + Pose + Dir + Frame
-     */
-    getBakedFrame(heroId, armorId, pose, dir, frame, diveGear) {
-      const heroModel = global.CUSTOM_HERO_MODELS[heroId];
+    getBakedFrame: function (heroId, armorInput, pose, dir, frame, diveGear) {
+      const heroModel = HERO_MODELS[heroId];
       if (!heroModel) return null;
 
-      const safeArmor = armorId || 'none';
+      const loadout = resolveArmorLoadout(armorInput, null);
+      const armorKey = serializeLoadoutKey(loadout);
       const safePose = pose || 'idle';
       const safeDir = dir || 'down';
       const safeFrame = ((frame | 0) % 4 + 4) % 4;
       const gearFlag = diveGear ? 1 : 0;
 
-      // Hướng 'left' dùng chung bản vẽ với 'right' nhưng flip ngang ở bước cuối
-      const key = `${heroId}|${safeArmor}|${safePose}|${safeDir}|${safeFrame}|${gearFlag}`;
-      const cached = this._cache.get(key);
+      const cacheKey = heroId + '|' + armorKey + '|' + safePose + '|' + safeDir + '|' + safeFrame + '|' + gearFlag;
+      const cached = this._cache.get(cacheKey);
       if (cached) {
-        this._hits++;
+        this._cacheHits++;
         return cached;
       }
 
-      this._misses++;
-      if (this._cache.size >= MAX_CACHE_ENTRIES) {
-        // Xóa 64 entry cũ nhất (FIFO trên Map) để giữ RAM siêu nhẹ trên Mobile
-        let removed = 0;
-        for (const oldKey of this._cache.keys()) {
-          this._cache.delete(oldKey);
-          if (++removed >= 64) break;
-        }
-      }
-
-      const raw = document.createElement('canvas');
-      raw.width = GRID;
-      raw.height = GRID;
-      const rctx = raw.getContext('2d');
-      rctx.imageSmoothingEnabled = false;
+      this._cacheMisses++;
+      const rctx = ensureRawCanvas();
+      if (!rctx) return null;
 
       const rig = computeRig(safePose, safeDir, safeFrame);
-      const armorModel = safeArmor !== 'none' ? global.CUSTOM_ARMOR_MODELS[safeArmor] : null;
-      const shouldMirror = (safeDir === 'left');
+      const headModel = loadout.head ? ARMOR_MODELS[loadout.head] : null;
+      const headPart = headModel && headModel.parts ? headModel.parts.head : null;
+      const hidesHair = !!(
+        (headPart && headPart.hidesHair) ||
+        (headModel && headModel.hidesHair)
+      );
 
-      rctx.save();
-      if (shouldMirror) {
-        rctx.translate(GRID, 0);
-        rctx.scale(-1, 1);
+      // 1. Lớp sau lưng (áo choàng, bình oxy, cánh, vỏ giáp lưng)
+      renderArmorLayer('back', rctx, rig, loadout, heroModel);
+
+      // 2. Cơ thể gốc của Tướng (ô giáp nào trống sẽ tự động lộ đúng cơ thể/tóc gốc)
+      const heroDrawMeta = {
+        armorId: loadout.legacyFullId || loadout.chest || 'none',
+        hasArmor: !!(loadout.head || loadout.chest || loadout.hands || loadout.legs || loadout.feet),
+        loadout: loadout,
+        hidesHair: hidesHair
+      };
+      if (typeof heroModel.draw === 'function') {
+        heroModel.draw(rctx, rig, PX, heroDrawMeta);
       }
 
-      // 1) Lớp sau lưng của giáp (Áo choàng giáp / Bình O2 / Động cơ phản lực Aether)
-      if (armorModel && typeof armorModel.drawBack === 'function') {
-        armorModel.drawBack(rctx, rig, PX, heroModel);
+      // 3. Lớp giáp trước theo đúng 6 slot rời (feet -> legs -> chest -> hands -> head -> offhand)
+      renderArmorLayer('front', rctx, rig, loadout, heroModel);
+
+      // 4. Kính lặn mặc định khi lặn mà chưa mặc bộ giáp lặn chuyên dụng
+      if (gearFlag && !loadoutHandlesDiveGear(loadout)) {
+        drawDefaultDiveOverlay(rctx, rig, loadout);
       }
 
-      // 2) Lớp thân tướng gốc (Tóc, mặt, trang phục cơ bản, tư thế chân/tay/cưỡi/lặn)
-      heroModel.draw(rctx, rig, PX, { armorId: safeArmor, hasArmor: !!armorModel });
+      // 5. Viền 1px sắc nét toàn thân (0% shadowBlur)
+      const baked = applyCrispOutline(_rawCanvas);
 
-      // 3) Lớp giáp phủ trực tiếp lên khung xương (Giáp ngực, cầu vai, găng, ủng, mũ/kính)
-      if (armorModel && typeof armorModel.drawFront === 'function') {
-        armorModel.drawFront(rctx, rig, PX, heroModel);
-      }
-
-      // 4) Lớp phụ kiện lặn O2 (nếu đang lặn đáy biển hoặc mặc đồ lặn)
-      if (gearFlag && (!armorModel || !armorModel.handlesDiveGear)) {
-        drawDefaultDiveOverlay(rctx, rig, safeArmor);
-      }
-
-      rctx.restore();
-
-      // 5) Áp viền tối 1px sắc nét ngoài cùng
-      const outlined = applyCrispOutline(raw);
-
-      // 6) Lớp phát sáng năng lượng (mạch Aether / kính lặn sáng) vẽ SAU viền để không bị tối cạnh
-      if (armorModel && typeof armorModel.drawEmissive === 'function') {
-        const octx = outlined.getContext('2d');
+      // 6. Lớp phát sáng (emissive pixel) vẽ đè lên sau viền để lõi Aether/Tek rực rỡ
+      const octx = baked && baked.getContext ? baked.getContext('2d') : null;
+      if (octx) {
         octx.imageSmoothingEnabled = false;
-        octx.save();
-        if (shouldMirror) {
-          octx.translate(GRID, 0);
-          octx.scale(-1, 1);
+        renderArmorLayer('emissive', octx, rig, loadout, heroModel);
+        if (typeof heroModel.drawEmissive === 'function') {
+          heroModel.drawEmissive(octx, rig, PX, heroDrawMeta);
         }
-        armorModel.drawEmissive(octx, rig, PX, heroModel);
-        octx.restore();
       }
 
-      this._cache.set(key, outlined);
-      return outlined;
+      // Dọn cache FIFO khi chạm ngưỡng
+      if (this._cache.size >= MAX_CACHE_ENTRIES) {
+        let removed = 0;
+        for (const k of this._cache.keys()) {
+          this._cache.delete(k);
+          removed++;
+          if (removed >= 64) break;
+        }
+      }
+      this._cache.set(cacheKey, baked);
+      return baked;
     },
 
-    /**
-     * Xác định Pose chuẩn từ state của game (render.js)
-     */
-    resolvePose(player, state) {
-      if (player.dead || (player.hp !== undefined && player.hp <= 0)) return 'dead';
-      if (state.diving) return 'dive';
-      if (state.swimming) return 'swim';
-      if (state.mounted && state.activePet) return 'ride_saddle';
-      const speed = Math.hypot(player.vx || 0, player.vy || 0);
-      const moving = speed > 6;
-      if (state.sitting) return 'crouch_walk';
-      if (moving && state.sprinting) return 'run';
-      if (moving) return 'walk';
+    resolvePose: function (player, state) {
+      if (!player) return 'idle';
+      if ((player.hp != null && player.hp <= 0) || player.dead) return 'dead';
+      if (player.isDiving || (state && state.underwater)) return 'dive';
+      if (player.isSwimming || player.inWater) return 'swim';
+      if (player.riding || player.mountUid || (state && state.mountedPet)) return 'ride_saddle';
+
+      const vx = player.vx || 0;
+      const vy = player.vy || 0;
+      const speedSq = vx * vx + vy * vy;
+      if (player.crouch || player.isCrouching) {
+        return speedSq > 4 ? 'crouch_walk' : 'idle';
+      }
+      if (speedSq > 22000 || player.isSprinting || (player.speedBuff && speedSq > 12000)) {
+        return 'run';
+      }
+      if (speedSq > 25) return 'walk';
       return 'idle';
     },
 
-    /**
-     * Tính số frame (0..3) khớp tốc độ từng hành động
-     */
-    resolveFrame(pose, player, state, t) {
+    resolveFrame: function (pose, player, state, t) {
       if (pose === 'dead') return 0;
-      const speed = Math.hypot(player.vx || 0, player.vy || 0);
-      const moving = speed > 6;
-      if (pose === 'idle') return Math.floor(t * 2.2) % 4;
-      if (pose === 'crouch_walk') return moving ? (Math.floor(t * 5.2) % 4) : 0;
-      if (pose === 'walk') return Math.floor(t * 8.5) % 4;
-      if (pose === 'run') return Math.floor(t * 12.5) % 4;
-      if (pose === 'ride_saddle') return moving ? (Math.floor(t * 8.0) % 4) : (Math.floor(t * 2.0) % 4);
-      if (pose === 'swim' || pose === 'dive') return Math.floor(t * (moving ? 8.5 : 4.2)) % 4;
-      return 0;
+      const time = typeof t === 'number' ? t : (state && state.time) || 0;
+      switch (pose) {
+        case 'run':
+          return Math.floor(time * 11.5) & 3;
+        case 'walk':
+          return Math.floor(time * 7.8) & 3;
+        case 'crouch_walk':
+          return Math.floor(time * 5.2) & 3;
+        case 'ride_saddle':
+          return Math.floor(time * 6.5) & 3;
+        case 'swim':
+        case 'dive':
+          return Math.floor(time * 5.8) & 3;
+        case 'idle':
+        default: {
+          // Chu kỳ thở + chớp mắt tự nhiên (khung 3 chớp mắt thoáng qua)
+          const cycle = (time * 1.45) % 8;
+          if (cycle > 7.55) return 3; // chớp mắt nhanh
+          if (cycle > 4.0 && cycle < 6.0) return 2; // hít vào
+          if (cycle > 1.8 && cycle < 3.0) return 1; // liếc nhẹ
+          return 0;
+        }
+      }
     },
 
-    /**
-     * Tính tọa độ bàn tay cầm vũ khí & lưng đeo vũ khí trong không gian thế giới (world coords)
-     */
-    getAnchors(anchorX, anchorY, scale, pose, dir, frame) {
-      const rig = computeRig(pose, dir, frame);
-      const isLeft = dir === 'left';
-      const hx = isLeft ? (GRID - rig.handX) : rig.handX;
-      const bx = isLeft ? (GRID - rig.backX) : rig.backX;
-      const footRefY = (pose === 'ride_saddle') ? SADDLE_Y : FOOT_Y;
-
+    getAnchors: function (anchorX, anchorY, scale, pose, dir, frame) {
+      const s = scale || 1;
+      const rig = computeRig(pose || 'idle', dir || 'down', frame || 0);
+      const originY = rig.riding ? SADDLE_Y : FOOT_Y;
       return {
-        handX: anchorX + (hx - FOOT_X) * scale,
-        handY: anchorY + (rig.handY - footRefY) * scale,
-        backX: anchorX + (bx - FOOT_X) * scale,
-        backY: anchorY + (rig.backY - footRefY) * scale,
-        rig
+        handX: anchorX + (rig.handX - FOOT_X) * s,
+        handY: anchorY + (rig.handY - originY) * s,
+        offHandX: anchorX + (rig.offHandX - FOOT_X) * s,
+        offHandY: anchorY + (rig.offHandY - originY) * s,
+        backX: anchorX + (rig.backX - FOOT_X) * s,
+        backY: anchorY + (rig.backY - originY) * s,
+        rig: rig
       };
     },
 
-    /**
-     * Vẽ bóng elip bán trong suốt dưới đế chân (0% shadowBlur)
-     */
-    drawGroundShadow(ctx, x, y, rx, ry, alpha) {
+    // Bóng tiếp đất 2.5D nhiều tầng sắc nét (0% shadowBlur)
+    drawGroundShadow: function (ctx, x, y, rx, ry, alpha) {
+      const a = alpha == null ? 0.34 : alpha;
+      const radX = rx || 13;
+      const radY = ry || 5;
       ctx.save();
-      ctx.fillStyle = `rgba(12, 14, 22, ${(alpha !== undefined ? alpha : 0.34).toFixed(2)})`;
+      ctx.fillStyle = 'rgba(12, 14, 22, ' + (a * 0.55).toFixed(3) + ')';
       ctx.beginPath();
-      ctx.ellipse(Math.round(x), Math.round(y), Math.max(4, rx), Math.max(2, ry), 0, 0, Math.PI * 2);
+      ctx.ellipse(Math.round(x), Math.round(y), radX, radY, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(12, 14, 22, ' + a.toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.ellipse(Math.round(x), Math.round(y), Math.round(radX * 0.72), Math.round(radY * 0.72), 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     },
 
-    /**
-     * Vẽ Afterimage (bóng mờ khi Dash/Lướt)
-     */
-    drawDashAfterimage(ctx, ag, scale) {
-      const sc = scale || 1.15;
-      const spr = this.getBakedFrame(
-        ag.heroId || 'hunter',
-        ag.armorId || 'none',
+    drawDashAfterimage: function (ctx, ag, scale) {
+      if (!ag) return false;
+      const heroId = ag.heroId || 'hunter';
+      if (!HERO_MODELS[heroId]) return false;
+      const s = scale || 1.15;
+      const loadout = resolveArmorLoadout(ag.equipSlots || ag.armorId, ag);
+      const sprite = this.getBakedFrame(
+        heroId,
+        loadout,
         ag.pose || 'run',
         ag.dir || 'down',
-        ag.frame || 1,
-        false
+        ag.frame || 0,
+        !!ag.diveGear
       );
-      if (!spr) return false;
-      const k = Math.max(0, (ag.life || 0) / (ag.maxLife || 0.22));
-      const dw = Math.round(GRID * sc);
-      const dh = Math.round(GRID * sc);
-      const dx = Math.round(ag.x - FOOT_X * sc);
-      const dy = Math.round(ag.y - FOOT_Y * sc);
+      if (!sprite) return false;
+
+      const k = ag.life != null && ag.maxLife ? Math.max(0, Math.min(1, ag.life / ag.maxLife)) : (ag.alpha != null ? ag.alpha : 0.6);
+      const dw = Math.round(GRID * s);
+      const dh = Math.round(GRID * s);
+      const dx = Math.round((ag.x || 0) - FOOT_X * s);
+      const dy = Math.round((ag.y || 0) - FOOT_Y * s);
+
       ctx.save();
       ctx.imageSmoothingEnabled = false;
-      ctx.globalAlpha = k * 0.45;
-      drawSpriteWithTint(ctx, spr, dx, dy, dw, dh, '#5ef2ff', 0.72);
+      ctx.globalAlpha = Math.max(0, Math.min(1, k * 0.45));
+      drawSpriteWithTint(ctx, sprite, dx, dy, dw, dh, '#5ef2ff', 0.72);
       ctx.restore();
       return true;
     },
 
-    /**
-     * HÀM RENDER CHÍNH CHO NHÂN VẬT NGƯỜI CHƠI / ĐỒNG ĐỘI
-     * @param {CanvasRenderingContext2D} ctx
-     * @param {Object} opts - { player, state, x, y, dir, scale, weapon, skipShadow, isPeer }
-     * @returns {boolean} true nếu đã render bằng HD Pixel Art Engine
-     */
-    drawHero(ctx, opts) {
+    // Vẽ trọn vẹn Tướng + Giáp Rời 6 Slot + Vũ Khí Xoay 360° & Giật Lực 3 Pha
+    drawHero: function (ctx, opts) {
+      if (!ctx || !opts) return false;
       const player = opts.player;
-      if (!player) return false;
-      const heroId = player.heroId || 'hunter';
-      if (!this.hasHero(heroId)) return false;
+      const state = opts.state || null;
+      const heroId = (player && player.heroId) || opts.heroId || 'hunter';
+      if (!HERO_MODELS[heroId]) return false;
 
-      const state = opts.state || {};
-      const t = state.time || 0;
-      const dir = opts.dir || player.dir || 'down';
+      const x = opts.x != null ? opts.x : (player ? player.x : 0);
+      const y = opts.y != null ? opts.y : (player ? player.y : 0);
+      const scale = opts.scale || 1.15;
       const pose = opts.pose || this.resolvePose(player, state);
-      const frame = (opts.frame !== undefined) ? opts.frame : this.resolveFrame(pose, player, state, t);
-      const armorId = player.armorId || 'none';
-      const diveGear = !!(state.diving || armorId === 'diving_suit' || armorId === 'armor_leviathan');
+      const dir = opts.dir || (player && player.dir) || 'down';
+      const time = (state && state.time) || (typeof performance !== 'undefined' ? performance.now() * 0.001 : 0);
+      const frame = opts.frame != null ? opts.frame : this.resolveFrame(pose, player, state, time);
+      const diveGear = !!(pose === 'dive' || (player && player.isDiving) || (state && state.underwater));
 
-      const spr = this.getBakedFrame(heroId, armorId, pose, dir, frame, diveGear);
-      if (!spr) return false;
+      const loadout = resolveArmorLoadout(opts.armorId || (player && player.equipSlots) || (player && player.armorId), player);
+      const sprite = this.getBakedFrame(heroId, loadout, pose, dir, frame, diveGear);
+      if (!sprite) return false;
 
-      const scale = opts.scale || 1.15; // 48 * 1.15 ≈ 55px sắc nét trên màn hình
-      const anchorX = opts.x !== undefined ? opts.x : player.x;
-      const anchorY = opts.y !== undefined ? opts.y : player.y;
-      const footRefY = (pose === 'ride_saddle') ? SADDLE_Y : FOOT_Y;
+      const weapon = opts.weapon || null;
+      const weaponId = (weapon && weapon.id) || (player && player.weaponId) || 'fists';
+      const weaponModel = WEAPON_MODELS[weaponId] || null;
+      const aimAngle = (player && typeof player.aimAngle === 'number')
+        ? player.aimAngle
+        : (dir === 'left' ? Math.PI : dir === 'up' ? -Math.PI / 2 : dir === 'down' ? Math.PI / 2 : 0);
 
-      // Nhấp nhô nhẹ khi ăn / bơi
-      const eatBob = (player.eatT > 0) ? Math.abs(Math.sin(t * 16)) * 3 : 0;
-      const swimBob = (pose === 'swim' || pose === 'dive') ? Math.sin(t * 6.5) * 2.5 : 0;
-      const drawY = anchorY + eatBob + swimBob;
+      // Động học giật lực 3 pha
+      const atk = computeAttackPhase(player, weapon, weaponModel, time);
+      const leanShiftX = Math.round(atk.bodyLeanX * scale);
 
-      // 1) Bóng elip dưới đế chân (bỏ qua nếu đang cưỡi thú hoặc skipShadow)
-      if (!opts.skipShadow && pose !== 'ride_saddle' && pose !== 'swim') {
-        const isMoving = Math.hypot(player.vx || 0, player.vy || 0) > 6;
-        const pulse = isMoving ? (1 + Math.sin(t * 11) * 0.06) : 1;
-        const rx = (pose === 'dead' ? 18 : pose === 'crouch_walk' ? 15 : 13) * pulse;
-        const ry = (pose === 'dead' ? 6 : 5.5) * pulse;
-        const alpha = pose === 'dive' ? 0.22 : (pose === 'crouch_walk' ? 0.40 : 0.34);
-        this.drawGroundShadow(ctx, anchorX, anchorY + (pose === 'dive' ? 10 : 1), rx, ry, alpha);
+      const anchors = this.getAnchors(x + leanShiftX, y, scale, pose, dir, frame);
+      const originY = anchors.rig.riding ? SADDLE_Y : FOOT_Y;
+
+      // 1. Bóng tiếp đất
+      if (!opts.skipShadow && pose !== 'dead' && pose !== 'swim' && pose !== 'dive') {
+        const shadowScale = pose === 'run' ? 0.92 : 1.0;
+        this.drawGroundShadow(ctx, x, y + 1, Math.round(11 * scale * shadowScale), Math.round(4.2 * scale), 0.34);
       }
 
-      // 2) Tính điểm neo vũ khí
-      const anchors = this.getAnchors(anchorX, drawY, scale, pose, dir, frame);
-      const activeWeapon = opts.weapon || null;
-      const aimAngle = player.aimAngle || 0;
-      const isAttacking = (player.swingT > 0.02 || player.recoil > 0.05);
-      const isSpyglass = !!(state.spyglass && state.spyglass.active);
-      const holsterOnBack = (dir === 'up' && !isAttacking && !isSpyglass && activeWeapon && activeWeapon.id !== 'fists');
-      const weaponBehind = !holsterOnBack && (dir === 'up' || aimAngle < -0.15);
+      const drawWeaponLayer = (isBehindHero) => {
+        if (pose === 'dead' || weaponId === 'fists') return;
+        const aimUp = Math.sin(aimAngle) < -0.35 || dir === 'up';
+        if (isBehindHero !== aimUp) return;
 
-      const weaponModel = activeWeapon ? global.CUSTOM_WEAPON_MODELS[activeWeapon.id] : null;
-      const drawWeaponNow = (layer) => {
-        if (pose === 'dead') return;
-        if (isSpyglass && global.CUSTOM_WEAPON_MODELS.spyglass && layer === 'front') {
-          global.CUSTOM_WEAPON_MODELS.spyglass.draw(ctx, {
-            x: anchors.handX, y: anchors.handY - 4 * scale, angle: aimAngle,
-            scale, player, state, time: t
+        // Xoay 360° + độ lệch vung chém/giật nòng 3 pha
+        const finalAngle = aimAngle + atk.swingAngleOffset * (Math.cos(aimAngle) < 0 ? -1 : 1);
+        const recoilX = -Math.cos(aimAngle) * atk.recoilPx * scale;
+        const recoilY = -Math.sin(aimAngle) * atk.recoilPx * scale;
+        const wx = anchors.handX + recoilX;
+        const wy = anchors.handY + recoilY;
+
+        // Vệt chém cận chiến 3 pha
+        if (!atk.isRanged && atk.trailAlpha > 0.05) {
+          drawMeleeSlashArc(ctx, anchors.handX, anchors.handY, finalAngle, scale, atk.trailAlpha, weapon);
+        }
+
+        if (weaponModel && typeof weaponModel.draw === 'function') {
+          weaponModel.draw(ctx, {
+            x: wx,
+            y: wy,
+            angle: finalAngle,
+            scale: scale,
+            dir: dir,
+            player: player,
+            state: state,
+            weapon: weapon,
+            time: time,
+            attackPhase: atk
           });
-          return;
-        }
-        if (!activeWeapon) return;
-        if (holsterOnBack) {
-          if (layer === 'front' && weaponModel && typeof weaponModel.drawHolster === 'function') {
-            weaponModel.drawHolster(ctx, {
-              x: anchors.backX, y: anchors.backY, scale, dir, weapon: activeWeapon, time: t
-            });
-          }
-          return;
-        }
-        if ((weaponBehind && layer === 'back') || (!weaponBehind && layer === 'front')) {
-          if (weaponModel && typeof weaponModel.draw === 'function') {
-            weaponModel.draw(ctx, {
-              x: anchors.handX, y: anchors.handY, angle: aimAngle,
-              scale, dir, player, state, weapon: activeWeapon, time: t
-            });
-          } else if (typeof opts.fallbackDrawWeapon === 'function') {
-            opts.fallbackDrawWeapon(ctx, player, activeWeapon, anchors.handX, anchors.handY);
-          }
-          // Optional PixelFxVFX muzzle flash hook on recoil
-          if (player.recoil > 0.72 && activeWeapon.mode !== 'melee' && global.KNG && global.KNG.PixelFxVFX) {
-            const mx = anchors.handX + Math.cos(aimAngle) * 14 * scale;
-            const my = anchors.handY + Math.sin(aimAngle) * 14 * scale;
-            const pal = activeWeapon.elem || (activeWeapon.id && activeWeapon.id.includes('plasma') ? 'aether' : 'fire');
-            const seq = global.KNG.PixelFxVFX.getBakedSequence('hit-flash', pal);
-            if (seq && seq.frames.length) {
-              const img = seq.frames[Math.min(seq.frames.length - 1, Math.floor((1 - player.recoil) * seq.frames.length))];
-              if (img) {
-                ctx.save();
-                ctx.imageSmoothingEnabled = false;
-                ctx.globalAlpha = 0.85;
-                ctx.translate(Math.round(mx), Math.round(my));
-                ctx.rotate(aimAngle);
-                ctx.scale(0.55, 0.55);
-                ctx.drawImage(img, seq.ox, seq.oy, seq.w, seq.h);
-                ctx.restore();
-              }
-            }
-          }
+        } else if (typeof opts.fallbackDrawWeapon === 'function') {
+          opts.fallbackDrawWeapon(ctx, wx, wy, finalAngle);
         }
       };
 
-      // Vẽ vũ khí lớp sau (khi hướng lên hoặc ngắm lên trên)
-      drawWeaponNow('back');
-
-      // 3) Vẽ nhân vật đã bake (có Hit-Flash trắng 0.12s & hiệu ứng bơi/lặn)
-      const dw = Math.round(GRID * scale);
-      const dh = Math.round(GRID * scale);
-      const dx = Math.round(anchorX - FOOT_X * scale);
-      const dy = Math.round(drawY - footRefY * scale);
-      const hitFlash = (player.hitFlash > 0.005) ? Math.min(0.90, (player.hitFlash / 0.12) * 0.90) : 0;
+      const drawHolsterLayer = (isBehindHero) => {
+        if (!weaponModel || typeof weaponModel.drawHolster !== 'function') return;
+        if (pose !== 'ride_saddle' && pose !== 'swim' && pose !== 'dive') return;
+        const showInFront = dir === 'up';
+        if (isBehindHero === showInFront) return;
+        weaponModel.drawHolster(ctx, {
+          x: anchors.backX,
+          y: anchors.backY,
+          scale: scale,
+          dir: dir,
+          weapon: weapon,
+          time: time
+        });
+      };
 
       ctx.save();
       ctx.imageSmoothingEnabled = false;
 
-      if (pose === 'swim') {
-        // Cắt nhẹ phần chân chìm trong mặt nước + vòng sóng đạp nước
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(dx - 6, dy - 6, dw + 12, Math.round(dh * 0.72));
-        ctx.clip();
-        drawSpriteWithTint(ctx, spr, dx, dy, dw, dh, '#ffffff', hitFlash);
-        ctx.restore();
-        // Bọt nước trắng mảnh ngang ngực
-        const waveR = 14 + (t * 20) % 12;
-        ctx.strokeStyle = 'rgba(220, 250, 255, 0.72)';
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.ellipse(anchorX, drawY - 4, waveR, waveR * 0.34, 0, 0, Math.PI * 2);
-        ctx.stroke();
+      // 2. Lớp vũ khí phía sau thân (khi ngắm lên trên)
+      drawHolsterLayer(true);
+      drawWeaponLayer(true);
+
+      // 3. Vẽ Sprite Tướng + Giáp Rời đã Pre-bake (có hitFlash không dùng shadowBlur)
+      const dw = Math.round(GRID * scale);
+      const dh = Math.round(GRID * scale);
+      const dx = Math.round(x + leanShiftX - FOOT_X * scale);
+      const dy = Math.round(y - originY * scale);
+
+      if (player && player.hitFlash > 0) {
+        drawSpriteWithTint(ctx, sprite, dx, dy, dw, dh, '#ffffff', Math.min(0.82, player.hitFlash * 2.5));
       } else {
-        // Nghiêng nhẹ khi trúng đòn
-        if (hitFlash > 0.2 && pose !== 'dead') {
-          ctx.translate(anchorX, drawY);
-          ctx.rotate((player.faceX || 1) * -0.10);
-          ctx.translate(-anchorX, -drawY);
-        }
-        drawSpriteWithTint(ctx, spr, dx, dy, dw, dh, '#ffffff', hitFlash);
+        ctx.drawImage(sprite, dx, dy, dw, dh);
       }
 
-      // Bong bóng O2 nhỏ nhả ra từ bình dưỡng khí khi lặn đáy biển
-      if (pose === 'dive') {
-        ctx.strokeStyle = 'rgba(205, 250, 255, 0.78)';
-        ctx.lineWidth = 1.2;
-        for (let i = 0; i < 3; i++) {
-          const ph = ((t * 1.4 + i * 0.33) % 1);
-          const bx = anchorX + (dir === 'left' ? 6 : -6) + Math.sin(t * 5 + i * 2) * 4;
-          const by = drawY - 14 - ph * 22;
-          ctx.beginPath();
-          ctx.arc(bx, by, 1.5 + (1 - ph) * 1.5, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-      }
+      // 4. Lớp vũ khí phía trước thân
+      drawHolsterLayer(false);
+      drawWeaponLayer(false);
+
       ctx.restore();
-
-      // 4) Vẽ vũ khí lớp trước (hoặc đeo chéo sau lưng khi quay lưng dir === 'up')
-      drawWeaponNow('front');
-
       return true;
     },
 
-    /**
-     * Vẽ chân dung Avatar sắc nét cho khung UI chọn Tướng & HUD
-     */
-    drawAvatar(canvas, heroId, armorId) {
-      if (!canvas || !this.hasHero(heroId)) return false;
-      const spr = this.getBakedFrame(heroId, armorId || 'none', 'idle', 'down', 0, false);
-      if (!spr) return false;
+    // Vẽ chân dung Avatar sắc nét cho HUD / Bảng chọn Tướng
+    drawAvatar: function (canvas, heroId, armorInput) {
+      if (!canvas || !heroId || !HERO_MODELS[heroId]) return false;
       const ctx = canvas.getContext('2d');
+      if (!ctx) return false;
+
+      const sprite = this.getBakedFrame(heroId, armorInput, 'idle', 'down', 0, false);
+      if (!sprite) return false;
+
+      const w = canvas.width || 64;
+      const h = canvas.height || 64;
+      ctx.save();
       ctx.imageSmoothingEnabled = false;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      const heroMeta = (global.KNG.HEROES || []).find(h => h.id === heroId);
-      const g = ctx.createLinearGradient(0, 0, 0, canvas.height);
-      g.addColorStop(0, (heroMeta && heroMeta.color) || '#2d4a66');
-      g.addColorStop(1, '#111622');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      // Nền gradient nhẹ nhàng tách nhân vật
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, '#1e293b');
+      grad.addColorStop(1, '#0f172a');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
 
-      // Cắt phần chân dung bán thân (từ đỉnh đầu tới thắt lưng)
-      ctx.drawImage(spr, 8, 4, 32, 32, 0, 2, canvas.width, canvas.height);
+      // Cắt vùng chân dung (8, 4, 32, 32) từ lưới 48x48
+      ctx.drawImage(sprite, 8, 4, 32, 32, 0, 0, w, h);
+      ctx.restore();
       return true;
     }
   };
 
-  global.KNG.HeroEngine = Engine;
+  KNG.HeroEngine = Engine;
   global.HERO_WEAPON_ENGINE = Engine;
 })(typeof window !== 'undefined' ? window : globalThis);

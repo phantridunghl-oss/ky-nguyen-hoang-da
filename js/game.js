@@ -322,7 +322,7 @@ window.KNG = window.KNG || {};
         x: 750, y: 660, vx: 0, vy: 0, faceX: 1, dir: 'down', aimAngle: 0,
         hitFlash: 0, eatT: 0, statusEffects: {},
         weaponId: 'fists', armorId: null,
-        equipSlots: { head: null, chest: null, hands: null, feet: null, offhand: null, seal: null },
+        equipSlots: { head: null, chest: null, hands: null, legs: null, feet: null, offhand: null, seal: null },
         qCd: 0, atkCd: 0, dashCd: 0, speedBuff: 0
       },
       zoneId: 'camp',
@@ -529,25 +529,50 @@ window.KNG = window.KNG || {};
   function recalcStats() {
     const p = state.player;
     const hero = window.KNG.HEROES.find(h => h.id === p.heroId) || window.KNG.HEROES[0];
-    const armor = window.KNG.ARMORS.find(a => a.id === p.armorId);
-    const armMult = armor ? getRarityObj((state.armorRarities || {})[armor.id]).mult : 1;
-    const armEnh = armor ? (1 + getEnh('a:' + armor.id).lv * 0.1) : 1;
+    const eq = p.equipSlots || { head: null, chest: p.armorId || null, hands: null, legs: null, feet: null, offhand: null, seal: null };
+    if (!('legs' in eq)) eq.legs = null;
+    p.equipSlots = eq;
+    // Sum HP & Armor across ALL equipped modular armor slots (head, chest, hands, legs, feet)
+    const armorSlotKeys = ['head', 'chest', 'hands', 'legs', 'feet'];
+    let eqArmorHp = 0, eqArmorDef = 0, hasAnyArmor = false;
+    armorSlotKeys.forEach(sk => {
+      const aId = eq[sk];
+      if (!aId) return;
+      const aObj = (window.KNG.ARMORS || []).find(a => a.id === aId);
+      if (!aObj) return;
+      hasAnyArmor = true;
+      const aMult = getRarityObj((state.armorRarities || {})[aObj.id]).mult;
+      const aEnh = 1 + getEnh('a:' + aObj.id).lv * 0.1;
+      // Full set gives 100% stat split across 5 pieces (chest 30%, legs 22%, head 20%, hands 14%, feet 14%)
+      const share = sk === 'chest' ? 0.30 : sk === 'legs' ? 0.22 : sk === 'head' ? 0.20 : 0.14;
+      eqArmorHp += Math.round((aObj.hp || 0) * aMult * aEnh * share);
+      eqArmorDef += Math.round((aObj.def || 0) * aMult * aEnh * share);
+    });
+    const legacyChest = (!hasAnyArmor && p.armorId) ? (window.KNG.ARMORS || []).find(a => a.id === p.armorId) : null;
+    const legMult = legacyChest ? getRarityObj((state.armorRarities || {})[legacyChest.id]).mult : 1;
+    const legEnh = legacyChest ? (1 + getEnh('a:' + legacyChest.id).lv * 0.1) : 1;
+    const chestObj = (window.KNG.ARMORS || []).find(a => a.id === (eq.chest || p.armorId));
     const sadKey = getActiveSaddleKey();
     const sadLv = sadKey ? getEnh(sadKey).lv : 0;
     const bb = getBestiaryBonuses();
-    // Balanced ARK v1.6.8 formulas (Lv.1 -> Lv.100+ -> Lv.200+ Ascended) — NEVER auto-fill current HP/STA!
+    // Balanced ARK v1.8.0 formulas (Lv.1 -> Lv.100+ -> Lv.220) — NEVER auto-fill current HP/STA!
     const lvNow = p.lv || 1;
     const hpPerPt = lvNow >= 200 ? 14 : lvNow >= 100 ? 12 : 10;
     const staPerPt = lvNow >= 100 ? 12 : 10;
-    p.maxHp = 100 + hero.baseBonus.hp + (p.stats.hp || 0) * hpPerPt + (armor ? Math.round(armor.hp * armMult * armEnh) : 0) + sadLv * 18;
+    const totalArmHp = hasAnyArmor ? eqArmorHp : (legacyChest ? Math.round(legacyChest.hp * legMult * legEnh) : 0);
+    const totalArmDef = hasAnyArmor ? eqArmorDef : (legacyChest ? Math.round(legacyChest.def * legMult * legEnh) : 0);
+    p.maxHp = 100 + hero.baseBonus.hp + (p.stats.hp || 0) * hpPerPt + totalArmHp + sadLv * 18;
     p.maxSta = 100 + hero.baseBonus.sta + (p.stats.sta || 0) * staPerPt + bb.staBonus;
     p.maxOxy = 100 + (p.stats.oxy || 0) * 20;
     p.maxFood = 100 + (p.stats.food || 0) * 10;
     const atkPct = 100 + (p.stats.atk || 0) * 5;
     p.atk = Math.round((10 + hero.baseBonus.atk) * (atkPct / 100) * bb.atkMult);
-    p.def = 2 + (armor ? Math.round(armor.def * armMult * armEnh) : 0) + sadLv * 2;
+    p.def = 2 + totalArmDef + sadLv * 2;
+    p.totalArmor = (window.KNG.ArkBalance && window.KNG.ArkBalance.getTotalPlayerArmor)
+      ? Math.max(p.def, window.KNG.ArkBalance.getTotalPlayerArmor(p, state))
+      : p.def;
     const spdPct = Math.min(175, 100 + (p.stats.spd || 0) * 1.5);
-    p.spd = Math.round((205 + hero.baseBonus.spd * 7 + (armor && armor.spd ? armor.spd : 0)) * (spdPct / 100));
+    p.spd = Math.round((205 + hero.baseBonus.spd * 7 + (chestObj && chestObj.spd ? chestObj.spd : 0)) * (spdPct / 100));
     p.craftSpeedMult = 1 + (p.stats.craft || 0) * 0.10;
     p.fortitude = (p.stats.fort || 0) * 2;
     p.dotResist = Math.min(0.6, p.fortitude * 0.01);
@@ -555,6 +580,32 @@ window.KNG = window.KNG || {};
     p.sta = Math.min(p.sta !== undefined ? p.sta : p.maxSta, p.maxSta);
     p.food = Math.min(p.food !== undefined ? p.food : p.maxFood, p.maxFood);
     p.oxy = Math.min(p.oxy === undefined ? p.maxOxy : p.oxy, p.maxOxy);
+  }
+
+  function computeArkMitigatedPlayerDmg(rawDmg, opts) {
+    const p = state.player;
+    const totArm = (window.KNG.ArkBalance && window.KNG.ArkBalance.getTotalPlayerArmor)
+      ? Math.max(p.def || 0, window.KNG.ArkBalance.getTotalPlayerArmor(p, state))
+      : (p.totalArmor || p.def || 0);
+    if (window.KNG.ArkBalance && window.KNG.ArkBalance.computeDamageTaken) {
+      return window.KNG.ArkBalance.computeDamageTaken(rawDmg, totArm, Object.assign({ statusEffects: p.statusEffects }, opts));
+    }
+    const effArm = (p.statusEffects && p.statusEffects.acid) ? totArm * 0.6 : totArm;
+    return Math.max(1, Math.round(rawDmg * (100 / (100 + effArm))));
+  }
+
+  function computeArkMitigatedPetDmg(pet, rawDmg, opts) {
+    if (!pet) return Math.max(1, Math.round(rawDmg));
+    const totArm = (window.KNG.ArkBalance && window.KNG.ArkBalance.getTotalCreatureArmor)
+      ? window.KNG.ArkBalance.getTotalCreatureArmor(pet, opts)
+      : (pet.saddle ? 25 : 0);
+    const hasImprint = !!(opts && opts.imprintRiderBonus) || !!(state.mounted && state.activePet === pet && pet.imprinted);
+    if (window.KNG.ArkBalance && window.KNG.ArkBalance.computeDamageTaken) {
+      return window.KNG.ArkBalance.computeDamageTaken(rawDmg, totArm, Object.assign({ statusEffects: pet.statusEffects, imprintRiderBonus: hasImprint }, opts));
+    }
+    let taken = rawDmg * (100 / (100 + totArm));
+    if (hasImprint) taken *= 0.70;
+    return Math.max(1, Math.round(taken));
   }
 
   function toast(msg, kind) {
@@ -930,7 +981,7 @@ window.KNG = window.KNG || {};
         }
       } else if (tKind === 'player' && !isPlayerImmune()) {
         const p = state.player;
-        let finalD = Math.max(2, Math.round(dmg - Math.floor(p.def * 0.35)));
+        let finalD = computeArkMitigatedPlayerDmg(dmg);
         if (p.shield > 0) { const ab = Math.min(p.shield, finalD); p.shield -= ab; finalD -= ab; }
         p.hp -= finalD; p.hitFlash = 0.1; p.lastDamagedAt = state.time; state.playerHurtTimer = 6;
         floater(p.x, p.y - 36, '-' + finalD, col);
@@ -938,8 +989,9 @@ window.KNG = window.KNG || {};
         if (spSkill.status2) applyStatus(p, spSkill.status2, 1, attackerId);
         if (p.hp <= 0) triggerDeathRespawn();
       } else if (tKind === 'pet') {
-        tgt.hp -= Math.max(2, Math.round(dmg * 0.78)); tgt.hitFlash = 0.12;
-        floater(tgt.x, tgt.y - 34, '-' + Math.max(2, Math.round(dmg * 0.78)), col);
+        const petD = computeArkMitigatedPetDmg(tgt, dmg);
+        tgt.hp -= petD; tgt.hitFlash = 0.12;
+        floater(tgt.x, tgt.y - 34, '-' + petD, col);
       }
     };
 
@@ -1354,8 +1406,27 @@ window.KNG = window.KNG || {};
     corpse.corpseHp = Math.max(0, corpse.corpseHp - deal);
     const w = getWeapon();
     const wId = (w && w.id) || '';
-    const isPick = !pet && (wId === 'stone_pick' || wId === 'iron_pick');
-    const isAxeOrBlade = !pet && (wId === 'stone_axe' || wId === 'iron_axe' || wId.includes('sword') || wId.includes('dagger') || wId.includes('blade'));
+    const isPick = !pet && (wId === 'stone_pick' || wId === 'iron_pick' || wId.includes('pick') || wId.includes('drill'));
+    const isAxeOrBlade = !pet && (wId === 'stone_axe' || wId === 'iron_axe' || wId.includes('axe') || wId.includes('sword') || wId.includes('dagger') || wId.includes('blade'));
+    const arkMat = window.KNG.ArkHarvestMatrix;
+    const arkCorpseRes = (arkMat && arkMat.computeHarvestResult)
+      ? arkMat.computeHarvestResult({
+          propKind: 'corpse',
+          corpseSpec: corpse.spec || (corpse.creatureId && window.KNG.CREATURE_MAP && window.KNG.CREATURE_MAP[corpse.creatureId]) || {},
+          weapon: w,
+          pet: pet || null,
+          mountSpec: sp || null,
+          nodeSize: 'medium'
+        })
+      : null;
+    if (arkCorpseRes && arkCorpseRes.blocked) {
+      if (state.time - (state._lastHerbCorpseToast || -9) > 1.8) {
+        state._lastHerbCorpseToast = state.time;
+        toast('⚠ ' + arkCorpseRes.reason, 'bad');
+      }
+      floater(corpse.x, corpse.y - 26, '🔒 0% Cạo xác!', '#ff7675');
+      return { blocked: true, dmg: 0, harvested: 0 };
+    }
     let harvested = 0;
     const pool = corpse.harvestPool || {};
     Object.keys(pool).forEach(k => {
@@ -1365,10 +1436,12 @@ window.KNG = window.KNG || {};
       let mult = 1;
       if (isPick && isMeat) mult = 2;
       else if (isAxeOrBlade && isHidePart) mult = 2;
+      else if (pet) mult = 2;
       const take = Math.min(pool[k], Math.max(1, mult));
       pool[k] -= take;
       if (pool[k] <= 0) delete pool[k];
-      const give = (isPick && isMeat) || (isAxeOrBlade && isHidePart) ? Math.min(take + 1, take * 2) : take;
+      const bonusFromArk = (arkCorpseRes && arkCorpseRes.items && arkCorpseRes.items[k]) ? Math.max(0, Math.min(2, Math.round(arkCorpseRes.items[k] * 0.25))) : 0;
+      const give = ((isPick && isMeat) || (isAxeOrBlade && isHidePart) ? Math.min(take + 1, take * 2) : take) + bonusFromArk;
       if (pet) {
         if (window.KNG.Taming && window.KNG.Taming.addItemToPet) window.KNG.Taming.addItemToPet(pet, sp, k, give);
         else { pet.inv = pet.inv || {}; pet.inv[k] = (pet.inv[k] || 0) + give; }
@@ -1815,12 +1888,14 @@ window.KNG = window.KNG || {};
   function equipArmorToSlot(armorId, preferredSlot) {
     const a = (window.KNG.ARMORS || []).find(x => x.id === armorId);
     if (!a || !state.ownedArmors.includes(armorId)) return false;
-    if (!state.player.equipSlots) state.player.equipSlots = { head: null, chest: state.player.armorId || null, hands: null, feet: null, offhand: null, seal: null };
-    const slotKey = (preferredSlot && ['head', 'chest', 'hands', 'feet'].includes(preferredSlot))
+    if (!state.player.equipSlots) state.player.equipSlots = { head: null, chest: state.player.armorId || null, hands: null, legs: null, feet: null, offhand: null, seal: null };
+    if (!('legs' in state.player.equipSlots)) state.player.equipSlots.legs = null;
+    const slotKey = (preferredSlot && ['head', 'chest', 'hands', 'legs', 'feet', 'offhand'].includes(preferredSlot))
       ? preferredSlot
       : (_v151 ? _v151.inferEquipSlot(a) : 'chest');
     state.player.equipSlots[slotKey] = armorId;
     if (slotKey === 'chest') state.player.armorId = armorId;
+    if (window.KNG.HeroEngine && typeof window.KNG.HeroEngine.clearCache === 'function') window.KNG.HeroEngine.clearCache();
     recalcStats(); saveGame(true); updateHUD();
     return true;
   }
@@ -1830,6 +1905,7 @@ window.KNG = window.KNG || {};
     if (!state.player.equipSlots[slotKey]) return false;
     state.player.equipSlots[slotKey] = null;
     if (slotKey === 'chest') state.player.armorId = null;
+    if (window.KNG.HeroEngine && typeof window.KNG.HeroEngine.clearCache === 'function') window.KNG.HeroEngine.clearCache();
     recalcStats(); saveGame(true); updateHUD();
     return true;
   }
@@ -2350,25 +2426,43 @@ window.KNG = window.KNG || {};
     const total = Math.round(amount * (ev && ev.id === 'x2_exp' ? 2 : 1) * bmMult * bbExp);
     const p = state.player;
     const cap = getPlayerMaxLevel();
-    if (total > 0) {
-      p.score += total;
-      p.exp += total;
+    const prevLv = p.lv || 1;
+    const arkBal = window.KNG.ArkBalance;
+    if (arkBal && arkBal.grantBalancedExp) {
+      const balRes = arkBal.grantBalancedExp(p, state.activePet, total, opts.source || 'combat', {
+        isMounted: !!state.mounted,
+        maxLevelCap: cap,
+        skipPet: !!opts.skipPet
+      });
+      if (balRes.player && balRes.player.leveledUp) {
+        for (let lvStep = prevLv + 1; lvStep <= p.lv; lvStep++) {
+          toast(`🎉 Lên Lv.${lvStep}! (+3 Điểm Tiềm Năng, +1 Học Thức — mở [C] để cộng chỉ số)`, 'good');
+          logChat(`[Thế giới] ${p.name} đạt cấp độ Lv.${lvStep}!`, 'sys');
+        }
+        if (window.KNG.Audio) window.KNG.Audio.play('levelup');
+      }
+      if (balRes.pet && balRes.pet.leveledUp) {
+        toast(`⬆️ ${state.activePet.name} +${balRes.pet.levelsGained} điểm chờ! (Cấp cày +${balRes.pet.domesticLevel}/${balRes.pet.maxCap})`, 'good');
+      }
+    } else {
+      if (total > 0) {
+        p.score += total;
+        p.exp += total;
+      }
+      while (p.exp >= p.maxExp && p.lv < cap) {
+        p.exp -= p.maxExp; p.lv += 1;
+        p.statPts += 3;
+        p.techPts += 1;
+        p.maxExp = Math.round(100 * Math.pow(1.065, Math.min(p.lv, 220) - 1));
+        toast(`🎉 Lên Lv.${p.lv}! (+3 Điểm Tiềm Năng, +1 Học Thức — mở [C] để cộng chỉ số)`, 'good');
+        if (window.KNG.Audio) window.KNG.Audio.play('levelup');
+        logChat(`[Thế giới] ${p.name} đạt cấp độ Lv.${p.lv}!`, 'sys');
+      }
+      if (p.lv >= cap && cap < ABSOLUTE_MAX_LEVEL && p.exp > p.maxExp) {
+        p.exp = p.maxExp;
+      }
+      if (total > 0 && !opts.skipPet && state.activePet) window.KNG.Taming.grantPetExp(state.activePet, Math.round(total * 0.7), toast);
     }
-    // PURE MANUAL STAT GAIN: leveling up grants ONLY +3 statPts & +1 techPts (no auto HP/STA/ATK gain or refill!)
-    while (p.exp >= p.maxExp && p.lv < cap) {
-      p.exp -= p.maxExp; p.lv += 1;
-      p.statPts += 3;
-      p.techPts += 1;
-      p.maxExp = Math.round(100 * Math.pow(1.065, Math.min(p.lv, 220) - 1));
-      toast(`🎉 Lên Lv.${p.lv}! (+3 Điểm Tiềm Năng, +1 Học Thức — mở [C] để cộng chỉ số)`, 'good');
-      if (window.KNG.Audio) window.KNG.Audio.play('levelup');
-      logChat(`[Thế giới] ${p.name} đạt cấp độ Lv.${p.lv}!`, 'sys');
-    }
-    if (p.lv >= cap && cap < ABSOLUTE_MAX_LEVEL && p.exp > p.maxExp) {
-      p.exp = p.maxExp;
-    }
-    // Pets gain combat EXP strictly via damageContributors (not passive watching!)
-    if (total > 0 && !opts.skipPet && state.activePet) window.KNG.Taming.grantPetExp(state.activePet, Math.round(total * 0.7), toast);
     if (total > 0 && window.KNG.MP && window.KNG.MP.party.members.length > 0 && !window.KNG._sharingExp) {
       window.KNG.MP.shareExp(total, state.zoneId, p.name);
     }
@@ -2404,6 +2498,19 @@ window.KNG = window.KNG || {};
     const petOpts = Object.assign({}, opts, { zoneId: state.zoneId });
     const pet = window.KNG.Taming.createPetRecord(spec, lv, element, effRatio, petOpts);
     pet.hatched = !!isHatched;
+    const zNowAdd = window.KNG.ZONES[state.zoneId];
+    const aqAddChk = validateAquaticDeploy(spec, zNowAdd, state.player.x + 40, state.player.y + 20);
+    if (!aqAddChk.ok) {
+      pet.zoneId = null; // Keep Pure Aquatic safely in Cryopod if hatched/added on dry land
+      state.pets.push(pet);
+      if (!state.activePet) state.activePet = pet;
+      updateBestiary(spec.id, 'tamed', element);
+      const gObjA = window.KNG.GENDERS && window.KNG.GENDERS[pet.gender];
+      toast(`❄ ${gObjA ? gObjA.symbol + ' ' : ''}${pet.name} [Lv.${pet.lv}] là thủy sinh — đã cất an toàn vào Cryopod!`, 'info');
+      if (window.KNG.Audio) window.KNG.Audio.play(isHatched ? 'hatch' : 'tame');
+      saveGame(true);
+      return;
+    }
     pet.zoneId = state.zoneId;
     pet.x = state.player.x + 40; pet.y = state.player.y + 20;
     pet.anchorX = pet.x; pet.anchorY = pet.y;
@@ -2419,8 +2526,46 @@ window.KNG = window.KNG || {};
   }
 
   const isInWater = (z, x, y) => state.terrain ? state.terrain.isWater(x, y) : false;
+  const getWaterDepthAt = (z, x, y) => (state.terrain && state.terrain.getWaterDepth) ? state.terrain.getWaterDepth(x, y) : (isInWater(z, x, y) ? 2 : 0);
+  const isDeepWaterAt = (z, x, y) => getWaterDepthAt(z, x, y) >= 2;
   const isOnSkyVoid = (z, x, y) => state.terrain ? state.terrain.isSkyVoid(x, y) : false;
   const getElevationAt = (z, x, y) => state.terrain ? state.terrain.getElev(x, y) : 0;
+
+  // ===== v1.8.0: PURE AQUATIC vs AMPHIBIOUS CLASSIFICATION & STRICT DIVING LOCK =====
+  const AMPHIBIOUS_IDS = new Set(['giant_frog', 'giant_beaver', 'sarco', 'giant_turtle', 'spinosaurus', 'mecha_spino']);
+  const PURE_AQUATIC_IDS = new Set(['coelacanth', 'electric_ray', 'megalodon', 'plesiosaur', 'tusoteuthis', 'mecha_megalodon', 'boss_leviathan']);
+  function isAmphibiousSpecies(spec) {
+    if (!spec) return false;
+    const id = typeof spec === 'string' ? spec : (spec.id || spec.creatureId || '');
+    if (AMPHIBIOUS_IDS.has(id)) return true;
+    return !!(typeof spec === 'object' && (spec.amphibious || spec.isSemiAquatic));
+  }
+  function isPureAquaticSpecies(spec) {
+    if (!spec) return false;
+    const id = typeof spec === 'string' ? spec : (spec.id || spec.creatureId || '');
+    if (AMPHIBIOUS_IDS.has(id)) return false;
+    if (PURE_AQUATIC_IDS.has(id)) return true;
+    const sp = typeof spec === 'string' ? (window.KNG.CREATURE_MAP && window.KNG.CREATURE_MAP[id]) || (window.KNG.BOSSES && window.KNG.BOSSES[id]) : spec;
+    return !!(sp && sp.habitat === 'water' && !isAmphibiousSpecies(sp));
+  }
+  function canDiveAt(z, x, y) {
+    if (!z || !z.canDive || z.isLava || z.isSky || z.isCave) return false;
+    if (!state.terrain) return false;
+    if (state.terrain.isDeepWater) return state.terrain.isDeepWater(x, y);
+    return state.terrain.isWater(x, y);
+  }
+  function validateAquaticDeploy(spec, z, x, y) {
+    if (!isPureAquaticSpecies(spec)) return { ok: true, msg: '' };
+    const inDeep = !!(state.diving || (z && !z.isLava && !z.isSky && isDeepWaterAt(z, x, y)));
+    if (!inDeep) {
+      return { ok: false, msg: '⚠ Sinh vật thủy sinh chỉ có thể triệu hồi dưới vùng nước đủ sâu!' };
+    }
+    return { ok: true, msg: '' };
+  }
+  window.KNG.isAmphibiousSpecies = isAmphibiousSpecies;
+  window.KNG.isPureAquaticSpecies = isPureAquaticSpecies;
+  window.KNG.canDiveAt = canDiveAt;
+  window.KNG.validateAquaticDeploy = validateAquaticDeploy;
   const getMargin = (z) => window.KNG.getBorderMargin ? window.KNG.getBorderMargin(z) : 140;
   const clampToPlayable = (z, x, y) => {
     const m = z.isCave ? 120 : (window.KNG.CLOSED_EDGE_MARGIN || 140);
@@ -2549,12 +2694,19 @@ window.KNG = window.KNG || {};
     }
     if (!isFly && z.isLava && isInWater(z, x, y)) return { hit: true, soft: false };
     if (!isFly && isOnSkyVoid(z, x, y)) return { hit: true, soft: false };
+    if (opts.pureAquatic && !state.diving && state.terrain && state.terrain.getWaterDepth) {
+      const minD = state.terrain.hasDeepWaterTiles ? 2 : 1;
+      if (state.terrain.getWaterDepth(x, y) < minD) return { hit: true, soft: false, shoreBlock: true };
+    }
     // Soft props: tree trunks & rocks (blocked for walkers; climbers climb over w/ lift; flyers fly over)
     let onSoft = false;
     if (!state.diving) {
       for (const pr of (state.props || [])) {
         if (pr.hp <= 0 || pr.kind === 'tall_grass' || pr.kind === 'bush') continue;
-        const prR = ['rock','alloy','ruin_scrap','metal_node','crystal_node','obsidian_node','sulfur','vine_rock','moss_log','glow_shroom'].includes(pr.kind) ? 20 : 18;
+        const prR = window.KNG.getNodeCollisionRadius
+          ? window.KNG.getNodeCollisionRadius(pr, z.id)
+          : (['rock','alloy','ruin_scrap','metal_node','crystal_node','obsidian_node','sulfur','vine_rock','moss_log','glow_shroom'].includes(pr.kind) ? 20 : 18);
+        if (prR <= 0) continue;
         if (Math.hypot(x - pr.x, y - pr.y) < prR + r * 0.55) {
           if (!isClimb) return { hit: true, soft: true };
           onSoft = true;
@@ -2766,24 +2918,36 @@ window.KNG = window.KNG || {};
     const pickFrom = (arr) => arr.length ? arr[Math.floor(Math.random() * arr.length)] : specList[Math.floor(Math.random() * specList.length)];
 
     const pickEcoPos = (spec, tierClass, requireHigh) => {
-      const wantWater = spec.habitat === 'water' || spec.id === 'spinosaurus';
+      const pureAqua = isPureAquaticSpecies(spec);
+      const wantWater = pureAqua || spec.habitat === 'water' || spec.id === 'spinosaurus';
       const isAggro = spec.diet === 'carn' || spec.diet === 'mecha';
       const isApex = (spec.sizeTier || 2) >= 3 && isAggro;
       const minP = spawnOpts.minDistFromPlayer || 0;
-      for (let attempt = 0; attempt < 48; attempt++) {
+      for (let attempt = 0; attempt < 64; attempt++) {
         const x = sm + Math.random() * Math.max(100, zone.width - sm * 2);
         const y = sm + Math.random() * Math.max(100, zone.height - sm * 2);
         if (minP > 0 && Math.hypot(x - state.player.x, y - state.player.y) < minP) continue;
         if ((isAggro || isApex || tierClass === 'special') && isInSafeEntryBuffer(zone, x, y)) continue;
-        const inW = terrain.isWater(x, y);
+        const wDepth = terrain.getWaterDepth ? terrain.getWaterDepth(x, y) : (terrain.isWater(x, y) ? 2 : 0);
+        const inW = wDepth >= 1;
         const el = terrain.getElev(x, y);
-        if (wantWater && !zone.isSky && !inW) continue;
+        if (pureAqua) {
+          const minD = terrain.hasDeepWaterTiles ? 2 : 1;
+          if (zone.isSky || zone.isLava || wDepth < minD) continue;
+        } else if (wantWater && !zone.isSky && !inW) continue;
         if (!wantWater && spec.habitat === 'land' && (inW || terrain.isSkyVoid(x, y))) continue;
-        if (requireHigh && attempt < 28 && el < 1) continue;
+        if (requireHigh && attempt < 28 && el < 1 && !pureAqua) continue;
         if (tierClass === 't1' && attempt < 20 && el > 0 && spec.habitat === 'land') continue;
         if (isApex && apexPositions.some(ap => Math.hypot(ap.x - x, ap.y - y) < 1100)) continue;
         if (isApex) apexPositions.push({ x, y });
         return { x, y, el };
+      }
+      if (pureAqua) {
+        if (terrain.findNearestDeepWater) {
+          const dw = terrain.findNearestDeepWater(zone.width / 2, zone.height / 2, Math.max(zone.width, zone.height));
+          if (dw) return { x: dw.x, y: dw.y, el: 0 };
+        }
+        return null; // NEVER spawn Pure Aquatic on dry land!
       }
       return {
         x: Math.max(sm, Math.min(zone.width - sm, zone.width / 2 + (Math.random() - 0.5) * 600)),
@@ -2846,35 +3010,47 @@ window.KNG = window.KNG || {};
     for (let i = 0; i < nSpecial && count < targetTotal; i++) {
       const spec = pickFrom(tier3Pool.length ? tier3Pool : tier2Pool.length ? tier2Pool : specList);
       const pos = pickEcoPos(spec, 'special', true);
+      if (!pos) continue;
       spawnOne(spec, pos.x, pos.y, pos.el, false, true, count++);
     }
     // 2. Apex Tier 3 (solo, rarely pair 15%, >= 1100px apart!)
     for (let i = 0; i < nApex && count < targetTotal; i++) {
       const spec = pickFrom(tier3Pool);
       const pos = pickEcoPos(spec, 'apex', true);
+      if (!pos) continue;
       spawnOne(spec, pos.x, pos.y, pos.el, false, false, count++);
     }
     // 3. Tier 2 Mid-tier (solo or Male+Female pair w/ Mate Boost)
-    while (count < Math.min(targetTotal, nSpecial + nApex + nT2)) {
+    let safetyT2 = 0;
+    while (count < Math.min(targetTotal, nSpecial + nApex + nT2) && safetyT2++ < 80) {
       const spec = pickFrom(tier2Pool);
       const pos = pickEcoPos(spec, 't2', Math.random() < 0.55);
+      if (!pos) continue;
       const pair = Math.random() < 0.45 && count + 2 <= targetTotal;
       spawnOne(spec, pos.x, pos.y, pos.el, false, false, count++);
       if (pair) {
         const px = Math.max(sm, Math.min(zone.width - sm, pos.x + (Math.random() - 0.5) * 140));
         const py = Math.max(sm, Math.min(zone.height - sm, pos.y + (Math.random() - 0.5) * 140));
-        spawnOne(spec, px, py, pos.el, false, false, count++);
+        if (!isPureAquaticSpecies(spec) || isDeepWaterAt(zone, px, py)) {
+          spawnOne(spec, px, py, pos.el, false, false, count++);
+        }
       }
     }
     // 4. Tier 1 Peaceful & Small Herbivores (~50% remaining, herds of 2-4 w/ 15% baby chance, lowlands)
-    while (count < targetTotal) {
+    let safetyT1 = 0;
+    while (count < targetTotal && safetyT1++ < 120) {
       const spec = pickFrom(tier1Pool);
       const pos = pickEcoPos(spec, 't1', false);
+      if (!pos) continue;
       const herdSize = zone.isCave ? 1 : Math.min(targetTotal - count, 2 + Math.floor(Math.random() * 3));
       for (let k = 0; k < herdSize; k++) {
         const hx = Math.max(sm, Math.min(zone.width - sm, pos.x + (Math.random() - 0.5) * 160));
         const hy = Math.max(sm, Math.min(zone.height - sm, pos.y + (Math.random() - 0.5) * 160));
-        spawnOne(spec, hx, hy, pos.el, k === herdSize - 1 && Math.random() < 0.15, false, count++);
+        if (isPureAquaticSpecies(spec) && !isDeepWaterAt(zone, hx, hy)) {
+          spawnOne(spec, pos.x, pos.y, pos.el, k === herdSize - 1 && Math.random() < 0.15, false, count++);
+        } else {
+          spawnOne(spec, hx, hy, pos.el, k === herdSize - 1 && Math.random() < 0.15, false, count++);
+        }
       }
     }
     return { ents, eggs };
@@ -2979,10 +3155,23 @@ window.KNG = window.KNG || {};
       state.weather = zone.weatherBias === 'storm' ? 'storm' : zone.weatherBias === 'rain' ? 'rain' : 'clear';
 
       // 3. Pet zoneId transition: ONLY mounted pet & Follow pets in prevZoneId move with player!
+      // NEVER pull Pure Aquatic pets onto dry land!
       (state.pets || []).forEach(pet => {
+        const spPet = window.KNG.CREATURE_MAP[pet.creatureId];
+        const pureAq = isPureAquaticSpecies(spPet || pet);
         if (state.mounted && state.activePet && pet.uid === state.activePet.uid) {
-          pet.zoneId = zoneId; pet.x = state.player.x; pet.y = state.player.y;
+          if (pureAq && !isDeepWaterAt(zone, state.player.x, state.player.y)) {
+            state.mounted = false;
+            pet.zoneId = null; // Safe return to Cryopod when teleporting onto dry land
+            toast(`⚠ ${pet.name} là thủy sinh thuần túy — đã tự thu vào Cryopod khi lên bờ!`, 'info');
+          } else {
+            pet.zoneId = zoneId; pet.x = state.player.x; pet.y = state.player.y;
+          }
         } else if (prevZoneId && pet.zoneId === prevZoneId && (pet.moveMode || 'follow') === 'follow') {
+          if (pureAq && !isDeepWaterAt(zone, state.player.x, state.player.y)) {
+            // Keep safely in previous water zone rather than dragging onto dry land
+            return;
+          }
           pet.zoneId = zoneId;
           pet.x = state.player.x + 36 + (Math.random() - 0.5) * 28;
           pet.y = state.player.y + 18 + (Math.random() - 0.5) * 28;
@@ -3089,6 +3278,8 @@ window.KNG = window.KNG || {};
       ent.torpor = Math.min(mT, (ent.torpor || 0) + opts.torpor);
       if (ent.torpor >= mT && !ent.sleeping) {
         ent.sleeping = true;
+        // ARK KO-before-kill: tranq shot that triggers KO never accidentally kills the target!
+        if (!ent.isBoss && ent.hp <= 0) ent.hp = Math.max(1, Math.round(ent.maxHp * 0.05));
         if (_arkWS && _arkWS.getTorporWakeupSeconds) ent.wakeupSec = _arkWS.getTorporWakeupSeconds(ent);
         dropTargetsOnEntity(ent);
         floater(ent.x, ent.y - 46, '💤 ĐÃ NGỦ (E: Túi thú)!', '#d48aff');
@@ -3098,6 +3289,7 @@ window.KNG = window.KNG || {};
       ent.emp = Math.min(100, (ent.emp || 0) + opts.emp);
       if (ent.emp >= 100 && !ent.hackable) {
         ent.hackable = true;
+        if (!ent.isBoss && ent.hp <= 0) ent.hp = Math.max(1, Math.round(ent.maxHp * 0.05));
         dropTargetsOnEntity(ent);
         floater(ent.x, ent.y - 46, '⚡ TÊ LIỆT (E: Giải mã)!', '#2ae8ff');
       }
@@ -3269,18 +3461,79 @@ window.KNG = window.KNG || {};
             return true;
           }
         }
+        const toolLv = getEnh('w:' + state.player.weaponId).lv;
+        const toolMult = 1 + toolLv * 0.1;
+        const harvestPet = (state.mounted && state.activePet) ? state.activePet : null;
+        // Resolve nodeSize tier from EnvFlora / EnvWorldNodes for ARK v1.8.0 Harvest Matrix
+        let nodeSize = pr.sizeTier || 'medium';
+        if (ORGANIC_NODES.has(k) && window.KNG.EnvFlora && window.KNG.EnvFlora.getNodeTraits) {
+          const ft = window.KNG.EnvFlora.getNodeTraits(pr, state.zoneId);
+          if (ft && ft.tier && ft.tier.id) nodeSize = ft.tier.id === 'compact' ? 'small' : ft.tier.id;
+        } else if (MINERAL_NODES.has(k) && window.KNG.EnvWorldNodes && window.KNG.EnvWorldNodes.getNodeTraits) {
+          const mt = window.KNG.EnvWorldNodes.getNodeTraits(pr, state.zoneId);
+          if (mt && mt.tier && mt.tier.id) nodeSize = mt.tier.id === 'compact' ? 'small' : mt.tier.id;
+        }
+        const arkMat = window.KNG.ArkHarvestMatrix;
+        if (arkMat && arkMat.computeHarvestResult) {
+          const hRes = arkMat.computeHarvestResult({
+            propKind: k,
+            nodeSize,
+            weapon: w,
+            pet: harvestPet,
+            mountSpec
+          });
+          if (hRes.blocked) {
+            if (hRes.selfDamage > 0 && !isPlayerImmune()) {
+              state.player.hp = Math.max(1, state.player.hp - hRes.selfDamage);
+            }
+            floater(pr.x, pr.y - 24, '🔒 0% Thu thập!', '#ff7675');
+            if (state.time - (state._lastHarvestLockToast || -9) > 1.8) {
+              state._lastHarvestLockToast = state.time;
+              toast('⚠ ' + (hRes.reason || 'Không thể khai thác loại tài nguyên này!'), 'bad');
+            }
+            if (window.KNG.Audio) window.KNG.Audio.play('click');
+            return true;
+          }
+          pr.hp -= dmg;
+          pr.shakeT = 0.24;
+          if (hRes.selfDamage > 0 && !isPlayerImmune()) {
+            state.player.hp = Math.max(1, state.player.hp - hRes.selfDamage);
+            floater(state.player.x, state.player.y - 36, `-${hRes.selfDamage} Đấm tay`, '#ff9e7d');
+          }
+          const hPre = harvestPet ? '🐾 ' : '';
+          const putH = (id, q) => routeLoot(id, q, harvestPet, pr.x, pr.y, true);
+          const gotParts = [];
+          Object.entries(hRes.items || {}).forEach(([id, q]) => {
+            const qty = Math.max(1, Math.round(q * toolMult));
+            putH(id, qty);
+            const iName = (window.KNG.ITEMS && window.KNG.ITEMS[id] && window.KNG.ITEMS[id].name) || id;
+            gotParts.push(`+${qty} ${iName}`);
+          });
+          if (gotParts.length) floater(pr.x, pr.y - 24, hPre + gotParts.slice(0, 2).join(' '), MINERAL_NODES.has(k) ? '#ffd27d' : '#a5f59d');
+          if (hRes.exp > 0) grantExp(hRes.exp, { source: 'harvest', skipPet: !harvestPet });
+          const pCol = MINERAL_NODES.has(k) ? '#cbd5e1' : (BUSH_NODES.has(k) ? '#56bd5e' : '#8d6e4c');
+          spawnParticles(pr.x, pr.y - 12, 'dot', 5, pCol);
+          if (window.KNG.Audio) window.KNG.Audio.play(MINERAL_NODES.has(k) ? 'mine_rock' : 'chop_wood');
+          if (pr.hp <= 0) {
+            pr.falling = ORGANIC_NODES.has(k) && !BUSH_NODES.has(k) ? { t: 0, dur: 0.25, dir: state.player.x <= pr.x ? 1 : -1 } : null;
+            pr.regrowAt = state.time + 35;
+            const tryRespawn = () => {
+              if (Math.hypot(state.player.x - pr.x, state.player.y - pr.y) < 44) setTimeout(tryRespawn, 4000);
+              else { pr.hp = pr.maxHp; pr.regrowAt = 0; }
+            };
+            setTimeout(tryRespawn, 35000);
+          }
+          return true;
+        }
         const isOrg = ORGANIC_NODES.has(k);
         const isMin = MINERAL_NODES.has(k);
         const trikeBoost = (mountSpec && mountSpec.gatherBonus === 'wood_berry' && isOrg) ? 3 : 1;
         const ankyloBoost = (mountSpec && mountSpec.gatherBonus === 'stone_alloy' && isMin) ? 3 : 1;
-        const toolLv = getEnh('w:' + state.player.weaponId).lv;
-        const toolMult = 1 + toolLv * 0.1;
         const mult = Math.max(1, Math.round(Math.max(trikeBoost, ankyloBoost) * toolMult));
         pr.hp -= dmg;
         pr.shakeT = 0.24;
 
         let pCol = '#8d6e4c';
-        const harvestPet = (state.mounted && state.activePet) ? state.activePet : null;
         const putH = (id, q) => routeLoot(id, q, harvestPet, pr.x, pr.y, true);
         const hPre = harvestPet ? '🐾 ' : '';
         if (k === 'ruin_scrap' || k === 'alloy') {
@@ -3586,11 +3839,21 @@ window.KNG = window.KNG || {};
     if (!zone) return;
     if (state.diving) {
       state.diving = false;
+      state.player.elev = 0;
       toast('🌊 Đã nổi lên mặt nước!', 'info');
       updateHUD(); return;
     }
-    if (!zone.canDive || !isInWater(zone, state.player.x, state.player.y)) {
-      toast('Hãy xuống vùng nước sâu (Hồ/Biển/Đảo) để Lặn!', 'info'); return;
+    if (state.mounted && state.activePet) {
+      const mSp = window.KNG.CREATURE_MAP[state.activePet.creatureId];
+      if (mSp && mSp.habitat === 'air') {
+        toast('⚠ Không thể lặn khi đang cưỡi Thú Bay!', 'bad'); return;
+      }
+      if (mSp && mSp.habitat === 'land' && !isAmphibiousSpecies(mSp)) {
+        toast('⚠ Thú trên cạn không thể lặn sâu!', 'bad'); return;
+      }
+    }
+    if (!canDiveAt(zone, state.player.x, state.player.y)) {
+      toast('Hãy ra vùng Nước Sâu (Sông sâu / Biển / Đại dương) để Lặn!', 'info'); return;
     }
     state.diving = true; state.flying = false; state.sitting = false;
     toast('🤿 Đã lặn xuống Đáy Đại Dương! (C: Nổi lên)', 'good');
@@ -3916,7 +4179,17 @@ window.KNG = window.KNG || {};
       pet.moving = false;
       let placed = false;
       const radii = [44, 72, 104, 136];
-      if (z) {
+      const pureAquaPet = isPureAquaticSpecies(window.KNG.CREATURE_MAP[pet.creatureId] || pet);
+      if (pureAquaPet && z && state.terrain && state.terrain.findNearestDryShore) {
+        // Keep Pure Aquatic pet safely in water & place player on nearby dry shore if close!
+        const shore = state.terrain.findNearestDryShore(pet.x, pet.y, 140);
+        if (shore) {
+          state.player.x = shore.x; state.player.y = shore.y;
+          state.swimming = false; state.diving = false;
+          placed = true;
+        }
+      }
+      if (z && !placed) {
         for (let r = 0; r < radii.length && !placed; r++) {
           const rad = radii[r];
           for (let i = 0; i < 16; i++) {
@@ -4084,6 +4357,14 @@ window.KNG = window.KNG || {};
 
   function summonBoss(bossId) {
     const spec = window.KNG.BOSSES[bossId]; if (!spec) return;
+    const zNow = window.KNG.ZONES[state.zoneId];
+    if (isPureAquaticSpecies(spec)) {
+      const aqChk = validateAquaticDeploy(spec, zNow, state.player.x, state.player.y);
+      if (!aqChk.ok) {
+        toast(aqChk.msg, 'bad');
+        return false;
+      }
+    }
     const ent = {
       id: 'boss_' + Date.now(), spec, creatureId: spec.id, name: spec.name, title: spec.title || 'Siêu Boss',
       habitat: spec.habitat || (spec.shape === 'bird' ? 'air' : (spec.shape === 'aqua' || spec.shape === 'kraken') ? 'water' : 'land'),
@@ -4095,7 +4376,7 @@ window.KNG = window.KNG || {};
       hitFlash: 0, lungeT: 0, roarT: 0.7, eatT: 0, bossSkillCd: 3.5, statusEffects: {},
       torpor: 0, emp: 0, damageContributors: {}, provoked: 20, fleeTimer: 0, atkCd: 1, dead: false
     };
-    if (spec.underwaterOnly && !state.diving) state.diving = true;
+    if (spec.underwaterOnly && !state.diving && canDiveAt(zNow, state.player.x, state.player.y)) state.diving = true;
     state.entities.push(ent); state.activeBoss = ent; state.bossDelayHp = ent.maxHp;
     state.camShake = 0.45;
     state.fx.push({ kind: 'roar', x: ent.x, y: ent.y, r: 280, color: spec.accent || '#ff644a', life: 0.7, maxLife: 0.7 });
@@ -4118,9 +4399,7 @@ window.KNG = window.KNG || {};
     if (isPlayerImmune()) return;
     if (state.mounted && state.activePet && state.activePet.hp > 0) {
       const mt = state.activePet;
-      const saddleRed = mt.saddle ? 0.25 : 0;
-      const mateRed = mt.mateBoost ? 0.15 : 0;
-      const mDmg = Math.max(1, Math.round(rawDmg * (1 - Math.min(0.45, saddleRed + mateRed))));
+      const mDmg = computeArkMitigatedPetDmg(mt, rawDmg, { imprintRiderBonus: !!mt.imprinted });
       mt.hp -= mDmg;
       mt.hitFlash = 0.12;
       if (attackerRef) { mt.lastAttacker = { ref: attackerRef, at: state.time }; state.lastPetAttacker = { ref: attackerRef, at: state.time }; }
@@ -4130,7 +4409,7 @@ window.KNG = window.KNG || {};
       }
       return;
     }
-    let dmg = Math.max(2, Math.round(rawDmg - Math.floor(p.def * (p.statusEffects && p.statusEffects.acid ? 0.3 : 0.45))));
+    let dmg = computeArkMitigatedPlayerDmg(rawDmg);
     if (p.shield > 0) { const ab = Math.min(p.shield, dmg); p.shield -= ab; dmg -= ab; }
     p.hp -= dmg; p.hitFlash = 0.12; state.playerHurtTimer = 6;
     if (attackerRef) state.lastPlayerAttacker = { ref: attackerRef, at: state.time };
@@ -4792,7 +5071,7 @@ window.KNG = window.KNG || {};
     document.getElementById('btn-fly').classList.toggle('active', !!state.flying);
     document.getElementById('btn-grab').classList.toggle('hidden', !(canFly && state.flying));
     document.getElementById('btn-grab').classList.toggle('active', !!state.grabbedEntity);
-    const canDiveNow = !!(state.diving || (zone && zone.canDive && isInWater(zone, p.x, p.y) && (!state.mounted || (state.activePet && state.activePet.habitat === 'water'))));
+    const canDiveNow = !!(state.diving || (canDiveAt(zone, p.x, p.y) && (!state.mounted || (state.activePet && (isPureAquaticSpecies(msp) || isAmphibiousSpecies(msp))))));
     const bDive = document.getElementById('btn-dive'); if (bDive) { bDive.classList.toggle('hidden', !canDiveNow); bDive.classList.toggle('active', !!state.diving); }
     const bDash = document.getElementById('btn-dash'); if (bDash) bDash.classList.toggle('active', !!state.sitting);
     const canRoar = !!(msp && window.KNG.getAttackProfile && window.KNG.getAttackProfile(msp).canRoar);
@@ -5050,11 +5329,34 @@ window.KNG = window.KNG || {};
     const bSpr = document.getElementById('btn-sprint');
     if (bSpr) bSpr.classList.toggle('active', sprinting);
 
-    const inWaterNow = !state.flying && !zone.isLava && !zone.isSky && isInWater(zone, p.x, p.y);
+    const curWaterDepth = (!zone.isLava && !zone.isSky) ? getWaterDepthAt(zone, p.x, p.y) : 0;
+    const inWaterNow = !state.flying && curWaterDepth >= 1;
     const armObj = window.KNG.ARMORS.find(a => a.id === p.armorId);
     const hasFlippers = (state.inv.flippers || 0) > 0;
-    const isWaterMount = state.mounted && state.activePet && state.activePet.habitat === 'water';
+    const activeMountSpec = (state.mounted && state.activePet) ? window.KNG.CREATURE_MAP[state.activePet.creatureId] : null;
+    const isWaterMount = !!(activeMountSpec && (isPureAquaticSpecies(activeMountSpec) || isAmphibiousSpecies(activeMountSpec) || activeMountSpec.habitat === 'water'));
+    const isFlyMount = !!(activeMountSpec && activeMountSpec.habitat === 'air');
+    // Strict diving auto-surface & dry-land lock:
+    if (state.diving && !canDiveAt(zone, p.x, p.y)) {
+      state.diving = false;
+      p.elev = 0;
+      toast(curWaterDepth >= 1 ? '🌊 Đã tự động ngoi lên mặt nước (vùng nước nông)!' : '🏖 Đã lên bờ khô ráo!', 'info');
+    }
+    // Flyer touching deep water: forbid diving, auto-takeoff if stamina available else dismount (ARK rule)
+    if (isFlyMount && !state.flying && curWaterDepth >= 2) {
+      if ((state.activePet.sta || 0) > 10 && !zone.isCave) {
+        state.flying = true;
+        toast('🪽 Thú bay tự cất cánh khỏi mặt nước sâu!', 'info');
+      } else {
+        dismountCreature();
+        toast('⚠ Thú bay kiệt sức trên nước sâu — đã hất xuống yên!', 'bad');
+      }
+    }
     state.swimming = inWaterNow && !state.diving && !isWaterMount;
+    if (!inWaterNow && !state.diving) {
+      p.waterSinkY = (p.waterSinkY || 0) * Math.max(0, 1 - dt * 12);
+      if (Math.abs(p.waterSinkY) < 0.15) p.waterSinkY = 0;
+    }
     const swimMult = !inWaterNow ? 1.0 : isWaterMount ? 1.35 : (armObj && armObj.swimMult ? armObj.swimMult : hasFlippers ? 1.0 : 0.45);
     const waterStaDrain = state.swimming ? (armObj && armObj.waterStaMult ? 10 * armObj.waterStaMult : hasFlippers ? 5 : 11) : 0;
 
@@ -5360,9 +5662,21 @@ window.KNG = window.KNG || {};
     const pOnRamp = !!(state.terrain && state.terrain.isRamp && state.terrain.isRamp(p.x, p.y));
     const aheadX = p.x + Math.cos(p.aimAngle || 0) * 32, aheadY = p.y + Math.sin(p.aimAngle || 0) * 32;
     const downhillBoost = (pOnRamp && getElevationAt(zone, aheadX, aheadY) < pElevBefore) ? 1.12 : 1.0;
-    const mv = moveWithSlide(zone, p.x, p.y, stepDx * downhillBoost, stepDy * downhillBoost, { flying: state.flying, canClimb: canClimbNow, edgeGuard: !!(state.sitting && !state.flying && !state.diving), radius: state.mounted ? 15 : 14 });
+    const isPureAqMount = !!(state.mounted && activeMountSpec && isPureAquaticSpecies(activeMountSpec));
+    const mv = moveWithSlide(zone, p.x, p.y, stepDx * downhillBoost, stepDy * downhillBoost, {
+      flying: state.flying,
+      canClimb: canClimbNow,
+      pureAquatic: isPureAqMount,
+      edgeGuard: !!(state.sitting && !state.flying && !state.diving),
+      radius: state.mounted ? 15 : 14
+    });
     const prevPX = p.x, prevPY = p.y;
     p.x = mv.x; p.y = mv.y;
+    // Safety snap guard if a Pure Aquatic mount ever ends up on dry land
+    if (isPureAqMount && !state.diving && state.terrain && state.terrain.getWaterDepth && state.terrain.getWaterDepth(p.x, p.y) < 1 && state.terrain.findNearestDeepWater) {
+      const dw = state.terrain.findNearestDeepWater(p.x, p.y, 800);
+      if (dw) { p.x = dw.x; p.y = dw.y; }
+    }
     state.climbing = !state.flying && !!mv.climbing;
     // Absolute Hard-Sync: when mounted, player & mount share identical position, facing, elevation & zone!
     if (state.mounted && state.activePet) {
@@ -5590,10 +5904,15 @@ window.KNG = window.KNG || {};
           const sep = computeSeparation(pet, petsHere, 56);
           const decel = d < 60 ? Math.max(0.28, d / 60) : 1.0;
           const matchSpd = (state.sprinting || Math.hypot(p.x - pet.x, p.y - pet.y) > 220) ? Math.max(pet.spd * 1.25, 225) : pet.spd;
-          const fOpts = { flying: pet.habitat === 'air', canClimb: !!(window.KNG.canSpeciesClimb && window.KNG.canSpeciesClimb(sp)), radius: 12 };
+          const petPureAq = isPureAquaticSpecies(sp);
+          const fOpts = { flying: pet.habitat === 'air', pureAquatic: petPureAq, canClimb: !!(window.KNG.canSpeciesClimb && window.KNG.canSpeciesClimb(sp)), radius: 12 };
           const aimAng = steerAroundObstacles(zone, pet.x, pet.y, Math.atan2(dy + sep.y * 48, dx + sep.x * 48), matchSpd * decel * dt, fOpts);
           const mvP = moveWithSlide(zone, pet.x, pet.y, Math.cos(aimAng) * matchSpd * decel * dt, Math.sin(aimAng) * matchSpd * decel * dt, fOpts);
           pet.x = mvP.x; pet.y = mvP.y; pet.moving = true;
+          if (petPureAq && !state.diving && state.terrain && state.terrain.getWaterDepth && state.terrain.getWaterDepth(pet.x, pet.y) < 1 && state.terrain.findNearestDeepWater) {
+            const dw = state.terrain.findNearestDeepWater(pet.x, pet.y, 800);
+            if (dw) { pet.x = dw.x; pet.y = dw.y; }
+          }
           pet.dir = Math.abs(Math.cos(aimAng)) >= Math.abs(Math.sin(aimAng)) ? (Math.cos(aimAng) >= 0 ? 'right' : 'left') : (Math.sin(aimAng) >= 0 ? 'down' : 'up');
         }
       } else if (moveMode === 'stay') {
@@ -5603,6 +5922,7 @@ window.KNG = window.KNG || {};
         if (d > 14) {
           const mvP = moveWithSlide(zone, pet.x, pet.y, (dx / d) * pet.spd * 0.85 * dt, (dy / d) * pet.spd * 0.85 * dt, {
             flying: pet.habitat === 'air',
+            pureAquatic: isPureAquaticSpecies(sp),
             canClimb: !!(window.KNG.canSpeciesClimb && window.KNG.canSpeciesClimb(sp)),
             radius: 12
           });
@@ -5627,6 +5947,7 @@ window.KNG = window.KNG || {};
           if (d > 12) {
             const mvP = moveWithSlide(zone, pet.x, pet.y, (dx / d) * pet.spd * 0.45 * dt, (dy / d) * pet.spd * 0.45 * dt, {
               flying: pet.habitat === 'air',
+              pureAquatic: isPureAquaticSpecies(sp),
               canClimb: !!(window.KNG.canSpeciesClimb && window.KNG.canSpeciesClimb(sp)),
               radius: 12
             });
@@ -5739,7 +6060,7 @@ window.KNG = window.KNG || {};
       // Wild Creature Physics Charge tick
       if (e.chargeState) {
         const cs = e.chargeState; cs.timer -= dt; cs.elapsed = (cs.elapsed || 0) + dt;
-        const cOpts = { flying: e.habitat === 'air' || !!cs.barrelRoll, canClimb: window.KNG.canSpeciesClimb && window.KNG.canSpeciesClimb(e.spec), radius: 16 };
+        const cOpts = { flying: e.habitat === 'air' || !!cs.barrelRoll, pureAquatic: isPureAquaticSpecies(e.spec || e), canClimb: window.KNG.canSpeciesClimb && window.KNG.canSpeciesClimb(e.spec), radius: 16 };
         const cmv = moveWithSlide(zone, e.x, e.y, Math.cos(cs.ang) * cs.speed * dt, Math.sin(cs.ang) * cs.speed * dt, cOpts);
         const blocked = !cs.barrelRoll && Math.hypot(cmv.x - e.x, cmv.y - e.y) < cs.speed * dt * 0.25;
         e.x = cmv.x; e.y = cmv.y; e.moving = true;
@@ -5752,7 +6073,7 @@ window.KNG = window.KNG || {};
         }
         if (!cs.hitIds.includes('player') && Math.hypot(p.x - e.x, p.y - e.y) < 36 && !isPlayerImmune()) {
           cs.hitIds.push('player');
-          const finalD = Math.max(4, Math.round(cs.dmg - Math.floor(p.def * 0.35)));
+          const finalD = computeArkMitigatedPlayerDmg(cs.dmg);
           p.hp -= finalD; p.hitFlash = 0.14; p.lastDamagedAt = state.time; state.camShake = Math.max(state.camShake || 0, 0.22);
           p.x += Math.cos(cs.ang) * 44; p.y += Math.sin(cs.ang) * 32;
           floater(p.x, p.y - 38, `💥 -${finalD} CHOÁNG!`, cs.color);
@@ -5923,18 +6244,23 @@ window.KNG = window.KNG || {};
         const a = Math.atan2(tgt.y - e.y, tgt.x - e.x);
         const myBR = getBodyRadius(e, e.spec), tgtBR = getBodyRadius(tgt, tgt.spec);
         const holdDist = myBR + tgtBR + Math.min(34, (prof.range || 52) * 0.65);
+        const ePureAq = isPureAquaticSpecies(e.spec || e);
         if (d > holdDist) {
-          const eOpts = { flying: e.habitat === 'air', canClimb: window.KNG.canSpeciesClimb && window.KNG.canSpeciesClimb(e.spec), radius: 14 };
+          const eOpts = { flying: e.habitat === 'air', pureAquatic: ePureAq, canClimb: window.KNG.canSpeciesClimb && window.KNG.canSpeciesClimb(e.spec), radius: 14 };
           const sepE = computeSeparation(e, state.entities, 52);
           const steerAng = steerAroundObstacles(zone, e.x, e.y, Math.atan2(tgt.y - e.y + sepE.y * 44, tgt.x - e.x + sepE.x * 44), sp * 0.74 * dt, eOpts);
           const mvE = moveWithSlide(zone, e.x, e.y, Math.cos(steerAng) * sp * 0.74 * dt, Math.sin(steerAng) * sp * 0.74 * dt, eOpts);
           e.x = mvE.x; e.y = mvE.y; e.climbing = !!mvE.climbing;
           tryDestroyEnvProps(e, e.spec, { active: true, radius: e.isBoss ? 82 : 50 });
         }
+        if (ePureAq && !state.diving && state.terrain && state.terrain.getWaterDepth && state.terrain.getWaterDepth(e.x, e.y) < 1 && state.terrain.findNearestDeepWater) {
+          const dw = state.terrain.findNearestDeepWater(e.x, e.y, 800);
+          if (dw) { e.x = dw.x; e.y = dw.y; }
+        }
         e.atkCd -= dt;
         const boostAtk = e.atk * (e.mateBoost ? 1.15 : 1) * (e.intimidated > 0 ? 0.80 : 1);
 
-        // 5th Boss Leviathan Kraken 3 Special Abilities (targets Player safely respecting shield)
+        // 5th Boss Leviathan Kraken 3 Special Abilities (targets Player safely respecting shield & ARK armor)
         if (e.creatureId === 'boss_leviathan' && tKind === 'player' && !isPlayerImmune()) {
           e.bossSkillCd = (e.bossSkillCd || 4) - dt;
           if (e.bossSkillCd <= 0) {
@@ -5943,10 +6269,10 @@ window.KNG = window.KNG || {};
             if (pick === 0) {
               state.fx.push({ kind: 'roar', x: e.x, y: e.y, r: 280, color: '#36f5ff', life: 0.7, maxLife: 0.7 });
               const pa = Math.atan2(e.y - p.y, e.x - p.x); p.x += Math.cos(pa) * 95; p.y += Math.sin(pa) * 95;
-              p.hp -= Math.round(boostAtk * 0.7); floater(p.x, p.y - 42, '🌀 XOÁY NƯỚC!', '#36f5ff');
+              p.hp -= computeArkMitigatedPlayerDmg(boostAtk * 0.7); floater(p.x, p.y - 42, '🌀 XOÁY NƯỚC!', '#36f5ff');
             } else if (pick === 1) {
               state.fx.push({ kind: 'slash', x: p.x, y: p.y, r: 68, ang: a, color: '#ff3b5c', lineW: 10, life: 0.35, maxLife: 0.35 });
-              applyStatus(p, 'bleed', 1); p.hp -= Math.round(boostAtk * 0.9);
+              applyStatus(p, 'bleed', 1); p.hp -= computeArkMitigatedPlayerDmg(boostAtk * 0.9);
               floater(p.x, p.y - 42, '🐙 QUẤT XÚC TU!', '#ff3b5c');
             } else {
               state.fx.push({ x: p.x, y: p.y, r: 95, color: '#1b1026', lineW: 8, life: 0.8, maxLife: 0.8 });
@@ -6069,11 +6395,20 @@ window.KNG = window.KNG || {};
         if (e.wanderT <= 0) { e.wanderT = 1.6 + Math.random() * 2; e.wx = (Math.random() - 0.5) * 2; e.wy = (Math.random() - 0.5) * 2; }
         const wLen = Math.hypot(e.wx, e.wy);
         if (wLen > 0.1) {
-          const wOpts = { flying: e.habitat === 'air', canClimb: window.KNG.canSpeciesClimb && window.KNG.canSpeciesClimb(e.spec), radius: 14 };
+          const wPureAq = isPureAquaticSpecies(e.spec || e);
+          const wOpts = { flying: e.habitat === 'air', pureAquatic: wPureAq, canClimb: window.KNG.canSpeciesClimb && window.KNG.canSpeciesClimb(e.spec), radius: 14 };
           const sepW = computeSeparation(e, state.entities, 48);
           const wAng = steerAroundObstacles(zone, e.x, e.y, Math.atan2(e.wy + sepW.y * 0.8, e.wx + sepW.x * 0.8), sp * 0.28 * dt, wOpts);
           const mvW = moveWithSlide(zone, e.x, e.y, Math.cos(wAng) * sp * 0.28 * dt, Math.sin(wAng) * sp * 0.28 * dt, wOpts);
+          if (wPureAq && Math.hypot(mvW.x - e.x, mvW.y - e.y) < sp * 0.08 * dt) {
+            // Pure Aquatic hit shallow shoreline -> reverse heading cleanly back to deep water!
+            e.wx = -e.wx; e.wy = -e.wy; e.wanderT = 1.2;
+          }
           e.x = mvW.x; e.y = mvW.y;
+          if (wPureAq && !state.diving && state.terrain && state.terrain.getWaterDepth && state.terrain.getWaterDepth(e.x, e.y) < 1 && state.terrain.findNearestDeepWater) {
+            const dw = state.terrain.findNearestDeepWater(e.x, e.y, 800);
+            if (dw) { e.x = dw.x; e.y = dw.y; }
+          }
           e.faceX = Math.cos(wAng) >= 0 ? 1 : -1;
         }
       }
@@ -6804,7 +7139,13 @@ window.KNG = window.KNG || {};
       body.querySelectorAll('[data-cryop]').forEach(b => b.onclick = () => {
         const pt = state.pets.find(x => x.uid === b.dataset.cryop); if (!pt) return;
         if (pt.zoneId) { pt.zoneId = null; pt.statusEffects = {}; if (state.activePet && state.activePet.uid === pt.uid) { state.activePet = null; state.mounted = false; state.flying = false; } toast(`❄️ Đã cất ${pt.name} vào Cryopod!`, 'info'); }
-        else { pt.zoneId = state.zoneId; pt.x = state.player.x + 38; pt.y = state.player.y + 18; pt.anchorX = pt.x; pt.anchorY = pt.y; toast(`🐾 Đã thả ${pt.name} ra bên cạnh!`, 'good'); }
+        else {
+          const spC = window.KNG.CREATURE_MAP[pt.creatureId];
+          const zNow = window.KNG.ZONES[state.zoneId];
+          const aqChk = validateAquaticDeploy(spC || pt, zNow, state.player.x + 38, state.player.y + 18);
+          if (!aqChk.ok) { toast(aqChk.msg, 'bad'); return; }
+          pt.zoneId = state.zoneId; pt.x = state.player.x + 38; pt.y = state.player.y + 18; pt.anchorX = pt.x; pt.anchorY = pt.y; toast(`🐾 Đã thả ${pt.name} ra bên cạnh!`, 'good');
+        }
         saveGame(true); openModal('cryo_depot');
       });
     } else if (type === 'mecha_foundry') {
@@ -7851,6 +8192,9 @@ window.KNG = window.KNG || {};
           const tamed = body.querySelector('#gm-cr-tame').checked;
           if (kind === 'b') { closeModal(); summonBoss(id); return; }
           const spec = window.KNG.CREATURE_MAP[id]; if (!spec) return;
+          const zGm = window.KNG.ZONES[state.zoneId];
+          const aqGmChk = validateAquaticDeploy(spec, zGm, state.player.x + (tamed ? 56 : 90), state.player.y + (tamed ? 12 : 0));
+          if (!aqGmChk.ok) { toast(aqGmChk.msg, 'bad'); return; }
           const elem = ['fire','ice','lightning','poison'].includes(variant) ? variant : null;
           const isElite = variant === 'elite';
           if (tamed) {
@@ -8005,7 +8349,7 @@ window.KNG = window.KNG || {};
       else if (e.code === 'Tab') { e.preventDefault(); if (currentModal === 'pet_detail' && lastPetDetailRef) { petCenterTab = petCenterTab === 'pet' ? 'player' : 'pet'; openModal('pet_detail', lastPetDetailRef); } else if (state.spyglass && state.spyglass.active) cycleSpyglassTarget(); else switchWeapon(); }
       else if (e.code === getBind('dive')) {
         const z = window.KNG.ZONES[state.zoneId];
-        if (state.diving || (z && z.canDive && isInWater(z, state.player.x, state.player.y))) toggleDive();
+        if (state.diving || canDiveAt(z, state.player.x, state.player.y)) toggleDive();
         else openModal('stats');
       }
       else if (e.code === getBind('tech')) { if (e.shiftKey) fireGroupWhistle('attack'); else openModal('tech'); }

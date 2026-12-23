@@ -378,6 +378,25 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       }
     }
     const isRampCell = (x, y) => rampGrid[Math.max(0, Math.min(rows - 1, y)) * cols + Math.max(0, Math.min(cols - 1, x))] === 1;
+    const waterDepthGrid = new Uint8Array(cols * rows);
+    let hasDeepWaterTiles = false;
+    if (!zone.isSky && !zone.isLava) {
+      for (let gy = 0; gy < rows; gy++) {
+        for (let gx = 0; gx < cols; gx++) {
+          const idx = gy * cols + gx;
+          if (biomeGrid[idx] !== 1) continue;
+          const isEdgeD = getB(gx, gy - 1) !== 1 || getB(gx, gy + 1) !== 1 || getB(gx - 1, gy) !== 1 || getB(gx + 1, gy) !== 1;
+          if (isEdgeD) {
+            waterDepthGrid[idx] = 1;
+          } else {
+            const ring2D = getB(gx - 2, gy) !== 1 || getB(gx + 2, gy) !== 1 || getB(gx, gy - 2) !== 1 || getB(gx, gy + 2) !== 1 ||
+              getB(gx - 1, gy - 1) !== 1 || getB(gx + 1, gy - 1) !== 1 || getB(gx - 1, gy + 1) !== 1 || getB(gx + 1, gy + 1) !== 1;
+            waterDepthGrid[idx] = ring2D ? 2 : 3;
+            hasDeepWaterTiles = true;
+          }
+        }
+      }
+    }
     const lilyPads = [], waterGlints = [];
 
     const floorKey = zone.terrainStyle === 'beach' ? 'sand'
@@ -672,12 +691,73 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
     }
 
     const terrain = {
-      canvas: mapC, cols, rows, cellW, cellH, elevGrid, biomeGrid, rampGrid, lilyPads, waterGlints, decos, wildlife,
+      canvas: mapC, cols, rows, cellW, cellH, elevGrid, biomeGrid, rampGrid, waterDepthGrid, hasDeepWaterTiles, lilyPads, waterGlints, decos, wildlife,
       isWater(wx, wy) {
         if (zone.isSky) return false;
         const gx = Math.max(0, Math.min(cols - 1, Math.floor(wx / cellW)));
         const gy = Math.max(0, Math.min(rows - 1, Math.floor(wy / cellH)));
         return biomeGrid[gy * cols + gx] === 1;
+      },
+      getWaterDepth(wx, wy) {
+        if (zone.isSky || zone.isLava) return 0;
+        const gx = Math.max(0, Math.min(cols - 1, Math.floor(wx / cellW)));
+        const gy = Math.max(0, Math.min(rows - 1, Math.floor(wy / cellH)));
+        return waterDepthGrid[gy * cols + gx] || 0;
+      },
+      isShallowWater(wx, wy) {
+        return terrain.getWaterDepth(wx, wy) === 1;
+      },
+      isDeepWater(wx, wy) {
+        return terrain.getWaterDepth(wx, wy) >= 2;
+      },
+      findNearestDeepWater(wx, wy, maxR) {
+        if (zone.isSky || zone.isLava) return null;
+        const mr = maxR || 600;
+        const cgx = Math.max(0, Math.min(cols - 1, Math.floor(wx / cellW)));
+        const cgy = Math.max(0, Math.min(rows - 1, Math.floor(wy / cellH)));
+        const minDepth = hasDeepWaterTiles ? 2 : 1;
+        const maxSteps = Math.max(1, Math.ceil(mr / Math.min(cellW, cellH)));
+        for (let d = 0; d <= maxSteps; d++) {
+          let best = null, bd = Infinity;
+          for (let dy = -d; dy <= d; dy++) {
+            const gy = cgy + dy; if (gy < 0 || gy >= rows) continue;
+            for (let dx = -d; dx <= d; dx++) {
+              if (Math.abs(dx) !== d && Math.abs(dy) !== d) continue;
+              const gx = cgx + dx; if (gx < 0 || gx >= cols) continue;
+              if (waterDepthGrid[gy * cols + gx] >= minDepth) {
+                const tx = (gx + 0.5) * cellW, ty = (gy + 0.5) * cellH;
+                const dist = Math.hypot(tx - wx, ty - wy);
+                if (dist <= mr && dist < bd) { bd = dist; best = { x: tx, y: ty, depth: waterDepthGrid[gy * cols + gx] }; }
+              }
+            }
+          }
+          if (best) return best;
+        }
+        return null;
+      },
+      findNearestDryShore(wx, wy, maxR) {
+        const mr = maxR || 260;
+        const cgx = Math.max(0, Math.min(cols - 1, Math.floor(wx / cellW)));
+        const cgy = Math.max(0, Math.min(rows - 1, Math.floor(wy / cellH)));
+        const maxSteps = Math.max(1, Math.ceil(mr / Math.min(cellW, cellH)));
+        for (let d = 0; d <= maxSteps; d++) {
+          let best = null, bd = Infinity;
+          for (let dy = -d; dy <= d; dy++) {
+            const gy = cgy + dy; if (gy < 0 || gy >= rows) continue;
+            for (let dx = -d; dx <= d; dx++) {
+              if (Math.abs(dx) !== d && Math.abs(dy) !== d) continue;
+              const gx = cgx + dx; if (gx < 0 || gx >= cols) continue;
+              const b = biomeGrid[gy * cols + gx];
+              if (b !== 1) {
+                const tx = (gx + 0.5) * cellW, ty = (gy + 0.5) * cellH;
+                const dist = Math.hypot(tx - wx, ty - wy);
+                if (dist <= mr && dist < bd) { bd = dist; best = { x: tx, y: ty }; }
+              }
+            }
+          }
+          if (best) return best;
+        }
+        return null;
       },
       isSkyVoid(wx, wy) {
         if (!zone.isSky) return false;
@@ -1981,12 +2061,57 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       } }));
     }
 
+    const _treeKindSet = new Set(['pine','oak','autumn','sakura','willow','bamboo','palm','big_green','big_snow','dead_tree','moss_log']);
+    const _bushKindSet = new Set(['bush','tall_grass','glow_shroom']);
+    const _mineralTypeMap = {
+      rock: 'stone', vine_rock: 'stone', metal_node: 'iron_ore',
+      crystal_node: 'crystal', obsidian_node: 'obsidian', sulfur: 'lava_stone',
+      ruin_scrap: 'aether', alloy: 'aether'
+    };
     (state.diving ? [] : (state.props || [])).forEach(p => {
-      if ((p.hp <= 0 && !p.falling) || Math.abs(p.x - camX) > vw * 0.68 || Math.abs(p.y - camY) > vh * 0.68) return;
+      const isDepleted = p.hp <= 0 && !p.falling;
+      if ((isDepleted && !p.regrowAt) || Math.abs(p.x - camX) > vw * 0.68 || Math.abs(p.y - camY) > vh * 0.68) return;
       drawList.push({
-        y: p.y,
+        y: isDepleted ? p.y - 6 : p.y,
         fn: () => {
-          const isTallTree = ['pine','oak','autumn','sakura','willow','bamboo','palm','big_green','big_snow','dead_tree'].includes(p.kind);
+          const isTallTree = _treeKindSet.has(p.kind);
+          const isBush = _bushKindSet.has(p.kind);
+          const mType = _mineralTypeMap[p.kind];
+          const canDrawFlora = isTallTree && typeof R.drawFloraTree === 'function';
+          const canDrawBush = isBush && typeof R.drawFloraBush === 'function';
+          const canDrawMineral = !!mType && typeof R.drawMineralNode === 'function';
+
+          if (canDrawFlora || canDrawBush || canDrawMineral) {
+            ctx.save();
+            if (p.falling) {
+              const fp = Math.min(1, p.falling.t / (p.falling.dur || 0.25));
+              ctx.globalAlpha = Math.max(0, 1 - fp * 0.85);
+              ctx.translate(p.x, p.y);
+              ctx.rotate((p.falling.dir || 1) * fp * 1.45);
+              ctx.translate(-p.x, -p.y);
+            }
+            let drew = false;
+            if (canDrawFlora) {
+              drew = R.drawFloraTree(ctx, p, t, state.zoneId, state);
+            } else if (canDrawBush && !isDepleted) {
+              drew = R.drawFloraBush(ctx, p, t, state.zoneId);
+            } else if (canDrawMineral) {
+              drew = R.drawMineralNode(ctx, Object.assign({}, p, { type: mType }), t, state.zoneId);
+            }
+            ctx.restore();
+            if (drew) {
+              if (p.kind === 'glow_shroom' && !isDepleted && q !== 'low') {
+                const gl = 0.18 + 0.08 * Math.sin(t * 3 + p.x * 0.1);
+                ctx.fillStyle = `rgba(78,230,255,${gl})`; ctx.beginPath(); ctx.arc(p.x, p.y - 2, 22, 0, Math.PI * 2); ctx.fill();
+              }
+              if (!isDepleted && p.hp < p.maxHp && !p.border) {
+                ctx.fillStyle = '#000'; ctx.fillRect(p.x - 18, p.y - 54, 36, 5);
+                ctx.fillStyle = '#5be068'; ctx.fillRect(p.x - 17, p.y - 53, 34 * (p.hp / p.maxHp), 3);
+              }
+              return;
+            }
+          }
+          if (isDepleted) return;
           const occ = isTallTree && !state.flying && plRef.y < p.y && plRef.y > p.y - 110 && Math.abs(plRef.x - p.x) < 48;
           ctx.save();
           if (p.falling) {
@@ -2532,13 +2657,19 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         }
         const P1Mt = window.KNG.PatchPart1V144 && window.KNG.PatchPart1V144.MountAndWaterRenderer;
         const mInWater = !!(state.mounted && !state.flying && !state.diving && terrain.isWater(p.x, p.y));
+        const mDepth = (mInWater && terrain.getWaterDepth) ? terrain.getWaterDepth(p.x, p.y) : 0;
         const mSpRef = (state.mounted && state.activePet) ? window.KNG.CREATURE_MAP[state.activePet.creatureId] : null;
         const mTf144 = (P1Mt && mSpRef) ? P1Mt.resolveTransform({
           x: p.x, y: p.y, scale: 1.0, dir: pDir, habitat: mSpRef.habitat, creatureId: mSpRef.id,
           inWater: mInWater, isAirborne: !!state.flying, flyAltitude: state.flying ? Math.max(0, -flyOff) : 0,
           animTime: t, isMountedByPlayer: true
-        }, { visualHeight: 52, saddleAnchor: { x: 0, y: -22 } }, { inWater: mInWater, waterDepth: (terrain.getElev && terrain.getElev(p.x, p.y) <= -2) ? 2 : 1 }) : null;
-        const mSinkY = (mTf144 && mInWater) ? mTf144.waterSinkY : 0;
+        }, { visualHeight: 52, saddleAnchor: { x: 0, y: -22 } }, { inWater: mInWater, waterDepth: mDepth }) : null;
+        const mTargetSink = (mTf144 && mInWater) ? mTf144.waterSinkY : 0;
+        if (state.activePet) {
+          state.activePet._smoothSinkY = (state.activePet._smoothSinkY || 0) + (mTargetSink - (state.activePet._smoothSinkY || 0)) * (mInWater ? 0.25 : 0.35);
+          if (!mInWater && Math.abs(state.activePet._smoothSinkY) < 0.2) state.activePet._smoothSinkY = 0;
+        }
+        const mSinkY = mInWater ? mTargetSink : (state.activePet ? (state.activePet._smoothSinkY || 0) : 0);
         const renderMountSprite = (msp) => {
           state.activePet.x = p.x;
           state.activePet.y = p.y;
