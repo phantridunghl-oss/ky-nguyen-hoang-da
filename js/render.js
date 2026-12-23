@@ -2128,6 +2128,41 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       } });
     });
 
+    // ===== v1.6.8: 2.5D Corpse Entities (rotated 90° on side, darkened 30%, corpseHp bar, decay timer & loot badge) =====
+    (state.corpses || []).forEach(c => {
+      if (!c || c.zoneId !== state.zoneId) return;
+      if (Math.abs(c.x - camX) > vw * 0.65 || Math.abs(c.y - camY) > vh * 0.65) return;
+      drawList.push({
+        y: c.y - 2,
+        fn: () => {
+          const sp = c.spec || (window.KNG.CREATURE_MAP && window.KNG.CREATURE_MAP[c.creatureId]);
+          const drew = sp && typeof R.tryDrawCustomCreature === 'function' && R.tryDrawCustomCreature(ctx, c, {
+            spec: sp, x: c.x, y: c.y, time: t, quality: q, dir: c.dir || 'right', isCorpse: true, skipShadow: false
+          });
+          if (!drew) {
+            ctx.save();
+            ctx.translate(c.x, c.y);
+            ctx.rotate(Math.PI / 2);
+            ctx.globalAlpha = 0.72;
+            ctx.fillStyle = c.isPetCorpse ? '#7f3b3b' : '#4f4646';
+            ctx.beginPath(); ctx.ellipse(0, 0, 14, 22, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+          }
+          const hpPct = Math.max(0, Math.min(1, (c.corpseHp || 0) / Math.max(1, c.maxCorpseHp || 100)));
+          const remS = Math.max(0, Math.ceil(((c.expiresAt || 0) - Date.now()) / 1000));
+          const hasLoot = c.inv && Object.values(c.inv).some(v => v > 0);
+          ctx.save();
+          ctx.fillStyle = 'rgba(10,12,18,0.78)'; ctx.fillRect(c.x - 24, c.y - 34, 48, 5);
+          ctx.fillStyle = '#e06040'; ctx.fillRect(c.x - 23, c.y - 33, Math.round(46 * hpPct), 3);
+          ctx.font = 'bold 9px Consolas, monospace'; ctx.textAlign = 'center';
+          const tag = hasLoot ? `🎒 Yên/Đồ (${remS}s)` : `☠ ${c.name || 'Xác'} (${remS}s)`;
+          ctx.fillStyle = '#000'; ctx.fillText(tag, c.x + 1, c.y - 38);
+          ctx.fillStyle = hasLoot ? '#ffe169' : '#d6b8b8'; ctx.fillText(tag, c.x, c.y - 39);
+          ctx.restore();
+        }
+      });
+    });
+
     (state.entities || []).forEach(e => {
       if (e.dead || e === state.grabbedEntity || Math.abs(e.x - camX) > vw * 0.65 || Math.abs(e.y - camY) > vh * 0.65) return;
       if (state.diving && e.habitat !== 'water' && !e.underwaterOnly) return;

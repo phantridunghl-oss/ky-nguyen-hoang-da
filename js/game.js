@@ -1190,6 +1190,193 @@ window.KNG = window.KNG || {};
     updateHUD();
   }
 
+  // ===== v1.6.8: 2.5D CORPSE SYSTEM, HERBIVORE HARVEST LOCK & TAMED PET PERMADEATH =====
+  const CORPSE_ORGANIC_DROPS = new Set(['meat', 'prime_meat', 'cooked_meat', 'hide', 'fur', 'chitin', 'bone', 'feather', 'fish', 'shell', 'venom']);
+  function dropCorpseBag(c) {
+    if (!c || !c.inv) return false;
+    const entries = Object.entries(c.inv).filter(([, q]) => q > 0);
+    if (!entries.length) return false;
+    if (!Array.isArray(state.droppedItems)) state.droppedItems = [];
+    const bagItems = {};
+    entries.forEach(([k, q]) => { bagItems[k] = (bagItems[k] || 0) + q; });
+    state.droppedItems.push({
+      id: 'cbag_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+      zoneId: c.zoneId || state.zoneId,
+      x: Math.round(c.x), y: Math.round(c.y),
+      items: bagItems,
+      expiresAt: Date.now() + 300000
+    });
+    c.inv = {};
+    return true;
+  }
+
+  function spawnCorpse(opts) {
+    if (!state) return null;
+    if (!Array.isArray(state.corpses)) state.corpses = [];
+    const sp = opts.spec || (window.KNG.CREATURE_MAP && window.KNG.CREATURE_MAP[opts.creatureId]) || {};
+    const maxHp = Math.max(40, Math.round(60 + (sp.sizeTier || 2) * 45 + (opts.lv || 1) * 1.5));
+    const c = {
+      id: 'corpse_' + Date.now() + '_' + Math.floor(Math.random() * 9999),
+      zoneId: opts.zoneId || state.zoneId,
+      x: Math.round(opts.x || 0),
+      y: Math.round(opts.y || 0),
+      creatureId: opts.creatureId || sp.id || 'raptor',
+      spec: sp,
+      name: opts.name || sp.name || 'Xác Thú',
+      lv: opts.lv || 1,
+      dir: opts.dir || 'right',
+      scale: opts.scale || 1,
+      element: opts.element || null,
+      isPetCorpse: !!opts.isPetCorpse,
+      isCorpse: true,
+      corpse: true,
+      corpseHp: maxHp,
+      maxCorpseHp: maxHp,
+      expiresAt: Date.now() + 150000,
+      harvestPool: Object.assign({}, opts.harvestPool || {}),
+      inv: Object.assign({}, opts.inv || {})
+    };
+    state.corpses.push(c);
+    if (state.corpses.length > 40) {
+      const old = state.corpses.shift();
+      dropCorpseBag(old);
+    }
+    return c;
+  }
+
+  function tickCorpses() {
+    if (!state || !Array.isArray(state.corpses) || !state.corpses.length) return;
+    const now = Date.now();
+    for (let i = state.corpses.length - 1; i >= 0; i--) {
+      const c = state.corpses[i];
+      if (!c || c.corpseHp <= 0 || now >= (c.expiresAt || 0)) {
+        dropCorpseBag(c);
+        state.corpses.splice(i, 1);
+      }
+    }
+  }
+
+  function harvestCorpse(corpse, dmg, opts) {
+    if (!corpse || corpse.corpseHp <= 0) return { blocked: false, dmg: 0, harvested: 0 };
+    const o = opts || {};
+    const pet = o.pet || (state.mounted ? state.activePet : null);
+    const sp = pet ? (window.KNG.CREATURE_MAP[pet.creatureId] || {}) : null;
+    // STRICT HERBIVORE LOCK: herbivores deal 0 damage and yield 0 meat/hide from corpses!
+    if (pet && sp) {
+      const diet = sp.diet || 'carn';
+      const isHerbOnly = (diet === 'herb' || diet === 'passive') && sp.id !== 'cave_bear';
+      if (isHerbOnly) {
+        if (state.time - (state._lastHerbCorpseToast || -9) > 1.8) {
+          state._lastHerbCorpseToast = state.time;
+          toast('⚠ Thú ăn cỏ không thể cạo xác lấy thịt/da!', 'bad');
+        }
+        floater(corpse.x, corpse.y - 26, '🔒 0% Cạo xác!', '#ff7675');
+        return { blocked: true, dmg: 0, harvested: 0 };
+      }
+    }
+    const deal = Math.max(8, Math.round(dmg || 24));
+    corpse.corpseHp = Math.max(0, corpse.corpseHp - deal);
+    const w = getWeapon();
+    const wId = (w && w.id) || '';
+    const isPick = !pet && (wId === 'stone_pick' || wId === 'iron_pick');
+    const isAxeOrBlade = !pet && (wId === 'stone_axe' || wId === 'iron_axe' || wId.includes('sword') || wId.includes('dagger') || wId.includes('blade'));
+    let harvested = 0;
+    const pool = corpse.harvestPool || {};
+    Object.keys(pool).forEach(k => {
+      if ((pool[k] || 0) <= 0) return;
+      const isMeat = k === 'meat' || k === 'prime_meat' || k === 'fish';
+      const isHidePart = k === 'hide' || k === 'fur' || k === 'chitin' || k === 'bone' || k === 'feather' || k === 'shell';
+      let mult = 1;
+      if (isPick && isMeat) mult = 2;
+      else if (isAxeOrBlade && isHidePart) mult = 2;
+      const take = Math.min(pool[k], Math.max(1, mult));
+      pool[k] -= take;
+      if (pool[k] <= 0) delete pool[k];
+      const give = (isPick && isMeat) || (isAxeOrBlade && isHidePart) ? Math.min(take + 1, take * 2) : take;
+      if (pet) {
+        if (window.KNG.Taming && window.KNG.Taming.addItemToPet) window.KNG.Taming.addItemToPet(pet, sp, k, give);
+        else { pet.inv = pet.inv || {}; pet.inv[k] = (pet.inv[k] || 0) + give; }
+      } else {
+        addItem(k, give);
+      }
+      harvested += give;
+    });
+    if (pet && harvested > 0) {
+      pet.food = Math.min(pet.maxFood || 100, (pet.food || 0) + 12);
+      floater(corpse.x, corpse.y - 26, `🍖 +${harvested} (No +12)`, '#a5f59d');
+    } else if (harvested > 0) {
+      floater(corpse.x, corpse.y - 26, `+${harvested} Cạo xác`, '#ffe08a');
+    }
+    spawnParticles(corpse.x, corpse.y - 8, 'dot', 4, '#e83845');
+    if (corpse.corpseHp <= 0) {
+      const hadBag = dropCorpseBag(corpse);
+      if (hadBag) toast('🎒 Xác đã phân hủy — Yên & đồ rơi xuống Túi Đồ!', 'info');
+      state.corpses = (state.corpses || []).filter(x => x !== corpse);
+    }
+    return { blocked: false, dmg: deal, harvested };
+  }
+
+  function harvestNearestCorpse(reach, dmg, opts) {
+    if (!state || !Array.isArray(state.corpses) || !state.corpses.length) return false;
+    const p = state.player;
+    for (let i = 0; i < state.corpses.length; i++) {
+      const c = state.corpses[i];
+      if (!c || c.zoneId !== state.zoneId || c.corpseHp <= 0) continue;
+      if (Math.hypot(c.x - p.x, c.y - p.y) <= (reach || 90)) {
+        harvestCorpse(c, dmg, opts);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function killTamedPetPermanently(pet, reason) {
+    if (!pet || pet._permadead) return null;
+    pet._permadead = true;
+    pet.dead = true;
+    pet.hp = 0;
+    const sp = window.KNG.CREATURE_MAP[pet.creatureId] || {};
+    const px = Math.round(pet.x || state.player.x);
+    const py = Math.round(pet.y || state.player.y);
+    const pz = pet.zoneId || state.zoneId;
+    if (state.activePet && state.activePet.uid === pet.uid) {
+      state.mounted = false;
+      state.flying = false;
+      state.grabbedEntity = null;
+      state.activePet = null;
+      if (state.player) state.player.respawnShield = Math.max(state.player.respawnShield || 0, 0.8);
+    }
+    state.pets = (state.pets || []).filter(x => x !== pet);
+    // Preserve Saddle + entire pet inventory inside the 2.5D Corpse!
+    const corpseInv = {};
+    Object.entries(pet.inv || {}).forEach(([k, q]) => { if (q > 0) corpseInv[k] = q; });
+    if (pet.saddle) {
+      const sadItem = typeof pet.saddle === 'string' && window.KNG.ITEMS[pet.saddle]
+        ? pet.saddle
+        : (sp.habitat === 'air' ? 'saddle_air' : sp.habitat === 'water' ? 'saddle_water' : 'saddle_land');
+      const sadKey = window.KNG.ITEMS[sadItem] ? sadItem : 'saddle_land';
+      corpseInv[sadKey] = (corpseInv[sadKey] || 0) + 1;
+    }
+    const pool = sp.mecha ? { tech_scrap: 3, alloy: 2 } : { meat: 3, hide: 2 };
+    const corpse = spawnCorpse({
+      zoneId: pz, x: px, y: py, creatureId: pet.creatureId, spec: sp,
+      name: pet.name, lv: pet.lv, dir: pet.dir || 'right', scale: pet.scale || 1,
+      element: pet.element || null, isPetCorpse: true, harvestPool: pool, inv: corpseInv
+    });
+    const causeTxt = reason ? ` (${reason})` : '';
+    const msg = `💀 [${pet.name} - Cấp ${pet.lv}] của bạn đã tử trận${causeTxt}!`;
+    toast(msg, 'bad');
+    logChat(msg, 'sys');
+    saveGame(true);
+    updateHUD();
+    return corpse;
+  }
+
+  window.KNG.spawnCorpse = spawnCorpse;
+  window.KNG.harvestCorpse = harvestCorpse;
+  window.KNG.killTamedPetPermanently = killTamedPetPermanently;
+  window.KNG.getCorpses = () => (state && state.corpses) || [];
+
   // ===== v1.6.6: SEPARATED SECONDARY MOUNT ATTACK (Tail Swipe vs Ground Stomp / Horn Ram) =====
   function triggerMountSecondaryAttack(overrideAng) {
     if (!state.mounted || !state.activePet || !window.KNG.getAttackProfile) return;
@@ -1264,7 +1451,11 @@ window.KNG = window.KNG || {};
       }
     });
     // Tail specialists like Ankylo / Mecha-Stego can harvest minerals with Tail Swipe
-    if (!hitAny && isTail) harvestNearby(Math.min(125, maxReach + myR * 0.6), 38);
+    if (!hitAny && isTail) {
+      if (!harvestNearestCorpse(Math.min(125, maxReach + myR * 0.6), 38)) {
+        harvestNearby(Math.min(125, maxReach + myR * 0.6), 38);
+      }
+    }
     floater(p.x, p.y - 52, `${secIcon} ${secName}!`, '#ffe08a');
     updateHUD();
   }
@@ -2898,12 +3089,24 @@ window.KNG = window.KNG || {};
       const lootPet = (state.mounted && state.activePet && (atkKey === state.activePet.uid || atkKey === 'player'))
         ? state.activePet
         : (atkKind === 'pet' ? atkRef : null);
-      Object.entries(ent.spec.drops || {}).forEach(([k, v]) => routeLoot(k, v, lootPet, ent.x, ent.y, true));
+      // Organic drops stay inside a 2.5D Corpse to be harvested with tools or carnivore mounts!
+      const wildPool = {};
+      Object.entries(ent.spec.drops || {}).forEach(([k, v]) => {
+        if (CORPSE_ORGANIC_DROPS.has(k)) wildPool[k] = (wildPool[k] || 0) + v;
+        else routeLoot(k, v, lootPet, ent.x, ent.y, true);
+      });
       if (!ent.mecha && (ent.isElite || ent.isBoss || (ent.spec.sizeTier || 1) >= 3) && !(ent.spec.drops && ent.spec.drops.prime_meat)) {
-        routeLoot('prime_meat', ent.isBoss ? 5 : ent.isElite ? 3 : 1, lootPet, ent.x, ent.y, true);
+        wildPool.prime_meat = (wildPool.prime_meat || 0) + (ent.isBoss ? 5 : ent.isElite ? 3 : 1);
+      }
+      if (Object.keys(wildPool).length > 0 && !ent.isDummy) {
+        spawnCorpse({
+          zoneId: state.zoneId, x: ent.x, y: ent.y,
+          creatureId: ent.creatureId, spec: ent.spec, name: ent.name, lv: ent.lv,
+          dir: ent.dir || 'right', scale: ent.scale || 1, element: ent.element || null,
+          isPetCorpse: false, harvestPool: wildPool, inv: {}
+        });
       }
       if (ent.element) routeLoot('element_crystal', 2, lootPet, ent.x, ent.y, true);
-      if (lootPet) floater(ent.x, ent.y - 62, `🐾 Vào kho ${lootPet.name}`, '#9ef7c8');
       if (ent.isBoss) {
         const charms = 1 + (Math.random() < 0.5 ? 1 : 0);
         addItem('protect_charm', charms);
@@ -3116,7 +3319,7 @@ window.KNG = window.KNG || {};
       });
       // Active harvesting ONLY via deliberate Attack press (0% drops when trampling)
       if (hit) tryDestroyEnvProps(p, msp, { active: true, radius: reach + myR * 0.7 });
-      else harvestNearby(Math.min(115, reach + myR), 28);
+      else if (!harvestNearestCorpse(Math.min(115, reach + myR), 28)) harvestNearby(Math.min(115, reach + myR), 28);
       return;
     }
 
@@ -3207,7 +3410,7 @@ window.KNG = window.KNG || {};
           elem: 'ice', status: 'frost', pierce: true
         });
       }
-      if (!hitEnemy) harvestNearby(88, 22);
+      if (!hitEnemy && !harvestNearestCorpse(88, 24)) harvestNearby(88, 22);
     } else if (w.mode === 'spread') {
       p.recoil = state.sitting ? 0.65 : 1.0;
       const sprStep = state.sitting ? 0.14 * 0.65 : 0.14;
@@ -3720,13 +3923,7 @@ window.KNG = window.KNG || {};
       if (attackerRef) { mt.lastAttacker = { ref: attackerRef, at: state.time }; state.lastPetAttacker = { ref: attackerRef, at: state.time }; }
       floater(p.x, p.y - 42, `-${mDmg} 🐾`, col || '#ff8e72');
       if (mt.hp <= 0) {
-        mt.hp = Math.max(1, Math.round(mt.maxHp * 0.25));
-        mt.zoneId = null; mt.combatTarget = null;
-        state.mounted = false; state.flying = false; state.grabbedEntity = null;
-        state.activePet = null;
-        p.respawnShield = Math.max(p.respawnShield || 0, 0.8);
-        toast(`🛡️ ${mt.name} kiệt sức! Đã tự xuống thú an toàn (miễn nhiễm 0.8s) & thu vào Viên Nang.`, 'bad');
-        updateHUD();
+        killTamedPetPermanently(mt, 'tử trận khi cưỡi');
       }
       return;
     }
@@ -3786,9 +3983,14 @@ window.KNG = window.KNG || {};
       cands.push({ kind, ref, icon, label, edgeDist, score: edgeDist + facingMod + prioOffset });
     };
 
-    // Priority 1 (-18): Ground Dropped Loot Bags & Wild Eggs
+    // Priority 1 (-18): Ground Dropped Loot Bags, Corpses with Saddle/Items & Wild Eggs
     (state.droppedItems || []).forEach(b => {
       if (b && b.zoneId === state.zoneId) pushCand('drop', b, b.x, b.y, 18, -18, '🎒', 'Lục Túi', 80);
+    });
+    (state.corpses || []).forEach(c => {
+      if (c && c.zoneId === state.zoneId && c.inv && Object.values(c.inv).some(v => v > 0)) {
+        pushCand('corpse', c, c.x, c.y, 24, -18, '🎒', 'Lục Xác', 88);
+      }
     });
     (state.eggs || []).forEach((eg, idx) => {
       if (eg && eg.zoneId === state.zoneId) pushCand('egg', { eg, idx }, eg.x, eg.y, 14, -18, '🥚', 'Nhặt Trứng', 72);
@@ -3868,6 +4070,17 @@ window.KNG = window.KNG || {};
     const best = findBestInteractTarget();
     if (best) {
       if (best.kind === 'drop') { pickupNearestDrop(); return; }
+      if (best.kind === 'corpse') {
+        const c = best.ref;
+        let recovered = 0;
+        Object.entries(c.inv || {}).forEach(([k, q]) => {
+          if (q > 0) { addItem(k, q); recovered += q; }
+        });
+        c.inv = {};
+        if (window.KNG.PixelFxVFX) window.KNG.PixelFxVFX.spawn('collect-burst', c.x, c.y, { scale: 0.9, palette: 'gold' });
+        toast(`🎒 Đã thu hồi ${recovered} vật phẩm (gồm Yên cưỡi) từ xác ${c.name}!`, 'good');
+        saveGame(true); updateHUD(); return;
+      }
       if (best.kind === 'dummy') { openModal('dummy', best.ref); return; }
       if (best.kind === 'wild') {
         if (window.KNG.Taming.interactWild(best.ref, state, {
@@ -4423,13 +4636,7 @@ window.KNG = window.KNG || {};
         pet.hp = Math.max(0, pet.hp - drownDmg);
         if (Math.random() < 0.04) floater(pet.x, pet.y - 36, '🫧 Ngạt nước!', '#5ef2ff');
         if (pet.hp <= 0) {
-          const deadName = pet.name;
-          pet.dead = true;
-          if (state.activePet && state.activePet.uid === pet.uid) { state.activePet = null; state.mounted = false; state.flying = false; }
-          state.pets = (state.pets || []).filter(x => x !== pet);
-          logChat(`🫧 ${deadName} đã chết ngạt dưới nước!`, 'sys');
-          toast(`🫧 ${deadName} đã chết ngạt dưới nước!`, 'bad');
-          saveGame(true);
+          killTamedPetPermanently(pet, 'chết ngạt dưới nước');
           return;
         }
       }
@@ -4476,18 +4683,13 @@ window.KNG = window.KNG || {};
       // Starvation HP drain for released pets (Cryopod frozen!)
       pet.hp = Math.max(0, pet.hp - pet.maxHp * 0.008 * dt);
       if (pet.hp <= 0) {
-        const deadName = pet.name;
-        pet.dead = true;
-        if (state.activePet && state.activePet.uid === pet.uid) { state.activePet = null; state.mounted = false; state.flying = false; }
-        state.pets = (state.pets || []).filter(x => x !== pet);
-        logChat(`☠️ ${deadName} đã chết đói vì hết thức ăn!`, 'sys');
-        toast(`☠️ ${deadName} đã chết đói!`, 'bad');
-        saveGame(true);
+        killTamedPetPermanently(pet, 'chết đói');
       }
     }
   }
 
   function step(dt) {
+    tickCorpses();
     if (window.KNG.PixelFxVFX) window.KNG.PixelFxVFX.update(dt, state);
     if (state.camShake > 0) state.camShake = state.settings.screenShake === false ? 0 : Math.max(0, state.camShake - dt);
     if (state.hitStop > 0) return;
@@ -5575,11 +5777,8 @@ window.KNG = window.KNG || {};
             spawnParticles(tgt.x, tgt.y - 10, 'dot', 4, '#ff7675');
             floater(tgt.x, tgt.y - 36, '-' + dmg, '#ff8e72');
             if (tgt.hp <= 0) {
-              tgt.hp = Math.max(1, Math.round(tgt.maxHp * 0.25));
-              tgt.zoneId = null; tgt.combatTarget = null;
-              if (state.activePet && state.activePet.uid === tgt.uid) { state.activePet = null; state.mounted = false; state.flying = false; }
               e.aiTarget = null;
-              toast(`🔮 ${tgt.name} nguy kịch! Đã tự thu hồi vào Viên Nang an toàn.`, 'bad');
+              killTamedPetPermanently(tgt, 'bị hạ bởi ' + e.name);
             }
           } else if (tKind === 'wild') {
             damageEntity(tgt, boostAtk * moveMult, { attackerId: e.id, color: '#ff9966' });
@@ -5993,6 +6192,10 @@ window.KNG = window.KNG || {};
           toast(fed ? `🍖 ${pet.name} đã ăn!` : 'Đã đầy HP/Đói hoặc kho thú hết thức ăn.', fed ? 'good' : 'info');
           saveGame(true); closeRadialWheel();
         } else if (act === 'recall') {
+          if (pet.dead || pet.hp <= 0) {
+            toast('⛔ Không thể thu xác thú đã chết vào Cryopod!', 'bad');
+            closeRadialWheel(); return;
+          }
           pet.zoneId = null; pet.statusEffects = {};
           if (state.activePet && state.activePet.uid === pet.uid) { state.activePet = null; state.mounted = false; state.flying = false; state.grabbedEntity = null; }
           toast(`❄ Đã thu ${pet.name} vào Cryopod! (Đóng băng không đói)`, 'info');

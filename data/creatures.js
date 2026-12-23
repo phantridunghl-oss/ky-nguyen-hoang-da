@@ -460,13 +460,13 @@ window.KNG.getSpeciesSpeeds = function(spec) {
 // ===== v1.6.6: Secondary Mount/AI Attack Profiles (Tail Swipe vs Ground Stomp) =====
 const TAIL_SWIPE_IDS = new Set([
   'ankylosaurus', 'stego', 'mecha_stego', 'sarco', 'spinosaurus', 'mecha_spino',
-  'fire_drake', 'ice_wyvern', 'trex', 'aether_rex', 'allosaurus', 'carno',
+  'fire_drake', 'ice_wyvern', 'aether_rex', 'allosaurus', 'carno',
   'raptor', 'deinonychus', 'chrono_raptor', 'megalodon', 'mecha_megalodon',
   'plesiosaur', 'tusoteuthis', 'electric_ray', 'parasaur', 'boss_ignis_rex',
   'boss_leviathan', 'boss_chronos_prime'
 ]);
 const GROUND_STOMP_IDS = new Set([
-  'mammoth', 'woolly_rhino', 'triceratops', 'aether_trike', 'cave_bear',
+  'trex', 'mammoth', 'woolly_rhino', 'triceratops', 'aether_trike', 'cave_bear',
   'giant_turtle', 'pachy', 'elk', 'lava_beetle', 'sabertooth', 'emperor_scorp',
   'swamp_spider', 'giant_beaver', 'giant_frog', 'boss_wendigo', 'boss_arachne'
 ]);
