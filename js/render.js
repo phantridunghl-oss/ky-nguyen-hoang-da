@@ -2316,7 +2316,7 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           const petSinkY = (pTf144 && petInWater) ? pTf144.waterSinkY : 0;
           const petCutY = (P1Pet && pTf144 && petInWater) ? P1Pet.beginWaterSubmersionClip(ctx, pet.y, pTf144.clipBottomRatio, sz) : null;
           const renderedPet = typeof R.tryDrawCustomCreature === 'function' && R.tryDrawCustomCreature(ctx, pet, {
-            spec: sp, x: pet.x, y: pet.y + petSinkY, time: t, quality: q,
+            spec: sp, x: pet.x, y: pet.y, waterSinkY: petSinkY, time: t, quality: q,
             dir: pet.resting ? 'down' : (pet.dir || 'right'),
             inWater: petInWater,
             isKO: !!pet.resting,
@@ -2338,18 +2338,16 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           if (P1Pet && pTf144 && petCutY !== null) {
             P1Pet.endWaterSubmersionAndDrawRipples(ctx, pet.x, petCutY, sz * 0.68, t, !!(terrain.getElev && terrain.getElev(pet.x, pet.y) <= -2));
           }
-          // Visual Saddle Overlay (2.5D foreshortened front/back symmetry when unmounted!)
+          // Visual Saddle Overlay — strictly welded to creature spine transform (NO independent wobble/bob!)
           if (pet.saddle && !pet.resting) {
-            let sx = pet.x, sy = pet.y - sz * 0.36 + bob - (pet.dropZ || 0) + petSinkY;
-            if (renderedPet && typeof R.getCreatureAnchor === 'function') {
-              const saU = R.getCreatureAnchor(pet, sp, 'saddleAnchor', dir);
-              sx = (dir === 'down' || dir === 'up') ? pet.x : saU.x;
-              sy = saU.y + bob - (pet.dropZ || 0) + 4 + petSinkY;
-            }
-            const isM = !!sp.mecha;
-            if (P1Pet && pTf144) {
-              const sadTf = Object.assign({}, pTf144.saddle, { x: sx, y: sy });
-              P1Pet.drawProceduralSaddleFallback(ctx, sadTf, isM ? '#2b3e52' : '#6e4323', isM ? '#2ae8ff' : '#c9974c');
+            if (renderedPet && pet._lockedBodyTf && window.KNG.ModelEngine && window.KNG.ModelEngine.drawLockedSaddle) {
+              window.KNG.ModelEngine.drawLockedSaddle(ctx, pet._lockedBodyTf, sp);
+            } else {
+              const isM = !!sp.mecha;
+              if (P1Pet && pTf144) {
+                const sadTf = Object.assign({}, pTf144.saddle, { x: pet.x, y: pet.y - sz * 0.36 + bob - (pet.dropZ || 0) + petSinkY });
+                P1Pet.drawProceduralSaddleFallback(ctx, sadTf, isM ? '#2b3e52' : '#6e4323', isM ? '#2ae8ff' : '#c9974c');
+              }
             }
           }
           if (state.interactCandidate && state.interactCandidate === pet) {
@@ -2514,7 +2512,7 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           state.activePet.dropZ = p.dropZ || 0;
           const mtCutY = (P1Mt && mTf144 && mInWater) ? P1Mt.beginWaterSubmersionClip(ctx, p.y, mTf144.clipBottomRatio, 56) : null;
           const renderedMount = typeof R.tryDrawCustomCreature === 'function' && R.tryDrawCustomCreature(ctx, state.activePet, {
-            spec: msp, x: p.x, y: p.y + 4 + flyOff + climbOff + swimBob + mSinkY, time: t, quality: q, dir: pDir,
+            spec: msp, x: p.x, y: p.y + 4 + climbOff, externalFlyLift: flyOff, waterSinkY: mSinkY, time: t, quality: q, dir: pDir,
             moving, crouching: !!state.sitting, landed: !state.flying,
             inWater: mInWater || !!state.swimming, skipShadow: true
           });
@@ -2534,46 +2532,55 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           return renderedMount;
         };
         const msp = (state.mounted && state.activePet) ? window.KNG.CREATURE_MAP[state.activePet.creatureId] : null;
+        let lockedMountTf = null;
         if (msp) {
           state.activePet.x = p.x;
           state.activePet.y = p.y;
           state.activePet.dir = pDir;
-          const hasCustom = !!(window.KNG.ModelEngine && window.KNG.ModelEngine.hasModel && window.KNG.ModelEngine.hasModel(msp.id));
-          if (hasCustom && typeof R.getCreatureAnchor === 'function') {
-            const sa = R.getCreatureAnchor(state.activePet, msp, 'saddleAnchor', pDir);
-            riderX = (pDir === 'down' || pDir === 'up') ? p.x : sa.x;
-            riderY = sa.y + flyOff + dropOff + climbOff + swimBob + mSinkY + eatBob - 6;
+          const prevDrop = state.activePet.dropZ;
+          state.activePet.dropZ = p.dropZ || 0;
+          // Compute exact spine-locked transform ONCE so saddle & rider inherit 100% of body transform (NO independent wobble/lag!)
+          if (window.KNG.ModelEngine && window.KNG.ModelEngine.computeBodyTransform) {
+            lockedMountTf = window.KNG.ModelEngine.computeBodyTransform(state.activePet, {
+              spec: msp, x: p.x, y: p.y + 4 + climbOff, externalFlyLift: flyOff, waterSinkY: mSinkY, time: t, quality: q, dir: pDir,
+              moving, crouching: !!state.sitting, landed: !state.flying,
+              inWater: mInWater || !!state.swimming, skipShadow: true
+            });
+          }
+          state.activePet.dropZ = prevDrop;
+          if (lockedMountTf && lockedMountTf.saddle) {
+            riderX = lockedMountTf.saddle.x;
+            riderY = lockedMountTf.saddle.y - 6;
           } else {
             riderX = p.x;
-            riderY = p.y - 30 + flyOff + dropOff + climbOff + swimBob + mSinkY + eatBob + sitY;
+            riderY = p.y - 30 + flyOff + dropOff + climbOff + swimBob + mSinkY;
           }
-          const tallHead = ['trex','spinosaurus','allosaurus','parasaur','mammoth','fire_drake','ice_wyvern','aether_rex','mecha_spino'].includes(msp.id);
-          if (pDir === 'down') riderY -= tallHead ? 15 : 10;
           // When facing NOT down, mount renders behind saddle & rider
-          if (pDir !== 'down') renderMountSprite(msp);
+          if (pDir !== 'down') {
+            renderMountSprite(msp);
+            if (state.activePet._lockedBodyTf) lockedMountTf = state.activePet._lockedBodyTf;
+          }
         }
+        const riderRot = (lockedMountTf && lockedMountTf.saddle) ? lockedMountTf.saddle.rot : 0;
         const wAng = p.aimAngle || 0;
         const handX = riderX + Math.cos(wAng) * 10;
         const handY = riderY + 4 + Math.sin(wAng) * 6;
-        // Crisp 2.5D foreshortened leather/mecha saddle pad directly on the mount's back!
+        // Saddle welded strictly to creature spine transform
         if (msp) {
-          const mIsM = !!msp.mecha;
-          if (P1Mt && mTf144) {
-            P1Mt.drawProceduralSaddleFallback(ctx, Object.assign({}, mTf144.saddle, { x: riderX, y: riderY + 11 }), mIsM ? '#2b3e52' : '#6e4323', mIsM ? '#2ae8ff' : '#c9974c');
+          if (lockedMountTf && window.KNG.ModelEngine && window.KNG.ModelEngine.drawLockedSaddle) {
+            window.KNG.ModelEngine.drawLockedSaddle(ctx, lockedMountTf, msp);
           } else {
-            ctx.save();
-            ctx.translate(Math.round(riderX), Math.round(riderY + 12));
-            px(ctx, -11, -3, 22, 9, '#0b0d12');
-            px(ctx, -9, -1, 18, 6, mIsM ? '#2b3e52' : '#6e4323');
-            px(ctx, -7, 0, 14, 3, mIsM ? '#486685' : '#8f5930');
-            px(ctx, -3, 1, 6, 3, mIsM ? '#2ae8ff' : '#c9974c');
-            ctx.restore();
+            const mIsM = !!msp.mecha;
+            if (P1Mt && mTf144) {
+              P1Mt.drawProceduralSaddleFallback(ctx, Object.assign({}, mTf144.saddle, { x: riderX, y: riderY + 6, rot: riderRot }), mIsM ? '#2b3e52' : '#6e4323', mIsM ? '#2ae8ff' : '#c9974c');
+            }
           }
         }
         // Draw weapon behind hero when facing up or aiming upward (sin(aimAngle) < -0.55)
         if (pDir === 'up' || Math.sin(wAng) < -0.55) drawHeldWeapon(ctx, p, activeWpn, handX, handY);
         ctx.save();
         ctx.translate(riderX, riderY);
+        if (state.mounted && riderRot) ctx.rotate(riderRot);
         if (state.mounted) ctx.scale(0.96, 0.90);
         else if (state.sitting) ctx.scale(1.06, 0.82);
         else if (state.sprinting && moving) ctx.rotate((p.faceX || 1) * 0.10);

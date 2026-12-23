@@ -13363,7 +13363,14 @@ __exp.meta = meta;
       scale: 1,
       alpha: 1,
       age: 0,
+      playbackRate: 1.0,
+      windup: 0,
       life: 0.4,
+      impactRatio: 0.25,
+      impactFired: false,
+      hitStop: 0,
+      shake: 0,
+      stateRef: null,
       loop: false,
       seq: null,
       layer: 'front',
@@ -13404,12 +13411,167 @@ __exp.meta = meta;
     }
   }
 
+  function getWeaponAttackProfile(w, cdMult) {
+    if (!w) return { isRanged: false, id: 'claw-swipe', playbackRate: 1.5, scale: 0.78, palette: 'default', windup: 0, hitStop: 0, shake: 0 };
+    const wid = String(w.id || '').toLowerCase();
+    const elem = w.elem || (wid.includes('plasma') || wid.includes('emp') || wid.includes('ion') || wid.includes('railgun') ? 'aether' : (wid.includes('acid') ? 'acid' : 'default'));
+    const isRanged = w.mode !== 'melee';
+    if (isRanged) {
+      const isBow = wid.includes('bow') || wid.includes('xbow');
+      const isHeavyGun = wid.includes('cannon') || wid.includes('launcher') || wid.includes('sniper') || wid.includes('railgun');
+      const vfxId = isBow
+        ? (w.elem === 'ice' ? 'ice-lance' : 'arrow')
+        : (wid.includes('cannon') || wid.includes('launcher')) ? 'cannon-shot'
+          : (wid.includes('plasma') || wid.includes('emp') || wid.includes('ion')) ? 'plasma-ball'
+            : w.chainLightning ? 'energy-disc'
+              : 'bullet-tracer';
+      return {
+        isRanged: true,
+        id: vfxId,
+        vfxId,
+        vfxScale: isHeavyGun ? 0.92 : (isBow ? 0.78 : 0.72),
+        palette: elem,
+        muzzleId: 'hit-flash',
+        muzzleRate: isHeavyGun ? 1.25 : 1.65,
+        muzzleScale: isHeavyGun ? 0.72 : 0.52,
+        hitStop: isHeavyGun ? 0.04 : 0,
+        shake: isHeavyGun ? 0.16 : 0.05
+      };
+    }
+
+    const effCd = Math.max(0.16, (Number(w.cd) || 0.34) * (cdMult || 1));
+    const isHeavy = /club|hammer|axe|pick|scythe|ignis_blade/.test(wid);
+    const isFast = /fists|spear|dagger/.test(wid) || effCd <= 0.28;
+
+    if (isHeavy) {
+      const id = wid.includes('scythe') ? 'scythe-reap'
+        : (wid.includes('club') || wid.includes('hammer')) ? 'hammer-smash'
+          : 'heavy-cleave';
+      return {
+        isRanged: false,
+        id,
+        playbackRate: wid.includes('boss_') ? 0.78 : 0.86,
+        scale: wid.includes('boss_') ? 1.55 : 1.28,
+        palette: elem,
+        windup: 0.035,
+        impactRatio: 0.28,
+        hitStop: wid.includes('boss_') ? 0.052 : 0.04,
+        shake: wid.includes('boss_') ? 0.22 : 0.14
+      };
+    }
+
+    if (isFast) {
+      const id = wid.includes('spear') ? 'dagger-flurry' : (wid.includes('fists') ? 'claw-swipe' : 'double-slash');
+      return {
+        isRanged: false,
+        id,
+        playbackRate: wid.includes('plasma') ? 1.65 : 1.48,
+        scale: wid.includes('fists') ? 0.76 : 0.88,
+        palette: elem,
+        windup: 0,
+        impactRatio: 0.22,
+        hitStop: 0,
+        shake: 0.04
+      };
+    }
+
+    return {
+      isRanged: false,
+      id: wid.includes('sword') ? 'double-slash' : 'heavy-cleave',
+      playbackRate: 1.25,
+      scale: 0.96,
+      palette: elem,
+      windup: 0,
+      impactRatio: 0.24,
+      hitStop: 0,
+      shake: 0.06
+    };
+  }
+
+  function getCreatureAttackProfile(spec, style, elem, isBoss) {
+    const tier = (spec && Number(spec.sizeTier)) || 2;
+    const isMecha = !!(spec && spec.mecha);
+    const pal = elem && ELEMENT_PALETTES[elem] ? elem : (isMecha ? 'aether' : 'default');
+    let id = 'claw-swipe';
+    if (style === 'tail_whip') id = 'heavy-cleave';
+    else if (style === 'horn_ram') id = 'ground-slam';
+    else if (style === 'sting_peck') id = (pal === 'poison' || pal === 'acid') ? 'acid-splash' : 'dagger-flurry';
+    else if (style === 'mecha_strike') id = 'emp-blast';
+    else if (style === 'bite_crunch') id = tier >= 3 ? 'heavy-cleave' : 'claw-swipe';
+
+    if (isBoss || tier >= 3) {
+      return {
+        id,
+        palette: pal,
+        playbackRate: isBoss ? 0.76 : 0.84,
+        scale: isBoss ? 1.7 : 1.32,
+        windup: isBoss ? 0.045 : 0.03,
+        impactRatio: 0.3,
+        hitStop: isBoss ? 0.055 : 0.042,
+        shake: isBoss ? 0.3 : 0.18
+      };
+    }
+    if (tier <= 1) {
+      return {
+        id,
+        palette: pal,
+        playbackRate: 1.5,
+        scale: 0.76,
+        windup: 0,
+        impactRatio: 0.2,
+        hitStop: 0,
+        shake: 0
+      };
+    }
+    return {
+      id,
+      palette: pal,
+      playbackRate: 1.12,
+      scale: 0.96,
+      windup: 0,
+      impactRatio: 0.25,
+      hitStop: 0,
+      shake: 0.08
+    };
+  }
+
+  function getElementSkillVfx(elem, pattern, isBoss) {
+    const e = String(elem || '').toLowerCase();
+    const pat = String(pattern || '').toLowerCase();
+    if (e === 'fire' || e === 'lava') {
+      return { id: pat.includes('breath') ? 'fire-breath' : 'fire-ring', palette: 'fire', playbackRate: isBoss ? 0.8 : 0.95, scale: isBoss ? 1.55 : 1.15 };
+    }
+    if (e === 'ice' || e === 'frost') {
+      return { id: pat.includes('breath') ? 'frost-breath' : (pat.includes('lance') ? 'ice-lance' : 'frost-nova'), palette: 'ice', playbackRate: isBoss ? 0.8 : 0.95, scale: isBoss ? 1.55 : 1.15 };
+    }
+    if (e === 'lightning' || e === 'electric' || e === 'volt') {
+      return { id: pat.includes('chain') ? 'chain-lightning' : (pat.includes('strike') ? 'lightning-strike' : 'emp-blast'), palette: 'lightning', playbackRate: 1.05, scale: isBoss ? 1.45 : 1.1 };
+    }
+    if (e === 'mecha' || e === 'aether') {
+      return { id: pat.includes('beam') ? 'arcane-beam' : 'emp-blast', palette: 'aether', playbackRate: isBoss ? 0.82 : 1.0, scale: isBoss ? 1.5 : 1.1 };
+    }
+    if (e === 'poison' || e === 'acid' || e === 'nature') {
+      return { id: pat.includes('spike') ? 'earth-spike' : (pat.includes('acid') ? 'acid-splash' : 'poison-cloud'), palette: 'poison', playbackRate: 0.9, scale: isBoss ? 1.45 : 1.1 };
+    }
+    if (e === 'shadow' || e === 'dark') {
+      return { id: 'dark-explosion', palette: 'shadow', playbackRate: isBoss ? 0.78 : 0.92, scale: isBoss ? 1.65 : 1.2 };
+    }
+    if (pat === 'earthshaker') return { id: 'ground-slam', palette: 'earth', playbackRate: isBoss ? 0.78 : 0.86, scale: isBoss ? 1.65 : 1.3 };
+    return { id: isBoss ? 'big-explosion' : 'ground-slam', palette: isBoss ? 'fire' : 'default', playbackRate: isBoss ? 0.8 : 0.95, scale: isBoss ? 1.5 : 1.15 };
+  }
+
   function spawn(effectId, x, y, opts) {
     const rid = resolveEffectId(effectId);
     if (!rid) return null;
     const o = opts || {};
     const seq = getBakedSequence(rid, o.palette || 'default');
     if (!seq || !seq.frames.length) return null;
+
+    const rate = Math.max(0.35, Math.min(2.5, Number(o.playbackRate) || 1.0));
+    const windup = Math.max(0, Math.min(0.08, Number(o.windup) || 0));
+    const isCombatQuick = /slash|cleave|swipe|smash|reap|flurry|hit-flash|crit-hit|ground-slam|acid-splash/.test(rid);
+    const baseDur = isCombatQuick ? Math.min(0.58, seq.duration) : Math.min(1.6, seq.duration);
+    const naturalLife = baseDur / rate;
 
     const inst = acquireSlot();
     if (!inst.active) activeCount++;
@@ -13423,7 +13585,14 @@ __exp.meta = meta;
     inst.scale = Number(o.scale) || 1;
     inst.alpha = typeof o.alpha === 'number' ? o.alpha : 1;
     inst.age = 0;
-    inst.life = Math.max(0.08, Number(o.life || o.duration || seq.duration) || 0.4);
+    inst.playbackRate = rate;
+    inst.windup = windup;
+    inst.life = Math.max(0.08, Number(o.life || o.duration || naturalLife) || 0.4);
+    inst.impactRatio = typeof o.impactRatio === 'number' ? o.impactRatio : 0.18;
+    inst.impactFired = false;
+    inst.hitStop = Number(o.hitStop) || 0;
+    inst.shake = Number(o.shake) || 0;
+    inst.stateRef = o.state || null;
     inst.loop = !!o.loop;
     inst.seq = seq;
     inst.layer = o.layer || 'front';
@@ -13431,8 +13600,10 @@ __exp.meta = meta;
     inst.tx = 0;
     inst.ty = 0;
 
-    if (o.state && (o.hitStop || o.shake)) {
-      triggerHitStop(o.state, o.hitStop || 0, o.shake || 0);
+    // Immediate hit-stop if no windup and impactRatio is 0
+    if (inst.stateRef && (inst.hitStop || inst.shake) && inst.impactRatio <= 0 && windup <= 0) {
+      inst.impactFired = true;
+      triggerHitStop(inst.stateRef, inst.hitStop, inst.shake);
     }
     return inst;
   }
@@ -13446,7 +13617,8 @@ __exp.meta = meta;
     const inst = spawn(effectId || 'arcane-beam', x0, y0, Object.assign({}, o, {
       angle,
       scale: Math.max(0.4, Math.min(3.5, dist / 110)),
-      life: o.life || 0.34
+      life: o.life || 0.28,
+      playbackRate: o.playbackRate || 1.15
     }));
     if (inst) {
       inst.isBeam = true;
@@ -13457,7 +13629,10 @@ __exp.meta = meta;
   }
 
   function clear() {
-    for (let i = 0; i < POOL_SIZE; i++) pool[i].active = false;
+    for (let i = 0; i < POOL_SIZE; i++) {
+      pool[i].active = false;
+      pool[i].stateRef = null;
+    }
     activeCount = 0;
   }
 
@@ -13471,9 +13646,21 @@ __exp.meta = meta;
     for (let i = 0; i < POOL_SIZE; i++) {
       const it = pool[i];
       if (!it.active) continue;
+      if (it.windup > 0) {
+        it.windup = Math.max(0, it.windup - step);
+        alive++;
+        continue;
+      }
       it.age += step;
+      if (!it.impactFired && (it.hitStop > 0 || it.shake > 0) && it.stateRef) {
+        if ((it.age / Math.max(0.01, it.life)) >= it.impactRatio) {
+          it.impactFired = true;
+          triggerHitStop(it.stateRef, it.hitStop, it.shake);
+        }
+      }
       if (it.age >= it.life) {
         it.active = false;
+        it.stateRef = null;
       } else {
         alive++;
       }
@@ -13507,17 +13694,21 @@ __exp.meta = meta;
       drawn++;
 
       const seq = it.seq;
-      const u = Math.max(0, Math.min(0.999, it.loop ? ((it.age % seq.duration) / seq.duration) : (it.age / it.life)));
+      const inWindup = it.windup > 0;
+      const u = inWindup
+        ? 0
+        : Math.max(0, Math.min(0.999, it.loop ? (((it.age * (it.playbackRate || 1)) % seq.duration) / seq.duration) : (it.age / it.life)));
       const fi = Math.min(seq.frames.length - 1, Math.floor(u * seq.frames.length));
       const img = seq.frames[fi];
       if (!img) continue;
 
       ctx.save();
-      ctx.globalAlpha = it.alpha * (it.loop ? 1 : Math.min(1, (1 - u) * 3.0 + 0.15));
+      ctx.globalAlpha = inWindup ? (it.alpha * 0.45) : (it.alpha * (it.loop ? 1 : Math.min(1, (1 - u) * 3.0 + 0.15)));
       ctx.translate(Math.round(it.x), Math.round(it.y));
       if (it.angle) ctx.rotate(it.angle);
       if (it.flip) ctx.scale(-1, 1);
-      if (it.scale !== 1) ctx.scale(it.scale, it.scale);
+      const drawScale = inWindup ? (it.scale * 0.72) : it.scale;
+      if (drawScale !== 1) ctx.scale(drawScale, drawScale);
       ctx.drawImage(img, seq.ox, seq.oy, seq.w, seq.h);
       ctx.restore();
     }
@@ -13538,7 +13729,9 @@ __exp.meta = meta;
     const seq = getBakedSequence(vfxId, pal);
     if (!seq || !seq.frames.length) return false;
 
-    const u = ((timeSec || 0) * 3.2) % 1;
+    const spd = Math.hypot(pr.vx || 0, pr.vy || 0);
+    const animRate = Math.max(1.8, Math.min(5.0, spd / 180));
+    const u = ((timeSec || 0) * animRate) % 1;
     const fi = Math.min(seq.frames.length - 1, Math.floor(u * seq.frames.length));
     const img = seq.frames[fi];
     if (!img) return false;
@@ -13546,9 +13739,14 @@ __exp.meta = meta;
     const ang = typeof pr.angle === 'number' ? pr.angle : Math.atan2(pr.vy || 0, pr.vx || 1);
     const lift = pr.parabolic ? (pr.zHeight || 0) : 0;
     const sc = pr.vfxScale || (vfxId === 'cannonball' ? 0.65 : vfxId === 'ice-lance' ? 0.72 : 0.78);
+    // Sync fade strictly with the final 12% of physical projectile lifetime
+    const maxL = Math.max(0.05, Number(pr.maxLife) || 0.6);
+    const remFrac = pr.parabolic ? (1 - (pr.prog || 0)) : Math.max(0, Math.min(1, (pr.life || 0) / maxL));
+    const alpha = remFrac < 0.12 ? (remFrac / 0.12) : 1;
 
     ctx.save();
     ctx.imageSmoothingEnabled = false;
+    ctx.globalAlpha = alpha;
     if (pr.parabolic) {
       const shSc = Math.max(0.45, 1 - lift * 0.006);
       ctx.fillStyle = 'rgba(10,10,18,' + (0.38 * shSc).toFixed(2) + ')';
@@ -13566,18 +13764,22 @@ __exp.meta = meta;
 
   function drawStatusOverlay(ctx, entity, x, y, timeSec, scale) {
     if (!ctx || !entity || !entity.statusEffects) return;
+    // Immediately stop rendering when dead, corpse, or stored inside Cryopod (zoneId === null)
+    if (entity.dead || entity.corpse || entity.isCorpse || entity.zoneId === null) return;
     const st = entity.statusEffects;
-    const sc = (Number(scale) || 1) * 0.92;
+    const active = (k) => st[k] && (typeof st[k].timer !== 'number' || st[k].timer > 0);
     let id = null, pal = 'default';
-    if (st.burn) { id = 'burning'; pal = 'fire'; }
-    else if (st.frost) { id = 'frozen'; pal = 'ice'; }
-    else if (st.bleed) { id = 'bleeding'; pal = 'blood'; }
-    else if (st.poison || st.acid) { id = 'poison-cloud'; pal = 'poison'; }
+    if (active('burn')) { id = 'burning'; pal = 'fire'; }
+    else if (active('frost')) { id = 'frozen'; pal = 'ice'; }
+    else if (active('bleed')) { id = 'bleeding'; pal = 'blood'; }
+    else if (active('poison') || active('acid')) { id = 'poison-cloud'; pal = 'poison'; }
     if (!id) return;
 
+    const sc = (Number(scale) || 1) * 0.92;
     const seq = getBakedSequence(id, pal);
     if (!seq || !seq.frames.length) return;
-    const u = ((timeSec || 0) / Math.max(0.4, seq.duration)) % 1;
+    // Smooth natural 0.88x cyclic cadence for ambient status loops
+    const u = (((timeSec || 0) * 0.88) / Math.max(0.4, seq.duration)) % 1;
     const fi = Math.min(seq.frames.length - 1, Math.floor(u * seq.frames.length));
     const img = seq.frames[fi];
     if (!img) return;
@@ -13592,11 +13794,14 @@ __exp.meta = meta;
   }
 
   const API = {
-    version: '1.5.2',
+    version: '1.5.3',
     core: { createFrame, clearFrame, createFx, composite, PAL },
     ELEMENT_PALETTES,
     hasEffect: (id) => !!resolveEffectId(id),
     listEffects: () => [...Object.keys(EFFECTS), ...Object.keys(ALIASES)],
+    getWeaponAttackProfile,
+    getCreatureAttackProfile,
+    getElementSkillVfx,
     spawn,
     spawnBeam,
     triggerHitStop,

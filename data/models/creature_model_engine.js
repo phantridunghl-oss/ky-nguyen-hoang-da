@@ -589,15 +589,14 @@
       };
     },
 
-    render(ctx, entity, opts) {
+    computeBodyTransform(entity, opts) {
       opts = opts || {};
       const spec = opts.spec || (entity && entity.spec);
       const mid = spec && resolveModelId(spec.id);
-      if (!spec || !mid || !window.CUSTOM_CREATURE_MODELS[mid]) return false;
+      if (!spec || !mid || !window.CUSTOM_CREATURE_MODELS[mid]) return null;
 
       const model = window.CUSTOM_CREATURE_MODELS[mid];
       const t = opts.time || 0;
-      const q = opts.quality || 'high';
       const seed = (entity && entity.seed) || ((entity && entity.x ? entity.x * 0.013 : 0));
       const dir = opts.dir || (entity && entity.dir) || ((entity && entity.faceX < 0) ? 'left' : 'right');
 
@@ -629,59 +628,31 @@
 
       const atkTf = Engine.getAnatomicalTransform(entity, spec, totalScale);
       const dropZ = (entity && entity.dropZ) || 0;
-      const flyOff = isFly ? -32 * totalScale + Math.sin(t * 5.2 + seed) * 6 : 0;
+      // Single source of truth for flying lift & water sink (never double-apply!)
+      const totalLiftY = (typeof opts.externalFlyLift === 'number')
+        ? opts.externalFlyLift
+        : (isFly ? (-32 * totalScale + Math.sin(t * 5.2 + seed) * 6) : 0);
+      const waterSinkY = Number(opts.waterSinkY) || 0;
       const hopY = (isBaby && entity && entity.imprintHopT > 0) ? -Math.abs(Math.sin(t * 14)) * 10 : 0;
-      const walkBounce = (isMoving && !isFly && !inWater) ? -Math.abs(Math.sin(t * 10 + seed)) * 2.5 : 0;
+      const walkBounce = (isMoving && !isFly && !inWater && !opts.inWater) ? -Math.abs(Math.sin(t * 10 + seed)) * 2.5 : 0;
+      const bodyBobY = hopY + walkBounce;
 
-      const cx = (opts.x !== undefined ? opts.x : entity.x) + atkTf.dx;
-      const cy = (opts.y !== undefined ? opts.y : entity.y) + atkTf.dy;
-      const groundY = opts.y !== undefined ? opts.y : entity.y;
+      const baseX = (opts.x !== undefined ? opts.x : (entity ? entity.x : 0));
+      const baseY = (opts.y !== undefined ? opts.y : (entity ? entity.y : 0));
+      const cx = baseX + atkTf.dx;
+      const cy = baseY + atkTf.dy;
 
-      // 1. Bóng đổ 2.5D (giữ nguyên trên mặt đất khi dropZ > 0)
-      if (!opts.skipShadow) {
-        const dropShrink = Math.max(0.55, 1 - dropZ * 0.008);
-        const srx = (isKO || isCorpse ? 21 : isFly ? 12 : 17) * totalScale * dropShrink;
-        const sry = (isKO || isCorpse ? 8 : isFly ? 5 : 7) * totalScale * dropShrink;
-        ctx.fillStyle = `rgba(0,0,0,${isFly ? 0.17 : isCorpse ? 0.22 : 0.30 * dropShrink})`;
-        ctx.beginPath();
-        ctx.ellipse(cx, groundY + 12 * totalScale, srx, sry, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // 2. Chọn Frame cốt lõi từ Lazy Offscreen Sprite Sheet (kèm bảng màu & vân nguyên tố)
-      const palette = resolvePalette(spec, entity);
-      const sheetEntry = getOrBuildSheet(model, palette);
-      let frameIdx = 0;
-      if (isCorpse || isKO) {
-        frameIdx = sheetEntry.frames.indexOf('ko_down');
-        if (frameIdx < 0) frameIdx = sheetEntry.frames.length - 1;
-      } else if (isAttacking) {
-        frameIdx = sheetEntry.frames.indexOf('attack');
-        if (frameIdx < 0) frameIdx = 0;
-      } else if (isMoving) {
-        const step = Math.floor(t * (isCrouching ? 5 : 8.5) + seed) % 2;
-        frameIdx = step === 0 ? sheetEntry.frames.indexOf('walk_a') : sheetEntry.frames.indexOf('walk_b');
-        if (frameIdx < 0) frameIdx = 0;
-      } else {
-        const blink = ((t * 1.15 + seed) % 3.6) > 3.35;
-        frameIdx = blink ? 1 : 0;
-      }
-
-      // 3. Phép biến đổi Procedural nhẹ (Squash & Stretch, thở, rình mồi, choáng, gầm, wake_up)
       let scaleX = 1.0;
       let scaleY = 1.0;
       let rot = 0;
       let shakeX = 0;
 
-      if (isCorpse) {
-        scaleX = 1.0;
-        scaleY = 1.0;
-      } else if (isKO) {
+      if (!isCorpse && isKO) {
         const slowBreath = Math.sin(t * 2.1 + seed) * 0.045;
         scaleX = 1.0 + slowBreath * 0.5;
         scaleY = 1.0 - slowBreath;
         if (isEating) scaleX += Math.abs(Math.sin(t * 16)) * 0.05;
-      } else {
+      } else if (!isCorpse) {
         const breath = Math.sin(t * 3.2 + seed) * 0.032;
         scaleX = 1.0 - breath * 0.45;
         scaleY = 1.0 + breath;
@@ -703,11 +674,118 @@
         rot += atkTf.rot;
       }
 
-      // 4. Vẽ Sprite (có clip nửa thân dưới khi thú cạn lội nước & nâng theo dropZ khi nhảy vách)
-      const anchorY = cy + 12 * totalScale + flyOff + hopY + walkBounce - dropZ;
+      const pivotX = cx + shakeX;
+      const anchorY = cy + 12 * totalScale + totalLiftY + waterSinkY + bodyBobY - dropZ;
+
+      // Exact spine-locked saddle transform derived through the SAME body matrix (no wobble, no lag!)
+      const sadMap = model.saddleAnchor || model.anchors && model.anchors.saddleAnchor;
+      const rawSad = (sadMap && (sadMap[dir] || sadMap.right)) || { x: 0, y: -Math.round((model.displayH || 56) * 0.42) };
+      const isFrontBack = (dir === 'up' || dir === 'down');
+      const localSadX = isFrontBack ? 0 : (rawSad.x * totalScale);
+      const localSadY = (rawSad.y - 12) * totalScale;
+      const sScaledX = localSadX * scaleX;
+      const sScaledY = localSadY * scaleY;
+      const cs = Math.cos(rot), sn = Math.sin(rot);
+      const saddleX = pivotX + (sScaledX * cs - sScaledY * sn);
+      const saddleY = anchorY + (sScaledX * sn + sScaledY * cs);
+
+      return {
+        model, mid, spec, dir, t, seed,
+        isCorpse, isKO, isWakeUp, isCrouching, isAttacking, isRoaring, isAlert, isEating,
+        isBaby, isElite, isMecha, isFly, isMoving, inWater, isDizzy,
+        baseScale, totalScale, drawW, drawH,
+        baseX, baseY, cx, cy, pivotX, anchorY,
+        totalLiftY, waterSinkY, bodyBobY, hopY, walkBounce, dropZ,
+        scaleX, scaleY, rot, shakeX,
+        saddle: {
+          x: saddleX,
+          y: saddleY,
+          rot,
+          scaleX: (isFrontBack ? 0.62 : 1.0) * totalScale * (dir === 'left' ? -1 : 1),
+          scaleY: totalScale,
+          viewMode: dir === 'down' ? 'front' : (dir === 'up' ? 'back' : 'side')
+        }
+      };
+    },
+
+    drawLockedSaddle(ctx, tf, spec) {
+      if (!ctx || !tf || !tf.saddle) return;
+      const s = tf.saddle;
+      const isM = !!(spec && spec.mecha);
+      const saddleColor = isM ? '#2b3e52' : '#6e4323';
+      const trimColor = isM ? '#2ae8ff' : '#c9974c';
       ctx.save();
       ctx.imageSmoothingEnabled = false;
-      ctx.translate(Math.round(cx + shakeX), Math.round(anchorY));
+      ctx.translate(s.x, s.y);
+      if (s.rot) ctx.rotate(s.rot);
+      if (s.viewMode === 'front' || s.viewMode === 'back') {
+        const hw = Math.max(6, Math.round(9 * s.scaleY));
+        const hh = Math.max(4, Math.round(6 * s.scaleY));
+        ctx.fillStyle = '#0b0d12';
+        ctx.fillRect(-hw - 1, -hh, (hw + 1) * 2, hh + 3);
+        ctx.fillStyle = saddleColor;
+        ctx.fillRect(-hw, -hh + 1, hw * 2, hh + 1);
+        ctx.fillStyle = trimColor;
+        if (s.viewMode === 'back') ctx.fillRect(-hw + 2, -hh - 1, (hw - 2) * 2, 2);
+        else ctx.fillRect(-3, -hh + 1, 6, 2);
+      } else {
+        const flip = s.scaleX < 0 ? -1 : 1;
+        ctx.scale(flip, 1);
+        const sc = s.scaleY;
+        ctx.fillStyle = '#0b0d12';
+        ctx.fillRect(Math.round(-11 * sc), Math.round(-6 * sc), Math.round(22 * sc), Math.round(9 * sc));
+        ctx.fillStyle = saddleColor;
+        ctx.fillRect(Math.round(-9 * sc), Math.round(-5 * sc), Math.round(18 * sc), Math.round(6 * sc));
+        ctx.fillStyle = trimColor;
+        ctx.fillRect(Math.round(-10 * sc), Math.round(-7 * sc), Math.round(4 * sc), Math.round(3 * sc));
+        ctx.fillRect(Math.round(6 * sc), Math.round(-6 * sc), Math.round(3 * sc), Math.round(3 * sc));
+      }
+      ctx.restore();
+    },
+
+    render(ctx, entity, opts) {
+      const tf = Engine.computeBodyTransform(entity, opts);
+      if (!tf) return false;
+      if (entity) entity._lockedBodyTf = tf;
+
+      const { model, spec, dir, t, seed, isCorpse, isKO, isAttacking, isRoaring, isAlert, isEating, isElite, isMecha, isFly, isMoving, inWater, isDizzy, baseScale, totalScale, drawW, drawH, cx, cy, baseY, pivotX, anchorY, totalLiftY, waterSinkY, hopY, dropZ, scaleX, scaleY, rot } = tf;
+      const q = (opts && opts.quality) || 'high';
+      const isBaby = tf.isBaby;
+
+      // 1. Bóng đổ 2.5D (giữ nguyên trên mặt đất khi dropZ > 0)
+      if (!(opts && opts.skipShadow)) {
+        const dropShrink = Math.max(0.55, 1 - dropZ * 0.008);
+        const srx = (isKO || isCorpse ? 21 : isFly ? 12 : 17) * totalScale * dropShrink;
+        const sry = (isKO || isCorpse ? 8 : isFly ? 5 : 7) * totalScale * dropShrink;
+        ctx.fillStyle = `rgba(0,0,0,${isFly ? 0.17 : isCorpse ? 0.22 : 0.30 * dropShrink})`;
+        ctx.beginPath();
+        ctx.ellipse(cx, baseY + 12 * totalScale, srx, sry, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 2. Chọn Frame cốt lõi từ Lazy Offscreen Sprite Sheet (kèm bảng màu & vân nguyên tố)
+      const palette = resolvePalette(spec, entity);
+      const sheetEntry = getOrBuildSheet(model, palette);
+      let frameIdx = 0;
+      if (isCorpse || isKO) {
+        frameIdx = sheetEntry.frames.indexOf('ko_down');
+        if (frameIdx < 0) frameIdx = sheetEntry.frames.length - 1;
+      } else if (isAttacking) {
+        frameIdx = sheetEntry.frames.indexOf('attack');
+        if (frameIdx < 0) frameIdx = 0;
+      } else if (isMoving) {
+        const step = Math.floor(t * (tf.isCrouching ? 5 : 8.5) + seed) % 2;
+        frameIdx = step === 0 ? sheetEntry.frames.indexOf('walk_a') : sheetEntry.frames.indexOf('walk_b');
+        if (frameIdx < 0) frameIdx = 0;
+      } else {
+        const blink = ((t * 1.15 + seed) % 3.6) > 3.35;
+        frameIdx = blink ? 1 : 0;
+      }
+
+      // 3. Vẽ Sprite từ đúng pivotX/anchorY/rot/scaleX/scaleY đã khóa cho cả Yên & Người
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.translate(pivotX, anchorY);
       ctx.rotate(rot);
       ctx.scale(scaleX, scaleY);
 
@@ -731,23 +809,23 @@
         ctx.strokeStyle = 'rgba(235,252,255,0.82)';
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.ellipse(cx, cy + 4 * totalScale, 17 * totalScale * rip, 6 * totalScale * rip, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx, cy + 4 * totalScale + waterSinkY, 17 * totalScale * rip, 6 * totalScale * rip, 0, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }
 
-      // 5. Hạt Pixel Nguyên tố bám thân + Mắt Tinh Anh rực + Overlay trạng thái (tắt khi Corpse)
+      // 4. Hạt Pixel Nguyên tố bám thân + Mắt Tinh Anh rực + Overlay trạng thái (tắt khi Corpse)
+      const fxAnchorY = cy + totalLiftY + waterSinkY + hopY;
       if (!isCorpse) {
         if (palette.elemId && q !== 'low') {
-          drawElementalBodyFX(ctx, cx, cy + flyOff + hopY, drawW, drawH, palette.elemId, t, seed, totalScale);
+          drawElementalBodyFX(ctx, cx, fxAnchorY, drawW, drawH, palette.elemId, t, seed, totalScale);
         }
-        // Mecha EMP crimson electric shock arcs when hit by EMP
         if (isMecha && entity && entity.emp > 0 && Math.sin(t * 28 + seed * 5) > -0.25) {
           ctx.save();
           ctx.strokeStyle = '#ff3b5c';
           ctx.lineWidth = 2;
           ctx.beginPath();
-          const ey0 = cy - drawH * 0.45 + flyOff + hopY;
+          const ey0 = fxAnchorY - drawH * 0.45;
           ctx.moveTo(cx - drawW * 0.28, ey0);
           ctx.lineTo(cx - drawW * 0.08, ey0 - 8 * totalScale);
           ctx.lineTo(cx + drawW * 0.08, ey0 + 6 * totalScale);
@@ -755,7 +833,7 @@
           ctx.stroke();
           ctx.restore();
         }
-        const headPt = Engine.getAnchor({ x: cx, y: cy + flyOff + hopY, scale: baseScale, isElite, isBaby }, spec, 'headAnchor', dir);
+        const headPt = Engine.getAnchor({ x: cx, y: fxAnchorY, scale: baseScale, isElite, isBaby }, spec, 'headAnchor', dir);
         if (isElite && !isKO) {
           drawEliteEyeGlint(ctx, headPt.x, headPt.y, dir, t, totalScale, palette.elemId);
         }
@@ -764,10 +842,10 @@
         if (isAlert && !isKO) drawAlertMark(ctx, headPt.x, headPt.y, totalScale);
         if (isRoaring) drawRoarWaves(ctx, headPt.x, headPt.y, entity.roarT, palette.accent);
         if (entity && entity.statusEffects && window.KNG && window.KNG.PixelFxVFX) {
-          window.KNG.PixelFxVFX.drawStatusOverlay(ctx, entity, cx, cy + flyOff + hopY + 6 * totalScale, t, totalScale);
+          window.KNG.PixelFxVFX.drawStatusOverlay(ctx, entity, cx, fxAnchorY + 6 * totalScale, t, totalScale);
         }
         if (isEating) {
-          const mouthPt = Engine.getAnchor({ x: cx, y: cy + flyOff + hopY, scale: baseScale, isElite, isBaby }, spec, 'mouthAnchor', dir);
+          const mouthPt = Engine.getAnchor({ x: cx, y: fxAnchorY, scale: baseScale, isElite, isBaby }, spec, 'mouthAnchor', dir);
           drawFeedHearts(ctx, mouthPt.x, mouthPt.y, t, totalScale);
         }
       }

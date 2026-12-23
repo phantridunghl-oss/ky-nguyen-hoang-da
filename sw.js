@@ -1,4 +1,4 @@
-const CACHE_NAME = 'knhd-cache-v1.5.2';
+const CACHE_NAME = 'knhd-cache-v1.5.3';
 const ASSETS = [
   './',
   './index.html',

@@ -46,7 +46,7 @@ window.KNG = window.KNG || {};
   let activeEnhTab = 'upgrade', selectedEnhKey = 'w:fists';
   let adminUnlocked = false, currentModal = null, gmTab = 'player';
   let statAllocMult = 1, showResetConfirm = false;
-  const GAME_VERSION = '1.5.2';
+  const GAME_VERSION = '1.5.3';
   function escHtml(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;')
@@ -767,11 +767,19 @@ window.KNG = window.KNG || {};
     const pfxA = window.KNG.PixelFxVFX;
     if (pfxA) {
       const elemPal = (attacker && attacker.element) || (spec && spec.mecha ? 'aether' : 'default');
-      if (style === 'claw_smash') pfxA.spawn('claw-swipe', fxX, fxY, { angle: ang, palette: elemPal, scale: 0.9 });
-      else if (style === 'tail_whip') pfxA.spawn('heavy-cleave', fxX, fxY, { angle: ang, palette: elemPal, scale: 1.05 });
-      else if (style === 'horn_ram') pfxA.spawn('ground-slam', fxX, fxY, { angle: ang, palette: elemPal, scale: 0.85 });
-      else if (style === 'sting_peck') pfxA.spawn('acid-splash', fxX, fxY, { angle: ang, palette: 'poison', scale: 0.8 });
-      else pfxA.spawn('claw-swipe', fxX, fxY, { angle: ang, palette: elemPal, scale: 0.8 });
+      const isBossA = !!(attacker && attacker.isBoss);
+      const cProf = pfxA.getCreatureAttackProfile ? pfxA.getCreatureAttackProfile(spec, style, elemPal, isBossA) : { id: 'claw-swipe', palette: elemPal, playbackRate: 1.0, scale: 0.9, windup: 0, impactRatio: 0.25, hitStop: 0, shake: 0 };
+      pfxA.spawn(cProf.id, fxX, fxY, {
+        angle: ang,
+        palette: cProf.palette,
+        playbackRate: cProf.playbackRate,
+        scale: cProf.scale,
+        windup: cProf.windup,
+        impactRatio: cProf.impactRatio,
+        hitStop: cProf.hitStop,
+        shake: cProf.shake,
+        state: (cProf.hitStop || cProf.shake) ? state : null
+      });
     }
     if (style === 'bite_crunch') {
       const mOrig = attacker ? getMouthOrigin(attacker, spec, ang) : { x: fxX, y: fxY };
@@ -923,8 +931,9 @@ window.KNG = window.KNG || {};
       state.fx.push({ kind: 'earthshaker', x: anchor.x, y: anchor.y, r: R0, color: col, life: 0.5, maxLife: 0.5 });
       state.fx.push({ kind: 'ground_crack', x: anchor.x, y: anchor.y + 6, r: 64, color: '#d9c5a0', life: 0.45, maxLife: 0.45 });
       if (window.KNG.PixelFxVFX) {
-        window.KNG.PixelFxVFX.spawn('ground-slam', anchor.x, anchor.y, { scale: 1.25, palette: 'earth', state, hitStop: 0.045, shake: 0.28 });
-        window.KNG.PixelFxVFX.spawn('earth-spike', anchor.x, anchor.y, { scale: 1.1, palette: 'earth' });
+        const sv = window.KNG.PixelFxVFX.getElementSkillVfx(null, 'earthshaker', !!(selfRef && selfRef.isBoss));
+        window.KNG.PixelFxVFX.spawn(sv.id, anchor.x, anchor.y, { scale: sv.scale, palette: sv.palette, playbackRate: sv.playbackRate, windup: 0.04, impactRatio: 0.25, state, hitStop: 0.05, shake: 0.28 });
+        window.KNG.PixelFxVFX.spawn('earth-spike', anchor.x, anchor.y, { scale: 1.12, palette: 'earth', playbackRate: 0.88 });
       }
       if (Math.hypot(anchor.x - state.player.x, anchor.y - state.player.y) < 600) state.camShake = Math.max(state.camShake || 0, 0.28);
       if (selfRef) { selfRef.attackStyle = 'tail_whip'; selfRef.lungeT = 1.0; selfRef.lungeAng = ang; }
@@ -984,6 +993,11 @@ window.KNG = window.KNG || {};
         dmg: Math.max(4, Math.round(baseAtk * 0.42)), color: col,
         status: spSkill.status, status2: spSkill.status2, fromPlayerPet, isWild, attackerId
       });
+      if (window.KNG.PixelFxVFX) {
+        const bElem = spSkill.status === 'frost' ? 'ice' : (spSkill.status === 'poison' || spSkill.status === 'acid') ? 'poison' : 'fire';
+        const bv = window.KNG.PixelFxVFX.getElementSkillVfx(bElem, 'breath', !!(selfRef && selfRef.isBoss));
+        window.KNG.PixelFxVFX.spawn(bv.id, origin.x, origin.y, { angle: ang, palette: bv.palette, scale: bv.scale, life: 0.55 });
+      }
       return true;
     }
 
@@ -2758,6 +2772,7 @@ window.KNG = window.KNG || {};
 
     if (ent.hp <= 0) {
       ent.dead = true;
+      ent.statusEffects = {};
       dropTargetsOnEntity(ent);
       if (state.grabbedEntity === ent) state.grabbedEntity = null;
       if (window.KNG.PixelFxVFX) {
@@ -3070,19 +3085,23 @@ window.KNG = window.KNG || {};
     if (w.mode === 'melee') {
       p.swingT = 1.0;
       if (window.KNG.PixelFxVFX) {
-        const wid = String(w.id || '');
-        const mfx = wid.includes('scythe') ? 'scythe-reap'
-          : wid.includes('club') || wid.includes('hammer') ? 'hammer-smash'
-            : wid.includes('axe') || wid.includes('pick') || wid.includes('ignis_blade') ? 'heavy-cleave'
-              : wid.includes('sword') || wid.includes('plasma') ? 'double-slash'
-                : wid.includes('spear') ? 'dagger-flurry' : 'claw-swipe';
-        window.KNG.PixelFxVFX.spawn(mfx, p.x + Math.cos(ang) * 20, p.y - 8 + Math.sin(ang) * 20, {
-          angle: ang,
-          palette: subElem || (wid.includes('plasma') ? 'aether' : 'default'),
-          scale: wid.includes('boss_') ? 1.15 : 0.92
-        });
+        const wProf = window.KNG.PixelFxVFX.getWeaponAttackProfile ? window.KNG.PixelFxVFX.getWeaponAttackProfile(w, cdMult) : null;
+        if (wProf && !wProf.isRanged) {
+          window.KNG.PixelFxVFX.spawn(wProf.id, p.x + Math.cos(ang) * 20, p.y - 8 + Math.sin(ang) * 20, {
+            angle: ang,
+            palette: subElem || wProf.palette,
+            playbackRate: wProf.playbackRate,
+            scale: wProf.scale,
+            windup: wProf.windup,
+            impactRatio: wProf.impactRatio,
+            hitStop: wProf.hitStop,
+            shake: wProf.shake,
+            state: (wProf.hitStop || wProf.shake) ? state : null
+          });
+        }
+      } else {
+        state.fx.push({ kind: 'slash', x: p.x + Math.cos(ang) * 18, y: p.y + Math.sin(ang) * 18, r: Math.min(82, w.range * 0.85), ang, color: w.color, lineW: w.iceWave ? 10 : 8, life: 0.24, maxLife: 0.24 });
       }
-      state.fx.push({ kind: 'slash', x: p.x + Math.cos(ang) * 18, y: p.y + Math.sin(ang) * 18, r: Math.min(82, w.range * 0.85), ang, color: w.color, lineW: w.iceWave ? 10 : 8, life: 0.24, maxLife: 0.24 });
       let hitEnemy = false;
       state.entities.forEach(e => {
         if (!e.dead && Math.hypot(e.x - p.x, e.y - p.y) <= w.range + 22 * (e.scale || 1)) {
@@ -3104,11 +3123,14 @@ window.KNG = window.KNG || {};
       const pellets = w.pellets || 5;
       const mid = (pellets - 1) / 2;
       spawnParticles(p.x, p.y - 10, 'shell', 1, '#ffd24d');
+      const spreadLife = w.range / w.speed;
       for (let i = 0; i < pellets; i++) {
         const a = ang + (i - mid) * sprStep;
         state.projectiles.push({
           x: p.x, y: p.y - 10, vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed,
-          life: w.range / w.speed, dmg: Math.round(baseDmg * (pellets <= 3 ? 0.85 : 0.72)),
+          life: spreadLife, maxLife: spreadLife, dmg: Math.round(baseDmg * (pellets <= 3 ? 0.85 : 0.72)),
+          vfxId: (w.id && w.id.includes('bow')) ? 'arrow' : 'bullet-tracer',
+          vfxScale: (w.id && w.id.includes('bow')) ? 0.75 : 0.65,
           elem: subElem, status: w.acid ? 'poison' : undefined, status2: w.acid ? 'acid' : undefined,
           torpor: bonusTorpor || undefined, emp: bonusEmp || undefined, color: projColor, radius: w.acid ? 5 : 4
         });
@@ -3118,7 +3140,7 @@ window.KNG = window.KNG || {};
       state.camShake = Math.max(state.camShake || 0, 0.2);
       const ex = p.x + Math.cos(ang) * w.range, ey = p.y - 10 + Math.sin(ang) * w.range;
       if (window.KNG.PixelFxVFX) {
-        window.KNG.PixelFxVFX.spawnBeam('arcane-beam', p.x, p.y - 10, ex, ey, { palette: 'aether', state, hitStop: 0.04, shake: 0.22 });
+        window.KNG.PixelFxVFX.spawnBeam('arcane-beam', p.x, p.y - 10, ex, ey, { palette: 'aether', playbackRate: 1.0, state, hitStop: 0.045, shake: 0.22 });
       }
       state.fx.push({ line: true, x: p.x, y: p.y - 10, tx: ex, ty: ey, color: '#00f7ff', lineW: 10, life: 0.24, maxLife: 0.24 });
       state.fx.push({ line: true, x: p.x, y: p.y - 10, tx: ex, ty: ey, color: '#ffffff', lineW: 3, life: 0.22, maxLife: 0.22 });
@@ -3135,13 +3157,18 @@ window.KNG = window.KNG || {};
     } else {
       p.recoil = state.sitting ? 0.65 : 1.0;
       spawnParticles(p.x, p.y - 10, 'shell', 1, '#ffd24d');
+      const rProf = (window.KNG.PixelFxVFX && window.KNG.PixelFxVFX.getWeaponAttackProfile) ? window.KNG.PixelFxVFX.getWeaponAttackProfile(w, cdMult) : null;
+      const projLife = w.range / w.speed;
+      if (window.KNG.PixelFxVFX && rProf && rProf.isRanged) {
+        window.KNG.PixelFxVFX.spawn(rProf.muzzleId || 'hit-flash', p.x + Math.cos(ang) * 18, p.y - 10 + Math.sin(ang) * 18, {
+          angle: ang, palette: subElem || rProf.palette, playbackRate: rProf.muzzleRate || 1.65, scale: rProf.muzzleScale || 0.52
+        });
+      }
       state.projectiles.push({
         x: p.x, y: p.y - 10, vx: Math.cos(ang) * w.speed, vy: Math.sin(ang) * w.speed,
-        life: w.range / w.speed, dmg: baseDmg, color: projColor, radius: w.splashR ? 8 : (w.mode === 'harpoon' ? 6 : 5),
-        vfxId: (w.id && (w.id.includes('bow') || w.id.includes('xbow'))) ? (w.elem === 'ice' ? 'ice-lance' : 'arrow')
-          : (w.id && w.id.includes('cannon') || w.id === 'grenade_launcher') ? 'cannon-shot'
-            : (w.id && (w.id.includes('plasma') || w.id.includes('emp'))) ? 'plasma-ball'
-              : (w.chainLightning ? 'energy-disc' : 'bullet-tracer'),
+        life: projLife, maxLife: projLife, dmg: baseDmg, color: projColor, radius: w.splashR ? 8 : (w.mode === 'harpoon' ? 6 : 5),
+        vfxId: (rProf && rProf.vfxId) || 'bullet-tracer',
+        vfxScale: (rProf && rProf.vfxScale) || 0.72,
         elem: subElem, status: w.splashR ? 'burn' : (w.chainLightning ? 'shock' : undefined),
         splashR: w.splashR || 0, chainLightning: !!w.chainLightning, armorPierce: !!w.armorPierce,
         torpor: bonusTorpor || undefined, emp: bonusEmp || undefined, crit: w.crit && Math.random() < w.crit, harpoon: w.mode === 'harpoon'
@@ -6193,7 +6220,7 @@ window.KNG = window.KNG || {};
       });
       body.querySelectorAll('[data-rcp]').forEach(b => b.onclick = () => {
         const pt = state.pets.find(x => x.uid === b.dataset.rcp); if (!pt) return;
-        pt.zoneId = null;
+        pt.zoneId = null; pt.statusEffects = {};
         if (state.activePet && state.activePet.uid === pt.uid) { state.activePet = null; state.mounted = false; state.flying = false; }
         toast(`🔮 Đã thu ${pt.name} vào Viên Nang!`, 'info');
         saveGame(true); openModal('pets');
@@ -6340,7 +6367,7 @@ window.KNG = window.KNG || {};
       const pdMt = body.querySelector('#pd-mount'); if (pdMt) pdMt.onclick = () => { state.activePet = pet; closeModal(); toggleMount(); };
       const pds = body.querySelector('#pd-saddle'); if (pds) pds.onclick = () => { const r = window.KNG.Taming.equipSaddle(pet, state); toast(r.msg, r.ok ? 'good' : 'bad'); saveGame(true); openModal('pet_detail', pet); };
       const pdi = body.querySelector('#pd-imprint'); if (pdi) pdi.onclick = () => { window.KNG.Taming.imprintPet(pet); toast('★ Đã Gắn Kết (Imprint) +20% chỉ số vĩnh viễn!', 'good'); saveGame(true); openModal('pet_detail', pet); };
-      body.querySelector('#pd-recall').onclick = () => { pet.zoneId = null; if (state.activePet && state.activePet.uid === pet.uid) { state.activePet = null; state.mounted = false; state.flying = false; } toast(`🔮 Đã thu gọn ${pet.name} vào Viên Nang!`, 'info'); saveGame(true); closeModal(); updateHUD(); };
+      body.querySelector('#pd-recall').onclick = () => { pet.zoneId = null; pet.statusEffects = {}; if (state.activePet && state.activePet.uid === pet.uid) { state.activePet = null; state.mounted = false; state.flying = false; } toast(`🔮 Đã thu gọn ${pet.name} vào Viên Nang!`, 'info'); saveGame(true); closeModal(); updateHUD(); };
       body.querySelector('#pd-all').onclick = () => openModal('pets');
       body.querySelectorAll('[data-pdmult]').forEach(b => b.onclick = () => { statAllocMult = b.dataset.pdmult === 'max' ? 'max' : Number(b.dataset.pdmult); openModal('pet_detail', pet); });
       body.querySelectorAll('[data-pds]').forEach(b => b.onclick = () => { window.KNG.Taming.allocatePetStat(pet, b.dataset.pds, statAllocMult); saveGame(true); openModal('pet_detail', pet); });

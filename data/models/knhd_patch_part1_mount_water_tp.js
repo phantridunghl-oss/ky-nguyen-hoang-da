@@ -114,7 +114,8 @@
     drawProceduralSaddleFallback(ctx, saddleTf, saddleColor = '#8c5a2b', trimColor = '#d49b27') {
       if (!ctx || !saddleTf) return;
       ctx.save();
-      ctx.translate(saddleTf.x | 0, saddleTf.y | 0);
+      ctx.translate(saddleTf.x, saddleTf.y);
+      if (saddleTf.rot) ctx.rotate(saddleTf.rot);
       if (saddleTf.viewMode === 'front' || saddleTf.viewMode === 'back') {
         const halfW = Math.max(5, Math.round(8 * saddleTf.scaleY));
         const h = Math.max(4, Math.round(6 * saddleTf.scaleY));
