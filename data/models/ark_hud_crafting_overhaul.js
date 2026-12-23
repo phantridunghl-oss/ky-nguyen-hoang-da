@@ -460,7 +460,7 @@
         slotEl.appendChild(kSpan);
 
         if (sl) {
-          slotEl.draggable = true;
+          slotEl.dataset.dragQty = String(Math.max(1, sl.qty || 1));
           const icWrap = document.createElement('span');
           icWrap.className = 'hb-ic';
           icWrap.innerHTML = getIconHTML(sl.id, sl.icon, 26, sl.rarity);
@@ -489,33 +489,7 @@
             dur.appendChild(fill);
             slotEl.appendChild(dur);
           }
-
-          slotEl.addEventListener('dragstart', (ev) => {
-            if (ev.dataTransfer) {
-              ev.dataTransfer.setData('text/plain', JSON.stringify({ src: 'hotbar', hbIdx: i, kind: sl.kind, id: sl.id }));
-            }
-          });
         }
-
-        // Drag over / drop assign from inventory or reorder hotbar
-        slotEl.addEventListener('dragover', (ev) => {
-          ev.preventDefault();
-          slotEl.classList.add('is-drag-over');
-        });
-        slotEl.addEventListener('dragleave', () => slotEl.classList.remove('is-drag-over'));
-        slotEl.addEventListener('drop', (ev) => {
-          ev.preventDefault();
-          ev.stopPropagation();
-          slotEl.classList.remove('is-drag-over');
-          let payload = null;
-          try { payload = JSON.parse(ev.dataTransfer.getData('text/plain')); } catch (_) {}
-          if (!payload) return;
-          if (payload.src === 'hotbar' && typeof payload.hbIdx === 'number') {
-            if (typeof this.callbacks.onSwapSlots === 'function') this.callbacks.onSwapSlots(payload.hbIdx, i);
-          } else if (typeof this.callbacks.onDropAssign === 'function') {
-            this.callbacks.onDropAssign(i, payload);
-          }
-        });
 
         // Tap & Long-press (0.4s) to clear
         let holdFired = false;
@@ -545,6 +519,7 @@
         slotEl.addEventListener('click', (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
+          if (performance.now() < (global.KNG._justDraggedUntil || 0)) return;
           if (holdFired) { holdFired = false; return; }
           if (typeof this.callbacks.onSlotClick === 'function') {
             this.callbacks.onSlotClick(i, sl);
@@ -640,7 +615,7 @@
         const sel = o.selectedToken === e.token ? 'sel' : '';
         const rarCls = e.rarity ? `rar-${e.rarity}` : '';
         const enhCls = e.enhLv >= 10 ? 'enh-glow' : '';
-        cells.push(`<div class="ark-item-cell has-item ${sel} ${rarCls} ${enhCls}" draggable="true" data-drag-src="player" data-drag-token="${escHtml(e.token)}" data-drag-id="${escHtml(e.id)}" data-pcell="${escHtml(e.token)}" title="${escHtml(e.name)}${e.qty > 1 ? ' x' + e.qty : ''} (${e.wt}kg)">
+        cells.push(`<div class="ark-item-cell has-item ${sel} ${rarCls} ${enhCls}" data-drag-src="player" data-drag-token="${escHtml(e.token)}" data-drag-id="${escHtml(e.id)}" data-drag-qty="${e.qty}" data-pcell="${escHtml(e.token)}" title="${escHtml(e.name)}${e.qty > 1 ? ' x' + e.qty : ''} (${e.wt}kg)">
           <span class="wt">${e.wt > 0 ? e.wt + 'kg' : ''}</span>
           <span class="ic">${getIconHTML(e.id, e.icon, 26, e.rarity)}</span>
           ${e.qty > 1 ? `<span class="qt">x${e.qty}</span>` : ''}
@@ -926,25 +901,86 @@
     </div>`;
   }
 
-  // ===== v1.6.6: 100% Stack-Conserving Transfer (TotalBefore === TotalAfter) =====
+  // ===== v1.6.8: 100% Stack-Conserving Transfer (Object-map AND Slot-array + Deep Clone + Swap) =====
+  function cloneItemStack(item, overrideCount) {
+    if (!item || typeof item !== 'object') return null;
+    const copy = {};
+    Object.keys(item).forEach(k => {
+      const v = item[k];
+      copy[k] = (v && typeof v === 'object') ? JSON.parse(JSON.stringify(v)) : v;
+    });
+    if (typeof overrideCount === 'number') copy.count = overrideCount;
+    return copy;
+  }
+
   function safeMoveItemStack(fromInv, toInv, itemId, qty, opts) {
     const o = opts || {};
-    if (!fromInv || !toInv || !itemId) return { moved: 0, remaining: 0, totalBefore: 0, totalAfter: 0, full: false };
+    // Slot-array mode (supports deep clone metadata, maxStack partial merge, and full-stack Swap)
+    if (Array.isArray(fromInv) && Array.isArray(toInv) && typeof o.srcIdx === 'number' && typeof o.dstIdx === 'number') {
+      const sItem = fromInv[o.srcIdx];
+      const dItem = toInv[o.dstIdx];
+      if (!sItem || (sItem.count || 0) <= 0) return { moved: 0, remaining: 0, totalBefore: 0, totalAfter: 0, swapped: false, full: false, conserved: true };
+      const sCount = Math.max(0, Math.floor(Number(sItem.count) || 0));
+      const dCount = (dItem && typeof dItem === 'object') ? Math.max(0, Math.floor(Number(dItem.count) || 0)) : 0;
+      const totalBefore = sCount + dCount;
+
+      // Empty destination slot
+      if (!dItem) {
+        let want = qty === 'all' ? sCount : Math.floor(Number(qty) || sCount);
+        if (o.splitHalf && sCount > 1) want = Math.max(1, Math.floor(sCount / 2));
+        want = Math.min(sCount, Math.max(0, want));
+        if (typeof o.maxStack === 'number' && o.maxStack > 0) want = Math.min(want, o.maxStack);
+        if (want <= 0) return { moved: 0, remaining: sCount, totalBefore, totalAfter: totalBefore, swapped: false, full: true, conserved: true };
+        toInv[o.dstIdx] = cloneItemStack(sItem, want);
+        const left = sCount - want;
+        if (left <= 0) fromInv[o.srcIdx] = null;
+        else sItem.count = left;
+        const remaining = fromInv[o.srcIdx] ? fromInv[o.srcIdx].count : 0;
+        const totalAfter = remaining + (toInv[o.dstIdx] ? toInv[o.dstIdx].count : 0);
+        return { moved: want, remaining, totalBefore, totalAfter, swapped: false, full: want < sCount, conserved: totalBefore === totalAfter };
+      }
+
+      // Different item -> full-stack Swap preserving exact count & metadata on both sides
+      if (dItem.id !== sItem.id) {
+        const tmp = cloneItemStack(dItem);
+        toInv[o.dstIdx] = cloneItemStack(sItem);
+        fromInv[o.srcIdx] = tmp;
+        const totalAfter = (fromInv[o.srcIdx] ? fromInv[o.srcIdx].count : 0) + (toInv[o.dstIdx] ? toInv[o.dstIdx].count : 0);
+        return { moved: sCount, remaining: tmp ? tmp.count : 0, totalBefore, totalAfter, swapped: true, full: false, conserved: totalBefore === totalAfter };
+      }
+
+      // Same item -> merge up to maxStack, keep remainder in source
+      let want = qty === 'all' ? sCount : Math.floor(Number(qty) || sCount);
+      if (o.splitHalf && sCount > 1) want = Math.max(1, Math.floor(sCount / 2));
+      want = Math.min(sCount, Math.max(0, want));
+      const maxS = (typeof o.maxStack === 'number' && o.maxStack > 0) ? o.maxStack : Infinity;
+      const moved = Math.min(want, Math.max(0, maxS - dCount));
+      if (moved > 0) {
+        dItem.count = dCount + moved;
+        const left = sCount - moved;
+        if (left <= 0) fromInv[o.srcIdx] = null;
+        else sItem.count = left;
+      }
+      const remaining = fromInv[o.srcIdx] ? fromInv[o.srcIdx].count : 0;
+      const totalAfter = remaining + dItem.count;
+      return { moved, remaining, totalBefore, totalAfter, swapped: false, full: moved < want, conserved: totalBefore === totalAfter };
+    }
+
+    // Object-map mode ({ [itemId]: count })
+    if (!fromInv || !toInv || !itemId) return { moved: 0, remaining: 0, totalBefore: 0, totalAfter: 0, full: false, conserved: true };
     const srcRaw = Math.max(0, Math.floor(Number(fromInv[itemId]) || 0));
     const dstRaw = Math.max(0, Math.floor(Number(toInv[itemId]) || 0));
     const totalBefore = srcRaw + dstRaw;
-    if (srcRaw <= 0) return { moved: 0, remaining: 0, totalBefore, totalAfter: totalBefore, full: false };
+    if (srcRaw <= 0) return { moved: 0, remaining: 0, totalBefore, totalAfter: totalBefore, full: false, conserved: true };
     let want = qty === 'all' ? srcRaw : Math.floor(Number(qty) || srcRaw);
-    if (o.splitHalf) want = Math.max(1, Math.floor(srcRaw / 2));
+    if (o.splitHalf && srcRaw > 1) want = Math.max(1, Math.floor(srcRaw / 2));
     want = Math.min(srcRaw, Math.max(0, want));
-    if (want <= 0) return { moved: 0, remaining: srcRaw, totalBefore, totalAfter: totalBefore, full: false };
+    if (want <= 0) return { moved: 0, remaining: srcRaw, totalBefore, totalAfter: totalBefore, full: false, conserved: true };
 
     let moved = want;
-    // Enforce maxStack if provided
     if (typeof o.maxStack === 'number' && o.maxStack > 0) {
       moved = Math.min(moved, Math.max(0, o.maxStack - dstRaw));
     }
-    // Enforce target weight capacity if provided
     if (typeof o.targetMaxWeight === 'number' && o.targetMaxWeight >= 0) {
       const T = global.KNG.Taming;
       const unitW = T && T.getItemWeight
@@ -965,6 +1001,24 @@
     const remaining = Math.max(0, Number(fromInv[itemId]) || 0);
     const totalAfter = remaining + Math.max(0, Number(toInv[itemId]) || 0);
     return { moved, remaining, totalBefore, totalAfter, full: moved < want, conserved: totalBefore === totalAfter };
+  }
+
+  // Equip exactly 1 item from a stack, swapping any previous item back into inv (keeps count - 1 in source!)
+  function safeEquipOneFromStack(inv, itemId, equipSlots, slotKey) {
+    if (!inv || !equipSlots || !slotKey || !itemId) return { ok: false, remaining: 0, conserved: true };
+    const srcRaw = Math.max(0, Math.floor(Number(inv[itemId]) || 0));
+    if (srcRaw <= 0) return { ok: false, remaining: 0, conserved: true };
+    const prevId = equipSlots[slotKey] || null;
+    if (prevId === itemId) return { ok: true, remaining: srcRaw, swapped: false, conserved: true };
+    const prevInvRaw = prevId ? (Number(inv[prevId]) || 0) : 0;
+    const totalBefore = srcRaw + (prevId ? prevInvRaw + 1 : 0);
+    const left = srcRaw - 1;
+    if (left <= 0) delete inv[itemId];
+    else inv[itemId] = left;
+    if (prevId) inv[prevId] = prevInvRaw + 1;
+    equipSlots[slotKey] = itemId;
+    const totalAfter = (Number(inv[itemId]) || 0) + 1 + (prevId ? (Number(inv[prevId]) || 0) : 0);
+    return { ok: true, remaining: Number(inv[itemId]) || 0, prevReturned: prevId, swapped: !!prevId, conserved: totalBefore === totalAfter };
   }
 
   // ===== v1.6.6: Smooth Pointer-Events Drag & Drop with Floating Ghost Icon =====
@@ -1011,8 +1065,11 @@
         const src = isHb ? 'hotbar' : (srcEl.dataset.dragSrc || 'player');
         const id = srcEl.dataset.dragId || '';
         const token = srcEl.dataset.dragToken || (id ? 'i:' + id : '');
+        const attrQty = parseInt(srcEl.dataset.dragQty || '', 10);
         const qtyEl = srcEl.querySelector('.qt, .hb-qt');
-        const rawQty = qtyEl ? Math.max(1, parseInt(qtyEl.textContent.replace(/\D+/g, ''), 10) || 1) : 1;
+        const rawQty = (Number.isFinite(attrQty) && attrQty > 0)
+          ? attrQty
+          : (qtyEl ? Math.max(1, parseInt(qtyEl.textContent.replace(/\D+/g, ''), 10) || 1) : 1);
         const xferQty = (global.KNG.splitHalfMode && rawQty > 1) ? Math.max(1, Math.floor(rawQty / 2)) : rawQty;
         const icEl = srcEl.querySelector('.ic, .hb-ic');
         this.pending = {
@@ -1056,6 +1113,7 @@
         }
         cleanup();
         if (!wasActive || cancelled || !under) return;
+        global.KNG._justDraggedUntil = performance.now() + 180;
         const dropEl = under.closest ? under.closest('[data-drop-zone], .knhd-hb-slot, .ark-eq-slot') : null;
         if (!dropEl) return;
         const payload = {
@@ -1080,11 +1138,14 @@
   };
 
   const API = {
+    version: '1.6.8',
     HOTBAR_SIZE,
     HOTBAR_KEYS,
     Hotbar10Controller,
     ArkPointerDrag,
+    cloneItemStack,
     safeMoveItemStack,
+    safeEquipOneFromStack,
     migrateSaveV151,
     resolveHotbarEntry,
     makeEntryFromBagToken,

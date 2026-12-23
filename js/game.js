@@ -2,7 +2,7 @@ window.KNG = window.KNG || {};
 
 (function() {
   let SAVE_KEY = 'kng_save_guest';
-  const SAVE_VERSION = '1.6.6';
+  const SAVE_VERSION = '1.6.8';
   const BASE_MAX_LEVEL = 200;
   const ABSOLUTE_MAX_LEVEL = 300;
   const MAX_PLAYER_LEVEL = ABSOLUTE_MAX_LEVEL;
@@ -46,7 +46,7 @@ window.KNG = window.KNG || {};
   let activeEnhTab = 'upgrade', selectedEnhKey = 'w:fists';
   let adminUnlocked = false, currentModal = null, gmTab = 'player';
   let statAllocMult = 1, showResetConfirm = false;
-  const GAME_VERSION = '1.6.6';
+  const GAME_VERSION = '1.6.8';
   function escHtml(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;')
@@ -1634,6 +1634,7 @@ window.KNG = window.KNG || {};
       const token = el.dataset.pcell;
       let lastTap = 0;
       el.onclick = () => {
+        if (performance.now() < (window.KNG._justDraggedUntil || 0)) return;
         const now = performance.now();
         const isDouble = (now - lastTap) < 320;
         lastTap = now;
@@ -1681,6 +1682,7 @@ window.KNG = window.KNG || {};
     body.querySelectorAll('[data-unequip-slot]').forEach(el => {
       let lastTap = 0;
       el.onclick = () => {
+        if (performance.now() < (window.KNG._justDraggedUntil || 0)) return;
         const now = performance.now();
         if (now - lastTap < 340) {
           if (unequipSlot(el.dataset.unequipSlot)) refreshFn();
@@ -1731,10 +1733,20 @@ window.KNG = window.KNG || {};
         const sk = zone.slice(6);
         if (payload.token.startsWith('a:')) { equipArmorToSlot(payload.token.slice(2), sk); refreshFn(); return; }
         if (sk === 'seal' && payload.token.startsWith('i:')) {
-          state.player.equipSlots.seal = payload.token.slice(2); saveGame(true); refreshFn(); return;
+          const eqFn = window.KNG.ArkHudOverhaul && window.KNG.ArkHudOverhaul.safeEquipOneFromStack;
+          if (eqFn) eqFn(state.inv, payload.token.slice(2), state.player.equipSlots, 'seal');
+          else state.player.equipSlots.seal = payload.token.slice(2);
+          saveGame(true); refreshFn(); return;
         }
         if (sk === 'offhand' && (payload.token.startsWith('w:') || payload.token.startsWith('i:'))) {
-          state.player.equipSlots.offhand = payload.token.slice(2); saveGame(true); refreshFn(); return;
+          if (payload.token.startsWith('i:')) {
+            const eqFn = window.KNG.ArkHudOverhaul && window.KNG.ArkHudOverhaul.safeEquipOneFromStack;
+            if (eqFn) eqFn(state.inv, payload.token.slice(2), state.player.equipSlots, 'offhand');
+            else state.player.equipSlots.offhand = payload.token.slice(2);
+          } else {
+            state.player.equipSlots.offhand = payload.token.slice(2);
+          }
+          saveGame(true); refreshFn(); return;
         }
       }
       if (zone === 'ground' && payload.id) {
@@ -1775,24 +1787,6 @@ window.KNG = window.KNG || {};
         onDropZone: (zone, payload) => handleArkDrop(zone, payload)
       });
     }
-    // HTML5 Drag & Drop wiring across Player <-> Target <-> Equip <-> Hotbar <-> Ground
-    body.querySelectorAll('[draggable="true"]').forEach(el => {
-      el.ondragstart = e => {
-        const token = el.dataset.dragToken || ('i:' + el.dataset.dragId);
-        e.dataTransfer.setData('text/plain', JSON.stringify({ src: el.dataset.dragSrc, id: el.dataset.dragId, token }));
-      };
-    });
-    body.querySelectorAll('[data-drop-zone]').forEach(dz => {
-      dz.ondragover = e => { e.preventDefault(); dz.classList.add('drag-over'); };
-      dz.ondragleave = () => dz.classList.remove('drag-over');
-      dz.ondrop = e => {
-        e.preventDefault(); dz.classList.remove('drag-over');
-        let payload = null;
-        try { payload = JSON.parse(e.dataTransfer.getData('text/plain')); } catch (_) {}
-        handleArkDrop(dz.dataset.dropZone, payload);
-      };
-    });
-
     drawArkPreviewCanvas(petCenterTab, o.petObj || state.activePet);
   }
 
@@ -1822,7 +1816,7 @@ window.KNG = window.KNG || {};
       const wt = Math.round(q * window.KNG.Taming.getItemWeight(id) * fac * 10) / 10;
       const redTag = fac < 1.0 ? ` (-${Math.round((1 - fac) * 100)}%)` : '';
       const sel = (arkSelectedItem === id && arkSelectedSrc === srcTag) ? 'sel' : '';
-      return `<div class="ark-item-cell ${sel}" draggable="true" data-drag-src="${srcTag}" data-drag-id="${id}" ${clickAttr}="${id}" title="${it.name} x${q} (${wt} kg${redTag})">
+      return `<div class="ark-item-cell ${sel}" data-drag-src="${srcTag}" data-drag-id="${id}" data-drag-token="i:${id}" data-drag-qty="${q}" ${clickAttr}="${id}" title="${it.name} x${q} (${wt} kg${redTag})">
         <span class="wt">${wt}kg</span>
         <span class="ic">${hdIcon(id, it.icon, 26)}</span>
         <span class="qt">x${q}</span>
@@ -1903,33 +1897,43 @@ window.KNG = window.KNG || {};
         refreshFn();
       };
     });
-    // HTML5 Drag & Drop wiring across Player <-> Target <-> Ground
-    body.querySelectorAll('[draggable="true"]').forEach(el => {
-      el.ondragstart = e => {
-        e.dataTransfer.setData('text/plain', JSON.stringify({ src: el.dataset.dragSrc, id: el.dataset.dragId }));
-      };
-    });
-    body.querySelectorAll('[data-drop-zone]').forEach(dz => {
-      dz.ondragover = e => { e.preventDefault(); dz.classList.add('drag-over'); };
-      dz.ondragleave = () => dz.classList.remove('drag-over');
-      dz.ondrop = e => {
-        e.preventDefault(); dz.classList.remove('drag-over');
-        let payload = null;
-        try { payload = JSON.parse(e.dataTransfer.getData('text/plain')); } catch (_) {}
-        if (!payload || !payload.id) return;
-        const zone = dz.dataset.dropZone;
-        if (zone === 'ground') { doDrop(payload.src, payload.id); return; }
-        if (!getTargetInvFn) return;
-        const tInv = getTargetInvFn();
-        if (zone === 'target' && payload.src === 'player') {
-          window.KNG.Taming.transferItem(state.inv, tInv, payload.id, arkTransferMult, targetMaxW);
-          saveGame(true); refreshFn();
-        } else if (zone === 'player' && payload.src === 'target') {
-          window.KNG.Taming.transferItem(tInv, state.inv, payload.id, arkTransferMult, null);
-          saveGame(true); refreshFn();
+    // Pointer-Events Drag & Drop wiring (zero HTML5 draggable!)
+    if (window.KNG.ArkHudOverhaul && window.KNG.ArkHudOverhaul.ArkPointerDrag) {
+      window.KNG.ArkHudOverhaul.ArkPointerDrag.init({
+        onDropHotbar: (hbIdx, payload) => {
+          if (payload.src === 'hotbar' && typeof payload.hbIdx === 'number' && payload.hbIdx >= 0) {
+            const tmp = state.hotbar[hbIdx];
+            state.hotbar[hbIdx] = state.hotbar[payload.hbIdx];
+            state.hotbar[payload.hbIdx] = tmp;
+            saveGame(true); updateHUD();
+          } else if (payload.token) {
+            assignTokenToHotbar(payload.token, hbIdx);
+          }
+        },
+        onDropZone: (zone, payload) => {
+          if (!payload || !payload.id) return;
+          const safeMove = window.KNG.ArkHudOverhaul.safeMoveItemStack;
+          if (zone === 'ground') {
+            const inv = payload.src === 'player' ? state.inv : (getTargetInvFn ? getTargetInvFn() : null);
+            if (inv && (inv[payload.id] || 0) > 0) {
+              dropItemToGround(inv, payload.id, Math.min(inv[payload.id], payload.qty || inv[payload.id]));
+              refreshFn();
+            }
+            return;
+          }
+          if (!getTargetInvFn) return;
+          const tInv = getTargetInvFn();
+          const xferQty = payload.splitHalf ? undefined : (payload.qty || 'all');
+          if (zone === 'target' && payload.src === 'player') {
+            safeMove(state.inv, tInv, payload.id, xferQty, { splitHalf: !!payload.splitHalf, targetMaxWeight: targetMaxW, targetCreatureId });
+            saveGame(true); refreshFn();
+          } else if (zone === 'player' && payload.src === 'target') {
+            safeMove(tInv, state.inv, payload.id, xferQty, { splitHalf: !!payload.splitHalf });
+            saveGame(true); refreshFn();
+          }
         }
-      };
-    });
+      });
+    }
   }
 
   function getEdgeDistToPlayer(ent, spec) {
@@ -4145,7 +4149,7 @@ window.KNG = window.KNG || {};
     const rs = weaponCtrl ? weaponCtrl.getHudState(w.id, w, getInvAmmoAdapter(w)) : null;
     if (hotbarCtrl) {
       const bagOpenNow = currentModal === 'bag' || currentModal === 'craft' || currentModal === 'vault' || currentModal === 'campfire' || currentModal === 'pet_detail';
-      hotbarCtrl.sync({ state, weaponCtrl, ammoAdapterFn: getInvAmmoAdapter, bagOpen: bagOpenNow });
+      if (!window.KNG.isDraggingItem) hotbarCtrl.sync({ state, weaponCtrl, ammoAdapterFn: getInvAmmoAdapter, bagOpen: bagOpenNow });
     }
     const bWhMini = document.getElementById('btn-whistle-mini');
     if (bWhMini) {
@@ -6690,7 +6694,7 @@ window.KNG = window.KNG || {};
         if (!list.length) return '<div class="ark-empty">Trống</div>';
         return list.map(([id, q]) => {
           const it = window.KNG.ITEMS[id] || { name: id, icon: '📦' };
-          return `<div class="ark-item-cell" ${attr}="${id}" title="${it.name} x${q} (${window.KNG.Taming.getItemWeight(id)}kg/cái)"><span class="ic">${hdIcon(id, it.icon, 26)}</span><span class="qt">x${q}</span><span class="nm">${it.name}</span></div>`;
+          return `<div class="ark-item-cell" data-drag-src="${attr.includes('pet') ? 'target' : 'player'}" data-drag-id="${id}" data-drag-token="i:${id}" data-drag-qty="${q}" ${attr}="${id}" title="${it.name} x${q} (${window.KNG.Taming.getItemWeight(id)}kg/cái)"><span class="ic">${hdIcon(id, it.icon, 26)}</span><span class="qt">x${q}</span><span class="nm">${it.name}</span></div>`;
         }).join('');
       };
       title.textContent = `🐾 ${window.KNG.Taming.getBehaviorIcons(pet)} ${pet.imprinted ? '★ ' : ''}[Lv.${pet.lv}] ${gObj ? gObj.symbol + ' ' : ''}${pet.name} — Kho Đồ & Chỉ Số ARK`;
