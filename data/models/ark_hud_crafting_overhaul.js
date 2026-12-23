@@ -879,28 +879,42 @@
     const p = state.player || {};
     const step = multStep === 10 ? 10 : 1;
     const expPct = Math.min(100, Math.round(((p.exp || 0) / Math.max(1, p.maxExp || 100)) * 100));
+    const curW = (global.KNG.Taming && global.KNG.Taming.getInvWeight) ? global.KNG.Taming.getInvWeight(state.inv) : 0;
+    const wMax = Math.max(1, weightMax || 100);
+    const atkPct = 100 + ((p.stats && p.stats.atk) || 0) * 5;
+    const spdPct = Math.min(175, Math.round(100 + ((p.stats && p.stats.spd) || 0) * 1.5));
+    const craftPct = Math.round((p.craftSpeedMult || 1) * 100);
+    const fortVal = ((p.stats && p.stats.fort) || 0) * 2;
+    const hpCur = Math.round(p.hp || 0), hpMax = Math.max(1, Math.round(p.maxHp || 100));
+    const staCur = Math.round(p.sta || 0), staMax = Math.max(1, Math.round(p.maxSta || 100));
+    const oxyCur = Math.round(p.oxy === undefined ? (p.maxOxy || 100) : p.oxy), oxyMax = Math.max(1, Math.round(p.maxOxy || 100));
+    const fdCur = Math.round(p.food || 0), fdMax = Math.max(1, Math.round(p.maxFood || 100));
+    const isStarving = fdCur <= 0;
+
     const stats = [
-      ['hp', '❤️', 'Sinh Lực', Math.round(p.maxHp || 100)],
-      ['sta', '⚡', 'Thể Lực', Math.round(p.maxSta || 100)],
-      ['oxy', '🫧', 'Oxy', Math.round(p.maxOxy || 100)],
-      ['food', '🍖', 'Độ No', Math.round(p.maxFood || 100)],
-      ['weight', '⚖️', 'Cân Nặng', `${weightMax} kg`],
-      ['atk', '⚔️', 'Sát Thương', p.atk || 0],
-      ['spd', '🏃', 'Tốc Chạy', p.spd || 0],
-      ['craft', '🔨', 'Chế Tạo', `${Math.round((p.craftSpeedMult || 1) * 100)}%`]
+      ['hp', '❤️', 'Sinh Lực', `${hpCur}/${hpMax}`, Math.min(100, Math.round(hpCur / hpMax * 100))],
+      ['sta', '⚡', 'Thể Lực', `${staCur}/${staMax}`, Math.min(100, Math.round(staCur / staMax * 100))],
+      ['oxy', '🫧', 'Oxy', `${oxyCur}/${oxyMax}`, Math.min(100, Math.round(oxyCur / oxyMax * 100))],
+      ['food', '🍖', 'Độ No', `${fdCur}/${fdMax}`, Math.min(100, Math.round(fdCur / fdMax * 100))],
+      ['weight', '⚖️', 'Cân Nặng', `${curW}/${wMax} kg`, Math.min(100, Math.round(curW / wMax * 100))],
+      ['atk', '⚔️', 'Sát Thương', `${atkPct}%`, Math.min(100, Math.round(atkPct / 3))],
+      ['spd', '🏃', 'Tốc Chạy', `${spdPct}%`, Math.min(100, Math.round((spdPct / 175) * 100))],
+      ['craft', '🔨', 'Chế Tạo', `${craftPct}%`, Math.min(100, Math.round(craftPct / 3))],
+      ['fort', '🛡️', 'Bền Bỉ', `${fortVal}`, Math.min(100, Math.round(fortVal))]
     ];
 
     return `<div class="ark-col ark-right-stats">
       <div class="ark-col-head">
-        <span>📊 CHỈ SỐ (${p.lv || 1}/${maxLv || 200})</span>
+        <span>📊 CHỈ SỐ (${p.lv || 1}/${maxLv || 300})</span>
         <button type="button" class="ark-step-toggle" id="ark-stat-step" title="Đổi bước cộng điểm">+${step}</button>
       </div>
-      <div class="ark-xp-bar"><div class="xfill" style="width:${expPct}%"></div><span>XP ${Math.round(p.exp || 0)}/${p.maxExp || 100}</span></div>
-      <div class="ark-pts-head"><span>Điểm cộng khả dụng</span><b class="badge gold">${p.statPts || 0}</b></div>
+      <div class="ark-xp-bar"><div class="xfill" data-live-fill="xp" style="width:${expPct}%"></div><span data-live-stat="xp">XP ${Math.round(p.exp || 0)}/${p.maxExp || 100}</span></div>
+      <div class="ark-pts-head"><span>Điểm cộng khả dụng</span><b class="badge gold" data-live-stat="pts">${p.statPts || 0}</b></div>
       <div class="ark-stats-list">
-        ${stats.map(([k, ic, lb, val]) => `<div class="ark-stat-row">
+        ${stats.map(([k, ic, lb, val, pct]) => `<div class="ark-stat-row has-live-bar ${k === 'food' && isStarving ? 'is-starving' : ''}" data-stat-row="${k}">
+          <div class="ark-stat-fill ${k}" data-live-fill="${k}" style="width:${pct}%"></div>
           <span class="st-lbl">${ic} ${lb}</span>
-          <span class="st-val">${val}</span>
+          <span class="st-val" data-live-stat="${k}">${val}</span>
           <button type="button" class="ark-stat-plus" data-bst="${k}" ${(p.statPts || 0) <= 0 ? 'disabled' : ''} title="Nhấn giữ để cộng liên tục">+</button>
         </div>`).join('')}
       </div>

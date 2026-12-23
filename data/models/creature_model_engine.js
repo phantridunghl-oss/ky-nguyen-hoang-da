@@ -682,7 +682,8 @@
       const rawSad = (sadMap && (sadMap[dir] || sadMap.right)) || { x: 0, y: -Math.round((model.displayH || 56) * 0.42) };
       const isFrontBack = (dir === 'up' || dir === 'down');
       const localSadX = isFrontBack ? 0 : (rawSad.x * totalScale);
-      const localSadY = (rawSad.y - 12) * totalScale;
+      const downBackShift = dir === 'down' ? (-3 * totalScale) : 0;
+      const localSadY = (rawSad.y - 12) * totalScale + downBackShift;
       const sScaledX = localSadX * scaleX;
       const sScaledY = localSadY * scaleY;
       const cs = Math.cos(rot), sn = Math.sin(rot);
@@ -701,11 +702,41 @@
           x: saddleX,
           y: saddleY,
           rot,
-          scaleX: (isFrontBack ? 0.62 : 1.0) * totalScale * (dir === 'left' ? -1 : 1),
+          scaleX: (dir === 'down' ? 0.58 : (dir === 'up' ? 0.62 : 1.0)) * totalScale * (dir === 'left' ? -1 : 1),
           scaleY: totalScale,
           viewMode: dir === 'down' ? 'front' : (dir === 'up' ? 'back' : 'side')
         }
       };
+    },
+
+    drawCreatureHeadOverlay(ctx, entity, opts) {
+      const tf = (entity && entity._lockedBodyTf) || Engine.computeBodyTransform(entity, opts);
+      if (!ctx || !tf || tf.dir !== 'down' || tf.isKO || tf.isCorpse) return false;
+      const palette = resolvePalette(tf.spec, entity);
+      const sheetEntry = getOrBuildSheet(tf.model, palette);
+      if (!sheetEntry) return false;
+      let frameIdx = 0;
+      if (tf.isAttacking) {
+        frameIdx = sheetEntry.frames.indexOf('attack');
+        if (frameIdx < 0) frameIdx = 0;
+      } else if (tf.isMoving) {
+        const step = Math.floor(tf.t * (tf.isCrouching ? 5 : 8.5) + tf.seed) % 2;
+        frameIdx = step === 0 ? sheetEntry.frames.indexOf('walk_a') : sheetEntry.frames.indexOf('walk_b');
+        if (frameIdx < 0) frameIdx = 0;
+      }
+      const fAlpha = (entity && entity.hitFlash > 0.005) ? Math.min(0.85, (entity.hitFlash / 0.12) * 0.85) : 0;
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.translate(tf.pivotX, tf.anchorY);
+      ctx.rotate(tf.rot);
+      ctx.scale(tf.scaleX, tf.scaleY);
+      // Clip ONLY top front head/neck/crest/horns band so head overlaps front of saddle naturally
+      ctx.beginPath();
+      ctx.rect(-tf.drawW * 0.55, -tf.drawH + 2 * tf.totalScale, tf.drawW * 1.1, tf.drawH * 0.44);
+      ctx.clip();
+      drawSheetCell(ctx, sheetEntry, 'down', frameIdx, -tf.drawW / 2, -tf.drawH + 4 * tf.totalScale, tf.drawW, tf.drawH, fAlpha, false);
+      ctx.restore();
+      return true;
     },
 
     drawLockedSaddle(ctx, tf, spec) {

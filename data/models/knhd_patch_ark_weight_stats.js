@@ -26,13 +26,13 @@
     },
 
     PER_LEVEL_GAIN_PCT: {
-      hp: 0.055,
+      hp: 0.054,
       sta: 0.10,
       oxy: 0.10,
       food: 0.10,
-      weight: 0.045,
+      weight: 0.04,
       atk: 0.02,
-      spd: 0.015
+      spd: 0.01
     },
 
     ROLE_MODIFIERS: {
@@ -163,12 +163,10 @@
     const newSpd = Math.min(540, Math.round(b.spd * (1 + (up.spd || 0) * g.spd * (rm.spd || 1))));
 
     creature.maxHp = newMaxHp;
-    if (newMaxHp > oldMaxHp) creature.hp = Math.min(newMaxHp, (creature.hp || 0) + (newMaxHp - oldMaxHp));
-    else creature.hp = Math.min(newMaxHp, creature.hp || newMaxHp);
+    creature.hp = Math.min(newMaxHp, creature.hp !== undefined ? creature.hp : newMaxHp);
 
     creature.maxSta = newMaxSta;
-    if (newMaxSta > oldMaxSta) creature.sta = Math.min(newMaxSta, (creature.sta || 0) + (newMaxSta - oldMaxSta));
-    else creature.sta = Math.min(newMaxSta, creature.sta || newMaxSta);
+    creature.sta = Math.min(newMaxSta, creature.sta !== undefined ? creature.sta : newMaxSta);
 
     creature.maxOxy = newMaxOxy;
     creature.oxy = Math.min(newMaxOxy, creature.oxy !== undefined ? creature.oxy : newMaxOxy);

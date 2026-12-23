@@ -2555,11 +2555,9 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
             riderX = p.x;
             riderY = p.y - 30 + flyOff + dropOff + climbOff + swimBob + mSinkY;
           }
-          // When facing NOT down, mount renders behind saddle & rider
-          if (pDir !== 'down') {
-            renderMountSprite(msp);
-            if (state.activePet._lockedBodyTf) lockedMountTf = state.activePet._lockedBodyTf;
-          }
+          // Draw mount body/legs first so saddle & rider rest firmly ON the spine in all 4 dirs
+          renderMountSprite(msp);
+          if (state.activePet._lockedBodyTf) lockedMountTf = state.activePet._lockedBodyTf;
         }
         const riderRot = (lockedMountTf && lockedMountTf.saddle) ? lockedMountTf.saddle.rot : 0;
         const wAng = p.aimAngle || 0;
@@ -2622,8 +2620,14 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           ctx.fillRect(-18, 4, 36, 18);
         }
         ctx.restore();
-        // When facing DOWN, draw mount OVER rider's lower body/saddle so head/snout overlaps naturally!
-        if (msp && pDir === 'down') renderMountSprite(msp);
+        // When facing DOWN, draw ONLY the front head/neck/crest/horns band OVER the front edge of the saddle
+        if (msp && pDir === 'down' && window.KNG.ModelEngine && window.KNG.ModelEngine.drawCreatureHeadOverlay) {
+          window.KNG.ModelEngine.drawCreatureHeadOverlay(ctx, state.activePet, {
+            spec: msp, x: p.x, y: p.y + 4 + climbOff, externalFlyLift: flyOff, waterSinkY: mSinkY, time: t, quality: q, dir: pDir,
+            moving, crouching: !!state.sitting, landed: !state.flying,
+            inWater: mInWater || !!state.swimming, skipShadow: true
+          });
+        }
         if (pDir !== 'up' && Math.sin(wAng) >= -0.55) drawHeldWeapon(ctx, p, activeWpn, handX, handY);
         if (p.respawnShield > 0) {
           const sa = 0.45 + 0.3 * Math.sin(t * 14);
@@ -2869,6 +2873,52 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       }
       ctx.restore();
     });
+    // Render Tactical Whistle Markers (Attack Target Reticle 🎯 & Rally Guard Flag 🚩)
+    if (state.rallyPoint && state.rallyPoint.zoneId === state.zoneId && state.rallyPoint.until > state.time) {
+      const rp = state.rallyPoint;
+      const pulse = 0.5 + 0.25 * Math.sin(t * 6);
+      ctx.save();
+      ctx.strokeStyle = `rgba(77,255,155,${pulse.toFixed(2)})`;
+      ctx.fillStyle = `rgba(77,255,155,${(pulse * 0.14).toFixed(2)})`;
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath();
+      ctx.ellipse(rp.x, rp.y, rp.r || 120, (rp.r || 120) * 0.56, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // Flag pole & emerald pennant
+      px(ctx, rp.x - 1, rp.y - 34, 3, 34, '#e6f5ee');
+      ctx.fillStyle = '#38e88c';
+      ctx.beginPath();
+      ctx.moveTo(rp.x + 2, rp.y - 34);
+      ctx.lineTo(rp.x + 22, rp.y - 26 + Math.sin(t * 8) * 2);
+      ctx.lineTo(rp.x + 2, rp.y - 18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.font = 'bold 10px Consolas, monospace'; ctx.textAlign = 'center';
+      ctx.fillStyle = '#0b0d12'; ctx.fillText('🚩 TẬP KẾT', rp.x + 1, rp.y - 40);
+      ctx.fillStyle = '#7cffc4'; ctx.fillText('🚩 TẬP KẾT', rp.x, rp.y - 41);
+      ctx.restore();
+    }
+    if (state.whistleTarget && state.whistleTarget.ref && !state.whistleTarget.ref.dead && state.whistleTarget.until > state.time) {
+      const wt = state.whistleTarget.ref;
+      const rad = 26 + Math.sin(t * 10) * 4;
+      ctx.save();
+      ctx.strokeStyle = '#ff4a4a';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.arc(wt.x, wt.y - 14, rad, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(wt.x - rad - 6, wt.y - 14); ctx.lineTo(wt.x - rad + 6, wt.y - 14);
+      ctx.moveTo(wt.x + rad - 6, wt.y - 14); ctx.lineTo(wt.x + rad + 6, wt.y - 14);
+      ctx.moveTo(wt.x, wt.y - 14 - rad - 6); ctx.lineTo(wt.x, wt.y - 14 - rad + 6);
+      ctx.moveTo(wt.x, wt.y - 14 + rad - 6); ctx.lineTo(wt.x, wt.y - 14 + rad + 6);
+      ctx.stroke();
+      ctx.font = 'bold 10px Consolas, monospace'; ctx.textAlign = 'center';
+      ctx.fillStyle = '#0b0d12'; ctx.fillText('🎯 TẤN CÔNG', wt.x + 1, wt.y - 14 - rad - 9);
+      ctx.fillStyle = '#ff8a8a'; ctx.fillText('🎯 TẤN CÔNG', wt.x, wt.y - 14 - rad - 10);
+      ctx.restore();
+    }
     // Render pooled offscreen-baked PixelFxVFX effects (viewport-culled, zero putImageData)
     if (pfx) pfx.render(ctx, state.camX, state.camY, vw, vh, state.camZoom || 1, (state.settings && state.settings.quality) || 'high');
     // Particles (wood chips, stone sparks, leaves, blood, mecha sparks, food crumbs, shell casings, egg shells, hearts, O2 bubbles)
@@ -3192,6 +3242,11 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       ctx.fillStyle = window.KNG.MP && window.KNG.MP.isInParty(pr.name) ? '#5be068' : '#2ae8ff';
       ctx.fillRect(pr.x * sx - 2, pr.y * sy - 2, 5, 5);
     });
+    if (state.rallyPoint && state.rallyPoint.zoneId === state.zoneId && state.rallyPoint.until > state.time) {
+      ctx.fillStyle = '#38e88c';
+      ctx.beginPath(); ctx.arc(state.rallyPoint.x * sx, state.rallyPoint.y * sy, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.stroke();
+    }
     ctx.fillStyle = '#fff'; ctx.fillRect(state.player.x * sx - 2, state.player.y * sy - 2, 5, 5);
   };
 
