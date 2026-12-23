@@ -2,7 +2,7 @@ window.KNG = window.KNG || {};
 
 (function() {
   let SAVE_KEY = 'kng_save_guest';
-  const SAVE_VERSION = '1.5.1';
+  const SAVE_VERSION = '1.4.5';
   const BASE_MAX_LEVEL = 200;
   const ABSOLUTE_MAX_LEVEL = 300;
   const MAX_PLAYER_LEVEL = ABSOLUTE_MAX_LEVEL;
@@ -46,7 +46,7 @@ window.KNG = window.KNG || {};
   let activeEnhTab = 'upgrade', selectedEnhKey = 'w:fists';
   let adminUnlocked = false, currentModal = null, gmTab = 'player';
   let statAllocMult = 1, showResetConfirm = false;
-  const GAME_VERSION = '1.5.1';
+  const GAME_VERSION = '1.4.5';
   function escHtml(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;')
@@ -61,7 +61,7 @@ window.KNG = window.KNG || {};
   const _p2 = window.KNG.PatchPart2V144 || null;
   const _p1 = window.KNG.PatchPart1V144 || null;
   const _u143 = window.KNG.UnifiedV143 || null;
-  let petCenterTab = 'pet', arkSortMode = 'cat', petLongPressTimer = null;
+  let petCenterTab = 'pet', lastPetDetailRef = null, arkSortMode = 'cat', petLongPressTimer = null;
   const _c141 = window.KNG.CombatV141 || null;
   const weaponCtrl = _c141 ? new _c141.WeaponCombatController() : null;
   const touchNav = _c141 ? new _c141.TouchNavigationController() : null;
@@ -3306,6 +3306,21 @@ window.KNG = window.KNG || {};
       return;
     }
     state.interactCandidate = null;
+    const zoneNow = window.KNG.ZONES[state.zoneId];
+    if (zoneNow) {
+      const fire = (state.builds[state.zoneId] || []).find(b => b.type === 'campfire' && Math.hypot(b.x - p.x, b.y - p.y) <= 96);
+      if (fire) { if (mobileInteract) mobileInteract.updateTarget({ kind: 'campfire', icon: '🔥', label: 'Lửa trại' }); return; }
+      const stList = (state.diving ? zoneNow.underwaterStructures : zoneNow.structures) || [];
+      const nearSt = stList.find(st => st.interact && Math.hypot(st.x - p.x, st.y - p.y) <= 96);
+      if (nearSt) {
+        if (mobileInteract) {
+          if (nearSt.interact === 'waypoint') mobileInteract.updateTarget({ kind: 'waypoint', icon: '🌀', label: 'Dịch chuyển' });
+          else if (nearSt.interact === 'vault') mobileInteract.updateTarget({ kind: 'vault', icon: '📦', label: 'Mở rương' });
+          else mobileInteract.updateTarget({ kind: 'station', icon: '⚒', label: 'Mở trạm' });
+        }
+        return;
+      }
+    }
     if (mobileInteract) mobileInteract.updateTarget(null);
   }
 
@@ -3961,6 +3976,7 @@ window.KNG = window.KNG || {};
     if (keys[getBind('right')] || keys['ArrowRight']) ix += 1;
     if (joy.active) { ix = joy.dx; iy = joy.dy; }
     if (tapAim) {
+      tapAim.doubleTapAttackEnabled = !(state.settings && state.settings.doubleTapAttack === false);
       const aimRes = tapAim.update(dt, p.x, p.y, screenToWorld, !!(state.attackAim && state.attackAim.dragged));
       if (aimRes.hasAim) {
         p.aimAngle = aimRes.angle;
@@ -5906,6 +5922,7 @@ window.KNG = window.KNG || {};
     } else if (type === 'pet_detail') {
       const pet = extra || state.activePet;
       if (!pet) { closeModal(); return; }
+      lastPetDetailRef = pet;
       const sp = window.KNG.CREATURE_MAP[pet.creatureId] || {};
       window.KNG.Taming.ensurePetInventory(pet, sp);
       if (_arkWS && _arkWS.ensureArkBaseStats) _arkWS.ensureArkBaseStats(pet);
@@ -6359,6 +6376,7 @@ window.KNG = window.KNG || {};
         tabHtml = `
           <div class="stat-row"><span>Cảm ứng Mobile: Joystick</span><button class="pixel-btn cyan" id="sjoy">${state.settings.dynamicJoy?'Động (theo tay)':'Cố định góc trái'}</button></div>
           <div class="stat-row"><span>Hỗ trợ khóa mục tiêu (Auto-Aim Assist)</span><button class="pixel-btn ${state.settings.autoAim!==false?'green':''}" id="saim">${state.settings.autoAim!==false?'BẬT':'TẮT'}</button></div>
+          <div class="stat-row"><span>Chạm đúp để đánh/đào (Double-Tap)</span><button class="pixel-btn ${state.settings.doubleTapAttack!==false?'green':''}" id="sdbltap">${state.settings.doubleTapAttack!==false?'BẬT':'TẮT'}</button></div>
           <div class="card-title" style="margin:6px 0 4px;display:flex;justify-content:space-between;align-items:center">
             <span>⌨ Đổi Phím PC (bấm rồi nhấn phím mới)</span>
             <button class="pixel-btn danger" id="kb-reset" style="font-size:10px">↺ Mặc định</button>
@@ -6410,6 +6428,7 @@ window.KNG = window.KNG || {};
       const saAmb = body.querySelector('#sa-amb'); if (saAmb && window.KNG.Audio) saAmb.oninput = e => window.KNG.Audio.setAmbVol(Number(e.target.value) / 100);
       const sjoyEl = body.querySelector('#sjoy'); if (sjoyEl) sjoyEl.onclick = () => { state.settings.dynamicJoy = !state.settings.dynamicJoy; saveGame(true); openModal('settings'); };
       const saimEl = body.querySelector('#saim'); if (saimEl) saimEl.onclick = () => { state.settings.autoAim = state.settings.autoAim === false; saveGame(true); openModal('settings'); };
+      const sdblEl = body.querySelector('#sdbltap'); if (sdblEl) sdblEl.onclick = () => { state.settings.doubleTapAttack = state.settings.doubleTapAttack === false; if (tapAim) tapAim.doubleTapAttackEnabled = state.settings.doubleTapAttack !== false; saveGame(true); openModal('settings'); };
       const kbRst = body.querySelector('#kb-reset'); if (kbRst) kbRst.onclick = () => { customKeybinds = Object.assign({}, DEFAULT_KEYBINDS); listeningBindKey = null; saveKeybinds(); toast('↺ Đã đặt lại toàn bộ phím mặc định!', 'good'); openModal('settings'); };
       body.querySelectorAll('[data-kb]').forEach(b => b.onclick = () => { listeningBindKey = b.dataset.kb; openModal('settings'); });
       const ug = body.querySelector('#up-go');
@@ -6756,7 +6775,7 @@ window.KNG = window.KNG || {};
       else if (e.code === 'KeyY') { if (e.shiftKey) fireGroupWhistle('follow'); else useGrapplingHook(); }
       else if (e.code === 'KeyX') useSmokeBomb();
       else if (e.code === 'KeyU') { if (e.shiftKey) fireGroupWhistle('stop'); else { state.autoHunt = !state.autoHunt; updateHUD(); } }
-      else if (e.code === 'Tab') { e.preventDefault(); if (state.spyglass && state.spyglass.active) cycleSpyglassTarget(); else switchWeapon(); }
+      else if (e.code === 'Tab') { e.preventDefault(); if (currentModal === 'pet_detail' && lastPetDetailRef) { petCenterTab = petCenterTab === 'pet' ? 'player' : 'pet'; openModal('pet_detail', lastPetDetailRef); } else if (state.spyglass && state.spyglass.active) cycleSpyglassTarget(); else switchWeapon(); }
       else if (e.code === getBind('dive')) {
         const z = window.KNG.ZONES[state.zoneId];
         if (state.diving || (z && z.canDive && isInWater(z, state.player.x, state.player.y))) toggleDive();

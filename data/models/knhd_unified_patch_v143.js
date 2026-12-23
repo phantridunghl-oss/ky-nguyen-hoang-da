@@ -292,10 +292,16 @@
     selectedEl: null,
     layout: null,
 
+    getOrientationKey() {
+      return (typeof window !== 'undefined' && window.innerHeight > window.innerWidth) ? 'portrait' : 'landscape';
+    },
+
     loadLayout() {
-      if (this.layout) return this.layout;
+      const k = HUD_LAYOUT_KEY + '_' + this.getOrientationKey();
+      if (this.layout && this._layoutKey === k) return this.layout;
+      this._layoutKey = k;
       try {
-        const raw = localStorage.getItem(HUD_LAYOUT_KEY);
+        const raw = localStorage.getItem(k) || localStorage.getItem(HUD_LAYOUT_KEY);
         this.layout = raw ? JSON.parse(raw) : { offsets: {}, scale: 1.0, q6Vertical: false };
       } catch (_) {
         this.layout = { offsets: {}, scale: 1.0, q6Vertical: false };
@@ -304,7 +310,8 @@
     },
 
     saveLayout() {
-      try { localStorage.setItem(HUD_LAYOUT_KEY, JSON.stringify(this.loadLayout())); } catch (_) {}
+      const k = HUD_LAYOUT_KEY + '_' + this.getOrientationKey();
+      try { localStorage.setItem(k, JSON.stringify(this.loadLayout())); } catch (_) {}
     },
 
     applySavedLayout() {
@@ -360,7 +367,7 @@
 
     toggleEditor() {
       this.editing = !this.editing;
-      const targets = ['#hud-top-left', '#hud-top-right', '#hud-bottom-left', '#hud-bottom-right', '.ark-quick6-bar'];
+      const targets = ['#hud-top-left', '#hud-top-right', '#hud-bottom-left', '#hud-bottom-right', '.ark-quick6-bar', '#btn-mobile-interact', '#knhd-hotbar-wrap'];
       const oldTb = document.getElementById('ark-hud-editor-toolbar');
       if (!this.editing) {
         if (oldTb) oldTb.remove();

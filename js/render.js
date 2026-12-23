@@ -2570,8 +2570,8 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
             ctx.restore();
           }
         }
-        // Draw weapon behind hero when facing up or aiming upward
-        if (pDir === 'up' || wAng < 0) drawHeldWeapon(ctx, p, activeWpn, handX, handY);
+        // Draw weapon behind hero when facing up or aiming upward (sin(aimAngle) < -0.55)
+        if (pDir === 'up' || Math.sin(wAng) < -0.55) drawHeldWeapon(ctx, p, activeWpn, handX, handY);
         ctx.save();
         ctx.translate(riderX, riderY);
         if (state.mounted) ctx.scale(0.96, 0.90);
@@ -2617,7 +2617,7 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         ctx.restore();
         // When facing DOWN, draw mount OVER rider's lower body/saddle so head/snout overlaps naturally!
         if (msp && pDir === 'down') renderMountSprite(msp);
-        if (pDir !== 'up' && wAng >= 0) drawHeldWeapon(ctx, p, activeWpn, handX, handY);
+        if (pDir !== 'up' && Math.sin(wAng) >= -0.55) drawHeldWeapon(ctx, p, activeWpn, handX, handY);
         if (p.respawnShield > 0) {
           const sa = 0.45 + 0.3 * Math.sin(t * 14);
           ctx.save();
