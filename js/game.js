@@ -2,7 +2,7 @@ window.KNG = window.KNG || {};
 
 (function() {
   let SAVE_KEY = 'kng_save_guest';
-  const SAVE_VERSION = '1.6.0';
+  const SAVE_VERSION = '1.6.6';
   const BASE_MAX_LEVEL = 200;
   const ABSOLUTE_MAX_LEVEL = 300;
   const MAX_PLAYER_LEVEL = ABSOLUTE_MAX_LEVEL;
@@ -46,7 +46,7 @@ window.KNG = window.KNG || {};
   let activeEnhTab = 'upgrade', selectedEnhKey = 'w:fists';
   let adminUnlocked = false, currentModal = null, gmTab = 'player';
   let statAllocMult = 1, showResetConfirm = false;
-  const GAME_VERSION = '1.6.0';
+  const GAME_VERSION = '1.6.6';
   function escHtml(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;')
@@ -1172,44 +1172,82 @@ window.KNG = window.KNG || {};
     updateHUD();
   }
 
-  // ===== v1.4.0: SECONDARY HEAVY MOUNT ATTACK =====
+  // ===== v1.6.6: SEPARATED SECONDARY MOUNT ATTACK (Tail Swipe vs Ground Stomp / Horn Ram) =====
   function triggerMountSecondaryAttack(overrideAng) {
     if (!state.mounted || !state.activePet || !window.KNG.getAttackProfile) return;
     const pet = state.activePet;
     const msp = window.KNG.CREATURE_MAP[pet.creatureId];
     if (!msp) return;
     ensurePetStamina(pet, msp);
-    if ((pet.atk2Cd || 0) > 0) { toast(`⏳ Đòn nặng đang hồi (${pet.atk2Cd.toFixed(1)}s)!`, 'info'); return; }
-    const cost = Math.max(12, Math.round((pet.maxSta || 180) * 0.08));
-    if (pet.sta < cost) { flashStaBar(); toast(`⚡ ${pet.name} không đủ Thể lực (${Math.round(pet.sta)}/${cost})!`, 'bad'); return; }
+    if ((pet.atk2Cd || 0) > 0) { toast(`⏳ Đòn phụ đang hồi (${pet.atk2Cd.toFixed(1)}s)!`, 'info'); return; }
+    const sec = window.KNG.getCreatureSecondaryProfile ? window.KNG.getCreatureSecondaryProfile(msp) : null;
     const prof = window.KNG.getAttackProfile(msp);
+    const cost = sec ? sec.staCost : Math.max(12, Math.round((pet.maxSta || 180) * 0.08));
+    if (pet.sta < cost) { flashStaBar(); toast(`⚡ ${pet.name} không đủ Thể lực (${Math.round(pet.sta)}/${cost})!`, 'bad'); return; }
     pet.sta = Math.max(0, pet.sta - cost);
-    pet.atk2Cd = Math.max(1.8, (prof.cd || 1.1) * 1.9);
+    pet.atk2Cd = sec ? sec.cd : Math.max(1.8, (prof.cd || 1.1) * 1.9);
     pet.atk2MaxCd = pet.atk2Cd;
     const ang = overrideAng !== undefined ? overrideAng : (state.player.aimAngle || 0);
     const p = state.player;
-    const move = (window.KNG.getMeleeComboMove && window.KNG.getMeleeComboMove(msp, 1, prof.attackStyle === 'tail_whip')) ||
-      { name: 'Quật Nặng', style: prof.attackStyle === 'horn_ram' ? 'horn_ram' : 'tail_whip', fx: prof.attackStyle === 'horn_ram' ? 'horn_v' : 'tail_arc', dmgMult: 1.45, kbMult: 1.2, arc: 2.5, rearSweep: prof.attackStyle === 'tail_whip' };
-    const reach = (prof.meleeReach || 52) + 12;
-    const myR = prof.bodyRadius || 24;
-    const mAtk = Math.round(pet.atk * (state.tameAuraTimer > 0 ? 2 : 1) * (pet.mateBoost ? 1.15 : 1) * Math.max(1.35, move.dmgMult || 1.4));
-    spawnAnatomicalFX(pet, msp, ang, p.x + Math.cos(ang) * (myR + reach * 0.45), p.y + Math.sin(ang) * (myR + reach * 0.45) - 6, move);
-    const strike = getMeleeStrikeOrigin(p, msp, ang, move);
+    const myR = getBodyRadius(p, msp);
+    const mAtk = Math.round(pet.atk * (state.tameAuraTimer > 0 ? 2 : 1) * (pet.mateBoost ? 1.15 : 1) * (sec ? sec.dmgMult : 1.45));
+    const isTail = sec ? sec.type === 'tail_swipe' : (prof.attackStyle === 'tail_whip');
+    const secName = sec ? sec.name : 'Đòn Nặng';
+    const secIcon = sec ? sec.icon : '💥';
+
+    if (window.KNG.PixelFxVFX) {
+      if (isTail) {
+        window.KNG.PixelFxVFX.spawn(sec ? sec.vfxId : 'heavy-cleave', p.x - Math.cos(ang) * (myR * 0.45), p.y - Math.sin(ang) * (myR * 0.45) - 6, {
+          angle: ang + Math.PI,
+          scale: Math.min(1.8, 1.15 + (msp.sizeTier || 2) * 0.18),
+          playbackRate: 0.92,
+          palette: (sec && sec.palette) || 'gold',
+          hitStop: 0.04,
+          shake: (sec && sec.shake) || 0.12,
+          state,
+          maxConcurrent: 1
+        });
+      } else {
+        window.KNG.PixelFxVFX.spawn('ground-slam', p.x, p.y, {
+          scale: Math.min(1.85, 1.1 + (msp.sizeTier || 2) * 0.22),
+          playbackRate: 0.82,
+          palette: (sec && sec.palette) || 'earth',
+          hitStop: 0.05,
+          shake: (sec && sec.shake) || 0.16,
+          state,
+          maxConcurrent: 1
+        });
+      }
+    }
+    if (sec && sec.shake) state.camShake = Math.max(state.camShake || 0, sec.shake);
+
+    const maxReach = isTail ? ((sec && sec.reach) || ((prof.meleeReach || 52) + 22)) : ((sec && sec.radius) || (myR + 68));
+    const halfArc = isTail ? ((sec && sec.halfArc) || 1.92) : Math.PI;
+    const hitCenterAng = isTail ? (ang + Math.PI) : ang;
+    let hitAny = false;
     state.entities.forEach(e => {
       if (e.dead) return;
       const tgtR = getBodyRadius(e, e.spec);
-      if (Math.hypot(e.x - strike.x, e.y - strike.y) > (strike.hitRadius || reach * 0.72) + tgtR) return;
-      let da = Math.atan2(e.y - p.y, e.x - p.x) - (strike.isTail ? ang + Math.PI : ang);
-      while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
-      if (Math.abs(da) > strike.halfArc) return;
-      damageEntity(e, mAtk, { attackerId: pet.uid, elem: pet.element, bleed: true, color: prof.projColor || '#ffe066' });
-      if (!e.isDummy && !e.immovable) {
+      const edgeD = getEdgeDist(p, e, myR, tgtR);
+      if (edgeD > (isTail ? maxReach : (maxReach - myR))) return;
+      if (isTail) {
+        let da = Math.atan2(e.y - p.y, e.x - p.x) - hitCenterAng;
+        while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
+        if (Math.abs(da) > halfArc) return;
+      }
+      hitAny = true;
+      damageEntity(e, mAtk, { attackerId: pet.uid, elem: pet.element, bleed: isTail, color: prof.projColor || '#ffe066' });
+      if (!e.isDummy && !e.immovable && !e.isBoss) {
+        if (sec && sec.slowDur) e.slowTimer = Math.max(e.slowTimer || 0, sec.slowDur);
+        if (sec && sec.stunDur) e.stunTimer = Math.max(e.stunTimer || 0, sec.stunDur);
         const ka = Math.atan2(e.y - p.y, e.x - p.x);
-        const kb = (prof.knockback || 28) * 1.15;
+        const kb = (sec && sec.knockback) || 48;
         e.x += Math.cos(ka) * kb; e.y += Math.sin(ka) * kb;
       }
     });
-    floater(p.x, p.y - 52, `💥 ${move.name || 'Đòn Nặng'}!`, '#ffe08a');
+    // Tail specialists like Ankylo / Mecha-Stego can harvest minerals with Tail Swipe
+    if (!hitAny && isTail) harvestNearby(Math.min(125, maxReach + myR * 0.6), 38);
+    floater(p.x, p.y - 52, `${secIcon} ${secName}!`, '#ffe08a');
     updateHUD();
   }
 
@@ -1563,6 +1601,12 @@ window.KNG = window.KNG || {};
       }
       saveGame(true); refreshFn();
     });
+    const splitTogBtn = body.querySelector('#ark-split-toggle');
+    if (splitTogBtn) splitTogBtn.onclick = () => {
+      window.KNG.splitHalfMode = !window.KNG.splitHalfMode;
+      toast(window.KNG.splitHalfMode ? '✂ Bật chế độ Tách đôi khi kéo thả stack!' : 'Đã tắt Tách đôi (kéo thả cả stack).', 'info');
+      refreshFn();
+    };
     const qxBtn = body.querySelector('#ark-quick-xfer');
     if (qxBtn) qxBtn.onclick = () => {
       if (getTargetInvFn && arkSelectedToken && arkSelectedToken.startsWith('i:')) {
@@ -1675,6 +1719,62 @@ window.KNG = window.KNG || {};
     const rstBtn = body.querySelector('#bag-reset-pts');
     if (rstBtn) rstBtn.onclick = () => { showResetConfirm = true; openModal('stats'); };
 
+    // Shared stack-conserving drop handler (used by BOTH HTML5 DnD & Pointer Events ArkPointerDrag!)
+    const handleArkDrop = (zone, payload) => {
+      if (!payload) return;
+      const safeMove = (window.KNG.ArkHudOverhaul && window.KNG.ArkHudOverhaul.safeMoveItemStack) || null;
+      if (payload.src === 'hotbar' && zone === 'player' && typeof payload.hbIdx === 'number') {
+        if (Array.isArray(state.hotbar)) state.hotbar[payload.hbIdx] = null;
+        saveGame(true); updateHUD(); return;
+      }
+      if (zone && zone.startsWith('equip:') && payload.token) {
+        const sk = zone.slice(6);
+        if (payload.token.startsWith('a:')) { equipArmorToSlot(payload.token.slice(2), sk); refreshFn(); return; }
+        if (sk === 'seal' && payload.token.startsWith('i:')) {
+          state.player.equipSlots.seal = payload.token.slice(2); saveGame(true); refreshFn(); return;
+        }
+        if (sk === 'offhand' && (payload.token.startsWith('w:') || payload.token.startsWith('i:'))) {
+          state.player.equipSlots.offhand = payload.token.slice(2); saveGame(true); refreshFn(); return;
+        }
+      }
+      if (zone === 'ground' && payload.id) {
+        const inv = payload.src === 'player' ? state.inv : (getTargetInvFn ? getTargetInvFn() : null);
+        if (inv && (inv[payload.id] || 0) > 0) {
+          const dropQty = payload.qty ? Math.min(inv[payload.id], payload.qty) : (window.KNG.splitHalfMode ? Math.max(1, Math.floor(inv[payload.id] / 2)) : inv[payload.id]);
+          dropItemToGround(inv, payload.id, dropQty); refreshFn();
+        }
+        return;
+      }
+      if (!getTargetInvFn || !payload.id) return;
+      const tInv = getTargetInvFn();
+      const xferQty = payload.splitHalf ? undefined : (payload.qty || 'all');
+      if (zone === 'target' && payload.src === 'player') {
+        const res = safeMove
+          ? safeMove(state.inv, tInv, payload.id, xferQty, { splitHalf: !!payload.splitHalf, targetMaxWeight: targetMaxW, targetCreatureId })
+          : window.KNG.Taming.transferItem(state.inv, tInv, payload.id, xferQty || 'all', targetMaxW, targetCreatureId);
+        if (res && res.full) toast('Kho đích không đủ tải trọng (đã giữ phần dư ở ô nguồn)!', 'bad');
+        saveGame(true); refreshFn();
+      } else if (zone === 'player' && payload.src === 'target') {
+        if (safeMove) safeMove(tInv, state.inv, payload.id, xferQty, { splitHalf: !!payload.splitHalf });
+        else window.KNG.Taming.transferItem(tInv, state.inv, payload.id, xferQty || 'all', null);
+        saveGame(true); refreshFn();
+      }
+    };
+    if (window.KNG.ArkHudOverhaul && window.KNG.ArkHudOverhaul.ArkPointerDrag) {
+      window.KNG.ArkHudOverhaul.ArkPointerDrag.init({
+        onDropHotbar: (hbIdx, payload) => {
+          if (payload.src === 'hotbar' && typeof payload.hbIdx === 'number' && payload.hbIdx >= 0) {
+            const tmp = state.hotbar[hbIdx];
+            state.hotbar[hbIdx] = state.hotbar[payload.hbIdx];
+            state.hotbar[payload.hbIdx] = tmp;
+            saveGame(true); updateHUD();
+          } else if (payload.token) {
+            assignTokenToHotbar(payload.token, hbIdx);
+          }
+        },
+        onDropZone: (zone, payload) => handleArkDrop(zone, payload)
+      });
+    }
     // HTML5 Drag & Drop wiring across Player <-> Target <-> Equip <-> Hotbar <-> Ground
     body.querySelectorAll('[draggable="true"]').forEach(el => {
       el.ondragstart = e => {
@@ -1689,36 +1789,7 @@ window.KNG = window.KNG || {};
         e.preventDefault(); dz.classList.remove('drag-over');
         let payload = null;
         try { payload = JSON.parse(e.dataTransfer.getData('text/plain')); } catch (_) {}
-        if (!payload) return;
-        const zone = dz.dataset.dropZone;
-        if (payload.src === 'hotbar' && zone === 'player' && typeof payload.hbIdx === 'number') {
-          if (Array.isArray(state.hotbar)) state.hotbar[payload.hbIdx] = null;
-          saveGame(true); updateHUD(); return;
-        }
-        if (zone && zone.startsWith('equip:') && payload.token) {
-          const sk = zone.slice(6);
-          if (payload.token.startsWith('a:')) { equipArmorToSlot(payload.token.slice(2), sk); refreshFn(); return; }
-          if (sk === 'seal' && payload.token.startsWith('i:')) {
-            state.player.equipSlots.seal = payload.token.slice(2); saveGame(true); refreshFn(); return;
-          }
-          if (sk === 'offhand' && (payload.token.startsWith('w:') || payload.token.startsWith('i:'))) {
-            state.player.equipSlots.offhand = payload.token.slice(2); saveGame(true); refreshFn(); return;
-          }
-        }
-        if (zone === 'ground' && payload.id) {
-          const inv = payload.src === 'player' ? state.inv : (getTargetInvFn ? getTargetInvFn() : null);
-          if (inv && (inv[payload.id] || 0) > 0) { dropItemToGround(inv, payload.id, 1); refreshFn(); }
-          return;
-        }
-        if (!getTargetInvFn || !payload.id) return;
-        const tInv = getTargetInvFn();
-        if (zone === 'target' && payload.src === 'player') {
-          window.KNG.Taming.transferItem(state.inv, tInv, payload.id, arkTransferMult, targetMaxW, targetCreatureId);
-          saveGame(true); refreshFn();
-        } else if (zone === 'player' && payload.src === 'target') {
-          window.KNG.Taming.transferItem(tInv, state.inv, payload.id, arkTransferMult, null);
-          saveGame(true); refreshFn();
-        }
+        handleArkDrop(dz.dataset.dropZone, payload);
       };
     });
 
@@ -1863,7 +1934,7 @@ window.KNG = window.KNG || {};
 
   function getEdgeDistToPlayer(ent, spec) {
     if (!ent || !state || !state.player) return Infinity;
-    return Math.max(0, Math.hypot(ent.x - state.player.x, ent.y - state.player.y) - getCreatureRadius(ent, spec));
+    return Math.max(0, Math.hypot(ent.x - state.player.x, ent.y - state.player.y) - 14 - getCreatureRadius(ent, spec));
   }
 
   const isPlayerImmune = () => {
@@ -2865,6 +2936,25 @@ window.KNG = window.KNG || {};
       if (pr.hp <= 0 || pr.border) continue;
       if (Math.hypot(pr.x - p.x, pr.y - p.y) < reach) {
         const k = pr.kind;
+        // ===== v1.6.6: ARK STRICT HARVEST PROFILE LOCKING (0% resource for non-specialists!) =====
+        if (mountSpec && window.KNG.getCreatureHarvestProfile) {
+          const hpProf = window.KNG.getCreatureHarvestProfile(mountSpec);
+          let cat = null;
+          if (k === 'metal_node' || k === 'ruin_scrap' || k === 'alloy' || k === 'sulfur') cat = 'ore';
+          else if (k === 'crystal_node' || k === 'obsidian_node') cat = 'crystal';
+          else if (k === 'rock' || k === 'vine_rock') cat = 'stone';
+          else if (BUSH_NODES.has(k)) cat = 'bush';
+          else if (ORGANIC_NODES.has(k)) cat = 'wood';
+          if (cat && !(hpProf.canHarvest && hpProf.canHarvest[cat])) {
+            floater(pr.x, pr.y - 24, '🔒 0% Thu thập!', '#ff7675');
+            if (state.time - (state._lastHarvestLockToast || -9) > 1.8) {
+              state._lastHarvestLockToast = state.time;
+              toast('⚠ Loài thú này không thể khai thác tài nguyên này (Cần Công cụ hoặc Thú chuyên thu thập)!', 'bad');
+            }
+            if (window.KNG.Audio) window.KNG.Audio.play('click');
+            return true;
+          }
+        }
         if (_p2 && _p2.HarvestValidator) {
           const chk = _p2.HarvestValidator.checkCanHarvest(k, w, mountSpec);
           if (!chk.ok) {
@@ -2967,7 +3057,7 @@ window.KNG = window.KNG || {};
 
   function performAttack() {
     const p = state.player; if (p.atkCd > 0) return;
-    // Mounted Anatomical Primary Combo (Step 1 -> Step 2 + Directional Rear Sweep), Edge-to-Edge reach & arc!
+    // Mounted Primary Attack: strictly front cone Bite/Peck/Claw (95°-115°, Secondary = Tail Swipe / Stomp via RMB / Q)
     if (state.mounted && state.activePet && window.KNG.getAttackProfile) {
       const pet = state.activePet;
       const msp = window.KNG.CREATURE_MAP[pet.creatureId];
@@ -2976,47 +3066,22 @@ window.KNG = window.KNG || {};
       p.atkCd = (prof.cd || 1) * ((pet.frenzyTimer || 0) > 0 ? 0.80 : 1);
       pet.sta = Math.max(0, pet.sta - 2);
       state.mountPreviewT = 0.45;
-      let ang = p.aimAngle || 0;
-      const myR = prof.bodyRadius || 24;
-      const baseReach = prof.meleeReach || 52;
-      if (state.time - (pet.lastComboAt || -99) > 2.2) pet.comboStep = 0;
-      // Directional detection: enemy at flank/rear with nobody in front -> Rear Sweep toward it
-      let frontFound = false, rearT = null, rearD = Infinity;
-      state.entities.forEach(e => {
-        if (e.dead || e.sleeping || e.hackable) return;
-        const effD = getEdgeDist(p, e, myR, getBodyRadius(e, e.spec));
-        if (effD > baseReach) return;
-        let da = Math.atan2(e.y - p.y, e.x - p.x) - ang;
-        while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
-        if (Math.abs(da) <= 80 * Math.PI / 180) frontFound = true;
-        else if (effD < rearD) { rearD = effD; rearT = e; }
-      });
-      const isRear = !frontFound && !!rearT;
-      if (isRear) ang = Math.atan2(rearT.y - p.y, rearT.x - p.x);
-      const move = (window.KNG.getMeleeComboMove && window.KNG.getMeleeComboMove(msp, pet.comboStep || 0, isRear)) || { style: prof.attackStyle, fx: 'bite', arc: prof.arc, dmgMult: 1, kbMult: 0.45 };
-      pet.comboStep = ((pet.comboStep || 0) + 1) % 2; pet.lastComboAt = state.time;
-      const reach = baseReach + (move.reachBonus || 0);
+      const ang = p.aimAngle || 0;
+      const myR = getBodyRadius(p, msp);
+      const reach = prof.meleeReach || 52;
+      const move = (window.KNG.getMeleeComboMove && window.KNG.getMeleeComboMove(msp, 0, false)) || { style: prof.attackStyle, fx: 'bite', arc: 1.0, dmgMult: 1, kbMult: 0.45 };
       const mAtk = Math.round(pet.atk * (state.tameAuraTimer > 0 ? 2 : 1) * (pet.mateBoost ? 1.15 : 1) * (move.dmgMult || 1));
       spawnAnatomicalFX(pet, msp, ang, p.x + Math.cos(ang) * (myR + reach * 0.55), p.y + Math.sin(ang) * (myR + reach * 0.55) - 6, move);
-      if (move.lungePx && !state.player.ledgeDrop) {
-        const zNow = window.KNG.ZONES[state.zoneId];
-        if (zNow) {
-          const rMv = moveWithSlide(zNow, p.x, p.y, Math.cos(ang) * move.lungePx, Math.sin(ang) * move.lungePx * 0.8, { flying: state.flying, canClimb: window.KNG.canSpeciesClimb && window.KNG.canSpeciesClimb(msp), radius: 14 });
-          p.x = rMv.x; p.y = rMv.y;
-        }
-      }
-      if (isRear) floater(p.x, p.y - 56, '↺ ' + (move.name || 'Quét sau'), '#ffe08a');
       let hit = false;
-      const strike = getMeleeStrikeOrigin(p, msp, ang, move);
+      const frontHalfArc = 0.96; // ~110° front cone
       state.entities.forEach(e => {
         if (e.dead) return;
         const tgtR = getBodyRadius(e, e.spec);
-        const strikeDist = Math.hypot(e.x - strike.x, e.y - strike.y);
-        const maxHitR = (strike.hitRadius || (reach * 0.72)) + tgtR;
-        if (strikeDist > maxHitR) return;
-        let da = Math.atan2(e.y - p.y, e.x - p.x) - (strike.isTail ? ang + Math.PI : ang);
+        const edgeD = getEdgeDist(p, e, myR, tgtR);
+        if (edgeD > reach) return;
+        let da = Math.atan2(e.y - p.y, e.x - p.x) - ang;
         while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
-        if (Math.abs(da) > strike.halfArc) return;
+        if (Math.abs(da) > frontHalfArc) return;
         hit = true;
         damageEntity(e, mAtk, { attackerId: pet.uid, elem: pet.element, bleed: Math.random() < (move.bleedChance || 0), torpor: move.torpor || undefined, color: prof.projColor });
         if (move.status && !e.dead) applyStatus(e, move.status, 1, pet.uid);
@@ -3027,8 +3092,7 @@ window.KNG = window.KNG || {};
           e.x += Math.cos(ka) * kb; e.y += Math.sin(ka) * kb;
         }
       });
-      // Active harvesting ONLY via deliberate Attack press (full drop table + mount gather bonus).
-      // Combat sweeps may knock props down, but trampling never drops items.
+      // Active harvesting ONLY via deliberate Attack press (0% drops when trampling)
       if (hit) tryDestroyEnvProps(p, msp, { active: true, radius: reach + myR * 0.7 });
       else harvestNearby(Math.min(115, reach + myR), 28);
       return;
@@ -3233,7 +3297,13 @@ window.KNG = window.KNG || {};
 
   function startQAim() {
     const p = state.player;
-    if (currentModal || !p || p.qCd > 0) return;
+    if (currentModal || !p) return;
+    // When mounted, Q / mobile skill-Q fires the species' Secondary Attack (Tail Swipe / Ground Stomp)
+    if (state.mounted && state.activePet) {
+      triggerMountSecondaryAttack(p.aimAngle);
+      return;
+    }
+    if (p.qCd > 0) return;
     if (state.qAiming && state.qAiming.active) return;
     const ang = p.aimAngle || 0;
     const dist = 140;
@@ -3929,11 +3999,14 @@ window.KNG = window.KNG || {};
     if (ban) ban.classList.add('hidden');
   }
 
+  const WHISTLE_HEARING_RANGE = 750;
   function executeWhistleAim(wx, wy) {
     if (!state.whistleAim) return false;
     const mode = state.whistleAim.mode;
     cancelWhistleAim();
     const petsHere = (state.pets || []).filter(pt => pt.zoneId === state.zoneId && pt.hp > 0);
+    const listeningPets = petsHere.filter(pt => Math.hypot(pt.x - state.player.x, pt.y - state.player.y) <= WHISTLE_HEARING_RANGE);
+    const outOfRange = petsHere.length - listeningPets.length;
     if (mode === 'attack') {
       let best = null, bestD = 95;
       (state.entities || []).forEach(e => {
@@ -3942,24 +4015,25 @@ window.KNG = window.KNG || {};
         if (d < bestD) { bestD = d; best = e; }
       });
       if (!best) { toast('Không có mục tiêu trong bán kính 90px!', 'info'); return true; }
-      state.whistleTarget = { ref: best, until: state.time + 14 };
-      state.fx.push({ kind: 'roar', x: state.player.x, y: state.player.y, r: 220, color: '#ff5252', life: 0.45, maxLife: 0.45 });
-      let sent = 0;
-      petsHere.forEach(pt => {
-        if ((pt.combatStance || 'neutral') === 'passive') return;
+      state.whistleTarget = { ref: best, until: state.time + 2.0, maxDur: 2.0 };
+      state.fx.push({ kind: 'whistle_wave', x: state.player.x, y: state.player.y, r: 240, color: '#ff5252', life: 0.45, maxLife: 0.45 });
+      const fighters = listeningPets
+        .filter(pt => (pt.combatStance || 'neutral') !== 'passive')
+        .sort((a, b) => Math.hypot(a.x - best.x, a.y - best.y) - Math.hypot(b.x - best.x, b.y - best.y));
+      fighters.forEach((pt, idx) => {
         pt.whistleTarget = best;
         pt.aiTarget = { ref: best, kind: 'wild' };
-        sent++;
+        pt.reactionDelay = idx === 0 ? 0 : Math.min(0.24, idx * 0.04);
       });
-      toast(`🎯 Đã ra lệnh ${sent} thú tấn công ${best.name}!`, 'good');
+      toast(`🎯 Ra lệnh ${fighters.length} thú trong tầm nghe tấn công ${best.name}!` + (outOfRange > 0 ? ` (${outOfRange} ở ngoài tầm)` : ''), 'good');
       if (window.KNG.Audio) window.KNG.Audio.play('click');
       return true;
     }
-    // rally mode — Guard Area non-overlapping arc formation
-    state.rallyPoint = { zoneId: state.zoneId, x: Math.round(wx), y: Math.round(wy), r: 120, until: state.time + 60 };
-    state.fx.push({ kind: 'roar', x: wx, y: wy, r: 130, color: '#38e88c', life: 0.45, maxLife: 0.45 });
-    const n = petsHere.length;
-    petsHere.forEach((pt, i) => {
+    // rally mode — 1.8s green ARK chevron, ONLY pets within 750px hearing range respond!
+    state.rallyPoint = { zoneId: state.zoneId, x: Math.round(wx), y: Math.round(wy), r: 110, until: state.time + 1.8, maxDur: 1.8 };
+    state.fx.push({ kind: 'whistle_wave', x: state.player.x, y: state.player.y, r: 220, color: '#38e88c', life: 0.45, maxLife: 0.45 });
+    const n = listeningPets.length;
+    listeningPets.forEach((pt, i) => {
       const ang = (Math.PI * 2 * i) / Math.max(1, n);
       const rad = n <= 1 ? 0 : (n <= 4 ? 36 : 52);
       pt.moveMode = 'stay';
@@ -3969,7 +4043,7 @@ window.KNG = window.KNG || {};
       pt.anchorY = Math.round(wy + Math.sin(ang) * rad);
       pt.rallyMove = true;
     });
-    toast(`🚩 Cắm Cờ Tập Kết! ${n} thú đang di chuyển giữ khu vực.`, 'good');
+    toast(`🚩 Còi Tập Kết! ${n} thú trong tầm nghe (${WHISTLE_HEARING_RANGE}px) đang di chuyển.` + (outOfRange > 0 ? ` (${outOfRange} thú ở quá xa)` : ''), 'good');
     saveGame(true);
     return true;
   }
@@ -4093,6 +4167,31 @@ window.KNG = window.KNG || {};
         hWarn.classList.remove('starving');
       }
     }
+    const oWarn = document.getElementById('hud-oxy-warn');
+    if (oWarn) {
+      const isDrowning = state.diving && !armInfOxy && (p.oxy || 0) <= 0;
+      oWarn.classList.toggle('hidden', !isDrowning);
+    }
+    const qBtnHud = document.getElementById('btn-skill-q');
+    if (qBtnHud) {
+      const qIc = qBtnHud.querySelector('.arc-icon');
+      const qKy = qBtnHud.querySelector('.arc-key');
+      if (state.mounted && state.activePet && window.KNG.getCreatureSecondaryProfile) {
+        const spQ = window.KNG.CREATURE_MAP[state.activePet.creatureId];
+        const secQ = window.KNG.getCreatureSecondaryProfile(spQ);
+        if (qIc) qIc.textContent = secQ.icon;
+        if (qKy) qKy.textContent = secQ.shortLabel;
+        qBtnHud.title = `${secQ.name} (Q / Chuột Phải)`;
+        const cdQ = state.activePet.atk2Cd || 0;
+        const maxQ = state.activePet.atk2MaxCd || secQ.cd || 2.2;
+        document.getElementById('skill-q-cd').style.height = (cdQ > 0 ? Math.min(100, (cdQ / maxQ) * 100) : 0) + '%';
+      } else {
+        if (qIc) qIc.textContent = '⚡';
+        if (qKy) qKy.textContent = 'Q';
+        qBtnHud.title = 'Kỹ năng Tướng (Q)';
+        document.getElementById('skill-q-cd').style.height = (p.qCd > 0 ? Math.min(100, (p.qCd / hero.skillCd) * 100) : 0) + '%';
+      }
+    }
     const bRel = document.getElementById('btn-reload');
     if (bRel) {
       const showReload = !state.mounted && !!(rs && rs.isRanged && w.ammo && rs.curMag < rs.magSize);
@@ -4171,7 +4270,7 @@ window.KNG = window.KNG || {};
     } else if (bMS2) {
       bMS2.classList.add('hidden');
     }
-    document.getElementById('skill-q-cd').style.height = (p.qCd > 0 ? Math.min(100, (p.qCd / hero.skillCd) * 100) : 0) + '%';
+    // Skill-Q cooldown overlay is updated dynamically above (mounted Secondary vs Hero Q)
     const bMt = document.getElementById('btn-mount'); if (bMt) bMt.classList.toggle('active', !!state.mounted);
     const msp = state.mounted && state.activePet ? window.KNG.CREATURE_MAP[state.activePet.creatureId] : null;
     const canFly = state.mounted && state.activePet && state.activePet.habitat === 'air';
@@ -4252,11 +4351,43 @@ window.KNG = window.KNG || {};
     body.innerHTML = html;
   }
 
-  // Survival Pet Natural HP Regen (~60-80s full HP out of combat) + ARK Food Drain & Diet Auto-Eat
+  // Survival Pet Natural HP Regen, Oxygen/Drowning & ARK Food Drain/Auto-Eat
   function tickPetSurvival(pet, sp, dt) {
     if (!pet || pet.hp <= 0) return;
     if (window.KNG.Taming && window.KNG.Taming.ensurePetInventory) window.KNG.Taming.ensurePetInventory(pet, sp);
     if (pet.eatT > 0) pet.eatT = Math.max(0, pet.eatT - dt);
+    // Pet Oxygen & Drowning (water species have infinite Oxygen!)
+    pet.maxOxy = Math.max(100, pet.maxOxy || 100);
+    if (pet.oxy === undefined) pet.oxy = pet.maxOxy;
+    const isAquatic = !!(sp && sp.habitat === 'water');
+    const petUnderwater = !isAquatic && state.diving && pet.zoneId === state.zoneId;
+    if (isAquatic) {
+      pet.oxy = pet.maxOxy;
+      pet.surfacing = false;
+    } else if (petUnderwater) {
+      pet.oxy = Math.max(0, pet.oxy - 3.5 * dt);
+      if (pet.oxy < pet.maxOxy * 0.25 && !(state.mounted && state.activePet === pet)) {
+        pet.surfacing = true;
+      }
+      if (pet.oxy <= 0) {
+        const drownDmg = (0.05 * pet.maxHp + 4) * dt;
+        pet.hp = Math.max(0, pet.hp - drownDmg);
+        if (Math.random() < 0.04) floater(pet.x, pet.y - 36, '🫧 Ngạt nước!', '#5ef2ff');
+        if (pet.hp <= 0) {
+          const deadName = pet.name;
+          pet.dead = true;
+          if (state.activePet && state.activePet.uid === pet.uid) { state.activePet = null; state.mounted = false; state.flying = false; }
+          state.pets = (state.pets || []).filter(x => x !== pet);
+          logChat(`🫧 ${deadName} đã chết ngạt dưới nước!`, 'sys');
+          toast(`🫧 ${deadName} đã chết ngạt dưới nước!`, 'bad');
+          saveGame(true);
+          return;
+        }
+      }
+    } else {
+      pet.oxy = Math.min(pet.maxOxy, pet.oxy + 0.25 * pet.maxOxy * dt);
+      if (pet.oxy > pet.maxOxy * 0.6) pet.surfacing = false;
+    }
     const maxF = pet.maxFood || 100;
     const curF = pet.food !== undefined ? pet.food : maxF;
     const hasDot = pet.statusEffects && Object.keys(pet.statusEffects).some(k => pet.statusEffects[k] && pet.statusEffects[k].t > 0);
@@ -4401,22 +4532,31 @@ window.KNG = window.KNG || {};
     const swimMult = !inWaterNow ? 1.0 : isWaterMount ? 1.35 : (armObj && armObj.swimMult ? armObj.swimMult : hasFlippers ? 1.0 : 0.45);
     const waterStaDrain = state.swimming ? (armObj && armObj.waterStaMult ? 10 * armObj.waterStaMult : hasFlippers ? 5 : 11) : 0;
 
-    // Deep-Sea Oxygen (O2) management
+    // Deep-Sea Oxygen (O2) management (3.5/s drain, drowning = 5% maxHp + 4/s, surface regen = 25% maxOxy/s)
     const wOxy = getWeapon();
+    p.maxOxy = Math.max(100, p.maxOxy || 100);
+    if (p.oxy === undefined) p.oxy = p.maxOxy;
     const infOxy = p.armorId === 'diving_suit' || p.armorId === 'quantum_armor' || !!(armObj && armObj.infOxy) || !!(wOxy && wOxy.infOxy);
     if (state.diving) {
       if (Math.random() < 0.08) spawnParticles(p.x + (Math.random() - 0.5) * 14, p.y - 18, 'bubble', 1, '#c8f8ff');
-      if (infOxy) p.oxy = 100;
+      if (infOxy) p.oxy = p.maxOxy;
       else {
-        p.oxy = Math.max(0, (p.oxy === undefined ? 100 : p.oxy) - 6 * dt);
+        p.oxy = Math.max(0, p.oxy - 3.5 * dt);
         if (p.oxy <= 0) {
-          p.hp -= 8 * dt;
-          if (Math.random() < 0.05) floater(p.x, p.y - 38, '🫧 Hết O₂!', '#5ef2ff');
+          const dRate = 0.05 * p.maxHp + 4;
+          p.hp = Math.max(0, p.hp - dRate * dt);
+          p.drownFxT = (p.drownFxT || 0) - dt;
+          if (p.drownFxT <= 0) {
+            p.drownFxT = 1.5;
+            floater(p.x, p.y - 42, `🫧 -${Math.round(dRate)} Ngạt nước!`, '#5ef2ff');
+            const vig = document.getElementById('starvation-vignette');
+            if (vig) { vig.classList.add('pulse'); setTimeout(() => vig.classList.remove('pulse'), 420); }
+          }
           if (p.hp <= 0) triggerDeathRespawn();
         }
       }
     } else {
-      p.oxy = Math.min(100, (p.oxy === undefined ? 100 : p.oxy) + 28 * dt);
+      p.oxy = Math.min(p.maxOxy, p.oxy + 0.25 * p.maxOxy * dt);
     }
 
     // Streamlined ARK Survival: Food-costing HP/STA regen, HoT, Exhaustion & Starvation HP Drain!
@@ -4871,18 +5011,42 @@ window.KNG = window.KNG || {};
           const aimAng = steerAroundObstacles(zone, pet.x, pet.y, Math.atan2(dy + sep.y * 42, dx + sep.x * 42), chaseSpd * dt, pOpts);
           const mvP = moveWithSlide(zone, pet.x, pet.y, Math.cos(aimAng) * chaseSpd * dt, Math.sin(aimAng) * chaseSpd * dt, pOpts);
           pet.x = mvP.x; pet.y = mvP.y; pet.moving = true;
-        } else if (pet.atkCd <= 0) {
-          pet.atkCd = (prof.cd || 0.9) * ((pet.frenzyTimer || 0) > 0 ? 0.80 : 1);
-          if (state.time - (pet.lastComboAt || -99) > 2.2) pet.comboStep = 0;
-          const pMove = window.KNG.getMeleeComboMove ? window.KNG.getMeleeComboMove(sp, pet.comboStep || 0, false) : null;
-          pet.comboStep = ((pet.comboStep || 0) + 1) % 2; pet.lastComboAt = state.time;
-          const dmg = Math.round(pet.atk * (state.tameAuraTimer > 0 ? 2 : 1) * (pet.mateBoost ? 1.15 : 1) * (pMove ? pMove.dmgMult || 1 : 1));
-          const pStrike = getMeleeStrikeOrigin(pet, sp, ang, pMove);
-          spawnAnatomicalFX(pet, sp, ang, tgt.x, tgt.y - 10, pMove);
-          const pHitDist = Math.hypot(tgt.x - pStrike.x, tgt.y - pStrike.y);
-          if (pHitDist <= (prof.meleeReach || 48) * 0.95 + getBodyRadius(tgt, tgt.spec)) {
-            damageEntity(tgt, dmg, { attackerId: pet.uid, elem: pet.element, bleed: !!(pMove && Math.random() < (pMove.bleedChance || 0)), color: prof.projColor || '#7cffb2' });
-            if (pMove && pMove.status && !tgt.dead) applyStatus(tgt, pMove.status, 1, pet.uid);
+        } else if (pet.atkCd <= 0 || (pet.atk2Cd || 0) <= 0) {
+          if (pet.reactionDelay > 0) { pet.reactionDelay = Math.max(0, pet.reactionDelay - dt); return; }
+          const secP = window.KNG.getCreatureSecondaryProfile ? window.KNG.getCreatureSecondaryProfile(sp) : null;
+          let nearbyFoes = 0;
+          state.entities.forEach(en => { if (!en.dead && Math.hypot(en.x - pet.x, en.y - pet.y) <= 95) nearbyFoes++; });
+          let daPet = ang - (pet.facingAngle !== undefined ? pet.facingAngle : ang);
+          while (daPet > Math.PI) daPet -= Math.PI * 2; while (daPet < -Math.PI) daPet += Math.PI * 2;
+          const useStomp = !!(secP && secP.type === 'ground_stomp' && nearbyFoes >= 2 && (pet.atk2Cd || 0) <= 0);
+          const useTail = !!(secP && secP.type === 'tail_swipe' && Math.abs(daPet) > 1.35 && (pet.atk2Cd || 0) <= 0);
+          if (useStomp || useTail) {
+            pet.atk2Cd = secP.cd || 2.3;
+            const dmg2 = Math.round(pet.atk * (state.tameAuraTimer > 0 ? 2 : 1) * (pet.mateBoost ? 1.15 : 1) * (secP.dmgMult || 1.4));
+            if (window.KNG.PixelFxVFX) {
+              window.KNG.PixelFxVFX.spawn(useStomp ? 'ground-slam' : secP.vfxId, pet.x, pet.y, {
+                angle: useTail ? ang : 0, scale: 1.15, playbackRate: useStomp ? 0.85 : 0.95,
+                palette: secP.palette || 'earth', maxConcurrent: 1
+              });
+            }
+            const r2 = useStomp ? (secP.radius || 88) : (secP.reach || 74);
+            state.entities.forEach(en => {
+              if (en.dead || getEdgeDist(pet, en, getBodyRadius(pet, sp), getBodyRadius(en, en.spec)) > r2) return;
+              damageEntity(en, dmg2, { attackerId: pet.uid, elem: pet.element, bleed: useTail, color: prof.projColor || '#7cffb2' });
+              if (!en.isBoss && secP.slowDur) en.slowTimer = Math.max(en.slowTimer || 0, secP.slowDur);
+            });
+          } else if (pet.atkCd <= 0) {
+            pet.atkCd = (prof.cd || 0.9) * ((pet.frenzyTimer || 0) > 0 ? 0.80 : 1);
+            pet.facingAngle = ang;
+            const pMove = window.KNG.getMeleeComboMove ? window.KNG.getMeleeComboMove(sp, 0, false) : null;
+            const dmg = Math.round(pet.atk * (state.tameAuraTimer > 0 ? 2 : 1) * (pet.mateBoost ? 1.15 : 1) * (pMove ? pMove.dmgMult || 1 : 1));
+            const pStrike = getMeleeStrikeOrigin(pet, sp, ang, pMove);
+            spawnAnatomicalFX(pet, sp, ang, tgt.x, tgt.y - 10, pMove);
+            const pHitDist = Math.hypot(tgt.x - pStrike.x, tgt.y - pStrike.y);
+            if (pHitDist <= (prof.meleeReach || 48) * 0.95 + getBodyRadius(tgt, tgt.spec)) {
+              damageEntity(tgt, dmg, { attackerId: pet.uid, elem: pet.element, bleed: !!(pMove && Math.random() < (pMove.bleedChance || 0)), color: prof.projColor || '#7cffb2' });
+              if (pMove && pMove.status && !tgt.dead) applyStatus(tgt, pMove.status, 1, pet.uid);
+            }
           }
         }
         return;
@@ -5299,7 +5463,33 @@ window.KNG = window.KNG || {};
           ? _p2.CreatureCombatAIFixer.isWithinEdgeReach(e, tgt, getBodyRadius(e, e.spec), getBodyRadius(tgt, tgt.spec), prof.meleeReach || 48)
           : false;
         const inHitRange = eEdgeOk || Math.hypot(tgt.x - eStrike.x, tgt.y - eStrike.y) <= (prof.meleeReach || 48) * 0.92 + getBodyRadius(tgt, tgt.spec);
-        if (inHitRange && e.atkCd <= 0) {
+        const eSecP = (!e.isBoss && window.KNG.getCreatureSecondaryProfile) ? window.KNG.getCreatureSecondaryProfile(e.spec) : null;
+        if (e.atk2Cd > 0) e.atk2Cd = Math.max(0, e.atk2Cd - dt);
+        if (inHitRange && (e.atkCd <= 0 || (eSecP && (e.atk2Cd || 0) <= 0))) {
+          let eDa = a - (e.facingAngle !== undefined ? e.facingAngle : a);
+          while (eDa > Math.PI) eDa -= Math.PI * 2; while (eDa < -Math.PI) eDa += Math.PI * 2;
+          let eCrowd = Math.hypot(p.x - e.x, p.y - e.y) <= 95 ? 1 : 0;
+          petsHere.forEach(pt => { if (pt.hp > 0 && Math.hypot(pt.x - e.x, pt.y - e.y) <= 95) eCrowd++; });
+          const useEStomp = !!(eSecP && eSecP.type === 'ground_stomp' && eCrowd >= 2 && (e.atk2Cd || 0) <= 0);
+          const useETail = !!(eSecP && eSecP.type === 'tail_swipe' && Math.abs(eDa) > 1.35 && (e.atk2Cd || 0) <= 0);
+          if (useEStomp || useETail) {
+            e.atk2Cd = eSecP.cd || 2.5;
+            if (window.KNG.PixelFxVFX) {
+              window.KNG.PixelFxVFX.spawn(useEStomp ? 'ground-slam' : eSecP.vfxId, e.x, e.y, {
+                angle: useETail ? a : 0, scale: 1.2, playbackRate: useEStomp ? 0.82 : 0.94,
+                palette: eSecP.palette || 'earth', maxConcurrent: 1
+              });
+            }
+            if (tKind === 'player' && !isPlayerImmune()) {
+              applyIncomingDamageToPlayerOrMount(boostAtk * (eSecP.dmgMult || 1.35), prof.projColor || '#ff7a5e', e);
+            } else if (tKind === 'pet') {
+              const petDef = tgt.saddle ? 0.25 : 0;
+              tgt.hp = Math.max(0, tgt.hp - boostAtk * (eSecP.dmgMult || 1.35) * (1 - petDef));
+            }
+            return;
+          }
+          if (e.atkCd > 0) return;
+          e.facingAngle = a;
           e.atkCd = (e.isBoss ? 1.45 : prof.cd) * ((e.frenzyTimer || 0) > 0 ? 0.80 : 1);
           if (state.time - (e.lastComboAt || -99) > 2.4) e.comboStep = 0;
           const eMove = (e.isBoss && prof.bossTelegraph) ? null : (window.KNG.getMeleeComboMove ? window.KNG.getMeleeComboMove(e.spec, e.comboStep || 0, false) : null);
@@ -5800,6 +5990,7 @@ window.KNG = window.KNG || {};
   }
 
   function openModal(type, extra) {
+    if (window.KNG.isDraggingItem) return;
     // Opening Bag while mounted opens the 3-column ARK Split Inventory with the mount
     if (type === 'bag' && extra !== 'force_player' && state.mounted && state.activePet) {
       type = 'pet_detail'; extra = state.activePet;
@@ -7402,7 +7593,7 @@ window.KNG = window.KNG || {};
       if (state.petWheelTarget) { closeRadialWheel(); return; }
       if (state.qAiming && state.qAiming.active) return;
       if (e.button === 2 && state.mounted && state.activePet) {
-        triggerMountSpecial(state.player.aimAngle);
+        triggerMountSecondaryAttack(state.player.aimAngle);
         return;
       }
       attackHold = true; performAttack();

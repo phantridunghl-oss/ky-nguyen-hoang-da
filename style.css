@@ -1131,6 +1131,46 @@ body:has(#title-screen:not(.hidden)) #knhd-hotbar-wrap { display: none !importan
   color: #ffd4d4;
   animation: hungerBlinkFast 0.55s ease-in-out infinite alternate;
 }
+.hunger-warn-pill.oxy {
+  border-color: #3ad1ff;
+  background: rgba(12, 34, 62, 0.95);
+  color: #b8f2ff;
+  animation: hungerBlinkFast 0.5s ease-in-out infinite alternate;
+}
+.ark-sq-btn.is-active {
+  background: rgba(58, 209, 255, 0.28) !important;
+  border-color: #3ad1ff !important;
+  color: #c8f8ff !important;
+}
+#ark-drag-ghost {
+  position: fixed;
+  width: 48px;
+  height: 48px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 2px solid #ffd24d;
+  background: rgba(14, 24, 34, 0.92);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.65);
+  pointer-events: none;
+  z-index: 99999;
+}
+#ark-drag-ghost .dg-qt {
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: #ffd24d;
+  color: #141a20;
+}
+.is-drag-over {
+  outline: 2px solid #4dff9b !important;
+  background: rgba(77, 255, 155, 0.16) !important;
+}
 @keyframes hungerBlink { from { opacity: 0.72; } to { opacity: 1; } }
 @keyframes hungerBlinkFast { from { opacity: 0.65; transform: scale(0.98); } to { opacity: 1; transform: scale(1.01); } }
 

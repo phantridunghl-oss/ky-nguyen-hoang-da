@@ -2701,8 +2701,9 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         ctx.beginPath(); ctx.arc(pr.x, pr.y, pr.radius || 5, 0, Math.PI * 2); ctx.fill();
       }
     });
-    // Expanding Cone Breath Streams (Dragon fire/ice & Acid fan)
+    // Expanding Cone Breath Streams (suppressed when PixelFxVFX handles combat VFX)
     (state.breathCones || []).forEach(bc => {
+      if (pfx && q !== 'low' && bc.usePixelFx !== false) return;
       const k = Math.max(0, bc.timer / bc.maxTimer);
       const prog = 1 - k;
       ctx.save();
@@ -2726,6 +2727,10 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
     });
     (state.fx || []).forEach(fx => {
       const k = Math.max(0, fx.life / fx.maxLife);
+      // Zero Double-VFX rule: suppress legacy manual combat/impact/status shapes when PixelFxVFX is active
+      if (pfx && q !== 'low') {
+        if (fx.kind !== 'barrel_roll' && fx.kind !== 'whistle_wave') return;
+      }
       ctx.save(); ctx.globalAlpha = k; ctx.strokeStyle = fx.color; ctx.lineWidth = fx.lineW || 4;
       if (fx.line) {
         ctx.beginPath(); ctx.moveTo(fx.x, fx.y); ctx.lineTo(fx.tx, fx.ty); ctx.stroke();
@@ -2868,51 +2873,62 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           const sx = fx.x + Math.cos(sa) * rr * 0.85, sy = fx.y + Math.sin(sa) * rr * 0.46;
           ctx.fillStyle = '#d6c19e'; ctx.fillRect(sx - 3, sy - 6 * k, 6, 8 * k);
         }
+      } else if (fx.kind === 'whistle_wave') {
+        const prog = 1 - k;
+        ctx.strokeStyle = fx.color || '#38e88c'; ctx.lineWidth = 3 * k;
+        ctx.beginPath(); ctx.arc(fx.x, fx.y, 24 + prog * (fx.r || 190), 0, Math.PI * 2); ctx.stroke();
       } else {
         ctx.beginPath(); ctx.arc(fx.x, fx.y, fx.r * (1.2 - k * 0.55), 0, Math.PI * 2); ctx.stroke();
       }
       ctx.restore();
     });
-    // Render Tactical Whistle Markers (Attack Target Reticle 🎯 & Rally Guard Flag 🚩)
+    // Render Tactical Whistle Markers (ARK green chevron flash ~1.8s & red attack reticle ~2.0s)
     if (state.rallyPoint && state.rallyPoint.zoneId === state.zoneId && state.rallyPoint.until > state.time) {
       const rp = state.rallyPoint;
-      const pulse = 0.5 + 0.25 * Math.sin(t * 6);
+      const dur = rp.maxDur || 1.8;
+      const rem = Math.max(0, Math.min(1, (rp.until - state.time) / dur));
+      const bounce = Math.abs(Math.sin(t * 14)) * 10;
       ctx.save();
-      ctx.strokeStyle = `rgba(77,255,155,${pulse.toFixed(2)})`;
-      ctx.fillStyle = `rgba(77,255,155,${(pulse * 0.14).toFixed(2)})`;
-      ctx.lineWidth = 2.2;
-      ctx.setLineDash([7, 5]);
+      ctx.globalAlpha = Math.min(1, rem * 1.4);
+      ctx.strokeStyle = '#38e88c';
+      ctx.fillStyle = 'rgba(56,232,140,0.16)';
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.ellipse(rp.x, rp.y, rp.r || 120, (rp.r || 120) * 0.56, 0, 0, Math.PI * 2);
+      ctx.ellipse(rp.x, rp.y, (rp.r || 90) * (0.4 + 0.6 * (1 - rem)), (rp.r || 90) * 0.52 * (0.4 + 0.6 * (1 - rem)), 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      ctx.setLineDash([]);
-      // Flag pole & emerald pennant
-      px(ctx, rp.x - 1, rp.y - 34, 3, 34, '#e6f5ee');
+      // ARK-style green downward chevron arrow
+      const cy = rp.y - 34 - bounce;
       ctx.fillStyle = '#38e88c';
+      ctx.strokeStyle = '#092416';
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(rp.x + 2, rp.y - 34);
-      ctx.lineTo(rp.x + 22, rp.y - 26 + Math.sin(t * 8) * 2);
-      ctx.lineTo(rp.x + 2, rp.y - 18);
+      ctx.moveTo(rp.x - 14, cy - 12);
+      ctx.lineTo(rp.x + 14, cy - 12);
+      ctx.lineTo(rp.x, cy + 8);
       ctx.closePath();
       ctx.fill();
+      ctx.stroke();
       ctx.font = 'bold 10px Consolas, monospace'; ctx.textAlign = 'center';
-      ctx.fillStyle = '#0b0d12'; ctx.fillText('🚩 TẬP KẾT', rp.x + 1, rp.y - 40);
-      ctx.fillStyle = '#7cffc4'; ctx.fillText('🚩 TẬP KẾT', rp.x, rp.y - 41);
+      ctx.fillStyle = '#0b0d12'; ctx.fillText('▼ TẬP KẾT', rp.x + 1, cy - 17);
+      ctx.fillStyle = '#7cffc4'; ctx.fillText('▼ TẬP KẾT', rp.x, cy - 18);
       ctx.restore();
     }
     if (state.whistleTarget && state.whistleTarget.ref && !state.whistleTarget.ref.dead && state.whistleTarget.until > state.time) {
       const wt = state.whistleTarget.ref;
-      const rad = 26 + Math.sin(t * 10) * 4;
+      const dur = state.whistleTarget.maxDur || 2.0;
+      const rem = Math.max(0, Math.min(1, (state.whistleTarget.until - state.time) / dur));
+      const rad = 26 + Math.sin(t * 14) * 5;
       ctx.save();
+      ctx.globalAlpha = Math.min(1, rem * 1.45);
       ctx.strokeStyle = '#ff4a4a';
-      ctx.lineWidth = 2.4;
+      ctx.lineWidth = 2.6;
       ctx.beginPath(); ctx.arc(wt.x, wt.y - 14, rad, 0, Math.PI * 2); ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(wt.x - rad - 6, wt.y - 14); ctx.lineTo(wt.x - rad + 6, wt.y - 14);
-      ctx.moveTo(wt.x + rad - 6, wt.y - 14); ctx.lineTo(wt.x + rad + 6, wt.y - 14);
-      ctx.moveTo(wt.x, wt.y - 14 - rad - 6); ctx.lineTo(wt.x, wt.y - 14 - rad + 6);
-      ctx.moveTo(wt.x, wt.y - 14 + rad - 6); ctx.lineTo(wt.x, wt.y - 14 + rad + 6);
+      ctx.moveTo(wt.x - rad - 7, wt.y - 14); ctx.lineTo(wt.x - rad + 7, wt.y - 14);
+      ctx.moveTo(wt.x + rad - 7, wt.y - 14); ctx.lineTo(wt.x + rad + 7, wt.y - 14);
+      ctx.moveTo(wt.x, wt.y - 14 - rad - 7); ctx.lineTo(wt.x, wt.y - 14 - rad + 7);
+      ctx.moveTo(wt.x, wt.y - 14 + rad - 7); ctx.lineTo(wt.x, wt.y - 14 + rad + 7);
       ctx.stroke();
       ctx.font = 'bold 10px Consolas, monospace'; ctx.textAlign = 'center';
       ctx.fillStyle = '#0b0d12'; ctx.fillText('🎯 TẤN CÔNG', wt.x + 1, wt.y - 14 - rad - 9);

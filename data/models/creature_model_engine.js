@@ -848,7 +848,9 @@
       // 4. Hạt Pixel Nguyên tố bám thân + Mắt Tinh Anh rực + Overlay trạng thái (tắt khi Corpse)
       const fxAnchorY = cy + totalLiftY + waterSinkY + hopY;
       if (!isCorpse) {
-        if (palette.elemId && q !== 'low') {
+        const hasPixelStatus = entity && entity.statusEffects && window.KNG && window.KNG.PixelFxVFX &&
+          Object.keys(entity.statusEffects).some(k => entity.statusEffects[k] && (typeof entity.statusEffects[k].timer !== 'number' || entity.statusEffects[k].timer > 0));
+        if (palette.elemId && q !== 'low' && !hasPixelStatus) {
           drawElementalBodyFX(ctx, cx, fxAnchorY, drawW, drawH, palette.elemId, t, seed, totalScale);
         }
         if (isMecha && entity && entity.emp > 0 && Math.sin(t * 28 + seed * 5) > -0.25) {

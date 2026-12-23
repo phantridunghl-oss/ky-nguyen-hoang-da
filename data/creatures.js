@@ -456,3 +456,113 @@ window.KNG.getSpeciesSpeeds = function(spec) {
     : tier >= 3 ? { walkMult: 1.04, sprintMult: 1.50, waterMult: 0.90, flyMult: 1.0 }
     : { walkMult: 1.08, sprintMult: 1.55, waterMult: 0.88, flyMult: 1.0 };
 };
+
+// ===== v1.6.6: Secondary Mount/AI Attack Profiles (Tail Swipe vs Ground Stomp) =====
+const TAIL_SWIPE_IDS = new Set([
+  'ankylosaurus', 'stego', 'mecha_stego', 'sarco', 'spinosaurus', 'mecha_spino',
+  'fire_drake', 'ice_wyvern', 'trex', 'aether_rex', 'allosaurus', 'carno',
+  'raptor', 'deinonychus', 'chrono_raptor', 'megalodon', 'mecha_megalodon',
+  'plesiosaur', 'tusoteuthis', 'electric_ray', 'parasaur', 'boss_ignis_rex',
+  'boss_leviathan', 'boss_chronos_prime'
+]);
+const GROUND_STOMP_IDS = new Set([
+  'mammoth', 'woolly_rhino', 'triceratops', 'aether_trike', 'cave_bear',
+  'giant_turtle', 'pachy', 'elk', 'lava_beetle', 'sabertooth', 'emperor_scorp',
+  'swamp_spider', 'giant_beaver', 'giant_frog', 'boss_wendigo', 'boss_arachne'
+]);
+window.KNG.getCreatureSecondaryProfile = function(spec) {
+  if (!spec) {
+    return { type: 'ground_stomp', name: 'Dậm Chân', shortLabel: 'Dậm', icon: '💥', cd: 2.4, staCost: 14, dmgMult: 1.35, radius: 68, arc: Math.PI * 2, knockback: 42, slowDur: 2.2, stunDur: 0.55, shake: 0.14, vfxId: 'ground-slam', palette: 'earth' };
+  }
+  const id = spec.id || '';
+  const isBoss = id.startsWith('boss_');
+  const isMecha = !!spec.mecha;
+  const prof = window.KNG.getAttackProfile ? window.KNG.getAttackProfile(spec) : { bodyRadius: 24, meleeReach: 52 };
+  const isTail = TAIL_SWIPE_IDS.has(id) || (!GROUND_STOMP_IDS.has(id) && (spec.shape === 'rex' || spec.shape === 'stego' || spec.shape === 'aqua' || id.includes('wyvern') || id.includes('drake')));
+  if (isTail) {
+    const isClub = id === 'ankylosaurus' || id === 'mecha_stego' || id === 'stego';
+    return {
+      type: 'tail_swipe',
+      name: isClub ? 'Quật Chùy Đuôi' : 'Quay Đuôi',
+      shortLabel: 'Đuôi',
+      icon: '🌀',
+      cd: isBoss ? 2.6 : 2.1,
+      staCost: Math.max(10, isBoss ? 24 : 14),
+      dmgMult: isClub ? 1.55 : 1.4,
+      reach: (prof.meleeReach || 54) + 22,
+      halfArc: 1.92, // ~220° rear/side sweep
+      knockback: isClub ? 68 : 52,
+      stunDur: isClub ? 0.65 : 0,
+      slowDur: 0,
+      shake: isClub ? 0.14 : 0.08,
+      vfxId: isClub ? 'heavy-cleave' : 'claw-swipe',
+      palette: isMecha ? 'cyber' : (spec.elem || 'gold')
+    };
+  }
+  const isHorn = id === 'triceratops' || id === 'aether_trike' || id === 'woolly_rhino' || id === 'pachy' || id === 'elk';
+  return {
+    type: 'ground_stomp',
+    name: isHorn ? 'Húc Sừng Chấn Động' : 'Dậm Chân Chấn Động',
+    shortLabel: isHorn ? 'Húc' : 'Dậm',
+    icon: isHorn ? '🦏' : '💥',
+    cd: isBoss ? 3.0 : 2.5,
+    staCost: Math.max(12, isBoss ? 28 : 16),
+    dmgMult: isBoss ? 1.6 : 1.45,
+    radius: (prof.bodyRadius || 24) + (isBoss ? 92 : 68),
+    halfArc: Math.PI, // 360° AoE
+    knockback: isBoss ? 66 : 44,
+    slowDur: 2.4,
+    stunDur: isBoss ? 0.9 : 0.65,
+    shake: isBoss ? 0.20 : 0.16,
+    vfxId: 'ground-slam',
+    palette: isMecha ? 'electric' : 'earth'
+  };
+};
+
+// ===== v1.6.6: ARK Harvest Locking Profiles (All 50 Species + Weight Reduction) =====
+const HARVEST_ORE_SPECIALISTS = new Set(['ankylosaurus', 'mecha_stego']);
+const HARVEST_STONE_SPECIALISTS = new Set(['giant_turtle', 'lava_beetle']);
+const HARVEST_WOOD_SPECIALISTS = new Set(['giant_beaver', 'mammoth', 'woolly_rhino', 'elk']);
+const HARVEST_FIBER_BERRY_SPECIALISTS = new Set(['cave_bear', 'stego', 'triceratops', 'parasaur', 'aether_trike']);
+window.KNG.getCreatureHarvestProfile = function(spec) {
+  const empty = { role: 'combat', canHarvest: { wood: false, stone: false, ore: false, crystal: false, bush: false, corpse: false }, weightReduction: {} };
+  if (!spec) return empty;
+  const id = spec.id || '';
+  const diet = spec.diet || 'carn';
+  const isCarnOrOmni = diet === 'carn' || diet === 'omnivore' || diet === 'mecha' || id === 'cave_bear';
+  const isHerbOrOmni = diet === 'herb' || diet === 'passive' || diet === 'omnivore';
+  if (HARVEST_ORE_SPECIALISTS.has(id)) {
+    return {
+      role: 'ore_specialist',
+      canHarvest: { wood: false, stone: true, ore: true, crystal: true, bush: false, corpse: false },
+      weightReduction: { iron_ore: 0.25, metal: 0.25, crystal: 0.25, blue_crystal: 0.25, red_crystal: 0.25, obsidian: 0.25, sulfur: 0.25, gold_ore: 0.25, flint: 0.5, tech_scrap: 0.5, alloy: 0.5 }
+    };
+  }
+  if (HARVEST_STONE_SPECIALISTS.has(id)) {
+    return {
+      role: 'stone_specialist',
+      canHarvest: { wood: false, stone: true, ore: false, crystal: false, bush: false, corpse: false },
+      weightReduction: { stone: 0.25, flint: 0.5, limestone: 0.25, lava_stone: 0.25, sulfur: 0.5 }
+    };
+  }
+  if (HARVEST_WOOD_SPECIALISTS.has(id)) {
+    return {
+      role: 'wood_specialist',
+      canHarvest: { wood: true, stone: false, ore: false, crystal: false, bush: true, corpse: false },
+      weightReduction: { wood: 0.25, thatch: 0.5, bamboo: 0.25, resin: 0.5 }
+    };
+  }
+  if (HARVEST_FIBER_BERRY_SPECIALISTS.has(id)) {
+    return {
+      role: 'plant_specialist',
+      canHarvest: { wood: id === 'cave_bear', stone: false, ore: false, crystal: false, bush: true, corpse: id === 'cave_bear' },
+      weightReduction: { fiber: 0.5, berry: 0.5, seed: 0.5, thatch: 0.5 }
+    };
+  }
+  // Non-specialist combat / travel mounts: 0% wood/stone/ore/crystal!
+  return {
+    role: 'combat',
+    canHarvest: { wood: false, stone: false, ore: false, crystal: false, bush: isHerbOrOmni, corpse: isCarnOrOmni },
+    weightReduction: {}
+  };
+};

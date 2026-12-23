@@ -433,7 +433,7 @@
     }
 
     render(activeWpnId, ghostId, bagOpen) {
-      if (!this.barEl) return;
+      if (!this.barEl || global.KNG.isDraggingItem) return;
       this.barEl.textContent = '';
 
       for (let i = 0; i < HOTBAR_SIZE; i++) {
@@ -667,6 +667,7 @@
           <input class="ark-search-input" id="ark-search" type="text" placeholder="🔍 Tìm..." value="${escHtml(search)}">
           <button type="button" class="ark-sq-btn" id="ark-filter-cycle" title="Lọc loại: ${filterLabels[filter] || 'Tất cả'}">🏷</button>
           <button type="button" class="ark-sq-btn" data-ark-sort="player" title="Xếp & gộp (${sortLabels[sortMode] || 'Loại'})">⇅</button>
+          <button type="button" class="ark-sq-btn ${global.KNG.splitHalfMode ? 'is-active' : ''}" id="ark-split-toggle" title="Tách đôi stack khi kéo thả (✂)">✂</button>
           <button type="button" class="ark-sq-btn" id="ark-quick-xfer" title="${o.hasTarget ? 'Chuyển nhanh sang kho bên phải' : 'Gắn nhanh vào Hotbar'}" ${!selEntry && !o.hasTarget ? 'disabled' : ''}>📦</button>
           <button type="button" class="ark-sq-btn danger" id="ark-drop-btn" data-drop-zone="ground" title="Vứt (O)" ${!selEntry || selEntry.kind !== 'item' ? 'disabled' : ''}>🗑</button>
         </div>
@@ -829,6 +830,7 @@
           <span>Lv.<b>${petObj.lv}</b></span>
           <span>HP <b>${Math.round(petObj.hp)}/${petObj.maxHp}</b></span>
           <span>ATK <b>${petObj.atk}</b></span>
+          <span>🫧 <b>${((global.KNG.CREATURE_MAP || {})[petObj.creatureId] || {}).habitat === 'water' ? '∞ Thủy Sinh' : `${Math.round(petObj.oxy === undefined ? (petObj.maxOxy || 100) : petObj.oxy)}/${Math.round(petObj.maxOxy || 100)}`}</b></span>
         </div>
       </div>`;
     }
@@ -924,10 +926,165 @@
     </div>`;
   }
 
+  // ===== v1.6.6: 100% Stack-Conserving Transfer (TotalBefore === TotalAfter) =====
+  function safeMoveItemStack(fromInv, toInv, itemId, qty, opts) {
+    const o = opts || {};
+    if (!fromInv || !toInv || !itemId) return { moved: 0, remaining: 0, totalBefore: 0, totalAfter: 0, full: false };
+    const srcRaw = Math.max(0, Math.floor(Number(fromInv[itemId]) || 0));
+    const dstRaw = Math.max(0, Math.floor(Number(toInv[itemId]) || 0));
+    const totalBefore = srcRaw + dstRaw;
+    if (srcRaw <= 0) return { moved: 0, remaining: 0, totalBefore, totalAfter: totalBefore, full: false };
+    let want = qty === 'all' ? srcRaw : Math.floor(Number(qty) || srcRaw);
+    if (o.splitHalf) want = Math.max(1, Math.floor(srcRaw / 2));
+    want = Math.min(srcRaw, Math.max(0, want));
+    if (want <= 0) return { moved: 0, remaining: srcRaw, totalBefore, totalAfter: totalBefore, full: false };
+
+    let moved = want;
+    // Enforce maxStack if provided
+    if (typeof o.maxStack === 'number' && o.maxStack > 0) {
+      moved = Math.min(moved, Math.max(0, o.maxStack - dstRaw));
+    }
+    // Enforce target weight capacity if provided
+    if (typeof o.targetMaxWeight === 'number' && o.targetMaxWeight >= 0) {
+      const T = global.KNG.Taming;
+      const unitW = T && T.getItemWeight
+        ? T.getItemWeight(itemId) * (T.getWeightReductionFactor ? T.getWeightReductionFactor(o.targetCreatureId, itemId) : 1)
+        : 0.6;
+      const curW = T && T.getInvWeight ? T.getInvWeight(toInv, o.targetCreatureId) : 0;
+      const rem = Math.max(0, o.targetMaxWeight - curW);
+      const canFit = unitW > 0 ? Math.floor((rem + 0.001) / unitW) : moved;
+      moved = Math.min(moved, Math.max(0, canFit));
+    }
+
+    if (moved > 0) {
+      const left = srcRaw - moved;
+      if (left <= 0) delete fromInv[itemId];
+      else fromInv[itemId] = left;
+      toInv[itemId] = dstRaw + moved;
+    }
+    const remaining = Math.max(0, Number(fromInv[itemId]) || 0);
+    const totalAfter = remaining + Math.max(0, Number(toInv[itemId]) || 0);
+    return { moved, remaining, totalBefore, totalAfter, full: moved < want, conserved: totalBefore === totalAfter };
+  }
+
+  // ===== v1.6.6: Smooth Pointer-Events Drag & Drop with Floating Ghost Icon =====
+  const ArkPointerDrag = {
+    active: false,
+    pending: null,
+    ghost: null,
+    handlers: {},
+    init(handlers) {
+      this.handlers = handlers || {};
+      if (typeof document === 'undefined' || this._bound) return;
+      this._bound = true;
+
+      const ensureGhost = (iconHtml, qty) => {
+        let g = document.getElementById('ark-drag-ghost');
+        if (!g) {
+          g = document.createElement('div');
+          g.id = 'ark-drag-ghost';
+          document.body.appendChild(g);
+        }
+        g.innerHTML = `${iconHtml}${qty > 1 ? `<span class="dg-qt">x${qty}</span>` : ''}`;
+        g.style.display = 'flex';
+        this.ghost = g;
+        return g;
+      };
+      const moveGhost = (x, y) => {
+        if (!this.ghost) return;
+        this.ghost.style.left = `${Math.round(x - 24)}px`;
+        this.ghost.style.top = `${Math.round(y - 24)}px`;
+      };
+      const cleanup = () => {
+        if (this.ghost) this.ghost.style.display = 'none';
+        document.querySelectorAll('.is-drag-over').forEach(el => el.classList.remove('is-drag-over'));
+        this.pending = null;
+        this.active = false;
+        global.KNG.isDraggingItem = false;
+      };
+
+      document.addEventListener('pointerdown', (ev) => {
+        if (ev.button === 2) return;
+        const srcEl = ev.target && ev.target.closest ? ev.target.closest('[data-drag-id], .knhd-hb-slot.has-item') : null;
+        if (!srcEl) return;
+        const isHb = srcEl.classList.contains('knhd-hb-slot') && srcEl.dataset.hbIdx !== undefined;
+        const src = isHb ? 'hotbar' : (srcEl.dataset.dragSrc || 'player');
+        const id = srcEl.dataset.dragId || '';
+        const token = srcEl.dataset.dragToken || (id ? 'i:' + id : '');
+        const qtyEl = srcEl.querySelector('.qt, .hb-qt');
+        const rawQty = qtyEl ? Math.max(1, parseInt(qtyEl.textContent.replace(/\D+/g, ''), 10) || 1) : 1;
+        const xferQty = (global.KNG.splitHalfMode && rawQty > 1) ? Math.max(1, Math.floor(rawQty / 2)) : rawQty;
+        const icEl = srcEl.querySelector('.ic, .hb-ic');
+        this.pending = {
+          pointerId: ev.pointerId,
+          startX: ev.clientX,
+          startY: ev.clientY,
+          src,
+          id,
+          token,
+          hbIdx: isHb ? parseInt(srcEl.dataset.hbIdx, 10) : -1,
+          rawQty,
+          xferQty,
+          iconHtml: icEl ? icEl.innerHTML : '📦'
+        };
+      }, true);
+
+      document.addEventListener('pointermove', (ev) => {
+        const pd = this.pending;
+        if (!pd || ev.pointerId !== pd.pointerId) return;
+        if (!this.active) {
+          if (Math.hypot(ev.clientX - pd.startX, ev.clientY - pd.startY) < 7) return;
+          this.active = true;
+          global.KNG.isDraggingItem = true;
+          ensureGhost(pd.iconHtml, pd.xferQty);
+        }
+        moveGhost(ev.clientX, ev.clientY);
+        document.querySelectorAll('.is-drag-over').forEach(el => el.classList.remove('is-drag-over'));
+        const under = document.elementFromPoint(ev.clientX, ev.clientY);
+        const dz = under && under.closest ? under.closest('[data-drop-zone], .knhd-hb-slot, .ark-eq-slot') : null;
+        if (dz) dz.classList.add('is-drag-over');
+      }, true);
+
+      const finish = (ev, cancelled) => {
+        const pd = this.pending;
+        if (!pd || ev.pointerId !== pd.pointerId) return;
+        const wasActive = this.active;
+        let under = null;
+        if (!cancelled && wasActive) {
+          if (this.ghost) this.ghost.style.display = 'none';
+          under = document.elementFromPoint(ev.clientX, ev.clientY);
+        }
+        cleanup();
+        if (!wasActive || cancelled || !under) return;
+        const dropEl = under.closest ? under.closest('[data-drop-zone], .knhd-hb-slot, .ark-eq-slot') : null;
+        if (!dropEl) return;
+        const payload = {
+          src: pd.src,
+          id: pd.id,
+          token: pd.token,
+          hbIdx: pd.hbIdx,
+          qty: pd.xferQty,
+          rawQty: pd.rawQty,
+          splitHalf: !!global.KNG.splitHalfMode
+        };
+        if (dropEl.dataset.hbIdx !== undefined && typeof this.handlers.onDropHotbar === 'function') {
+          this.handlers.onDropHotbar(parseInt(dropEl.dataset.hbIdx, 10), payload);
+        } else if (dropEl.dataset.dropZone && typeof this.handlers.onDropZone === 'function') {
+          this.handlers.onDropZone(dropEl.dataset.dropZone, payload);
+        }
+      };
+
+      document.addEventListener('pointerup', (ev) => finish(ev, false), true);
+      document.addEventListener('pointercancel', (ev) => finish(ev, true), true);
+    }
+  };
+
   const API = {
     HOTBAR_SIZE,
     HOTBAR_KEYS,
     Hotbar10Controller,
+    ArkPointerDrag,
+    safeMoveItemStack,
     migrateSaveV151,
     resolveHotbarEntry,
     makeEntryFromBagToken,

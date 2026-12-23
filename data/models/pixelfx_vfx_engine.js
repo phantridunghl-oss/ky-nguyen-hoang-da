@@ -13573,13 +13573,28 @@ __exp.meta = meta;
     const baseDur = isCombatQuick ? Math.min(0.58, seq.duration) : Math.min(1.6, seq.duration);
     const naturalLife = baseDur / rate;
 
-    const inst = acquireSlot();
+    const sx = Number(x) || 0;
+    const sy = Number(y) || 0;
+    // maxConcurrentSameFx deduplication: avoid stacking overlapping identical FX on the same target
+    const isSingleLayerFx = /hit-flash|burning|frozen|bleeding|ground-slam|poison-cloud/.test(rid);
+    const maxConcurrent = Math.max(1, Number(o.maxConcurrent) || (isSingleLayerFx ? 1 : 2));
+    let matchCount = 0;
+    let oldestMatch = null;
+    for (let i = 0; i < POOL_SIZE; i++) {
+      const p = pool[i];
+      if (!p.active || p.id !== rid) continue;
+      if (Math.hypot(p.x - sx, p.y - sy) <= 28) {
+        matchCount++;
+        if (!oldestMatch || p.age > oldestMatch.age) oldestMatch = p;
+      }
+    }
+    const inst = (matchCount >= maxConcurrent && oldestMatch) ? oldestMatch : acquireSlot();
     if (!inst.active) activeCount++;
     inst.active = true;
     inst.id = rid;
     inst.paletteId = o.palette || 'default';
-    inst.x = Number(x) || 0;
-    inst.y = Number(y) || 0;
+    inst.x = sx;
+    inst.y = sy;
     inst.angle = Number(o.angle) || 0;
     inst.flip = !!o.flip;
     inst.scale = Number(o.scale) || 1;
@@ -13794,7 +13809,7 @@ __exp.meta = meta;
   }
 
   const API = {
-    version: '1.5.3',
+    version: '1.6.6',
     core: { createFrame, clearFrame, createFx, composite, PAL },
     ELEMENT_PALETTES,
     hasEffect: (id) => !!resolveEffectId(id),
