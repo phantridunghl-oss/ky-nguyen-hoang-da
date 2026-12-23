@@ -219,19 +219,21 @@ window.KNG = window.KNG || {};
     const injured = pet.hp < pet.maxHp;
     if (!(curF < maxF * 0.75 || (injured && curF < maxF * 0.85))) return false;
     const sp = spec || (window.KNG.CREATURE_MAP && window.KNG.CREATURE_MAP[pet.creatureId]) || {};
-    // Strictly never auto-eat narcotics/narcoberries!
-    const foods = sp.mecha
-      ? ['energy_core', 'oil', 'tech_scrap']
-      : (sp.diet === 'herb' || sp.diet === 'passive')
-        ? ['kibble_exceptional', 'kibble_superior', 'kibble_regular', 'kibble_basic', 'kibble', 'berry']
-        : ['kibble_exceptional', 'kibble_superior', 'kibble_regular', 'kibble_basic', 'kibble', 'prime_meat', 'cooked_meat', 'meat', 'fish', 'berry'];
-    const pick = foods.find(id => id !== 'narcotic' && id !== 'narcoberry' && (pet.inv[id] || 0) > 0);
+    const dGroup = window.KNG.getSpeciesDietGroup ? window.KNG.getSpeciesDietGroup(sp) : (sp.mecha ? 'mecha' : (sp.diet === 'herb' || sp.diet === 'passive') ? 'herbivore' : 'carnivore');
+    // Strictly never auto-eat narcotics/narcoberries/stimberry! Common food FIRST, Kibble LAST!
+    const foods = dGroup === 'mecha'
+      ? ['tech_scrap', 'oil', 'energy_core']
+      : dGroup === 'herbivore'
+        ? ['berry', 'kibble_basic', 'kibble_regular', 'kibble', 'kibble_superior', 'kibble_exceptional']
+        : dGroup === 'omnivore'
+          ? ['berry', 'meat', 'fish', 'cooked_meat', 'prime_meat', 'kibble_basic', 'kibble_regular', 'kibble', 'kibble_superior', 'kibble_exceptional']
+          : ['meat', 'fish', 'cooked_meat', 'prime_meat', 'kibble_basic', 'kibble_regular', 'kibble', 'kibble_superior', 'kibble_exceptional'];
+    const pick = foods.find(id => id !== 'narcotic' && id !== 'narcoberry' && id !== 'stimberry' && (pet.inv[id] || 0) > 0);
     if (!pick) return false;
     pet.inv[pick] -= 1;
     if (pet.inv[pick] <= 0) delete pet.inv[pick];
     pet.maxFood = maxF;
     pet.food = Math.min(maxF, curF + 25);
-    pet.hp = Math.min(pet.maxHp, pet.hp + Math.round(pet.maxHp * 0.05));
     pet.eatT = 0.55;
     return true;
   };

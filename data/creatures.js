@@ -566,3 +566,19 @@ window.KNG.getCreatureHarvestProfile = function(spec) {
     weightReduction: {}
   };
 };
+
+// ===== v1.6.8: Explicit 50-Species Diet Group & Semi-Aquatic Oxygen Registry =====
+const OMNIVORE_IDS = new Set(['cave_bear', 'dodo', 'giant_frog']);
+const SEMI_AQUATIC_IDS = new Set(['spinosaurus', 'mecha_spino', 'sarco', 'giant_beaver', 'giant_turtle', 'giant_frog']);
+window.KNG.getSpeciesDietGroup = function(spec) {
+  if (!spec) return 'carnivore';
+  const id = spec.id || '';
+  if (spec.mecha || spec.diet === 'mecha') return 'mecha';
+  if (OMNIVORE_IDS.has(id) || spec.diet === 'omnivore') return 'omnivore';
+  if (spec.diet === 'herb' || spec.diet === 'passive' || spec.diet === 'herbivore') return 'herbivore';
+  return 'carnivore';
+};
+window.KNG.isSpeciesAquaticOrSemi = function(spec) {
+  if (!spec) return false;
+  return spec.habitat === 'water' || SEMI_AQUATIC_IDS.has(spec.id || '');
+};

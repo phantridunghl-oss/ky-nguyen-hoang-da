@@ -2971,6 +2971,7 @@ window.KNG = window.KNG || {};
     if (opts.crit) dmg = Math.round(dmg * 1.9);
     ent.hp -= dmg;
     ent.hitFlash = 0.1;
+    ent.lastDamagedAt = state.time;
     if (window.KNG.PixelFxVFX) {
       const pfxD = window.KNG.PixelFxVFX;
       if (opts.crit) {
@@ -4621,14 +4622,14 @@ window.KNG = window.KNG || {};
     // Pet Oxygen & Drowning (water species have infinite Oxygen!)
     pet.maxOxy = Math.max(100, pet.maxOxy || 100);
     if (pet.oxy === undefined) pet.oxy = pet.maxOxy;
-    const isAquatic = !!(sp && sp.habitat === 'water');
+    const isAquatic = !!(window.KNG.isSpeciesAquaticOrSemi ? window.KNG.isSpeciesAquaticOrSemi(sp) : (sp && sp.habitat === 'water'));
     const petUnderwater = !isAquatic && state.diving && pet.zoneId === state.zoneId;
     if (isAquatic) {
       pet.oxy = pet.maxOxy;
       pet.surfacing = false;
     } else if (petUnderwater) {
       pet.oxy = Math.max(0, pet.oxy - 3.5 * dt);
-      if (pet.oxy < pet.maxOxy * 0.25 && !(state.mounted && state.activePet === pet)) {
+      if (pet.oxy < pet.maxOxy * 0.30 && !(state.mounted && state.activePet === pet)) {
         pet.surfacing = true;
       }
       if (pet.oxy <= 0) {
@@ -4648,7 +4649,7 @@ window.KNG = window.KNG || {};
     const curF = pet.food !== undefined ? pet.food : maxF;
     const hasDot = pet.statusEffects && Object.keys(pet.statusEffects).some(k => pet.statusEffects[k] && pet.statusEffects[k].t > 0);
     const outOfCombat = (state.time - (pet.lastCombatAt || -99)) >= 5.0;
-    const isHealing = pet.hp < pet.maxHp && !hasDot && outOfCombat && curF > maxF * 0.20;
+    const isHealing = pet.hp < pet.maxHp && !hasDot && outOfCombat && curF > 0 && (pet.oxy || 0) > 0;
     if (_arkWS && _arkWS.tickCreatureFoodAndAutoEat) {
       const ae = _arkWS.tickCreatureFoodAndAutoEat(pet, dt, {
         moving: !!pet.moving,
@@ -4730,12 +4731,33 @@ window.KNG = window.KNG || {};
       if (state.activePet.roarT > 0) state.activePet.roarT = Math.max(0, state.activePet.roarT - dt);
       if (state.activePet.specialCd > 0) state.activePet.specialCd = Math.max(0, state.activePet.specialCd - dt);
       if (state.mounted) {
+        const mt = state.activePet;
         const sprintingM = !!(keys['ShiftLeft'] || keys['ShiftRight'] || state.sprintHold);
-        const mRegen = (sprintingM || state.flying) ? 6 : 18;
-        state.activePet.sta = Math.min(state.activePet.maxSta, state.activePet.sta + mRegen * dt);
-        tickPetSurvival(state.activePet, mspTick, dt);
-      } else {
-        state.activePet.sta = Math.min(state.activePet.maxSta, state.activePet.sta + 22 * dt);
+        if (state.flying) {
+          // ARK rule: Flying mounts DO NOT regenerate STA mid-air; must land!
+          const airDrain = sprintingM ? 4.5 : 1.2;
+          mt.sta = Math.max(0, mt.sta - airDrain * dt);
+          mt.lastStaUseAt = state.time;
+          if (mt.sta <= 0.05) mt.staExhausted = true;
+        } else if (sprintingM && !mt.staExhausted) {
+          mt.sta = Math.max(0, mt.sta - 12 * dt);
+          mt.lastStaUseAt = state.time;
+          if (mt.sta <= 0.05) mt.staExhausted = true;
+        } else if ((state.time - (mt.lastStaUseAt || -99)) >= 0.85 && mt.sta < mt.maxSta) {
+          const mvMult = state.swimming ? 0.30 : (mt.moving ? 0.55 : 1.0);
+          const stvMult = (mt.food || 0) <= 0 ? 0.25 : 1.0;
+          const mGain = Math.min(mt.maxSta - mt.sta, mt.maxSta * 0.12 * mvMult * stvMult * dt);
+          mt.sta += mGain;
+          if (mGain > 0 && (mt.food || 0) > 0) mt.food = Math.max(0, (mt.food || 0) - (mGain / 10) * 0.10);
+          if (mt.staExhausted && mt.sta >= mt.maxSta * 0.15) mt.staExhausted = false;
+        }
+        tickPetSurvival(mt, mspTick, dt);
+      } else if ((state.time - (state.activePet.lastStaUseAt || -99)) >= 0.85) {
+        const mt = state.activePet;
+        const mGain = Math.min(mt.maxSta - mt.sta, mt.maxSta * 0.12 * ((mt.food || 0) <= 0 ? 0.25 : 1.0) * dt);
+        mt.sta += mGain;
+        if (mGain > 0 && (mt.food || 0) > 0) mt.food = Math.max(0, (mt.food || 0) - (mGain / 10) * 0.10);
+        if (mt.staExhausted && mt.sta >= mt.maxSta * 0.15) mt.staExhausted = false;
       }
     }
     (state.props || []).forEach(pr => {
@@ -4848,8 +4870,8 @@ window.KNG = window.KNG || {};
       if (p.staExhausted && p.sta >= p.maxSta * 0.15) p.staExhausted = false;
     }
 
-    // Natural HP Regen (only after 3s out of combat AND food > 0; costs 0.15 Food per 1 HP!)
-    if (!isStarving && p.hp < p.maxHp && (state.time - (p.lastDamagedAt || -99)) >= 3.0) {
+    // Natural HP Regen (only after 3s out of combat, food > 0 AND oxy > 0; costs 0.15 Food per 1 HP!)
+    if (!isStarving && (p.oxy || 0) > 0 && p.hp < p.maxHp && (state.time - (p.lastDamagedAt || -99)) >= 3.0) {
       const hpGain = Math.min(p.maxHp - p.hp, p.maxHp * 0.01 * dt);
       const foodCost = hpGain * 0.15;
       if (p.food >= foodCost || state.gmGodMode) {
@@ -5450,6 +5472,9 @@ window.KNG = window.KNG || {};
       if (e.fleeTimer > 0) e.fleeTimer = Math.max(0, e.fleeTimer - dt);
       if (e.trapped > 0) { e.trapped -= dt; return; }
       if (e.stunTimer > 0) { e.stunTimer = Math.max(0, e.stunTimer - dt); return; }
+      if (!e.sleeping && !e.hackable && !e.isDummy && e.hp < e.maxHp && (state.time - (e.lastDamagedAt || -99)) >= 3.5) {
+        e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.006 * dt);
+      }
       if (e.sleeping) {
         if (_arkWS && _arkWS.tickSleepingTorpor) {
           const tw = _arkWS.tickSleepingTorpor(e, dt);

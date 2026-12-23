@@ -411,27 +411,38 @@
   // 6. HỆ THỐNG GIẢM ĐỘ NO (FOOD DRAIN) & TỰ ĐỘNG ĂN ĐÚNG KHẨU VỊ (AUTO-EAT)
   // =========================================================================
   function getDietCategory(creature, spec) {
-    const sp = spec || (creature && creature.spec) || {};
+    const sp = spec || (creature && creature.spec) || (global.KNG && global.KNG.CREATURE_MAP && creature && global.KNG.CREATURE_MAP[creature.creatureId]) || {};
+    if (global.KNG && global.KNG.getSpeciesDietGroup) return global.KNG.getSpeciesDietGroup(sp);
     if (sp.mecha || (creature && creature.mecha) || sp.diet === 'mecha') return 'mecha';
     if (sp.diet === 'herb' || sp.diet === 'passive' || sp.diet === 'herbivore') return 'herbivore';
+    if (sp.diet === 'omnivore' || sp.id === 'cave_bear' || sp.id === 'dodo' || sp.id === 'giant_frog') return 'omnivore';
     return 'carnivore';
+  }
+
+  function isFoodAllowedForDiet(itemId, diet) {
+    if (!itemId || itemId === 'narcotic' || itemId === 'narcoberry' || itemId === 'stimberry') return false;
+    const entry = ARK_BALANCE.FOOD_TABLE[itemId];
+    if (!entry) return false;
+    if (diet === 'mecha') return entry.diet === 'mecha';
+    if (diet === 'omnivore') return entry.diet === 'carnivore' || entry.diet === 'herbivore' || entry.diet === 'both';
+    return entry.diet === diet || entry.diet === 'both';
   }
 
   function pickBestFoodFromInv(inv, diet) {
     if (!inv) return null;
-    const d = diet === 'herbivore' || diet === 'mecha' ? diet : 'carnivore';
+    const d = (diet === 'herbivore' || diet === 'omnivore' || diet === 'mecha') ? diet : 'carnivore';
     const table = ARK_BALANCE.FOOD_TABLE;
     let bestId = null;
-    let bestPrio = -Infinity;
+    let bestCost = Infinity;
     for (const [id, entry] of Object.entries(table)) {
-      if (id === 'narcotic' || id === 'narcoberry') continue;
       if ((Number(inv[id]) || 0) <= 0) continue;
-      const match = d === 'mecha'
-        ? entry.diet === 'mecha'
-        : (entry.diet === d || entry.diet === 'both');
-      if (!match) continue;
-      if (entry.prio > bestPrio) {
-        bestPrio = entry.prio;
+      if (!isFoodAllowedForDiet(id, d)) continue;
+      // Economy order: eat COMMON food FIRST (meat/fish/berry), save precious Kibble for LAST!
+      const isKibble = id.startsWith('kibble');
+      const isPrime = id === 'prime_meat' || id === 'energy_core';
+      const costScore = isKibble ? (1000 + (entry.prio || 0)) : isPrime ? (500 + (entry.prio || 0)) : (entry.foodRestore || 20);
+      if (costScore < bestCost) {
+        bestCost = costScore;
         bestId = id;
       }
     }
@@ -446,13 +457,13 @@
     creature.maxFood = maxF;
     let curF = creature.food !== undefined ? Number(creature.food) : maxF;
 
-    const drainRate = o.sleeping ? 0.45 : o.healing ? 0.8 : o.moving ? 0.35 : 0.12;
+    const drainRate = o.sleeping ? 0.45 : o.healing ? 0.65 : o.moving ? 0.30 : 0.12;
     curF = Math.max(0, curF - drainRate * step);
     creature.food = curF;
 
     const inv = o.inv || creature.inv;
-    const injured = o.healing !== undefined ? !!o.healing : (Number(creature.hp) < Number(creature.maxHp));
-    const needEat = curF < maxF * 0.80 || (injured && curF < maxF * 0.90);
+    const emergency = curF < maxF * 0.25;
+    const needEat = curF < maxF * 0.85;
     if (!needEat || !inv || (Number(creature.eatT) || 0) > 0) {
       return { ate: false, itemId: null, foodRestored: 0 };
     }
@@ -463,12 +474,14 @@
 
     const entry = ARK_BALANCE.FOOD_TABLE[pick];
     const restore = (entry && entry.foodRestore) || 25;
+    // Wait until deficit fits meal value unless starving emergency (< 25%)
+    if (!emergency && (maxF - curF) < Math.min(restore * 0.6, maxF * 0.2)) {
+      return { ate: false, itemId: null, foodRestored: 0 };
+    }
     inv[pick] = (Number(inv[pick]) || 0) - 1;
     if (inv[pick] <= 0) delete inv[pick];
     creature.food = Math.min(maxF, curF + restore);
-    if (creature.maxHp && creature.hp < creature.maxHp) {
-      creature.hp = Math.min(creature.maxHp, creature.hp + Math.round(creature.maxHp * 0.05));
-    }
+    // NO instant +5% HP burst: HP recovers smoothly via food-costing HoT/regen!
     creature.eatT = 0.55;
     return { ate: true, itemId: pick, foodRestored: restore };
   }
@@ -495,26 +508,25 @@
     return `${mm}:${ss}`;
   }
 
-  function forceFeedPet(creature, spec) {
-    if (!creature || !creature.inv) return { ate: false, itemId: null, foodRestored: 0 };
+  function forceFeedPet(creature, spec, itemId) {
+    if (!creature || !creature.inv) return { ate: false, blocked: false, itemId: null, foodRestored: 0 };
+    const diet = getDietCategory(creature, spec);
+    if (itemId && !isFoodAllowedForDiet(itemId, diet)) {
+      return { ate: false, blocked: true, reason: 'wrong_diet', itemId, foodRestored: 0 };
+    }
     const maxF = Math.max(1, Number(creature.maxFood) || 100);
     const curF = creature.food !== undefined ? Number(creature.food) : maxF;
-    const injured = creature.maxHp ? Number(creature.hp) < Number(creature.maxHp) : false;
-    if (curF >= maxF && !injured) return { ate: false, itemId: null, foodRestored: 0 };
-    const diet = getDietCategory(creature, spec);
-    const pick = pickBestFoodFromInv(creature.inv, diet);
-    if (!pick) return { ate: false, itemId: null, foodRestored: 0 };
+    if (curF >= maxF) return { ate: false, blocked: false, itemId: null, foodRestored: 0 };
+    const pick = itemId && (Number(creature.inv[itemId]) || 0) > 0 ? itemId : pickBestFoodFromInv(creature.inv, diet);
+    if (!pick) return { ate: false, blocked: false, itemId: null, foodRestored: 0 };
     const entry = ARK_BALANCE.FOOD_TABLE[pick];
     const restore = (entry && entry.foodRestore) || 25;
     creature.inv[pick] = (Number(creature.inv[pick]) || 0) - 1;
     if (creature.inv[pick] <= 0) delete creature.inv[pick];
     creature.maxFood = maxF;
     creature.food = Math.min(maxF, curF + restore);
-    if (creature.maxHp && creature.hp < creature.maxHp) {
-      creature.hp = Math.min(creature.maxHp, creature.hp + Math.round(creature.maxHp * 0.05));
-    }
     creature.eatT = 0.55;
-    return { ate: true, itemId: pick, foodRestored: restore };
+    return { ate: true, blocked: false, itemId: pick, foodRestored: restore };
   }
 
   const API = {

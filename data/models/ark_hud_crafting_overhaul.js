@@ -805,7 +805,7 @@
           <span>Lv.<b>${petObj.lv}</b></span>
           <span>HP <b>${Math.round(petObj.hp)}/${petObj.maxHp}</b></span>
           <span>ATK <b>${petObj.atk}</b></span>
-          <span>🫧 <b>${((global.KNG.CREATURE_MAP || {})[petObj.creatureId] || {}).habitat === 'water' ? '∞ Thủy Sinh' : `${Math.round(petObj.oxy === undefined ? (petObj.maxOxy || 100) : petObj.oxy)}/${Math.round(petObj.maxOxy || 100)}`}</b></span>
+          <span>🫧 <b>${((global.KNG.isSpeciesAquaticOrSemi && global.KNG.isSpeciesAquaticOrSemi((global.KNG.CREATURE_MAP || {})[petObj.creatureId])) || ((global.KNG.CREATURE_MAP || {})[petObj.creatureId] || {}).habitat === 'water') ? '∞ Thủy Sinh' : `${Math.round(petObj.oxy === undefined ? (petObj.maxOxy || 100) : petObj.oxy)}/${Math.round(petObj.maxOxy || 100)}`}</b></span>
         </div>
       </div>`;
     }
