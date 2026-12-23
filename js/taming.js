@@ -85,17 +85,24 @@ window.KNG = window.KNG || {};
   T.createPetRecord = function(spec, lv, element, effBonus, opts) {
     opts = opts || {};
     const eff = effBonus !== undefined ? effBonus : 1.0;
-    const mult = 1 + (lv - 1) * 0.045 + (element ? 0.35 : 0) + (eff - 0.7) * 0.3;
+    const W = window.KNG.ArkWeightStats;
+    const ptb = (W && W.computePostTameBaseARK)
+      ? W.computePostTameBaseARK(spec, lv || 1, eff, 0)
+      : { hp: Math.round(spec.hp * (1 + ((lv || 1) - 1) * 0.045)), sta: 140 + (spec.sizeTier || 2) * 30, oxy: 100, food: 100, weight: 140 + (spec.sizeTier || 2) * 140, atk: Math.round(spec.atk * (1 + ((lv || 1) - 1) * 0.045)), spd: spec.spd };
+    const elemMult = element ? 1.25 : 1.0;
     const mutMult = opts.mutated ? 1.08 : 1.0;
     const maxHp = opts.inheritedStats && opts.inheritedStats.hp
       ? Math.round(opts.inheritedStats.hp * (opts.mutated ? 1.08 : 0.96 + Math.random() * 0.08))
-      : Math.round(spec.hp * mult * mutMult);
+      : Math.round(ptb.hp * elemMult * mutMult);
     const atk = opts.inheritedStats && opts.inheritedStats.atk
       ? Math.round(opts.inheritedStats.atk * (opts.mutated ? 1.08 : 0.96 + Math.random() * 0.08))
-      : Math.round(spec.atk * mult * mutMult);
-    const spd = opts.inheritedStats && opts.inheritedStats.spd
-      ? Math.round(opts.inheritedStats.spd * (opts.mutated ? 1.05 : 1.0))
-      : spec.spd;
+      : Math.round(ptb.atk * elemMult * mutMult);
+    // Movement speed strictly locked at 100% species base speed (never scaled by wild/tame level!)
+    const spd = Math.round(Number(spec.spd) || 100);
+    const maxSta = Math.round(ptb.sta * mutMult);
+    const maxOxy = Math.round(ptb.oxy);
+    const maxFood = Math.round(ptb.food * mutMult);
+    const maxWeight = Math.round(ptb.weight * mutMult);
     const gender = opts.gender || (window.KNG.rollGender ? window.KNG.rollGender(spec) : 'male');
     const rec = {
       uid: 'pet_' + Date.now() + '_' + Math.floor(Math.random() * 9999),
@@ -104,8 +111,10 @@ window.KNG = window.KNG || {};
       habitat: spec.habitat, mecha: !!spec.mecha, element: element || null, gender,
       lv: lv || 1, exp: 0, maxExp: Math.round(60 * Math.pow(1.07, (lv || 1) - 1)),
       statPts: 0, pendingPts: 0, stats: { hp: 0, sta: 0, oxy: 0, food: 0, weight: 0, atk: 0, spd: 0, def: 0 },
-      hp: maxHp, maxHp, atk, spd, sta: 140 + (spec.sizeTier || 2) * 30, maxSta: 140 + (spec.sizeTier || 2) * 30, oxy: 100, maxOxy: 100, food: 100, maxFood: 100,
-      baseLv: lv || 1, baseMaxHp: maxHp, baseAtk: atk, baseSpd: spd, baseMaxSta: 140 + (spec.sizeTier || 2) * 30, baseMaxOxy: 100, baseMaxFood: 100, baseMaxWeight: Math.round(140 + (spec.sizeTier || 2) * 140 + ((spec.id === 'mammoth' || spec.id === 'ankylosaurus' || spec.id === 'quetzal' || spec.id === 'argentavis') ? 220 : 0)), baseDef: 0, allocatedCount: 0,
+      hp: maxHp, maxHp, atk, spd, spdPct: 100, sta: maxSta, maxSta, oxy: maxOxy, maxOxy, food: maxFood, maxFood,
+      baseLv: lv || 1, tamedBaseLevel: lv || 1, baseMaxHp: maxHp, baseAtk: atk, baseSpd: spd, baseMaxSta: maxSta, baseMaxOxy: maxOxy, baseMaxFood: maxFood, baseMaxWeight: maxWeight, baseDef: 0, allocatedCount: 0,
+      postTameBase: { hp: maxHp, sta: maxSta, oxy: maxOxy, food: maxFood, weight: maxWeight, atk, spd, spdPct: 100 },
+      arkBaseStats: { hp: maxHp, sta: maxSta, oxy: maxOxy, food: maxFood, weight: maxWeight, atk, spd },
       saddle: false, hatched: false, imprinted: false, mutated: !!opts.mutated, eff: Math.round(eff * 100),
       // Tamed Behavior, Zone Persistence & Stances
       zoneId: (opts && opts.zoneId !== undefined) ? opts.zoneId : 'camp',
@@ -116,10 +125,12 @@ window.KNG = window.KNG || {};
       stayIdleSec: 0, resting: false, dir: 'right',
       x: 0, y: 0,
       inv: {},
-      maxWeight: Math.round(140 + (spec.sizeTier || 2) * 140 + ((spec.id === 'mammoth' || spec.id === 'ankylosaurus' || spec.id === 'quetzal' || spec.id === 'argentavis') ? 220 : 0))
+      maxWeight
     };
-    if (window.KNG.ArkWeightStats && window.KNG.ArkWeightStats.initNewlyTamedCreatureARK) {
-      window.KNG.ArkWeightStats.initNewlyTamedCreatureARK(rec, rec.lv);
+    if (W && W.initNewlyTamedCreatureARK) {
+      W.initNewlyTamedCreatureARK(rec, rec.lv);
+      rec.arkBaseStats = Object.assign({}, rec.postTameBase);
+      rec.spd = spd; rec.spdPct = 100;
     }
     return rec;
   };

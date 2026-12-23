@@ -13809,7 +13809,7 @@ __exp.meta = meta;
   }
 
   const API = {
-    version: '1.6.8',
+    version: '1.7.0',
     core: { createFrame, clearFrame, createFx, composite, PAL },
     ELEMENT_PALETTES,
     hasEffect: (id) => !!resolveEffectId(id),

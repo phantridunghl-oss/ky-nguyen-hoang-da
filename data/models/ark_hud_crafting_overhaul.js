@@ -786,12 +786,16 @@
     </div>`;
 
     if (petTabMode === 'pet' && petObj) {
-      const saddleObj = petObj.saddle ? { id: petObj.saddle === true ? 'saddle_land' : petObj.saddle, name: 'Yên Cưỡi', icon: '🐎' } : null;
+      const spP = (global.KNG.CREATURE_MAP || {})[petObj.creatureId] || {};
+      const canRide = !!(global.KNG.canSpeciesRide ? global.KNG.canSpeciesRide(spP, petObj) : spP.rideable !== false);
+      const isRidingThis = !!(state.mounted && state.activePet && state.activePet.uid === petObj.uid);
+      const saddleObj = petObj.saddle ? { id: petObj.saddle === true ? (spP.habitat === 'air' ? 'saddle_air' : spP.habitat === 'water' ? 'saddle_water' : 'saddle_land') : petObj.saddle, name: 'Yên Cưỡi', icon: '🐎' } : null;
+      const isAqua = !!(global.KNG.isSpeciesAquaticOrSemi ? global.KNG.isSpeciesAquaticOrSemi(spP) : spP.habitat === 'water');
       return `<div class="ark-col ark-center">
         ${switchBar}
         <div class="ark-you-layout">
           <div class="ark-eq-col">
-            ${renderEquipmentSlotHtml('pet_saddle', 'Yên Cưỡi', '🐎', saddleObj, !saddleObj, 0, null, 'data-pet-eq')}
+            ${canRide ? renderEquipmentSlotHtml('pet_saddle', 'Yên Cưỡi', '🐎', saddleObj, !saddleObj, 0, null, 'data-pet-eq') : ''}
           </div>
           <div class="ark-preview-box">
             <canvas id="ark-preview-canvas" width="96" height="96"></canvas>
@@ -805,7 +809,13 @@
           <span>Lv.<b>${petObj.lv}</b></span>
           <span>HP <b>${Math.round(petObj.hp)}/${petObj.maxHp}</b></span>
           <span>ATK <b>${petObj.atk}</b></span>
-          <span>🫧 <b>${((global.KNG.isSpeciesAquaticOrSemi && global.KNG.isSpeciesAquaticOrSemi((global.KNG.CREATURE_MAP || {})[petObj.creatureId])) || ((global.KNG.CREATURE_MAP || {})[petObj.creatureId] || {}).habitat === 'water') ? '∞ Thủy Sinh' : `${Math.round(petObj.oxy === undefined ? (petObj.maxOxy || 100) : petObj.oxy)}/${Math.round(petObj.maxOxy || 100)}`}</b></span>
+          <span>🫧 <b>${isAqua ? '∞ Thủy Sinh' : `${Math.round(petObj.oxy === undefined ? (petObj.maxOxy || 100) : petObj.oxy)}/${Math.round(petObj.maxOxy || 100)}`}</b></span>
+        </div>
+        <div class="ark-pet-acts">
+          ${canRide ? `<button type="button" class="pixel-btn green" data-pet-mount="1">${isRidingThis ? '⬇ Xuống Yên' : (petObj.saddle ? '🐎 Lên Cưỡi' : '🐎 Lắp Yên & Cưỡi')}</button>` : '<span class="badge red">🐾 Loài nhỏ (không cưỡi)</span>'}
+          <button type="button" class="pixel-btn cyan" data-pet-cryo="1">❄ Cryopod</button>
+          <button type="button" class="pixel-btn" data-pet-rename="1">⚙ Đổi Tên</button>
+          <button type="button" class="pixel-btn danger" data-pet-release="1">🕊 Thả Về Tự Nhiên</button>
         </div>
       </div>`;
     }
@@ -937,28 +947,32 @@
     const hasPts = ((pet.pendingPts || 0) + (pet.statPts || 0)) > 0;
     const pv = (k) => (hasPts && W && W.previewStatGainARK) ? `(+${W.previewStatGainARK(pet, k, sp)}${k === 'spd' ? '%' : (k === 'weight' ? 'kg' : '')})` : '';
 
+    const spdPctVal = pet.spdPct || Math.round(100 + ((pet.arkLevelUps && pet.arkLevelUps.spd) || 0) * 1.2);
+    const availPts = (pet.pendingPts || 0) + (pet.statPts || 0);
     const rows = [
-      ['pet_hp', '❤️', 'Sinh Lực', `${hpCur}/${hpMax}`, Math.min(100, Math.round(hpCur / hpMax * 100)), pv('hp')],
-      ['pet_sta', '⚡', 'Thể Lực', `${staCur}/${staMax}`, Math.min(100, Math.round(staCur / staMax * 100)), pv('sta')],
-      ['pet_oxy', '🫧', 'Oxy', isAqua ? '∞ Thủy Sinh' : `${oxyCur}/${oxyMax}`, isAqua ? 100 : Math.min(100, Math.round(oxyCur / oxyMax * 100)), ''],
-      ['pet_food', dIcon, 'Độ No', `${fdCur}/${fdMax}`, Math.min(100, Math.round(fdCur / fdMax * 100)), ''],
-      ['pet_weight', '⚖️', 'Cân Nặng', `${curW}/${wMax} kg`, Math.min(100, Math.round(curW / wMax * 100)), pv('weight')],
-      ['pet_atk', '⚔️', 'Sát Thương', `${pet.atk || 10} ST`, Math.min(100, Math.round((pet.atk || 10) / 3)), pv('atk')],
-      ['pet_spd', '🏃', 'Tốc Chạy', `${Math.round(pet.spd || 100)}`, Math.min(100, Math.round((pet.spd || 100) / 4)), pv('spd')],
-      ['pet_torpor', '😴', 'Độ Choáng', `${tpCur}/${tpMax}`, Math.min(100, Math.round(tpCur / tpMax * 100)), '']
+      ['pet_hp', 'hp', '❤️', 'Sinh Lực', `${hpCur}/${hpMax}`, Math.min(100, Math.round(hpCur / hpMax * 100)), pv('hp')],
+      ['pet_sta', 'sta', '⚡', 'Thể Lực', `${staCur}/${staMax}`, Math.min(100, Math.round(staCur / staMax * 100)), pv('sta')],
+      ['pet_oxy', 'oxy', '🫧', 'Oxy', isAqua ? '∞ Thủy Sinh' : `${oxyCur}/${oxyMax}`, isAqua ? 100 : Math.min(100, Math.round(oxyCur / oxyMax * 100)), ''],
+      ['pet_food', 'food', dIcon, 'Độ No', `${fdCur}/${fdMax}`, Math.min(100, Math.round(fdCur / fdMax * 100)), ''],
+      ['pet_weight', 'weight', '⚖️', 'Cân Nặng', `${curW}/${wMax} kg`, Math.min(100, Math.round(curW / wMax * 100)), pv('weight')],
+      ['pet_atk', 'atk', '⚔️', 'Sát Thương', `${pet.atk || 10} ST`, Math.min(100, Math.round((pet.atk || 10) / 3)), pv('atk')],
+      ['pet_spd', 'spd', '🏃', 'Tốc Chạy', `${spdPctVal}%`, Math.min(100, Math.round((spdPctVal / 190) * 100)), pv('spd')],
+      ['pet_torpor', null, '😴', 'Độ Choáng', `${tpCur}/${tpMax}`, Math.min(100, Math.round(tpCur / tpMax * 100)), '']
     ];
 
     return `<div class="ark-pet-live-stats">
-      <div class="ark-pts-head"><span>🧬 Cấp Gốc Thuần: Lv.${baseLv} (+${domLv} luyện)</span><span>💖 Imprint: ${imp}%</span></div>
+      <div class="ark-pts-head"><span>🧬 Gốc: Lv.${baseLv} (+${domLv} luyện) • 💖 ${imp}%</span><b class="badge gold">${availPts} điểm</b></div>
       <div class="ark-xp-bar"><div class="xfill" data-live-fill="pet_xp" style="width:${expPct}%"></div><span data-live-stat="pet_xp">${expTxt}</span></div>
       <div class="ark-stats-list">
-        ${rows.map(([k, ic, lb, val, pct, prev]) => `<div class="ark-stat-row has-live-bar">
+        ${rows.map(([k, stKey, ic, lb, val, pct, prev]) => `<div class="ark-stat-row has-live-bar">
           <div class="ark-stat-fill ${k.replace('pet_', '')}" data-live-fill="${k}" style="width:${pct}%"></div>
           <span class="st-lbl">${ic} ${lb}</span>
           <span class="st-val" data-live-stat="${k}">${val}</span>
           ${prev ? `<span class="st-preview">${prev}</span>` : ''}
+          ${stKey ? `<button type="button" class="ark-stat-plus" data-pet-stat="${stKey}" ${availPts <= 0 ? 'disabled' : ''}>+</button>` : ''}
         </div>`).join('')}
       </div>
+      ${(pet.allocatedCount || 0) > 0 ? `<button type="button" class="pixel-btn danger" data-pet-reset="1" style="width:100%;margin-top:4px;font-size:10px">🔄 Tẩy điểm Thú</button>` : ''}
     </div>`;
   }
 
@@ -1223,7 +1237,7 @@
   };
 
   const API = {
-    version: '1.6.8',
+    version: '1.7.0',
     HOTBAR_SIZE,
     HOTBAR_KEYS,
     Hotbar10Controller,

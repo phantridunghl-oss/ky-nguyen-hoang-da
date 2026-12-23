@@ -98,11 +98,12 @@
     return null;
   }
 
-  function ensureArkBaseStats(creature) {
+  function ensureArkBaseStats(creature, spec) {
     if (!creature) return;
     if (!creature.arkLevelUps) {
       creature.arkLevelUps = { hp: 0, sta: 0, oxy: 0, food: 0, weight: 0, atk: 0, spd: 0 };
     }
+    const sp = spec || (global.KNG && global.KNG.CREATURE_MAP && global.KNG.CREATURE_MAP[creature.creatureId]) || {};
     const maxCap = getCreatureMaxDomesticCap(creature);
     const spentPts = Object.values(creature.arkLevelUps).reduce((a, b) => a + (Number(b) || 0), 0);
     const unspent = Number(creature.pendingPts ?? creature.statPoints ?? creature.unspentPoints ?? 0);
@@ -120,16 +121,22 @@
     creature.domesticNextExp = getDomesticExpRequired(creature.domesticLevel, maxCap);
 
     if (!creature.arkBaseStats) {
+      const ptb = computePostTameBaseARK(sp, creature.tamedBaseLevel || 1, (creature.eff != null ? creature.eff / 100 : 0.9), creature.imprintPct || (creature.imprinted ? 100 : 0));
       creature.arkBaseStats = {
-        hp: Number(creature.baseMaxHp || creature.baseHp || creature.maxHp || 500),
-        sta: Number(creature.baseMaxSta || creature.baseSta || creature.maxSta || 150),
-        oxy: Number(creature.baseMaxOxy || creature.baseOxy || creature.maxOxy || 100),
-        food: Number(creature.baseMaxFood || creature.baseFood || creature.maxFood || 100),
-        weight: Number(creature.baseMaxWeight || creature.baseWeight || creature.maxWeight || 250),
-        atk: Number(creature.baseAtk || creature.atk || creature.damage || 35),
-        spd: Number(creature.baseSpd || creature.spd || creature.speed || 100)
+        hp: Number(ptb.hp || creature.baseMaxHp || creature.maxHp || 500),
+        sta: Number(ptb.sta || creature.baseMaxSta || creature.maxSta || 150),
+        oxy: Number(ptb.oxy || creature.baseMaxOxy || creature.maxOxy || 100),
+        food: Number(ptb.food || creature.baseMaxFood || creature.maxFood || 100),
+        weight: Number(ptb.weight || creature.baseMaxWeight || creature.maxWeight || 250),
+        atk: Number(ptb.atk || creature.baseAtk || creature.atk || 35),
+        // ARK Movement Speed rule: postTameBaseSpeed is ALWAYS 100% of species base speed!
+        spd: Math.round(Number(sp.spd || creature.baseSpd || creature.spd || 100))
       };
+    } else if (sp.spd) {
+      // Lock base speed strictly to species base speed (100%) on existing saves too
+      creature.arkBaseStats.spd = Math.round(Number(sp.spd));
     }
+    creature.postTameBase = Object.assign({}, creature.arkBaseStats);
 
     creature.spentStatPoints = spentPts;
     creature.allocatedCount = spentPts;
@@ -145,29 +152,32 @@
 
   function recalculateCreatureStatsARK(creature, spec) {
     if (!creature) return;
-    ensureArkBaseStats(creature);
+    const sp = spec || (global.KNG && global.KNG.CREATURE_MAP && global.KNG.CREATURE_MAP[creature.creatureId]) || {};
+    ensureArkBaseStats(creature, sp);
     const b = creature.arkBaseStats;
     const up = creature.arkLevelUps;
-    const roleKey = getCreatureRole(creature, spec);
+    const roleKey = getCreatureRole(creature, sp);
     const rm = (roleKey && ARK_BALANCE.ROLE_MODIFIERS[roleKey]) || {};
     const g = ARK_BALANCE.PER_LEVEL_GAIN_PCT;
 
-    const oldMaxHp = creature.maxHp || b.hp;
-    const oldMaxSta = creature.maxSta || b.sta;
     const newMaxHp = Math.round(b.hp * (1 + (up.hp || 0) * g.hp * (rm.hp || 1)));
     const newMaxSta = Math.round(b.sta * (1 + (up.sta || 0) * g.sta * (rm.sta || 1)));
     const newMaxOxy = Math.round(b.oxy * (1 + (up.oxy || 0) * g.oxy));
     const newMaxFood = Math.round(b.food * (1 + (up.food || 0) * g.food));
     const newMaxWeight = Math.round(b.weight * (1 + (up.weight || 0) * g.weight * (rm.weight || 1)));
     const newAtk = Math.round(b.atk * (1 + (up.atk || 0) * g.atk * (rm.atk || 1)));
-    const newSpd = Math.min(540, Math.round(b.spd * (1 + (up.spd || 0) * g.spd * (rm.spd || 1))));
+    // Movement speed ONLY increases when player manually levels `up.spd` (cap 155% / 175% / 190% by sizeTier)
+    const tier = sp.sizeTier || 2;
+    const spdCapMult = tier >= 3 ? 1.55 : tier === 2 ? 1.75 : 1.90;
+    const rawSpdMult = 1 + (up.spd || 0) * g.spd;
+    const clampedSpdMult = Math.min(spdCapMult, rawSpdMult);
+    const baseSpd = Math.round(Number(sp.spd || b.spd || 100));
+    const newSpd = Math.round(baseSpd * clampedSpdMult);
 
     creature.maxHp = newMaxHp;
     creature.hp = Math.min(newMaxHp, creature.hp !== undefined ? creature.hp : newMaxHp);
-
     creature.maxSta = newMaxSta;
     creature.sta = Math.min(newMaxSta, creature.sta !== undefined ? creature.sta : newMaxSta);
-
     creature.maxOxy = newMaxOxy;
     creature.oxy = Math.min(newMaxOxy, creature.oxy !== undefined ? creature.oxy : newMaxOxy);
     creature.maxFood = newMaxFood;
@@ -175,6 +185,7 @@
     creature.maxWeight = newMaxWeight;
     creature.atk = newAtk;
     creature.spd = newSpd;
+    creature.spdPct = Math.round(clampedSpdMult * 100);
 
     const spentPts = Object.values(up).reduce((a, v) => a + (Number(v) || 0), 0);
     creature.spentStatPoints = spentPts;
@@ -529,7 +540,7 @@
     return { ate: true, blocked: false, itemId: pick, foodRestored: restore };
   }
 
-  // ===== v1.6.8: High-Level ARK PostTameBase Scaling & Per-Point Preview =====
+  // ===== v1.7.0: High-Level ARK PostTameBase Scaling (6 Stats ONLY — Base SPEED LOCKED 100%) =====
   function computePostTameBaseARK(spec, wildLevel, tameEff, imprintPct) {
     const sp = spec || {};
     const wl = Math.max(1, Math.floor(Number(wildLevel) || 1));
@@ -543,21 +554,26 @@
     const spHp = Math.max(40, Number(sp.hp) || 120);
     const spAtk = Math.max(5, Number(sp.atk) || 18);
     const spSpd = Math.max(60, Number(sp.spd) || 105);
-    const spWt = Math.round(140 + ((sp.sizeTier || 2) * 140));
+    const spWt = Math.round(140 + ((sp.sizeTier || 2) * 140) + ((sp.id === 'mammoth' || sp.id === 'ankylosaurus' || sp.id === 'quetzal' || sp.id === 'argentavis') ? 220 : 0));
+    const spSta = 140 + ((sp.sizeTier || 2) * 30);
     const ptsHp = avgPts * (rm.hp || 1);
     const ptsSta = avgPts * (rm.sta || 1);
+    const ptsOxy = avgPts;
+    const ptsFood = avgPts;
     const ptsWt = avgPts * (rm.weight || 1);
     const ptsAtk = avgPts * (rm.atk || 1);
     return {
       postTameLevel: wl + bonusLv,
       bonusLevels: bonusLv,
       hp: Math.round(spHp * (1 + ptsHp * 0.13) * impMult),
-      sta: Math.round(150 * (1 + ptsSta * 0.10)),
-      oxy: Math.round(100 * (1 + avgPts * 0.10)),
-      food: Math.round(100 * (1 + avgPts * 0.10) * impMult),
-      weight: Math.round(spWt * (1 + ptsWt * 0.04) * impMult),
+      sta: Math.round(spSta * (1 + ptsSta * 0.10)),
+      oxy: Math.round(100 * (1 + ptsOxy * 0.10)),
+      food: Math.round(100 * (1 + ptsFood * 0.10) * impMult),
+      weight: Math.round(spWt * (1 + ptsWt * 0.05) * impMult),
       atk: Math.round(spAtk * (1 + ptsAtk * 0.05) * impMult),
-      spd: Math.min(540, Math.round(spSpd * (1 + Math.min(12, avgPts * 0.15) * 0.01) * (impMult > 1 ? 1.12 : 1)))
+      // SPEED IS STRICTLY LOCKED AT 100% SPECIES BASE SPEED (no wild or tame bonus points!)
+      spd: Math.round(spSpd),
+      spdPct: 100
     };
   }
 

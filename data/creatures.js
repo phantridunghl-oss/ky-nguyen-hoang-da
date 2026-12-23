@@ -373,11 +373,12 @@ window.KNG.canSpeciesClimb = function(spec) { return !!(spec && (spec.canClimb |
 window.KNG.canSpeciesFly = function(spec) { return !!(spec && (spec.canFly || FLYER_IDS.has(spec.id) || spec.habitat === 'air')); };
 
 // Unrideable small species (+ all babies) — locked from saddle crafting/equip/mount
-const UNRIDEABLE_IDS = new Set(['dodo', 'compy', 'coelacanth', 'giant_frog', 'swamp_spider', 'recon_drone', 'lava_beetle', 'dilo']);
+const UNRIDEABLE_IDS = new Set(['dodo', 'compy', 'coelacanth', 'giant_frog', 'swamp_spider', 'recon_drone', 'lava_beetle', 'dilo', 'electric_ray']);
 window.KNG.CREATURES.forEach(c => { c.rideable = !UNRIDEABLE_IDS.has(c.id); });
 window.KNG.canSpeciesRide = function(spec, ent) {
   return !!(spec && spec.rideable !== false && !UNRIDEABLE_IDS.has(spec.id) && !(ent && ent.isBaby));
 };
+window.KNG.isRideable = window.KNG.canSpeciesRide;
 
 // Realistic visual height ratio relative to 48px hero across all 50 species
 const SPECIES_HERO_RATIO = {

@@ -2,7 +2,7 @@ window.KNG = window.KNG || {};
 
 (function() {
   let SAVE_KEY = 'kng_save_guest';
-  const SAVE_VERSION = '1.6.8';
+  const SAVE_VERSION = '1.7.0';
   const BASE_MAX_LEVEL = 200;
   const ABSOLUTE_MAX_LEVEL = 300;
   const MAX_PLAYER_LEVEL = ABSOLUTE_MAX_LEVEL;
@@ -46,7 +46,7 @@ window.KNG = window.KNG || {};
   let activeEnhTab = 'upgrade', selectedEnhKey = 'w:fists';
   let adminUnlocked = false, currentModal = null, gmTab = 'player';
   let statAllocMult = 1, showResetConfirm = false;
-  const GAME_VERSION = '1.6.8';
+  const GAME_VERSION = '1.7.0';
   function escHtml(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;')
@@ -397,13 +397,27 @@ window.KNG = window.KNG || {};
       if (pt.zoneId === undefined) pt.zoneId = merged.zoneId || 'camp';
       if (pt.anchorX === undefined) pt.anchorX = pt.x || p.x || 0;
       if (pt.anchorY === undefined) pt.anchorY = pt.y || p.y || 0;
-      if (_arkWS && _arkWS.ensureArkBaseStats) _arkWS.ensureArkBaseStats(pt);
+      // v1.7.0: Recompute postTameBase for legacy pets & strictly lock base SPEED to 100%
+      if (_arkWS && _arkWS.computePostTameBaseARK) {
+        const baseLv = pt.tamedBaseLevel || pt.baseLv || pt.lv || 1;
+        const needsRebase = !pt.postTameBase || (baseLv > 5 && pt.postTameBase.oxy === 100 && pt.postTameBase.sta <= 230);
+        if (needsRebase) {
+          const ptb = _arkWS.computePostTameBaseARK(sp, baseLv, pt.eff != null ? pt.eff / 100 : 0.9, pt.imprintPct || (pt.imprinted ? 100 : 0));
+          pt.postTameBase = Object.assign({}, ptb);
+          pt.arkBaseStats = Object.assign({}, ptb);
+        }
+        if (sp.spd && pt.arkBaseStats) pt.arkBaseStats.spd = Math.round(Number(sp.spd));
+        if (_arkWS.recalculateCreatureStatsARK) _arkWS.recalculateCreatureStatsARK(pt, sp);
+      } else if (_arkWS && _arkWS.ensureArkBaseStats) {
+        _arkWS.ensureArkBaseStats(pt, sp);
+      }
       return pt;
     });
     merged.version = SAVE_VERSION;
     return merged;
   }
   window.KNG.migrateSaveV168 = migrateSaveV168;
+  window.KNG.migrateSaveV170 = migrateSaveV168;
 
   function loadSave() {
     try {
@@ -3886,42 +3900,168 @@ window.KNG = window.KNG || {};
     const w = getWeapon(); toast(`Đổi vũ khí: ${w.icon} ${w.name}`, 'info'); updateHUD();
   }
 
+  // ===== v1.7.0: BULLETPROOF DISMOUNT (16-dir scan, auto-land, swim in water, NEVER returns false!) =====
+  function dismountCreature() {
+    if (!state || !state.mounted) return;
+    const pet = state.activePet;
+    state.mounted = false;
+    state.flying = false;
+    state.grabbedEntity = null;
+    state.ignoreMountCollisionTimer = 0.6;
+    state.mountLockUntil = performance.now() + 260;
+    const z = window.KNG.ZONES[state.zoneId];
+    if (pet) {
+      if (_p1 && _p1.PetStateGuards) _p1.PetStateGuards.lockAnchorOnDismount(pet);
+      else { pet.anchorX = pet.x; pet.anchorY = pet.y; pet.stayIdleSec = 0; pet.resting = false; }
+      pet.moving = false;
+      let placed = false;
+      const radii = [44, 72, 104, 136];
+      if (z) {
+        for (let r = 0; r < radii.length && !placed; r++) {
+          const rad = radii[r];
+          for (let i = 0; i < 16; i++) {
+            const ang = (i * Math.PI) / 8;
+            const tx = pet.x + Math.cos(ang) * rad;
+            const ty = pet.y + Math.sin(ang) * rad;
+            if (isInWater(z, tx, ty)) {
+              state.player.x = tx; state.player.y = ty;
+              state.swimming = true;
+              placed = true; break;
+            }
+            const safe = resolveFreePosition(z, tx, ty, { flying: false, canClimb: false });
+            if (safe && Math.hypot(safe.x - tx, safe.y - ty) < 22) {
+              state.player.x = safe.x; state.player.y = safe.y;
+              placed = true; break;
+            }
+          }
+        }
+      }
+      if (!placed) {
+        state.player.x = pet.x + 28;
+        state.player.y = pet.y + 12;
+      }
+    }
+    toast('Đã xuống thú.', 'info');
+    updateHUD();
+  }
+  window.KNG.dismountCreature = dismountCreature;
+
   function toggleMount() {
-    if (!state.activePet) { toast('Chưa có thú thuần hóa!', 'bad'); return; }
+    if (state.mounted) {
+      dismountCreature();
+      return true;
+    }
+    if (!state.activePet) { toast('Chưa có thú thuần hóa!', 'bad'); return false; }
     const now = performance.now();
-    if (now < (state.mountLockUntil || 0)) return;
+    if (now < (state.mountLockUntil || 0)) return false;
     const mspChk = window.KNG.CREATURE_MAP[state.activePet.creatureId];
     if (window.KNG.canSpeciesRide && !window.KNG.canSpeciesRide(mspChk, state.activePet)) {
-      toast('Loài này quá nhỏ để cưỡi!', 'info'); return;
+      toast('Loài này quá nhỏ để cưỡi!', 'bad'); return false;
     }
     if (!state.activePet.saddle) {
       const res = window.KNG.Taming.equipSaddle(state.activePet, state);
-      toast(res.msg, res.ok ? 'good' : 'bad'); if (!res.ok) return;
+      toast(res.msg, res.ok ? 'good' : 'bad'); if (!res.ok) return false;
     }
-    state.mountLockUntil = now + 400; // 0.4s double-tap guard prevents instant dismount on mobile
-    state.mounted = !state.mounted;
-    const z = window.KNG.ZONES[state.zoneId];
-    if (!state.mounted) {
-      state.flying = false; state.grabbedEntity = null;
-      if (_p1 && _p1.PetStateGuards) _p1.PetStateGuards.lockAnchorOnDismount(state.activePet);
-      else { state.activePet.anchorX = state.activePet.x; state.activePet.anchorY = state.activePet.y; state.activePet.stayIdleSec = 0; state.activePet.resting = false; }
-      if (z) {
-        const safe = resolveFreePosition(z, state.activePet.x + 28, state.activePet.y + 12, { flying: false, canClimb: false });
-        state.player.x = safe.x; state.player.y = safe.y;
-      }
-      state.activePet.moving = false;
-    } else {
-      if (_p1 && _p1.PetStateGuards) _p1.PetStateGuards.wakePet(state.activePet);
-      else { state.activePet.resting = false; state.activePet.sleeping = false; state.activePet.isSleeping = false; state.activePet.stayIdleSec = 0; }
-      state.activePet.zoneId = state.zoneId;
-      state.player.x = state.activePet.x; state.player.y = state.activePet.y;
-      state.activePet.dir = state.player.dir || 'right';
-      state.activePet.faceX = state.player.faceX || 1;
-      state.activePet.moving = false;
-      advanceTutorial(3);
-    }
-    toast(state.mounted ? `🐎 Đang cưỡi ${state.activePet.name}!` : 'Đã xuống thú.', 'info'); updateHUD();
+    state.mountLockUntil = now + 350;
+    state.mounted = true;
+    if (_p1 && _p1.PetStateGuards) _p1.PetStateGuards.wakePet(state.activePet);
+    else { state.activePet.resting = false; state.activePet.sleeping = false; state.activePet.isSleeping = false; state.activePet.stayIdleSec = 0; }
+    state.activePet.zoneId = state.zoneId;
+    state.player.x = state.activePet.x; state.player.y = state.activePet.y;
+    state.activePet.dir = state.player.dir || 'right';
+    state.activePet.faceX = state.player.faceX || 1;
+    state.activePet.moving = false;
+    advanceTutorial(3);
+    toast(`🐎 Đang cưỡi ${state.activePet.name}!`, 'info'); updateHUD();
+    return true;
   }
+
+  // ===== v1.7.0: RELEASE TO WILD (UNCLAIM) WITH CONFIRMATION DIALOG =====
+  function releasePetToWild(pet) {
+    if (!pet || !state) return false;
+    if (state.mounted && state.activePet && state.activePet.uid === pet.uid) {
+      dismountCreature();
+    }
+    const sp = window.KNG.CREATURE_MAP[pet.creatureId] || {};
+    const returnItems = {};
+    Object.entries(pet.inv || {}).forEach(([k, q]) => { if (q > 0) returnItems[k] = (returnItems[k] || 0) + q; });
+    if (pet.saddle) {
+      const sadItem = typeof pet.saddle === 'string' && window.KNG.ITEMS[pet.saddle]
+        ? pet.saddle
+        : (sp.habitat === 'air' ? 'saddle_air' : sp.habitat === 'water' ? 'saddle_water' : 'saddle_land');
+      const sadKey = window.KNG.ITEMS[sadItem] ? sadItem : 'saddle_land';
+      returnItems[sadKey] = (returnItems[sadKey] || 0) + 1;
+    }
+    const overflow = {};
+    const pMaxW = window.KNG.Taming ? window.KNG.Taming.getPlayerMaxWeight(state.player) + getBestiaryBonuses().weightBonus : 9999;
+    Object.entries(returnItems).forEach(([id, q]) => {
+      const res = window.KNG.ArkHudOverhaul && window.KNG.ArkHudOverhaul.safeMoveItemStack
+        ? window.KNG.ArkHudOverhaul.safeMoveItemStack({ [id]: q }, state.inv, id, 'all', { targetMaxWeight: pMaxW })
+        : { moved: q, remaining: 0 };
+      if (res.remaining > 0) overflow[id] = res.remaining;
+    });
+    if (Object.keys(overflow).length > 0) {
+      if (!Array.isArray(state.droppedItems)) state.droppedItems = [];
+      state.droppedItems.push({
+        id: 'relbag_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+        zoneId: state.zoneId,
+        x: Math.round(state.player.x + 18), y: Math.round(state.player.y + 8),
+        items: overflow,
+        expiresAt: Date.now() + 300000
+      });
+    }
+    const rx = pet.x || state.player.x + 48;
+    const ry = pet.y || state.player.y + 12;
+    const rz = pet.zoneId || state.zoneId;
+    state.pets = (state.pets || []).filter(x => x !== pet);
+    if (state.activePet && state.activePet.uid === pet.uid) state.activePet = null;
+    if (rz === state.zoneId) {
+      if (!Array.isArray(state.entities)) state.entities = [];
+      state.entities.push({
+        id: 'wild_rel_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+        creatureId: pet.creatureId, spec: sp, name: sp.name || pet.name,
+        habitat: sp.habitat || 'land', diet: sp.diet || 'carn', mecha: !!sp.mecha,
+        lv: pet.lv || 1, hp: Math.max(1, Math.round(pet.hp || pet.maxHp || 100)), maxHp: pet.maxHp || 100,
+        atk: pet.atk || sp.atk || 10, spd: pet.spd || sp.spd || 100,
+        torpor: 0, maxTorpor: Math.round(80 + (pet.lv || 1) * 4),
+        element: pet.element || null, gender: pet.gender || 'male',
+        temperament: window.KNG.getTemperament ? window.KNG.getTemperament(sp) : 'predator_smart',
+        isTamed: false, ownerId: null, dead: false, sleeping: false, hackable: false,
+        x: rx, y: ry, dir: pet.dir || 'right', faceX: 1, scale: pet.scale || 1,
+        wanderT: 1, wx: 0, wy: 0, atkCd: 0
+      });
+    }
+    toast(`🕊 Đã thả ${pet.name} [Lv.${pet.lv}] về tự nhiên! Yên & đồ đã chuyển về Balo.`, 'good');
+    saveGame(true); updateHUD();
+    return true;
+  }
+
+  function confirmReleasePetToWild(pet) {
+    if (!pet) return;
+    const old = document.getElementById('release-confirm-overlay'); if (old) old.remove();
+    const ov = document.createElement('div');
+    ov.id = 'release-confirm-overlay';
+    ov.innerHTML = `<div class="release-confirm-card">
+      <h3>🕊 Thả Về Tự Nhiên</h3>
+      <p>Bạn có chắc muốn thả <b>${escHtml(pet.name)} - Lv.${pet.lv}</b> về tự nhiên không?<br>Thú sẽ rời khỏi Bộ Tộc của bạn (Yên cưỡi và đồ trong túi thú sẽ tự động chuyển về Balo của bạn).</p>
+      <div class="release-confirm-btns">
+        <button type="button" class="pixel-btn danger" id="rel-confirm-yes">Xác Nhận Thả</button>
+        <button type="button" class="pixel-btn" id="rel-confirm-no">Hủy</button>
+      </div>
+    </div>`;
+    document.body.appendChild(ov);
+    ov.querySelector('#rel-confirm-no').onclick = () => ov.remove();
+    ov.querySelector('#rel-confirm-yes').onclick = () => {
+      ov.remove();
+      releasePetToWild(pet);
+      if (currentModal === 'pet_detail' || currentModal === 'pets') {
+        if (currentModal === 'pet_detail') closeModal();
+        else openModal('pets');
+      }
+    };
+  }
+  window.KNG.releasePetToWild = releasePetToWild;
+  window.KNG.confirmReleasePetToWild = confirmReleasePetToWild;
 
   function toggleFly() {
     const zone = window.KNG.ZONES[state.zoneId];
@@ -4129,6 +4269,8 @@ window.KNG = window.KNG || {};
   }
 
   function interactE() {
+    // ABSOLUTE PRIORITY: if mounted, pressing E ALWAYS dismounts first!
+    if (state.mounted && state.activePet) { dismountCreature(); return; }
     const p = state.player, zone = window.KNG.ZONES[state.zoneId];
     const best = findBestInteractTarget();
     if (best) {
@@ -4803,6 +4945,7 @@ window.KNG = window.KNG || {};
     if (window.KNG.PixelFxVFX) window.KNG.PixelFxVFX.update(dt, state);
     if (state.camShake > 0) state.camShake = state.settings.screenShake === false ? 0 : Math.max(0, state.camShake - dt);
     if (state.hitStop > 0) return;
+    if (state.ignoreMountCollisionTimer > 0) state.ignoreMountCollisionTimer = Math.max(0, state.ignoreMountCollisionTimer - dt);
     state.time += dt;
     state.playTimeSeconds = (Number(state.playTimeSeconds) || 0) + dt;
     const p = state.player, zone = window.KNG.ZONES[state.zoneId];
@@ -6260,15 +6403,18 @@ window.KNG = window.KNG || {};
     const stances = window.KNG.Taming.COMBAT_STANCES;
     const curCs = stances.find(x => x.id === cs) || stances[1];
 
+    const spR = window.KNG.CREATURE_MAP[pet.creatureId] || {};
+    const canRideR = !!(window.KNG.canSpeciesRide ? window.KNG.canSpeciesRide(spR, pet) : spR.rideable !== false);
     const actions = [
       { id: 'inv', icon: '🎒', label: 'Kho Đồ', cls: '' },
-      { id: 'mount', icon: '🐎', label: (state.mounted && state.activePet && state.activePet.uid === pet.uid) ? 'Xuống yên' : 'Lên cưỡi', cls: '' },
+      ...(canRideR ? [{ id: 'mount', icon: '🐎', label: (state.mounted && state.activePet && state.activePet.uid === pet.uid) ? 'Xuống yên' : 'Lên cưỡi', cls: '' }] : []),
       { id: 'follow', icon: '👣', label: mm === 'stay' ? 'Đi theo' : (mm === 'follow' ? 'Đứng yên' : 'Đi dạo'), cls: mm === 'stay' ? 'active' : '' },
       { id: 'ignore_whistle', icon: pet.ignoreWhistles ? '🔕' : '🔔', label: pet.ignoreWhistles ? 'Đang lờ còi' : 'Phớt lờ còi', cls: pet.ignoreWhistles ? 'active' : '' },
       { id: 'dist', icon: '📏', label: `KC: ${pet.followDist === 'near' ? 'Gần' : pet.followDist === 'far' ? 'Xa' : 'Vừa'}`, cls: '' },
       { id: 'stance', icon: curCs.icon, label: curCs.label.split(' ').slice(0, 2).join(' '), cls: '' },
       { id: 'feed', icon: '🍖', label: 'Cho ăn', cls: '' },
       { id: 'recall', icon: '❄', label: 'Cryopod', cls: 'rad-warn' },
+      { id: 'release', icon: '🕊', label: 'Thả', cls: 'rad-warn' },
       { id: 'rename', icon: '⚙', label: 'Đổi tên', cls: '' }
     ];
 
@@ -6326,6 +6472,9 @@ window.KNG = window.KNG || {};
           const fed = (_arkWS && _arkWS.forceFeedPet) ? _arkWS.forceFeedPet(pet, spF).ate : window.KNG.Taming.petAutoEatFromInv(pet, spF);
           toast(fed ? `🍖 ${pet.name} đã ăn!` : 'Đã đầy HP/Đói hoặc kho thú hết thức ăn.', fed ? 'good' : 'info');
           saveGame(true); closeRadialWheel();
+        } else if (act === 'release') {
+          closeRadialWheel();
+          confirmReleasePetToWild(pet);
         } else if (act === 'recall') {
           if (pet.dead || pet.hp <= 0) {
             toast('⛔ Không thể thu xác thú đã chết vào Cryopod!', 'bad');
@@ -7018,7 +7167,8 @@ window.KNG = window.KNG || {};
           <div class="form-row">
             <button class="pixel-btn ${act&&pet.zoneId===state.zoneId?'green':'cyan'}" data-ap="${pet.uid}">📍 Triệu hồi</button>
             ${pet.zoneId?`<button class="pixel-btn danger" data-rcp="${pet.uid}">🔮 Thu Nang</button>`:''}
-            ${!pet.saddle?`<button class="pixel-btn gold" data-sp="${pet.uid}">Gắn Yên</button>`:''}
+            <button class="pixel-btn danger" data-relp="${pet.uid}">🕊 Thả</button>
+            ${!pet.saddle && (window.KNG.canSpeciesRide ? window.KNG.canSpeciesRide(sp, pet) : true) ? `<button class="pixel-btn gold" data-sp="${pet.uid}">Gắn Yên</button>` : ''}
             ${pet.hatched && !pet.imprinted?`<button class="pixel-btn cyan" data-im="${pet.uid}">Gắn kết +20%</button>`:''}
           </div>
           ${availPts>0?`<div class="form-row"><button class="pixel-btn gold" data-ps="${pet.uid}:hp">${pAddLbl} HP</button><button class="pixel-btn gold" data-ps="${pet.uid}:atk">${pAddLbl} ATK</button><button class="pixel-btn gold" data-ps="${pet.uid}:spd">${pAddLbl} SPD</button><button class="pixel-btn gold" data-ps="${pet.uid}:sta">${pAddLbl} STA</button></div>`:''}
@@ -7045,6 +7195,10 @@ window.KNG = window.KNG || {};
         toast(`🔮 Đã thu ${pt.name} vào Viên Nang!`, 'info');
         saveGame(true); openModal('pets');
       });
+      body.querySelectorAll('[data-relp]').forEach(b => b.onclick = () => {
+        const pt = state.pets.find(x => x.uid === b.dataset.relp); if (!pt) return;
+        confirmReleasePetToWild(pt);
+      });
       body.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { const r = window.KNG.Taming.equipSaddle(state.pets.find(x => x.uid === b.dataset.sp), state); toast(r.msg, r.ok?'good':'bad'); openModal('pets'); });
       body.querySelectorAll('[data-im]').forEach(b => b.onclick = () => { window.KNG.Taming.imprintPet(state.pets.find(x => x.uid === b.dataset.im)); toast('★ Đã Gắn Kết (Imprint) +20% chỉ số vĩnh viễn!', 'good'); openModal('pets'); });
       body.querySelectorAll('[data-pmult]').forEach(b => b.onclick = () => { statAllocMult = b.dataset.pmult === 'max' ? 'max' : Number(b.dataset.pmult); openModal('pets'); });
@@ -7066,142 +7220,66 @@ window.KNG = window.KNG || {};
       lastPetDetailRef = pet;
       const sp = window.KNG.CREATURE_MAP[pet.creatureId] || {};
       window.KNG.Taming.ensurePetInventory(pet, sp);
-      if (_arkWS && _arkWS.ensureArkBaseStats) _arkWS.ensureArkBaseStats(pet);
-      const mm = pet.moveMode || 'follow', cs = pet.combatStance || 'neutral', fd = pet.followDist || 'med';
-      const gObj = window.KNG.GENDERS && window.KNG.GENDERS[pet.gender || 'male'];
-      const zName = pet.zoneId ? ((window.KNG.ZONES[pet.zoneId] && window.KNG.ZONES[pet.zoneId].name) || pet.zoneId) : 'Trong Viên Nang';
-      const pdPts = (pet.pendingPts || 0) + (pet.statPts || 0);
+      if (_arkWS && _arkWS.ensureArkBaseStats) _arkWS.ensureArkBaseStats(pet, sp);
       const pMaxW = window.KNG.Taming.getPlayerMaxWeight(state.player) + getBestiaryBonuses().weightBonus;
       const pCurW = window.KNG.Taming.getInvWeight(state.inv);
       const isRidingThis = !!(state.mounted && state.activePet && state.activePet.uid === pet.uid);
       const wbInfo = _arkWS ? _arkWS.getMountWeightBreakdownARK(pet, state.player, state.inv, isRidingThis) : null;
       const mMaxW = wbInfo ? wbInfo.maxWeight : (pet.maxWeight || 300);
       const mCurW = wbInfo ? wbInfo.totalWeight : window.KNG.Taming.getInvWeight(pet.inv, pet.creatureId);
-      const mWLabel = (wbInfo && isRidingThis)
-        ? `${mCurW} / ${mMaxW} kg (Đồ: ${wbInfo.petInvWeight} + Người: ${wbInfo.riderWeight} kg)`
-        : `${mCurW} / ${mMaxW} kg`;
-      const maxDomCap = (_arkWS && _arkWS.getCreatureMaxDomesticCap) ? _arkWS.getCreatureMaxDomesticCap(pet) : 200;
-      const pPct = Math.min(100, Math.round((pCurW / Math.max(1, pMaxW)) * 100));
       const mPct = Math.min(100, Math.round((mCurW / Math.max(1, mMaxW)) * 100));
-      const fmtCell = (invObj, attr) => {
-        const list = Object.entries(invObj || {}).filter(([, q]) => q > 0);
-        if (!list.length) return '<div class="ark-empty">Trống</div>';
-        return list.map(([id, q]) => {
-          const it = window.KNG.ITEMS[id] || { name: id, icon: '📦' };
-          return `<div class="ark-item-cell" data-drag-src="${attr.includes('pet') ? 'target' : 'player'}" data-drag-id="${id}" data-drag-token="i:${id}" data-drag-qty="${q}" ${attr}="${id}" title="${it.name} x${q} (${window.KNG.Taming.getItemWeight(id)}kg/cái)"><span class="ic">${hdIcon(id, it.icon, 26)}</span><span class="qt">x${q}</span><span class="nm">${it.name}</span></div>`;
-        }).join('');
-      };
-      title.textContent = `🐾 ${window.KNG.Taming.getBehaviorIcons(pet)} ${pet.imprinted ? '★ ' : ''}[Lv.${pet.lv}] ${gObj ? gObj.symbol + ' ' : ''}${pet.name} — Kho Đồ & Chỉ Số ARK`;
-      body.innerHTML = `<div class="ark-split-grid">
-        ${renderPlayerInvPane('<button class="pixel-btn green" id="ark-send-food">🍖 Gửi Thức Ăn »</button>')}
-        <div class="ark-col ark-center">
-          <div class="ark-center-switch-bar">
-            <button class="ark-tab-btn ${petCenterTab==='pet'?'is-active':''}" data-pct="pet">🦖 Thú Cưỡi</button>
-            <button class="ark-tab-btn ${petCenterTab==='player'?'is-active':''}" data-pct="player">🧑 Thợ Săn</button>
-          </div>
-          ${petCenterTab === 'player' ? (() => {
-            const p = state.player;
-            const addLbl = statAllocMult === 'max' ? '+MAX' : `+${statAllocMult}`;
-            const pDefs = [['hp','❤️ HP',Math.round(p.maxHp)],['sta','⚡ STA',Math.round(p.maxSta)],['food','🍖 Đói',Math.round(p.maxFood)],['oxy','🫧 O₂',Math.round(p.maxOxy||100)],['weight','⚖️ Tải',pMaxW+'kg'],['atk','⚔️ ATK',p.atk],['spd','🏃 SPD',p.spd],['craft','🔨 Chế',Math.round((p.craftSpeedMult||1)*100)+'%']];
-            return `<div class="ark-col-head"><span>🧑 ${escHtml(p.name)} [Lv.${p.lv}]</span><span class="badge gold">Điểm: ${p.statPts}</span></div>
-              <div class="ark-btn-row">${[[1,'x1'],[5,'x5'],[10,'x10'],['max','MAX']].map(([mv, lb]) => `<button class="pixel-btn ${statAllocMult===mv?'gold':''}" data-pdmult="${mv}">${lb}</button>`).join('')}</div>
-              ${pDefs.map(([k, lb, vl]) => `<div class="stat-row" style="padding:2px 4px;font-size:10px"><span><b>${lb}</b>: ${vl}</span><button class="pixel-btn gold" style="font-size:9px;padding:1px 6px" data-pdps="${k}" ${p.statPts<=0?'disabled':''}>${addLbl}</button></div>`).join('')}`;
-          })() : `<div class="ark-col-head"><span>🐾 ${escHtml(pet.name)}</span><button class="pixel-btn" id="pd-rename" style="font-size:9px;padding:1px 5px">✏️ Đổi tên</button></div>
-          <div class="ark-portrait-row">
-            <canvas id="pd-portrait" width="60" height="60"></canvas>
-            <div style="font-size:10px;line-height:1.3">
-              <div>${pet.saddle ? '<span class="badge gold">✅ Yên</span>' : '<span class="badge red">Chưa Yên</span>'} <span class="badge ${pet.habitat}">${pet.habitat.toUpperCase()}</span></div>
-              <div style="color:#ffe28a">📍 ${zName}</div>
-              <div>Lv.<b>${pet.lv}</b> • Gốc <b>${pet.tamedBaseLevel||pet.lv}</b> • Cày <b>+${pet.domesticLevel||0}/${maxDomCap}</b></div>
-            </div>
-          </div>
-          <div class="form-row" style="margin:2px 0">
-            <select id="pd-mm">${window.KNG.Taming.MOVE_MODES.map(x=>`<option value="${x.id}" ${mm===x.id?'selected':''}>${x.icon} ${x.label}</option>`).join('')}</select>
-            <select id="pd-fd">${window.KNG.Taming.FOLLOW_DISTS.map(x=>`<option value="${x.id}" ${fd===x.id?'selected':''}>KC: ${x.label}</option>`).join('')}</select>
-            <select id="pd-cs">${window.KNG.Taming.COMBAT_STANCES.map(x=>`<option value="${x.id}" ${cs===x.id?'selected':''}>${x.icon} ${x.label}</option>`).join('')}</select>
-          </div>
-          <div class="ark-btn-row">
-            ${(window.KNG.canSpeciesRide ? window.KNG.canSpeciesRide(sp, pet) : true)
-              ? `<button class="pixel-btn green" id="pd-mount">🐎 ${pet.saddle ? 'Lên Cưỡi' : 'Lắp Yên & Cưỡi'}</button>${!pet.saddle ? '<button class="pixel-btn gold" id="pd-saddle">Gắn Yên</button>' : ''}`
-              : '<span class="badge red">🐾 Thú nhỏ</span>'}
-            ${pet.hatched && !pet.imprinted ? '<button class="pixel-btn cyan" id="pd-imprint">★ Gắn kết</button>' : ''}
-            <button class="pixel-btn danger" id="pd-recall">🔮 Thu</button>
-            <button class="pixel-btn" id="pd-all">Đàn</button>
-          </div>
-          <div class="ark-btn-row" style="margin-top:2px">
-            <span style="font-size:10px;color:var(--gold);font-weight:800">⬆ Điểm chờ: ${pdPts}</span>
-            ${[[1,'x1'],[5,'x5'],[10,'x10'],['max','MAX']].map(([mv, lb]) => `<button class="pixel-btn ${statAllocMult===mv?'gold':''}" data-pdmult="${mv}">${lb}</button>`).join('')}
-          </div>
-          ${[['hp','❤️ HP',`${Math.round(pet.hp)}/${pet.maxHp}`],['sta','⚡ STA',`${Math.round(pet.sta||0)}/${pet.maxSta||180}`],['oxy','🫧 O₂',`${Math.round(pet.oxy||100)}/${pet.maxOxy||100}`],['food','🍖 Đói',`${Math.round(pet.food||100)}/${pet.maxFood||100}`],['weight','⚖️ Tải',mWLabel],['atk','⚔️ ATK',pet.atk],['spd','🏃 SPD',Math.round(pet.spd)]].map(([st, lb, vl]) =>
-            `<div class="stat-row" style="padding:2px 4px;font-size:10px"><span><b>${lb}</b>: ${vl}</span><button class="pixel-btn gold" style="font-size:9px;padding:1px 6px" data-pds="${st}" ${pdPts<=0?'disabled':''}>${statAllocMult==='max'?'MAX':'+'+statAllocMult}</button></div>`
-          ).join('')}
-          ${(pet.allocatedCount || 0) > 0 ? `<div class="ark-btn-row"><button class="pixel-btn danger" id="pd-reset">🔄 Tẩy điểm (${state.isAdmin?'Free':'1 Tái Thiết/300G'})</button></div>` : ''}`}
-        </div>
-        <div class="ark-col" data-drop-zone="target">
-          <div class="ark-col-head"><span>📦 KHO ĐỒ THÚ</span><button class="ark-sort-btn" data-ark-sort="target">⇅</button></div>
-          <div class="ark-weight-bar"><div class="wfill ${mPct>=95?'over':''}" style="width:${mPct}%"></div><span>${mWLabel}</span></div>
-          <div class="ark-btn-row">
-            <button class="pixel-btn cyan" id="ark-take-all">« Lấy Hết</button>
-            <button class="pixel-btn green" id="ark-pet-eat">🍖 Cho Ăn</button>
-          </div>
-          <div class="ark-item-grid">${renderInvCells(pet.inv, 'target', 'data-from-pet', pet.creatureId)}</div>
+      const isPortP = window.innerHeight > window.innerWidth;
+      const rightTab = window.KNG._petRightTab === 'inv' ? 'inv' : 'stats';
+      const rightTabs = `<div class="ark-pane-tabs">
+        <button type="button" class="ark-pane-tab ${rightTab === 'stats' ? 'active' : ''}" data-prt="stats">📊 CHỈ SỐ</button>
+        <button type="button" class="ark-pane-tab ${rightTab === 'inv' ? 'active' : ''}" data-prt="inv">📦 KHO THÚ</button>
+      </div>`;
+      const rightBody = rightTab === 'stats'
+        ? (_v151 && _v151.renderArkPetLiveStatsHtml ? _v151.renderArkPetLiveStatsHtml(pet, sp) : '')
+        : `<div class="ark-weight-bar"><div class="wfill ${mPct>=95?'over':''}" style="width:${mPct}%"></div><span>⚖️ ${mCurW}/${mMaxW} kg</span></div>
+           <div class="ark-btn-row"><button type="button" class="pixel-btn cyan" id="ark-take-all">« Lấy Hết</button><button type="button" class="pixel-btn green" id="ark-pet-eat">🍖 Cho Ăn</button></div>
+           <div class="ark-item-grid ark-grid-5">${renderInvCells(pet.inv, 'target', 'data-from-pet', pet.creatureId)}</div>`;
+
+      title.textContent = `🐾 ${window.KNG.Taming.getBehaviorIcons(pet)} [Lv.${pet.lv}] ${pet.name}`;
+      body.innerHTML = `<div class="ark-split-grid ark-v151">
+        ${_v151 ? _v151.renderArkLeftPane({ state, leftTab: 'inv', filter: arkFilter, search: arkSearch, sortMode: arkSortMode, selectedToken: arkSelectedToken, pCurW, pMaxW, isPortrait: isPortP, hasTarget: true }) : ''}
+        ${_v151 ? _v151.renderArkCenterHeroPane(state, petCenterTab, pet) : ''}
+        <div class="ark-col ark-right-stats" data-drop-zone="target">
+          ${rightTabs}
+          ${rightBody}
         </div>
       </div>`;
-      body.querySelectorAll('[data-pct]').forEach(b => b.onclick = () => { petCenterTab = b.dataset.pct; openModal('pet_detail', pet); });
-      body.querySelectorAll('[data-pdps]').forEach(b => b.onclick = () => {
-        if (state.player.statPts <= 0) return;
-        const n = Math.min(state.player.statPts, statAllocMult === 'max' ? state.player.statPts : Number(statAllocMult));
-        state.player.statPts -= n; state.player.stats[b.dataset.pdps] = (state.player.stats[b.dataset.pdps] || 0) + n;
-        recalcStats(); saveGame(true); openModal('pet_detail', pet);
-      });
-      const pCv = body.querySelector('#pd-portrait');
-      if (pCv && window.KNG.Render && window.KNG.Render.drawPetPortrait) window.KNG.Render.drawPetPortrait(pCv, pet);
-      const pdRen = body.querySelector('#pd-rename');
-      if (pdRen) pdRen.onclick = () => { const nn = prompt('Nhập tên mới cho thú:', pet.name); if (nn && nn.trim()) { pet.name = nn.trim().slice(0, 22); saveGame(true); updateHUD(); openModal('pet_detail', pet); } };
-      bindPlayerInvPane(body, () => openModal('pet_detail', pet), () => pet.inv, mMaxW, pet.creatureId);
-      body.querySelectorAll('[data-from-pet]').forEach(el => el.onclick = () => {
-        arkSelectedItem = el.dataset.fromPet; arkSelectedSrc = 'target';
-        window.KNG.Taming.transferItem(pet.inv, state.inv, el.dataset.fromPet, arkTransferMult, null);
-        saveGame(true); openModal('pet_detail', pet);
-      });
-      body.querySelector('#ark-take-all').onclick = () => {
-        Object.keys(pet.inv).forEach(id => window.KNG.Taming.transferItem(pet.inv, state.inv, id, 'all', null));
-        toast(`Đã chuyển toàn bộ đồ từ ${pet.name} về Túi người!`, 'good');
-        saveGame(true); openModal('pet_detail', pet);
-      };
-      body.querySelector('#ark-send-food').onclick = () => {
-        const fIds = sp.mecha ? ['energy_core', 'oil'] : ['kibble_exceptional', 'kibble_superior', 'kibble_regular', 'kibble_basic', 'kibble', 'prime_meat', 'cooked_meat', 'meat', 'fish', 'berry'];
-        let movedAny = 0;
-        fIds.forEach(id => { if ((state.inv[id] || 0) > 0) movedAny += window.KNG.Taming.transferItem(state.inv, pet.inv, id, 'all', mMaxW).moved; });
-        toast(movedAny > 0 ? `🍖 Đã chuyển ${movedAny} thức ăn sang kho ${pet.name}!` : 'Không có thức ăn phù hợp trong túi.', movedAny > 0 ? 'good' : 'info');
-        saveGame(true); openModal('pet_detail', pet);
-      };
-      body.querySelector('#ark-pet-eat').onclick = () => {
-        const fed = (_arkWS && _arkWS.forceFeedPet) ? _arkWS.forceFeedPet(pet, sp).ate : window.KNG.Taming.petAutoEatFromInv(pet, sp);
-        toast(fed ? `🍖 ${pet.name} đã ăn từ kho riêng (+HP/+Đói)!` : 'Đã đầy HP/Đói hoặc kho thú chưa có thức ăn hợp khẩu vị.', fed ? 'good' : 'info');
-        saveGame(true); openModal('pet_detail', pet);
-      };
-      body.querySelector('#pd-mm').onchange = e => { pet.moveMode = e.target.value; if (e.target.value === 'stay' || e.target.value === 'wander') { pet.anchorX = pet.x; pet.anchorY = pet.y; } saveGame(true); openModal('pet_detail', pet); };
-      body.querySelector('#pd-fd').onchange = e => { pet.followDist = e.target.value; saveGame(true); };
-      body.querySelector('#pd-cs').onchange = e => { pet.combatStance = e.target.value; saveGame(true); openModal('pet_detail', pet); };
-      const pdMt = body.querySelector('#pd-mount'); if (pdMt) pdMt.onclick = () => { state.activePet = pet; closeModal(); toggleMount(); };
-      const pds = body.querySelector('#pd-saddle'); if (pds) pds.onclick = () => { const r = window.KNG.Taming.equipSaddle(pet, state); toast(r.msg, r.ok ? 'good' : 'bad'); saveGame(true); openModal('pet_detail', pet); };
-      const pdi = body.querySelector('#pd-imprint'); if (pdi) pdi.onclick = () => { window.KNG.Taming.imprintPet(pet); toast('★ Đã Gắn Kết (Imprint) +20% chỉ số vĩnh viễn!', 'good'); saveGame(true); openModal('pet_detail', pet); };
-      body.querySelector('#pd-recall').onclick = () => { pet.zoneId = null; pet.statusEffects = {}; if (state.activePet && state.activePet.uid === pet.uid) { state.activePet = null; state.mounted = false; state.flying = false; } toast(`🔮 Đã thu gọn ${pet.name} vào Viên Nang!`, 'info'); saveGame(true); closeModal(); updateHUD(); };
-      body.querySelector('#pd-all').onclick = () => openModal('pets');
-      body.querySelectorAll('[data-pdmult]').forEach(b => b.onclick = () => { statAllocMult = b.dataset.pdmult === 'max' ? 'max' : Number(b.dataset.pdmult); openModal('pet_detail', pet); });
-      body.querySelectorAll('[data-pds]').forEach(b => b.onclick = () => { window.KNG.Taming.allocatePetStat(pet, b.dataset.pds, statAllocMult); saveGame(true); openModal('pet_detail', pet); });
-      const pdRst = body.querySelector('#pd-reset');
-      if (pdRst) pdRst.onclick = () => {
+      if (_v151) bindArkV151Common(body, () => openModal('pet_detail', pet), { getTargetInvFn: () => pet.inv, targetMaxW: mMaxW, targetCreatureId: pet.creatureId, petObj: pet });
+      body.querySelectorAll('[data-prt]').forEach(b => b.onclick = () => { window.KNG._petRightTab = b.dataset.prt; openModal('pet_detail', pet); });
+      body.querySelectorAll('[data-pet-stat]').forEach(b => b.onclick = () => { window.KNG.Taming.allocatePetStat(pet, b.dataset.petStat, 1); saveGame(true); openModal('pet_detail', pet); });
+      const pRst = body.querySelector('[data-pet-reset]');
+      if (pRst) pRst.onclick = () => {
         if (!state.isAdmin) {
           if ((state.inv.mindwipe_tonic || 0) > 0) state.inv.mindwipe_tonic -= 1;
           else if (state.player.gold >= 300) state.player.gold -= 300;
           else { toast('Cần 1 Thuốc Tái Thiết (hoặc 300G) để tẩy điểm thú!', 'bad'); return; }
         }
         const rf = window.KNG.Taming.resetPetStats(pet);
-        toast(`🔄 Đã tẩy điểm ${pet.name}! Hoàn trả ${rf && rf.refunded !== undefined ? rf.refunded : rf} điểm (giữ Imprint +20% & Taming Bonus).`, 'good');
+        toast(`🔄 Đã tẩy điểm ${pet.name}! Hoàn trả ${rf && rf.refunded !== undefined ? rf.refunded : rf} điểm.`, 'good');
         saveGame(true); openModal('pet_detail', pet);
       };
+      const pmBtn = body.querySelector('[data-pet-mount]'); if (pmBtn) pmBtn.onclick = () => { state.activePet = pet; closeModal(); toggleMount(); };
+      const pcBtn = body.querySelector('[data-pet-cryo]'); if (pcBtn) pcBtn.onclick = () => { pet.zoneId = null; pet.statusEffects = {}; if (state.activePet && state.activePet.uid === pet.uid) { state.activePet = null; state.mounted = false; state.flying = false; } toast(`❄ Đã thu ${pet.name} vào Cryopod!`, 'info'); saveGame(true); closeModal(); updateHUD(); };
+      const prnBtn = body.querySelector('[data-pet-rename]'); if (prnBtn) prnBtn.onclick = () => { const nn = prompt('Nhập tên mới cho thú:', pet.name); if (nn && nn.trim()) { pet.name = nn.trim().slice(0, 22); saveGame(true); updateHUD(); openModal('pet_detail', pet); } };
+      const prlBtn = body.querySelector('[data-pet-release]'); if (prlBtn) prlBtn.onclick = () => confirmReleasePetToWild(pet);
+      const tAll = body.querySelector('#ark-take-all');
+      if (tAll) tAll.onclick = () => { Object.keys(pet.inv).forEach(id => window.KNG.Taming.transferItem(pet.inv, state.inv, id, 'all', null)); saveGame(true); openModal('pet_detail', pet); };
+      const pEat = body.querySelector('#ark-pet-eat');
+      if (pEat) pEat.onclick = () => {
+        const fed = (_arkWS && _arkWS.forceFeedPet) ? _arkWS.forceFeedPet(pet, sp).ate : window.KNG.Taming.petAutoEatFromInv(pet, sp);
+        toast(fed ? `🍖 ${pet.name} đã ăn!` : 'Đã đầy Đói hoặc kho thú chưa có thức ăn đúng hệ.', fed ? 'good' : 'info');
+        saveGame(true); openModal('pet_detail', pet);
+      };
+      body.querySelectorAll('[data-from-pet]').forEach(el => el.onclick = () => {
+        if (performance.now() < (window.KNG._justDraggedUntil || 0)) return;
+        window.KNG.Taming.transferItem(pet.inv, state.inv, el.dataset.fromPet, 'all', null);
+        saveGame(true); openModal('pet_detail', pet);
+      });
     } else if (type === 'bestiary') {
       const bb = getBestiaryBonuses();
       const allSpecies = [...window.KNG.CREATURES, ...Object.values(window.KNG.BOSSES || {})];
