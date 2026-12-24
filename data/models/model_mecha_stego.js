@@ -1,9 +1,9 @@
-/**
+﻿/**
  * Đường dẫn lưu file: data/models/model_mecha_stego.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #41 (Mở màn Đợt 9 — Quân Đoàn Cơ Khí Mecha Đỉnh Cao)
  * Loài: Mecha-Stego (id: 'mecha_stego') — Hệ Cạn | Tier 3 Mecha (⚙ Hack EMP, Tụ Điện Vây Lưng & Quất Đuôi Thagomizer Hồ Quang)
- * Chuẩn v1.8.0 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.0: grid 52x52 (Tier 3 Mecha Tank), weightClass 'heavy',
+ * Chuẩn v1.8.5 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.5: grid 52x52 (Tier 3 Mecha Tank), weightClass 'heavy',
  *   limbCount 4 (4 chân piston giáp nặng — cặp chân sau cao hơn chân trước), Pre-baked Sheet (6 frame) + drawLive
  *   qua Offscreen Canvas 52x52 tái sử dụng (0 cấp phát mỗi frame, 0% shadowBlur).
  * - Giải phẫu đặc trưng: 2 hàng vây lưng tụ điện lục giác so le phát sáng vàng năng lượng mặt trời (#ffe14a, +15% điểm nhấn,
@@ -438,7 +438,7 @@
     headOverlayRatio: 0.42,
     tailOverlayRatio: 0.42,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.7.0 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.5 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -29 },
       up:    { x: 0,   y: -38 },

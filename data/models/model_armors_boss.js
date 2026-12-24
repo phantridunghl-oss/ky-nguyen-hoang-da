@@ -1,6 +1,6 @@
-/* ==========================================================================
+﻿/* ==========================================================================
  * KỶ NGUYÊN HOANG DÃ — MODULAR ARMOR SYSTEM (2/2): CAO CẤP & DI VẬT BOSS
- * Đường dẫn: data/models/model_armors_boss.js (v1.8.0 HD 2.5D)
+ * Đường dẫn: data/models/model_armors_boss.js (v1.8.5 HD 2.5D)
  * --------------------------------------------------------------------------
  * Bao gồm 5 bộ giáp Cao cấp & Di vật Boss tách rời 6 slot độc lập:
  *   head | chest | hands | legs | feet | offhand

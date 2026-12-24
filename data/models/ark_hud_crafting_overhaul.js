@@ -1,4 +1,4 @@
-/**
+﻿/**
  * ============================================================================
  * KỶ NGUYÊN HOANG DÃ: KÝ ỨC THÉP — v1.5.1
  * Module: data/models/ark_hud_crafting_overhaul.js
@@ -1243,7 +1243,7 @@
   };
 
   const API = {
-    version: '1.7.0',
+    version: '1.8.5',
     HOTBAR_SIZE,
     HOTBAR_KEYS,
     Hotbar10Controller,
@@ -1268,3 +1268,4 @@
   global.KNG.ArkHudOverhaul = API;
   global.KNHD_ARK_OVERHAUL_V151 = API;
 })(typeof window !== 'undefined' ? window : globalThis);
+

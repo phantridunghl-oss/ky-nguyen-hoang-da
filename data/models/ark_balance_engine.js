@@ -1,5 +1,5 @@
-/**
- * KỶ NGUYÊN HOANG DÃ: KÝ ỨC THÉP — ARK v1.8.0 Balance Engine (#C03 + #C04 Complete)
+﻿/**
+ * KỶ NGUYÊN HOANG DÃ: KÝ ỨC THÉP — ARK v1.8.5 Balance Engine (#C03 + #C04 Complete)
  * Đường dẫn lưu file: data/models/ark_balance_engine.js
  * Exports: window.KNG.ArkBalance & window.KNG.ArkHarvestMatrix
  *
@@ -19,7 +19,7 @@
   const KNG = (global.KNG = global.KNG || {});
 
   const CONFIG = {
-    VERSION: '1.8.0',
+    VERSION: '1.8.5',
     PLAYER_MAX_LEVEL: 220,
     PET_DOMESTIC_CAP_NORMAL: 75,
     PET_DOMESTIC_CAP_ELITE: 88, // Mecha / Long Tộc (Wyvern, Drake) / Đột biến / Boss-tier
@@ -429,7 +429,7 @@
   }
 
   // =========================================================================
-  // 6. (#C04) MA TRẬN SẢN LƯỢNG THU THẬP TÀI NGUYÊN CHUẨN ARK v1.8.0
+  // 6. (#C04) MA TRẬN SẢN LƯỢNG THU THẬP TÀI NGUYÊN CHUẨN ARK v1.8.5
   //    - Tay không vs Cuốc/Rìu (Đá -> Sắt -> Aether) vs Thú chuyên dụng
   //    - Theo Kích thước Cây/Đá (small 60%, medium 100%, large 170%, giant 240%)
   //    - Cạo Xác Thú 2.5D (Cuốc ưu tiên Thịt/Cá, Rìu ưu tiên Da/Chitin/Mecha, Thú ăn cỏ = 0%)
@@ -519,7 +519,7 @@
   }
 
   /**
-   * Tính toán kết quả thu thập tài nguyên chuẩn ARK v1.8.0
+   * Tính toán kết quả thu thập tài nguyên chuẩn ARK v1.8.5
    * @param {Object} params
    *   - nodeKind: 'bush' | 'tree' | 'stone' | 'iron' | 'crystal' | 'obsidian' | 'aether' | 'corpse' (hoặc propKind như 'pine', 'metal_node'...)
    *   - nodeSize: 'small' | 'medium' | 'large' | 'giant' (hoặc scale số)

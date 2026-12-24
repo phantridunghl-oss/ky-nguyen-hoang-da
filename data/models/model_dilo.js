@@ -1,9 +1,9 @@
-/**
+﻿/**
  * Đường dẫn lưu file: data/models/model_dilo.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #03 (Đợt 1 — Khởi Đầu Thảo Nguyên & Bờ Biển)
  * Loài: Dilophosaurus (id: 'dilo') — Hệ Cạn | Tier 1 | Carnivore | Phun độc tầm xa
- * Chuẩn v1.8.0 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.0: weightClass 'light', limbCount 2,
+ * Chuẩn v1.8.5 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.5: weightClass 'light', limbCount 2,
  *   Pre-baked Sheet (6 frame cốt lõi) + drawLive siêu tốc qua Offscreen Scratch Canvas tái sử dụng.
  * - Giải phẫu đặc trưng: Đôi mào bán nguyệt cam rực tách lớp 2.5D (mào xa tối 20%), diềm cổ xếp gọn khi đứng/đi
  *   và BUNG XÒE QUẠT RỰC RỠ theo 3 pha tấn công (Lấy đà nạp độc -> Phun tia độc xanh dạ quang #8aff42 -> Giật hồi),
@@ -519,7 +519,7 @@
     headOverlayRatio: 0.46,
     tailOverlayRatio: 0.43,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.7.0 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.5 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -28 },
       up:    { x: 0,   y: -28 },

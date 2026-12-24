@@ -1,9 +1,9 @@
-window.KNG = window.KNG || {};
+﻿window.KNG = window.KNG || {};
 
-window.KNG.ARK_HERO_BALANCE_VERSION = '1.8.0';
+window.KNG.ARK_HERO_BALANCE_VERSION = '1.8.5';
 
 // 4 Heroes — player chooses 1 FREE at start; the other 3 must be unlocked with rare resources at Đài Chuyển Chức!
-// Balanced to ARK v1.8.0 starting stats, per-point level-up growth & role identity
+// Balanced to ARK v1.8.5 starting stats, per-point level-up growth & role identity
 window.KNG.HEROES = [
   {
     id: 'hunter', name: 'Thợ Săn Rừng Sâu', title: 'Xạ Thủ Nguyên Thủy', icon: '🏹',

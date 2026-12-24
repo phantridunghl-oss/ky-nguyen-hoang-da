@@ -1,9 +1,9 @@
-/**
+﻿/**
  * Đường dẫn lưu file: data/models/model_trex.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #21 (Mở đầu Đợt 5 — Đỉnh Cao & Thủy Sinh)
  * Loài: T-Rex (id: 'trex') — Hệ Cạn | Tier 3 King Apex (HP 530, ATK 48, Bạo Chúa Kỷ Phấn Trắng, Hàm Nghiền Xương)
- * Chuẩn v1.8.0 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.0: grid 56x56 (Tier 3 King Apex), weightClass 'colossal',
+ * Chuẩn v1.8.5 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.5: grid 56x56 (Tier 3 King Apex), weightClass 'colossal',
  *   limbCount 2, Pre-baked Sheet (6 frame cốt lõi) + drawLive siêu tốc qua Offscreen Scratch Canvas 56x56 tái sử dụng.
  * - Giải phẫu đặc trưng: Hộp sọ Bạo Chúa vuông dày khổng lồ (+15% điểm nhấn) kèm gờ xương chân mày vàng kim (#ffd659),
  *   bộ hàm nghiền xương đầy nanh trắng cỡ lớn, cổ bò vạm vỡ nối thân vằn đỏ rực (#b83b32) 3 sắc độ thể tích,
@@ -447,7 +447,7 @@
     headOverlayRatio: 0.48,
     tailOverlayRatio: 0.36,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.7.0 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.5 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -46 },
       up:    { x: 0,   y: -46 },

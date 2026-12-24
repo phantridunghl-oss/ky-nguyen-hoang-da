@@ -1,4 +1,4 @@
-/**
+﻿/**
  * KỶ NGUYÊN HOANG DÃ: KÝ ỨC THÉP — v1.5.0 (KNHD_ARK_CORE)
  * Module: data/models/knhd_patch_ark_weight_stats.js
  * Exports: window.KNG.ArkWeightStats & window.KNHD_ARK_CORE
@@ -540,7 +540,7 @@
     return { ate: true, blocked: false, itemId: pick, foodRestored: restore };
   }
 
-  // ===== v1.7.0: High-Level ARK PostTameBase Scaling (6 Stats ONLY — Base SPEED LOCKED 100%) =====
+  // ===== v1.8.5: High-Level ARK PostTameBase Scaling (6 Stats ONLY — Base SPEED LOCKED 100%) =====
   function computePostTameBaseARK(spec, wildLevel, tameEff, imprintPct) {
     const sp = spec || {};
     const wl = Math.max(1, Math.floor(Number(wildLevel) || 1));
@@ -628,3 +628,4 @@
   global.KNG.ArkWeightStats = API;
   global.KNHD_ARK_CORE = API;
 })(typeof window !== 'undefined' ? window : globalThis);
+

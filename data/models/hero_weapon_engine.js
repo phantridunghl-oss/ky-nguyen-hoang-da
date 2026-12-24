@@ -1,5 +1,5 @@
-/* ==========================================================================
- * KỶ NGUYÊN HOANG DÃ — HERO, MODULAR ARMOR & 360° WEAPON ENGINE (v1.8.0)
+﻿/* ==========================================================================
+ * KỶ NGUYÊN HOANG DÃ — HERO, MODULAR ARMOR & 360° WEAPON ENGINE (v1.8.5)
  * Đường dẫn: data/models/hero_weapon_engine.js
  * --------------------------------------------------------------------------
  * Chuẩn HD Pixel Art 2.5D Tự Nhiên & Sống Động (120–240FPS+):
@@ -20,7 +20,7 @@
   const ARMOR_MODELS = (global.CUSTOM_ARMOR_MODELS = global.CUSTOM_ARMOR_MODELS || {});
   const WEAPON_MODELS = (global.CUSTOM_WEAPON_MODELS = global.CUSTOM_WEAPON_MODELS || {});
 
-  const VERSION = '1.8.0';
+  const VERSION = '1.8.5';
   const GRID = 48;
   const FOOT_X = 24;
   const FOOT_Y = 44;
@@ -186,7 +186,7 @@
       }
     },
 
-    // Khối thể tích v1.8.0: tự động sinh Base -> Mid-Shadow -> Rim Highlight + tùy chọn chi xa (-20%)
+    // Khối thể tích v1.8.5: tự động sinh Base -> Mid-Shadow -> Rim Highlight + tùy chọn chi xa (-20%)
     volumetricBox: function (ctx, x, y, w, h, baseHex, opts) {
       const o = opts || {};
       const ramp = makeToneRamp(baseHex, !!o.isFarLimb);
@@ -505,7 +505,7 @@
       }
     }
 
-    // Trường hợp 3: tương thích ngược 100% với armorId dạng chuỗi (v1.7.0)
+    // Trường hợp 3: tương thích ngược 100% với armorId dạng chuỗi (v1.8.5)
     const strId = normalizeArmorId(typeof armorInput === 'string' ? armorInput : player && player.armorId);
     if (strId) {
       loadout.head = strId;

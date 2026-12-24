@@ -1,9 +1,9 @@
-/**
+﻿/**
  * Đường dẫn lưu file: data/models/model_giant_frog.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #23 (Đợt 5 — Đầm Lầy & Thủy Sinh Cận Bờ)
  * Loài: Ếch Khổng Lồ (id: 'giant_frog') — Hệ Nước/Đầm Lầy | Tier 1 (Bật Nhảy ⚥, Quất Lưỡi & Săn Côn Trùng)
- * Chuẩn v1.8.0 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.0: grid 44x44 chuẩn gốc, weightClass 'light',
+ * Chuẩn v1.8.5 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.5: grid 44x44 chuẩn gốc, weightClass 'light',
  *   limbCount 4 (2 đùi sau lò xo có màng + 2 chân trước chống), Pre-baked Sheet (6 frame) + drawLive qua Offscreen Canvas 44x44 tái sử dụng.
  * - Giải phẫu đặc trưng: Đôi mắt lồi cỡ lớn nhô cao trên đỉnh đầu (+15% điểm nhấn) có phản quang 1px,
  *   túi thanh quản vàng kem (#ffe17a) phồng nhịp theo hơi thở, thân bè xanh ngọc đầm lầy (#45a858)
@@ -418,7 +418,7 @@
     headOverlayRatio: 0.44,
     tailOverlayRatio: 0.30,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.7.0 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.5 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -31 },
       up:    { x: 0,   y: -31 },

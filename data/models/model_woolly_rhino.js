@@ -1,9 +1,9 @@
-/**
+﻿/**
  * Đường dẫn lưu file: data/models/model_woolly_rhino.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #14 (Đợt 3 — Rừng Sâu & Băng Tuyết)
  * Loài: Tê Giác Lông Mượt (id: 'woolly_rhino') — Hệ Cạn | Tier 2 (Tank Tuyết HP 310, Cleave Húc Sừng Đẩy Lùi)
- * Chuẩn v1.8.0 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.0: weightClass 'heavy', limbCount 4,
+ * Chuẩn v1.8.5 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.5: weightClass 'heavy', limbCount 4,
  *   Pre-baked Sheet (6 frame cốt lõi) + drawLive siêu tốc qua Offscreen Scratch Canvas tái sử dụng.
  * - Giải phẫu đặc trưng: Sừng mũi chính ngà kem (#fff0d1) cong vút ngoại cỡ (+15% vũ khí) kèm sừng phụ,
  *   bướu vai cơ bắp cao phủ lớp lông xù dày tầng nâu xám ấm (#9c8b7a) 3 sắc độ thể tích,
@@ -520,7 +520,7 @@
     headOverlayRatio: 0.48,
     tailOverlayRatio: 0.34,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.7.0 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.5 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -31 },
       up:    { x: 0,   y: -33 },

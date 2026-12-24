@@ -1,9 +1,9 @@
-/**
+﻿/**
  * Đường dẫn lưu file: data/models/model_lava_beetle.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #16 (Mở đầu Đợt 4 — Núi Lửa & Đầm Lầy)
  * Loài: Bọ Dung Nham (id: 'lava_beetle') — Hệ Cạn | Tier 1 (Giáp Núi Lửa HP 240, ⚙ Vô tính, Farm Đá)
- * Chuẩn v1.8.0 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.0: weightClass 'medium', limbCount 6 (dáng đi tripod 6 chân),
+ * Chuẩn v1.8.5 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.5: weightClass 'medium', limbCount 6 (dáng đi tripod 6 chân),
  *   Pre-baked Sheet (6 frame cốt lõi) + drawLive siêu tốc qua Offscreen Scratch Canvas 48x48 tái sử dụng.
  * - Giải phẫu đặc trưng: Bọ cánh cứng tê giác bọc giáp đá núi lửa vòm tròn dày 3 sắc độ thể tích (#a82c1d),
  *   sừng tê giác cong lớn (+15% điểm nhấn) ở đầu mũi ánh chóp dung nham, mai cánh cứng xẻ rãnh nứt dung nham
@@ -399,7 +399,7 @@
     headOverlayRatio: 0.44,
     tailOverlayRatio: 0.30,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.7.0 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.5 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -24 },
       up:    { x: 0,   y: -26 },

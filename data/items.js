@@ -1,6 +1,6 @@
-window.KNG = window.KNG || {};
+﻿window.KNG = window.KNG || {};
 
-window.KNG.ARK_ITEM_BALANCE_VERSION = '1.8.0';
+window.KNG.ARK_ITEM_BALANCE_VERSION = '1.8.5';
 
 // 5 Equipment & Blueprint Rarity Tiers
 window.KNG.RARITIES = [
@@ -56,7 +56,7 @@ window.KNG.ITEMS = {
   element_crystal: { name: 'Tinh Thể Nguyên Tố', icon: '💎', type: 'mat', weight: 0.4, maxStack: 100 },
   tech_scrap: { name: 'Linh Kiện Thép', icon: '⚙️', type: 'mat', weight: 0.5, maxStack: 100 },
 
-  // === FOODS & UTILITY CONSUMABLES (ARK v1.8.0 Healing/Food/Stamina/Torpor/Weight) ===
+  // === FOODS & UTILITY CONSUMABLES (ARK v1.8.5 Healing/Food/Stamina/Torpor/Weight) ===
   berry: { name: 'Quả Dại', icon: '🍒', type: 'food', heal: 8, foodRestore: 12, staRestore: 4, tamePower: 20, effKeep: 0.72, weight: 0.1, maxStack: 100 },
   meat: { name: 'Thịt Sống', icon: '🥩', type: 'food', heal: 12, foodRestore: 20, staRestore: 0, tamePower: 28, effKeep: 0.78, weight: 0.25, maxStack: 40 },
   fish: { name: 'Cá Tươi', icon: '🐟', type: 'food', heal: 10, foodRestore: 18, staRestore: 0, tamePower: 26, effKeep: 0.78, weight: 0.2, maxStack: 40 },
@@ -117,7 +117,7 @@ window.KNG.ITEMS = {
 };
 
 // 33 Weapons & Tools (27 standard + 6 Legendary Boss Weapons)
-// ARK v1.8.0 Torpor Ratios:
+// ARK v1.8.5 Torpor Ratios:
 //   - Fists: 1.5x | Spiked Club: 2.5x
 //   - Blowpipe / Air Tranq (Bow/Crossbow Tranq Arrow): torpor = 4.5x dmg
 //   - Tranq Rifle (Longneck Tranq Dart): torpor = 8.5x dmg
@@ -293,7 +293,7 @@ window.KNG.TUTORIAL_STEPS = [
   { id: 'tut_chest', title: '5. Mở 1 Rương Báu Ấn Ký', desc: 'Khám phá vùng đất mới và bấm E mở Rương Báu.', rewardExp: 500, rewardItems: { alloy: 6, element_crystal: 4, boss_tribute: 1 } }
 ];
 
-// Crafting Bench Recipes mapped to individual techNode IDs (with ARK v1.8.0 craftExp)
+// Crafting Bench Recipes mapped to individual techNode IDs (with ARK v1.8.5 craftExp)
 window.KNG.RECIPES = [
   // Weapons
   { outWeapon: 'stone_axe', techNode: 'w_stone_tools', craftExp: 14, cost: { wood: 3, stone: 2 } },
@@ -428,7 +428,7 @@ window.KNG.getRecipeCraftTime = function(recipe) {
   return 1.6;
 };
 
-// ARK v1.8.0 Crafting EXP Helper
+// ARK v1.8.5 Crafting EXP Helper
 window.KNG.getRecipeCraftExp = function(recipe) {
   if (!recipe) return 0;
   if (typeof recipe.craftExp === 'number' && recipe.craftExp >= 0) return Math.round(recipe.craftExp);

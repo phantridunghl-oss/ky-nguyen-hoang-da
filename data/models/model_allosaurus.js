@@ -1,9 +1,9 @@
-/**
+﻿/**
  * Đường dẫn lưu file: data/models/model_allosaurus.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #18 (Đợt 4 — Núi Lửa & Đầm Lầy)
  * Loài: Allosaurus (id: 'allosaurus') — Hệ Cạn | Tier 3 Apex (HP 380, Sư Tử Kỷ Jura, Cắn Xé Chảy Máu)
- * Chuẩn v1.8.0 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.0: grid 52x52 (Tier 3 Apex), weightClass 'heavy', limbCount 2,
+ * Chuẩn v1.8.5 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.5: grid 52x52 (Tier 3 Apex), weightClass 'heavy', limbCount 2,
  *   Pre-baked Sheet (6 frame cốt lõi) + drawLive siêu tốc qua Offscreen Scratch Canvas 52x52 tái sử dụng.
  * - Giải phẫu đặc trưng: Cặp mào sừng mắt (lacrimal crest) vàng hổ phách (#ffb84d) vút ngược (+15% điểm nhấn),
  *   hộp sọ thuôn dài sắc bén, cặp tay trước 3 vuốt cong dài sắc lẹm, hàng gai vảy nhọn chạy dọc sống lưng
@@ -471,7 +471,7 @@
     headOverlayRatio: 0.44,
     tailOverlayRatio: 0.36,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.7.0 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.5 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -43 },
       up:    { x: 0,   y: -43 },

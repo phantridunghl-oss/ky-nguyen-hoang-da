@@ -1,9 +1,9 @@
-/**
+﻿/**
  * Đường dẫn lưu file: data/models/model_cyber_ptera.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #42 (Đợt 9 — Quân Đoàn Cơ Khí Mecha Đỉnh Cao)
  * Loài: Cyber Ptera (id: 'cyber_ptera') — Hệ Không | Tier 2 Mecha (⚙ Hack EMP, Tiêm Kích Dực Long Bắn Laser RANGED)
- * Chuẩn v1.8.0 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.0: grid 52x52 (Tier 2 tiêm kích sải cánh rộng), weightClass 'medium',
+ * Chuẩn v1.8.5 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.5: grid 52x52 (Tier 2 tiêm kích sải cánh rộng), weightClass 'medium',
  *   limbCount 2 (đôi cánh khung thép căng màng hologram toàn biên độ), Pre-baked Sheet (6 frame) + drawLive qua Offscreen
  *   Canvas 52x52 tái sử dụng (0 cấp phát mỗi frame, 0% shadowBlur).
  * - Giải phẫu đặc trưng: Đôi cánh tiêm kích khung thép xám xanh 3 sắc độ thể tích (#3c5675, viền thép #a3bcd6) căng màng
@@ -354,7 +354,7 @@
     headOverlayRatio: 0.44,
     tailOverlayRatio: 0.34,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.7.0 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.5 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -31 },
       up:    { x: 0,   y: -37 },

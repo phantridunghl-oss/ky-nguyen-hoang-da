@@ -1,5 +1,5 @@
-/* ==========================================================================
- * KỶ NGUYÊN HOANG DÃ — WORLD & CRAFTING BALANCE ENGINE (v1.8.0)
+﻿/* ==========================================================================
+ * KỶ NGUYÊN HOANG DÃ — WORLD & CRAFTING BALANCE ENGINE (v1.8.5)
  * Đường dẫn: data/models/world_crafting_balance_v18.js
  * --------------------------------------------------------------------------
  * Module độc lập tự động hook sạch vào window.KNG (0 cần sửa js/game.js):
@@ -22,7 +22,7 @@
   'use strict';
 
   const KNG = (global.KNG = global.KNG || {});
-  const VERSION = '1.8.0';
+  const VERSION = '1.8.5';
 
   // ========================================================================
   // PHẦN 1: CÂN BẰNG CÔNG THỨC CHẾ TẠO CHUẨN ARK (KHỚP 100% ID data/items.js)

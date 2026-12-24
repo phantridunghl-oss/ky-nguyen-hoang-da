@@ -1,9 +1,9 @@
-/**
+﻿/**
  * Đường dẫn lưu file: data/models/model_coelacanth.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #22 (Đợt 5 — Đỉnh Cao & Thủy Sinh)
  * Loài: Cá Vây Tay (id: 'coelacanth') — Hệ Nước | Tier 1 (Hóa Thạch Sống ⚥, Thịt Cá & Dầu Cổ Đại)
- * Chuẩn v1.8.0 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.0: grid 40x40 siêu nhẹ cho đàn cá, weightClass 'light',
+ * Chuẩn v1.8.5 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.5: grid 40x40 siêu nhẹ cho đàn cá, weightClass 'light',
  *   limbCount 4 (2 cặp vây tay chèo nước), Pre-baked Sheet (6 frame) + drawLive qua Offscreen Canvas 40x40 tái sử dụng.
  * - Giải phẫu đặc trưng: Đuôi 3 thùy cổ đại (tri-lobed tail) xòe rộng (+15% điểm nhấn) viền tia xanh băng (#b8f2ff),
  *   2 cặp vây tay có cuống thịt (lobe-fins, vây xa tối hơn 20%), thân vảy giáp xanh lam biển sâu (#3b9eb5)
@@ -373,7 +373,7 @@
     headOverlayRatio: 0.40,
     tailOverlayRatio: 0.36,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.7.0 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.5 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -22 },
       up:    { x: 0,   y: -25 },

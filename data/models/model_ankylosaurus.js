@@ -1,9 +1,9 @@
-/**
+﻿/**
  * Đường dẫn lưu file: data/models/model_ankylosaurus.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #17 (Đợt 4 — Núi Lửa & Đầm Lầy)
  * Loài: Ankylosaurus (id: 'ankylosaurus') — Hệ Cạn | Tier 2+ (Pháo Đài Đập Đá/Quặng HP 320, Cleave Chùy Đuôi)
- * Chuẩn v1.8.0 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.0: weightClass 'heavy', limbCount 4,
+ * Chuẩn v1.8.5 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.5: weightClass 'heavy', limbCount 4,
  *   Pre-baked Sheet (6 frame cốt lõi) + drawLive siêu tốc qua Offscreen Scratch Canvas 48x48 tái sử dụng.
  * - Giải phẫu đặc trưng: Pháo đài giáp thấp rộng bọc mai đá xám nâu (#8f7e6b) 3 sắc độ thể tích phân khúc tấm giáp,
  *   phủ hàng gai xương màu ngà (#e0c9a4), đầu tam giác bọc giáp 4 sừng góc má/trán và chùy xương đập đá
@@ -443,7 +443,7 @@
     headOverlayRatio: 0.42,
     tailOverlayRatio: 0.44,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.7.0 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.5 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -25 },
       up:    { x: 0,   y: -28 },

@@ -1,6 +1,6 @@
-window.KNG = window.KNG || {};
+﻿window.KNG = window.KNG || {};
 
-window.KNG.ARK_CREATURE_BALANCE_VERSION = '1.8.0';
+window.KNG.ARK_CREATURE_BALANCE_VERSION = '1.8.5';
 
 window.KNG.ELEMENTS = {
   fire: { name: 'Hỏa', color: '#ff6026', glow: 'rgba(255,96,38,0.45)', icon: '🔥' },
@@ -9,7 +9,7 @@ window.KNG.ELEMENTS = {
   poison: { name: 'Độc', color: '#6eff42', glow: 'rgba(110,255,66,0.45)', icon: '☣️' }
 };
 
-// ===== ARK v1.8.0 Growth Presets (Wild vs Tamed per Level) =====
+// ===== ARK v1.8.5 Growth Presets (Wild vs Tamed per Level) =====
 // Wild HP growth >= 0.065 ensures wild HP always outpaces Torpor (0.06/lv),
 // guaranteeing tranquilizable creatures ALWAYS knock out before dying at any level.
 const WILD_GROWTH = {
@@ -31,7 +31,7 @@ const TAMED_GROWTH = {
 };
 
 // 45 Species (37 Prehistoric + 8 Mecha) + 5 Super Bosses = 50 Species
-// Balanced strictly to ARK v1.8.0 Food Chain, Torpor/EMP thresholds, Food Drain & EXP Rewards
+// Balanced strictly to ARK v1.8.5 Food Chain, Torpor/EMP thresholds, Food Drain & EXP Rewards
 window.KNG.CREATURES = [
   // ================= HỆ CẠN (21) =================
   {
@@ -460,7 +460,7 @@ window.KNG.BOSSES = {
   }
 };
 
-// ================= ARK v1.8.0 Creature Stat, Torpor & EXP Helpers =================
+// ================= ARK v1.8.5 Creature Stat, Torpor & EXP Helpers =================
 window.KNG.getCreatureMaxTorpor = function(spec, level) {
   if (!spec || spec.torporImmune || spec.mecha || spec.isBoss || (spec.id && spec.id.startsWith('boss_'))) return 0;
   const lv = Math.max(1, Math.floor(Number(level) || 1));

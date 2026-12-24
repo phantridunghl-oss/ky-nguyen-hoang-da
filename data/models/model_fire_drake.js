@@ -1,9 +1,9 @@
-/**
+﻿/**
  * Đường dẫn lưu file: data/models/model_fire_drake.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #36 (Mở màn Đợt 8 — Rồng Nguyên Tố & Cơ Khí Tiền Sử)
  * Loài: Hỏa Long (id: 'fire_drake') — Hệ Không | Tier 3 (Rồng Lửa Phun Cầu Hỏa RANGED #ff6a26)
- * Chuẩn v1.8.0 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.0: grid 56x56 (Tier 3 Elemental Dragon), weightClass 'colossal',
+ * Chuẩn v1.8.5 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.5: grid 56x56 (Tier 3 Elemental Dragon), weightClass 'colossal',
  *   limbCount 2 (đôi cánh Wyvern màng lửa toàn biên độ + chân vuốt rồng), Pre-baked Sheet (6 frame) + drawLive qua Offscreen Canvas 56x56 tái sử dụng.
  * - Giải phẫu đặc trưng: Cặp sừng vương miện rồng cong sắc (+15% điểm nhấn) vàng rực (#ffdf4d), đôi cánh Wyvern khung vảy đỏ hồng ngọc
  *   3 sắc độ thể tích (#cf3827) căng màng lửa cam-vàng rực rỡ (#ff6a26), hàng gai sống lưng nhọn, giáp bụng vảy vàng,
@@ -442,7 +442,7 @@
     headOverlayRatio: 0.44,
     tailOverlayRatio: 0.38,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.7.0 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.5 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -38 },
       up:    { x: 0,   y: -44 },
