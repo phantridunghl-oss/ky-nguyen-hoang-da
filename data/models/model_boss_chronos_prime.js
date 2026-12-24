@@ -2,8 +2,8 @@
  * Đường dẫn lưu file: data/models/model_boss_chronos_prime.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #49 (Đợt 10 — 5 Siêu Boss Huyền Thoại)
  * Siêu Boss: Thần Lõi Chronos Prime (id: 'boss_chronos_prime') — Hệ Cạn | Trùm Tối Thượng Lv.100 (Mecha Laser + Lôi Điện Lightning)
- * Chuẩn v1.8.6 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.6: grid 64x64 (Siêu Boss Tối Thượng uy nghi nhất game, displayW/H = 128x128),
+ * Chuẩn v1.8.7 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.7: grid 64x64 (Siêu Boss Tối Thượng uy nghi nhất game, displayW/H = 128x128),
  *   weightClass 'colossal', limbCount 2 (cặp đùi piston Titan bọc giáp vàng kim + đôi tay 2 vuốt năng lượng), Pre-baked Sheet
  *   (6 frame) + drawLive qua Offscreen Canvas 64x64 tái sử dụng (0 cấp phát mỗi frame, 0% shadowBlur).
  * - Giải phẫu đặc trưng: Cánh tản nhiệt năng lượng Chronos xòe hình vương miện sau lưng + Cặp Đại Pháo Railgun Laser hạng nặng
@@ -431,7 +431,7 @@
     // Hỗ trợ cảm ứng Mobile (Siêu Boss Tối Thượng Lv.100 lớn nhất game, bán kính chạm rộng ~24%)
     touchRadius: 76,
 
-    // Tỷ lệ tách lớp Z-Order 4 hướng chuẩn v1.8.6 (đầu / đuôi che đúng lớp khi kỵ sĩ cưỡi hoặc đi sau vật cản)
+    // Tỷ lệ tách lớp Z-Order 4 hướng chuẩn v1.8.7 (đầu / đuôi che đúng lớp khi kỵ sĩ cưỡi hoặc đi sau vật cản)
     headOverlayRatio: 0.48,
     tailOverlayRatio: 0.38,
 
@@ -469,7 +469,7 @@
     },
 
     /**
-     * Vẽ 1 frame tĩnh vào cell 64x64 cho Pre-baked Sprite Sheet 6 frame (tương thích 100% v1.8.6 & v1.8.6)
+     * Vẽ 1 frame tĩnh vào cell 64x64 cho Pre-baked Sprite Sheet 6 frame (tương thích 100% v1.8.7 & v1.8.7)
      */
     drawFrame(ctx, dir, frameName, pal) {
       const Engine = window.KNG && window.KNG.ModelEngine;
@@ -599,4 +599,5 @@
 
   window.CUSTOM_CREATURE_MODELS['boss_chronos_prime'] = BOSS_CHRONOS_PRIME_MODEL;
 })();
+
 

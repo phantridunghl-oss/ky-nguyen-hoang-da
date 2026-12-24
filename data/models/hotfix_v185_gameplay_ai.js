@@ -1,6 +1,6 @@
 ﻿/**
  * ============================================================================
- * KỶ NGUYÊN HOANG DÃ — SELF-PATCHING HOTFIX MODULE v1.8.6 (GAMEPLAY & AI)
+ * KỶ NGUYÊN HOANG DÃ — SELF-PATCHING HOTFIX MODULE v1.8.7 (GAMEPLAY & AI)
  * File: data/models/hotfix_v185_gameplay_ai.js
  * ============================================================================
  * Cơ chế: Module Vá Nóng Tự Động Hook (nhúng thẻ <script> vào cuối index.html
@@ -52,7 +52,7 @@
     return;
   }
 
-  const VERSION = '1.8.6';
+  const VERSION = '1.8.7';
 
   // ==========================================================================
   // 0. PHÂN LOẠI TẬP TÍNH NGÀY / ĐÊM CHO TOÀN BỘ LOÀI TRONG data/creatures.js
@@ -871,3 +871,4 @@
     }
   };
 })(typeof window !== 'undefined' ? window : globalThis);
+

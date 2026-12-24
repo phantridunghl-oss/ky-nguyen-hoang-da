@@ -2,8 +2,8 @@
  * Đường dẫn lưu file: data/models/model_giant_beaver.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #25 (Đợt 5 — Đầm Lầy & Thủy Sinh Cận Bờ)
  * Loài: Hải Ly Khổng Lồ (id: 'giant_beaver') — Hệ Nước/Bờ Sông | Tier 1 (Cưỡi Lưỡng Cư, Vua Farm Gỗ Cổ Đại)
- * Chuẩn v1.8.6 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.6: grid 44x44 chuẩn gốc, weightClass 'light',
+ * Chuẩn v1.8.7 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.7: grid 44x44 chuẩn gốc, weightClass 'light',
  *   limbCount 4 (2 chân sau màng bơi + 2 chân trước khỏe), Pre-baked Sheet (6 frame) + drawLive qua Offscreen Canvas 44x44 tái sử dụng.
  * - Giải phẫu đặc trưng: Đuôi mái chèo dẹt to bản có vân vảy lưới (+15% điểm nhấn) màu da xám đậm,
  *   cặp răng cửa đốn gỗ khổng lồ màu cam ngà (#ffb85c) dưới má kem phúng phính (#e0c29b), thân lông nâu hạt dẻ
@@ -377,7 +377,7 @@
     headOverlayRatio: 0.44,
     tailOverlayRatio: 0.36,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.6 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.7 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -29 },
       up:    { x: 0,   y: -29 },
@@ -478,4 +478,5 @@
 
   window.CUSTOM_CREATURE_MODELS[GIANT_BEAVER_MODEL.id] = GIANT_BEAVER_MODEL;
 })();
+
 

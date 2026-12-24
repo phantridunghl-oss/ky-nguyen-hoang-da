@@ -1,6 +1,6 @@
 ﻿/* ==========================================================================
  * KỶ NGUYÊN HOANG DÃ — HD 32x32 ITEM ICONS (1/2): 88 ITEMS + 5 BIẾN THỂ
- * Đường dẫn: data/models/icons_resources_consumables.js (v1.8.6)
+ * Đường dẫn: data/models/icons_resources_consumables.js (v1.8.7)
  * --------------------------------------------------------------------------
  * Phủ 100% toàn bộ 88 ID trong data/items.js (ITEMS) + 5 biến thể đặc biệt:
  *  - 41 Tài nguyên & Khoáng sản
@@ -523,4 +523,5 @@
     if (E._registry[id]) E._registry[id].meta.glow = GLOW_META[id];
   }
 })(typeof window !== 'undefined' ? window : globalThis);
+
 

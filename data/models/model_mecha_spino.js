@@ -2,8 +2,8 @@
  * Đường dẫn lưu file: data/models/model_mecha_spino.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #44 (Đợt 9 — Quân Đoàn Cơ Khí Mecha Đỉnh Cao)
  * Loài: Mecha-Spino (id: 'mecha_spino') — Hệ Nước/Lưỡng Cư | Tier 3 Mecha (⚙ Hack EMP, Cánh Buồm Hologram Plasma & Vuốt Thủy Lực)
- * Chuẩn v1.8.6 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.6: grid 56x56 (Tier 3 Giant Apex Mecha), weightClass 'heavy',
+ * Chuẩn v1.8.7 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.7: grid 56x56 (Tier 3 Giant Apex Mecha), weightClass 'heavy',
  *   limbCount 2 (2 chân sau piston hạng nặng + đôi tay 3 vuốt plasma), Pre-baked Sheet (6 frame) + drawLive qua
  *   Offscreen Canvas 56x56 tái sử dụng (0 cấp phát mỗi frame, 0% shadowBlur).
  * - Giải phẫu đặc trưng: Cánh buồm lưng vòm khổng lồ căng màng năng lượng hologram hồng tím (#ff7ef2, +15% điểm nhấn)
@@ -427,7 +427,7 @@
     headOverlayRatio: 0.45,
     tailOverlayRatio: 0.38,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.6 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.7 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -45 },
       up:    { x: 0,   y: -46 },
@@ -533,4 +533,5 @@
 
   window.CUSTOM_CREATURE_MODELS[MECHA_SPINO_MODEL.id] = MECHA_SPINO_MODEL;
 })();
+
 

@@ -2,8 +2,8 @@
  * Đường dẫn lưu file: data/models/model_triceratops.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #10 (Chốt Đợt 2 — Thú Săn Mồi & Thảo Nguyên)
  * Loài: Triceratops (id: 'triceratops') — Hệ Cạn | Tier 2+ (Cưỡi Tank & Farm Gỗ/Quả, Cleave Húc 3 Sừng, spd 95)
- * Chuẩn v1.8.6 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.6: weightClass 'heavy', limbCount 4,
+ * Chuẩn v1.8.7 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.7: weightClass 'heavy', limbCount 4,
  *   Pre-baked Sheet (6 frame cốt lõi) + drawLive siêu tốc qua Offscreen Scratch Canvas tái sử dụng.
  * - Giải phẫu đặc trưng: Khiên cổ vương miện khổng lồ viền gai xương ngà (#f7e4b5) có hoa văn giáp
  *   (+15% điểm nhấn; con Đực khiên rộng cao & cặp sừng trán dài vượt trội), 3 sừng ngà sắc bén
@@ -436,7 +436,7 @@
     headOverlayRatio: 0.52,
     tailOverlayRatio: 0.36,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.6 + khóa cứng spineAnchor & muzzleAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.7 + khóa cứng spineAnchor & muzzleAnchor)
     headAnchor: {
       down:  { x: 0,   y: -35 },
       up:    { x: 0,   y: -35 },
@@ -542,4 +542,5 @@
 
   window.CUSTOM_CREATURE_MODELS[TRICERATOPS_MODEL.id] = TRICERATOPS_MODEL;
 })();
+
 

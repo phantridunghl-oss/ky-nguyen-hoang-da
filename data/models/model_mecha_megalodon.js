@@ -2,8 +2,8 @@
  * Đường dẫn lưu file: data/models/model_mecha_megalodon.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #43 (Đợt 9 — Quân Đoàn Cơ Khí Mecha Đỉnh Cao)
  * Loài: Mecha-Megalodon (id: 'mecha_megalodon') — Hệ Nước/Đại Dương | Tier 3 Mecha (⚙ Hack EMP, Ngư Lôi Cá Mập Tuabin & Hàm Thủy Lực)
- * Chuẩn v1.8.6 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.6: grid 56x56 (Tier 3 Ocean Apex Mecha), weightClass 'heavy',
+ * Chuẩn v1.8.7 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.7: grid 56x56 (Tier 3 Ocean Apex Mecha), weightClass 'heavy',
  *   limbCount 2 (đôi vây ngực cánh ngầm + đuôi cánh ngầm tuabin thủy lực), Pre-baked Sheet (6 frame) + drawLive qua
  *   Offscreen Canvas 56x56 tái sử dụng (0 cấp phát mỗi frame, 0% shadowBlur).
  * - Giải phẫu đặc trưng: Vây lưng lưỡi đao plasma tam giác dựng cao phát sáng xanh ngọc (#00f2ff, +15% điểm nhấn),
@@ -414,7 +414,7 @@
     headOverlayRatio: 0.44,
     tailOverlayRatio: 0.40,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.6 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.7 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -27 },
       up:    { x: 0,   y: -34 },
@@ -516,4 +516,5 @@
 
   window.CUSTOM_CREATURE_MODELS[MECHA_MEGALODON_MODEL.id] = MECHA_MEGALODON_MODEL;
 })();
+
 

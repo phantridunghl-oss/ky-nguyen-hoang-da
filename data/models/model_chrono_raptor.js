@@ -2,8 +2,8 @@
  * Đường dẫn lưu file: data/models/model_chrono_raptor.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #39 (Đợt 8 — Rồng Nguyên Tố & Quân Đoàn Cơ Khí Mecha)
  * Loài: Chrono Raptor (id: 'chrono_raptor') — Hệ Cạn | Tier 2 Mecha (⚙ Hack EMP, Tàng Hình Stealth & Sát Thủ Tốc Độ)
- * Chuẩn v1.8.6 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.6: grid 48x48 (Tier 2 Mecha sát thủ tốc độ), weightClass 'medium',
+ * Chuẩn v1.8.7 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.7: grid 48x48 (Tier 2 Mecha sát thủ tốc độ), weightClass 'medium',
  *   limbCount 2 (2 chân thủy lực gắn móng liềm plasma + cặp lưỡi dao cổ tay), Pre-baked Sheet (6 frame) + drawLive qua Offscreen Canvas 48x48 tái sử dụng.
  * - Giải phẫu đặc trưng: Mũ giáp kính Visor tím neon (#c46bff) cùng mào năng lượng hologram vút ngược (+15% điểm nhấn),
  *   khung giáp thép xanh chàm vát cạnh 3 sắc độ thể tích (#3e5470) có viền thép sáng (#99b2cf) và khe mạch Chrono phát sáng,
@@ -367,7 +367,7 @@
     headOverlayRatio: 0.42,
     tailOverlayRatio: 0.36,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.6 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.7 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -38 },
       up:    { x: 0,   y: -38 },
@@ -468,4 +468,5 @@
 
   window.CUSTOM_CREATURE_MODELS[CHRONO_RAPTOR_MODEL.id] = CHRONO_RAPTOR_MODEL;
 })();
+
 

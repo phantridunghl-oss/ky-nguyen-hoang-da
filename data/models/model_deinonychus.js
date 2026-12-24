@@ -2,8 +2,8 @@
  * Đường dẫn lưu file: data/models/model_deinonychus.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #05 (Chốt Đợt 1 — Khởi Đầu Thảo Nguyên & Bờ Biển)
  * Loài: Deinonychus (id: 'deinonychus') — Hệ Cạn | Tier 1+ | Raptor Lông Vũ Có Cánh Tay (spd 162)
- * Chuẩn v1.8.6 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.6: weightClass 'light', limbCount 2,
+ * Chuẩn v1.8.7 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.7: weightClass 'light', limbCount 2,
  *   Pre-baked Sheet (6 frame cốt lõi) + drawLive siêu tốc qua Offscreen Scratch Canvas tái sử dụng.
  * - Giải phẫu đặc trưng: Đôi cánh tay lông vũ 2 tầng (xanh lam ngọc #3b808f viền đỏ san hô #ff7059, chóp vàng cho Đực)
  *   tách lớp cánh xa tối 20% và BUNG XÒE NHƯ CHIM ƯNG theo 3 pha vồ chém (Anticipation -> Strike -> Recoil),
@@ -476,7 +476,7 @@
     headOverlayRatio: 0.46,
     tailOverlayRatio: 0.45,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.6 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.7 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -30 },
       up:    { x: 0,   y: -30 },
@@ -574,4 +574,5 @@
 
   window.CUSTOM_CREATURE_MODELS[DEINONYCHUS_MODEL.id] = DEINONYCHUS_MODEL;
 })();
+
 

@@ -2,8 +2,8 @@
  * Đường dẫn lưu file: data/models/model_megalodon.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #29 (Đợt 6 — Thủy Quái & Đại Dương Cổ Đại)
  * Loài: Cá Mập Megalodon (id: 'megalodon') — Hệ Nước/Đại Dương | Tier 3 (Bá Chủ Đại Dương, Hàm Răng Khổng Lồ)
- * Chuẩn v1.8.6 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.6: grid 56x56 (Tier 3 Ocean Apex), weightClass 'heavy',
+ * Chuẩn v1.8.7 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.7: grid 56x56 (Tier 3 Ocean Apex), weightClass 'heavy',
  *   limbCount 2 (đôi vây ngực lướt nước rộng), Pre-baked Sheet (6 frame) + drawLive qua Offscreen Canvas 56x56 tái sử dụng.
  * - Giải phẫu đặc trưng: Vây lưng tam giác dựng cao (+15% điểm nhấn), đuôi cá mập hình lưỡi liềm quẫy mạnh 2 đốt,
  *   thân ngư lôi cơ bắp 3 sắc độ thể tích phân mảng lưng xanh thép (#41658a) & bụng trắng băng (#d9ecff),
@@ -382,7 +382,7 @@
     headOverlayRatio: 0.44,
     tailOverlayRatio: 0.40,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.6 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.7 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -27 },
       up:    { x: 0,   y: -34 },
@@ -477,4 +477,5 @@
 
   window.CUSTOM_CREATURE_MODELS[MEGALODON_MODEL.id] = MEGALODON_MODEL;
 })();
+
 

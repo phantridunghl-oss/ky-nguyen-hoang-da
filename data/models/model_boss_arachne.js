@@ -2,8 +2,8 @@
  * Đường dẫn lưu file: data/models/model_boss_arachne.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #46 (Mở màn Đợt 10 — 5 Siêu Boss Huyền Thoại)
  * Siêu Boss: Nữ Hoàng Độc Tơ Arachne (id: 'boss_arachne') — Hệ Cạn | Siêu Boss Đầm Lầy (Nguyên tố Độc Poison)
- * Chuẩn v1.8.6 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.6: grid 64x64 (Siêu Boss Huyền Thoại, displayW/H = 112x112),
+ * Chuẩn v1.8.7 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.7: grid 64x64 (Siêu Boss Huyền Thoại, displayW/H = 112x112),
  *   weightClass 'colossal', limbCount 8 (8 chân nhện gai góc bước xen kẽ), Pre-baked Sheet (6 frame) + drawLive qua
  *   Offscreen Canvas 64x64 tái sử dụng (0 cấp phát mỗi frame, 0% shadowBlur).
  * - Giải phẫu đặc trưng: Bụng Nhện Chúa khổng lồ mang hoa văn đồng hồ cát & túi nọc dạ quang xanh axit (#8aff42,
@@ -402,7 +402,7 @@
     headOverlayRatio: 0.45,
     tailOverlayRatio: 0.44,
 
-    // Điểm neo chuẩn 4 hướng cho Boss (giữ khớp 100% v1.8.6 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng cho Boss (giữ khớp 100% v1.8.7 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -42 },
       up:    { x: 0,   y: -56 },
@@ -498,4 +498,5 @@
 
   window.CUSTOM_CREATURE_MODELS[BOSS_ARACHNE_MODEL.id] = BOSS_ARACHNE_MODEL;
 })();
+
 

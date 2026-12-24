@@ -1,6 +1,6 @@
 ﻿/**
  * ============================================================================
- * KỶ NGUYÊN HOANG DÃ — SELF-PATCHING HOTFIX MODULE v1.8.6
+ * KỶ NGUYÊN HOANG DÃ — SELF-PATCHING HOTFIX MODULE v1.8.7
  * File: data/models/hotfix_v185_render_saddle.js
  * ============================================================================
  * Cơ chế: Module Vá Nóng Tự Động Hook (nhúng thẻ <script> vào index.html ngay
@@ -57,13 +57,8 @@
   // ==========================================================================
   // 0. HẰNG SỐ CẤU HÌNH HIỆU NĂNG & ĐỒNG HỒ CHÍNH XÁC
   // ==========================================================================
-  const VERSION = '1.8.6';
-  const CHUNK_WORLD_PX = 512;          // Kích thước mỗi Terrain Chunk (px thế giới)
-  const CHUNK_CANVAS_PX = 256;         // Độ phân giải offscreen canvas mỗi chunk (pixel art 2x sắc nét)
-  const TERRAIN_LRU_MAX_CHUNKS = 96;   // >= 80 chunks dùng chung toàn bộ thế giới, không xóa khi đổi zone
+  const VERSION = '1.8.7';
   const ZONE_GRID_LRU_MAX = 24;        // Lưu lưới địa hình toán học tối đa 24 vùng gần nhất
-  const MAX_NEW_CHUNKS_PER_FRAME = 1;  // Tối đa 1 chunk địa hình mới mỗi frame
-  const MAX_BAKE_BUDGET_MS = 2.0;      // Ngân sách bake chunk <= 2.0ms/frame
   const MAX_SPRITE_BAKES_PER_FRAME = 1;// Tối đa 1 sprite phụ bake mới mỗi frame khi vào vùng mới
   const BANNER_DURATION_MS = 2600;     // Thời gian hiển thị Banner khu vực mới: 2.6s
   const BANNER_COOLDOWN_MS = 4500;     // Cooldown chống nháy liên tục ở ranh giới: 4.5s
@@ -87,30 +82,6 @@
   function easeInOutQuad(t) {
     const x = clamp(t, 0, 1);
     return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
-  }
-
-  function hexToRgb(hex) {
-    const clean = String(hex || '#4b9442').replace('#', '');
-    const v = parseInt(clean.length === 3
-      ? clean[0] + clean[0] + clean[1] + clean[1] + clean[2] + clean[2]
-      : clean, 16);
-    if (isNaN(v)) return [75, 148, 66];
-    return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
-  }
-
-  function rgbStr(r, g, b, a) {
-    const cr = r < 0 ? 0 : (r > 255 ? 255 : (r | 0));
-    const cg = g < 0 ? 0 : (g > 255 ? 255 : (g | 0));
-    const cb = b < 0 ? 0 : (b > 255 ? 255 : (b | 0));
-    if (a === undefined || a >= 1) return 'rgb(' + cr + ',' + cg + ',' + cb + ')';
-    return 'rgba(' + cr + ',' + cg + ',' + cb + ',' + a.toFixed(3) + ')';
-  }
-
-  function hash2(ix, iy, seed) {
-    let n = Math.imul(ix | 0, 374761393) + Math.imul(iy | 0, 668265263) + Math.imul(seed | 0, 1442695041);
-    n = (n ^ (n >>> 13)) | 0;
-    n = Math.imul(n, 1274126177);
-    return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
   }
 
   function createCanvas(w, h) {
@@ -151,11 +122,9 @@
   };
 
   // ==========================================================================
-  // 1. PILLAR 1: UNIFIED TERRAIN CHUNK LRU CACHE (>= 96 CHUNKS), TIME-SLICED
-  //    BAKING (<= 1 CHUNK / <= 2.0ms PER FRAME) & O(1) BORDER CLAMPING
+  // 1. PILLAR 1: BẢO VỆ TERRAIN CACHE (KHÔNG XÓA TRẮNG) & O(1) BORDER CLAMPING
+  //    (Phần bake chunk terrain đã chuyển giao hoàn toàn cho hotfix v186)
   // ==========================================================================
-  const terrainChunkLRU = new Map();  // key: zoneId|cx|cy|elevBucket|diving|epoch -> { canvas, ctx, key, lastUsed }
-  const chunkCanvasPool = [];         // Tái sử dụng offscreen canvas khi evict LRU (0 GC churn)
   const zoneGridStore = new Map();    // Persistent terrain objects (không bao giờ bị xóa trắng khi đổi zone)
   const underwaterStore = new Map();  // Persistent underwater objects
   let _tilesetEpoch = 0;
@@ -184,63 +153,6 @@
     return _tilesetEpoch;
   }
 
-  function lruGetChunk(key) {
-    const entry = terrainChunkLRU.get(key);
-    if (!entry) return null;
-    // Đẩy về cuối Map (Most Recently Used) trong O(1)
-    terrainChunkLRU.delete(key);
-    terrainChunkLRU.set(key, entry);
-    return entry;
-  }
-
-  function lruPutChunk(key, entry) {
-    if (terrainChunkLRU.has(key)) {
-      terrainChunkLRU.delete(key);
-    } else if (terrainChunkLRU.size >= TERRAIN_LRU_MAX_CHUNKS) {
-      const oldestKey = terrainChunkLRU.keys().next().value;
-      if (oldestKey !== undefined) {
-        const evicted = terrainChunkLRU.get(oldestKey);
-        terrainChunkLRU.delete(oldestKey);
-        if (evicted && evicted.canvas && chunkCanvasPool.length < 16) {
-          chunkCanvasPool.push(evicted);
-        }
-      }
-    }
-    terrainChunkLRU.set(key, entry);
-    metrics.chunkCacheSize = terrainChunkLRU.size;
-  }
-
-  function acquireChunkSurface() {
-    if (chunkCanvasPool.length > 0) {
-      const reused = chunkCanvasPool.pop();
-      reused.ctx.clearRect(0, 0, CHUNK_CANVAS_PX, CHUNK_CANVAS_PX);
-      enforceZeroBlurCrisp(reused.ctx);
-      return reused;
-    }
-    const canvas = createCanvas(CHUNK_CANVAS_PX, CHUNK_CANVAS_PX);
-    if (!canvas) return null;
-    const ctx = canvas.getContext('2d');
-    enforceZeroBlurCrisp(ctx);
-    return { canvas: canvas, ctx: ctx };
-  }
-
-  /**
-   * Tính bucket độ cao đặc trưng cho chunk (chunkX, chunkY, elevation)
-   * dùng làm khóa chỉ mục 3 chiều chuẩn xác.
-   */
-  function computeChunkElevBucket(terrain, cx, cy) {
-    if (!terrain || !terrain.elevGrid) return 0;
-    const cols = terrain.cols || 1;
-    const rows = terrain.rows || 1;
-    const cellW = terrain.cellW || 46;
-    const cellH = terrain.cellH || 46;
-    const midX = cx * CHUNK_WORLD_PX + CHUNK_WORLD_PX * 0.5;
-    const midY = cy * CHUNK_WORLD_PX + CHUNK_WORLD_PX * 0.5;
-    const gx = clamp(Math.floor(midX / cellW), 0, cols - 1);
-    const gy = clamp(Math.floor(midY / cellH), 0, rows - 1);
-    return terrain.elevGrid[gy * cols + gx] | 0;
-  }
-
   /**
    * O(1) Border Clamp tuyệt đối: kẹp tọa độ trong biên hợp lệ mà không bao giờ
    * chạy vòng lặp quét props/entities ngoài ranh giới bản đồ.
@@ -258,280 +170,6 @@
     const nx = x < minX ? minX : (x > maxX ? maxX : x);
     const ny = y < minY ? minY : (y > maxY ? maxY : y);
     return { x: nx, y: ny, clamped: (nx !== x || ny !== y) };
-  }
-
-  /**
-   * Vẽ màu nền vùng tạm (fallback tức thời < 0.02ms) khi chunk chưa đến lượt bake
-   * trong frame hiện tại -> đảm bảo 0% nháy đen, 0% giật khung hình.
-   */
-  function drawChunkBackdropFallback(origDrawImage, ctx, zone, isDiving, wx, wy, ww, wh) {
-    if (isDiving) {
-      ctx.fillStyle = '#072a45';
-      ctx.fillRect(wx, wy, ww, wh);
-      return;
-    }
-    if (zone.isSky) {
-      // Sky islands dùng bầu trời phía dưới nên không che kín khoảng không
-      return;
-    }
-    if (zone.isOcean) {
-      ctx.fillStyle = zone.waterColor || '#0d4b73';
-    } else if (zone.isLava) {
-      ctx.fillStyle = zone.bgAlt || '#3a221b';
-    } else {
-      ctx.fillStyle = zone.bg || zone.bgAlt || '#4b9442';
-    }
-    ctx.fillRect(wx, wy, ww, wh);
-  }
-
-  /**
-   * Bake đúng 1 Terrain Chunk (256x256 offscreen canvas) từ elevGrid/biomeGrid/rampGrid
-   * hoặc sao chép trực tiếp vùng tương ứng từ canvas gốc nếu có, giữ tốc độ <= 1.2ms/chunk.
-   */
-  function bakeTerrainChunk(R, zone, terrain, cx, cy, elevBucket, isDiving, epoch) {
-    const surface = acquireChunkSurface();
-    if (!surface) return null;
-    const cctx = surface.ctx;
-    enforceZeroBlurCrisp(cctx);
-
-    const wx0 = cx * CHUNK_WORLD_PX;
-    const wy0 = cy * CHUNK_WORLD_PX;
-    const wx1 = Math.min(zone.width, wx0 + CHUNK_WORLD_PX);
-    const wy1 = Math.min(zone.height, wy0 + CHUNK_WORLD_PX);
-    const chunkWorldW = Math.max(1, wx1 - wx0);
-    const chunkWorldH = Math.max(1, wy1 - wy0);
-
-    // Nếu terrain đã có canvas nguồn chất lượng cao (từ buildZoneTerrain/buildUnderwaterTerrain),
-    // cắt trực tiếp vào chunk 256x256 -> cực nhanh (~0.15-0.4ms) và giữ 100% mỹ thuật gốc!
-    const srcCanvas = terrain && terrain._sourceHighResCanvas;
-    if (srcCanvas && srcCanvas.width >= 64 && srcCanvas.height >= 64) {
-      const sx = (wx0 / zone.width) * srcCanvas.width;
-      const sy = (wy0 / zone.height) * srcCanvas.height;
-      const sw = (chunkWorldW / zone.width) * srcCanvas.width;
-      const sh = (chunkWorldH / zone.height) * srcCanvas.height;
-      const dw = Math.ceil((chunkWorldW / CHUNK_WORLD_PX) * CHUNK_CANVAS_PX);
-      const dh = Math.ceil((chunkWorldH / CHUNK_WORLD_PX) * CHUNK_CANVAS_PX);
-      cctx.drawImage(srcCanvas, sx, sy, sw, sh, 0, 0, dw, dh);
-      return {
-        canvas: surface.canvas,
-        ctx: cctx,
-        zoneId: zone.id,
-        cx: cx,
-        cy: cy,
-        elev: elevBucket,
-        diving: isDiving,
-        epoch: epoch,
-        drawW: dw,
-        drawH: dh,
-        worldW: chunkWorldW,
-        worldH: chunkWorldH
-      };
-    }
-
-    // Fallback Procedural Crisp Pixel-Art Baker từ lưới elevGrid/biomeGrid (khi chưa có canvas gốc)
-    const cols = terrain.cols || 96;
-    const rows = terrain.rows || 96;
-    const cellW = terrain.cellW || (zone.width / cols);
-    const cellH = terrain.cellH || (zone.height / rows);
-    const biomeGrid = terrain.biomeGrid;
-    const elevGrid = terrain.elevGrid;
-    const rampGrid = terrain.rampGrid;
-    const waterDepthGrid = terrain.waterDepthGrid;
-
-    const gx0 = clamp(Math.floor(wx0 / cellW), 0, cols - 1);
-    const gy0 = clamp(Math.floor(wy0 / cellH), 0, rows - 1);
-    const gx1 = clamp(Math.ceil(wx1 / cellW), 0, cols);
-    const gy1 = clamp(Math.ceil(wy1 / cellH), 0, rows);
-
-    const scaleX = CHUNK_CANVAS_PX / CHUNK_WORLD_PX;
-    const scaleY = CHUNK_CANVAS_PX / CHUNK_WORLD_PX;
-
-    const baseRgb = hexToRgb(zone.bg || '#4b9442');
-    const altRgb = hexToRgb(zone.bgAlt || '#3f8237');
-    const waterRgb = hexToRgb(isDiving ? '#083252' : (zone.waterColor || '#24a5cc'));
-    const pathRgb = hexToRgb(zone.pathColor || '#c9a36f');
-    const sandRgb = hexToRgb(zone.terrainStyle === 'snow' ? '#dceaf5' : '#e0c78d');
-    const seed = zone.id.split('').reduce(function (a, c) { return (a * 31 + c.charCodeAt(0)) & 65535; }, 7);
-
-    const tsFloor = R && R.assets && R.assets.ts_floor;
-    const tsWater = R && R.assets && R.assets.ts_water;
-    const useTiles = !isDiving && isTilesetReady(R);
-
-    for (let gy = gy0; gy < gy1; gy++) {
-      const py = Math.floor((gy * cellH - wy0) * scaleY);
-      const ph = Math.max(1, Math.ceil(((gy + 1) * cellH - wy0) * scaleY) - py);
-      for (let gx = gx0; gx < gx1; gx++) {
-        const idx = gy * cols + gx;
-        const b = biomeGrid ? biomeGrid[idx] : 0;
-        const e = elevGrid ? elevGrid[idx] : 0;
-        if (zone.isSky && b === 1 && !isDiving) continue;
-
-        const px = Math.floor((gx * cellW - wx0) * scaleX);
-        const pw = Math.max(1, Math.ceil(((gx + 1) * cellW - wx0) * scaleX) - px);
-        const rh = hash2(gx, gy, seed);
-
-        if (isDiving) {
-          const depthShade = 0.78 + rh * 0.22;
-          cctx.fillStyle = rgbStr(waterRgb[0] * depthShade, waterRgb[1] * depthShade, waterRgb[2] * depthShade, 1);
-          cctx.fillRect(px, py, pw, ph);
-          continue;
-        }
-
-        if (b === 1) {
-          if (zone.isLava) {
-            cctx.fillStyle = rh > 0.72 ? '#ff8b2b' : (rh > 0.35 ? '#d94418' : '#a82610');
-          } else {
-            const wd = waterDepthGrid ? waterDepthGrid[idx] : 1;
-            const k = wd >= 2 ? 0.68 : 0.94;
-            if (useTiles && tsWater) {
-              cctx.drawImage(tsWater, ((gx + gy) & 3) * 16, 0, 16, 16, px, py, pw, ph);
-              if (wd >= 2) {
-                cctx.fillStyle = 'rgba(10,58,104,0.34)';
-                cctx.fillRect(px, py, pw, ph);
-              }
-              continue;
-            }
-            cctx.fillStyle = rgbStr(waterRgb[0] * k, waterRgb[1] * k, waterRgb[2] * k, 1);
-          }
-          cctx.fillRect(px, py, pw, ph);
-        } else if (b === 2) {
-          const k = 0.94 + rh * 0.10;
-          cctx.fillStyle = rgbStr(sandRgb[0] * k, sandRgb[1] * k, sandRgb[2] * k, 1);
-          cctx.fillRect(px, py, pw, ph);
-        } else if (b === 3) {
-          const k = 0.92 + rh * 0.14;
-          cctx.fillStyle = rgbStr(pathRgb[0] * k, pathRgb[1] * k, pathRgb[2] * k, 1);
-          cctx.fillRect(px, py, pw, ph);
-        } else {
-          if (useTiles && tsFloor) {
-            const tileCol = (gx * 3 + gy * 5) & 3;
-            cctx.drawImage(tsFloor, tileCol * 16, 0, 16, 16, px, py, pw, ph);
-          } else {
-            const useAlt = ((gx + gy) & 1) === 1;
-            const src = useAlt ? altRgb : baseRgb;
-            const elevBoost = 1 + clamp(e, -1, 3) * 0.06 + (rh - 0.5) * 0.06;
-            cctx.fillStyle = rgbStr(src[0] * elevBoost, src[1] * elevBoost, src[2] * elevBoost, 1);
-            cctx.fillRect(px, py, pw, ph);
-          }
-          // Gờ bậc độ cao 2.5D sắc nét (chỉ vẽ khi không phải ramp)
-          if (elevGrid && gy + 1 < rows && elevGrid[(gy + 1) * cols + gx] < e && (!rampGrid || rampGrid[idx] === 0)) {
-            cctx.fillStyle = 'rgba(18,14,10,0.38)';
-            cctx.fillRect(px, py + ph - Math.max(2, Math.round(ph * 0.24)), pw, Math.max(2, Math.round(ph * 0.24)));
-          }
-        }
-      }
-    }
-
-    const dw = Math.ceil((chunkWorldW / CHUNK_WORLD_PX) * CHUNK_CANVAS_PX);
-    const dh = Math.ceil((chunkWorldH / CHUNK_WORLD_PX) * CHUNK_CANVAS_PX);
-    return {
-      canvas: surface.canvas,
-      ctx: cctx,
-      zoneId: zone.id,
-      cx: cx,
-      cy: cy,
-      elev: elevBucket,
-      diving: isDiving,
-      epoch: epoch,
-      drawW: dw,
-      drawH: dh,
-      worldW: chunkWorldW,
-      worldH: chunkWorldH
-    };
-  }
-
-  /**
-   * Vẽ toàn bộ Terrain trong vùng nhìn thấy qua Unified Chunk LRU Cache
-   * + Time-Sliced Baking (<= 1 chunk mới/frame, <= 2.0ms/frame).
-   */
-  function drawChunkedTerrainLayer(origDrawImage, ctx, R, zone, terrain, state, vw, vh, isDiving) {
-    const zoom = (state && state.camZoom) || 1.0;
-    const effVw = vw / zoom;
-    const effVh = vh / zoom;
-    const camX = (state && typeof state.camX === 'number') ? state.camX : (zone.width * 0.5);
-    const camY = (state && typeof state.camY === 'number') ? state.camY : (zone.height * 0.5);
-
-    const maxCx = Math.max(0, Math.ceil(zone.width / CHUNK_WORLD_PX) - 1);
-    const maxCy = Math.max(0, Math.ceil(zone.height / CHUNK_WORLD_PX) - 1);
-
-    // O(1) viewport-to-chunk clamping (không bao giờ duyệt chunk ngoài biên bản đồ)
-    const cx0 = clamp(Math.floor((camX - effVw * 0.5 - 64) / CHUNK_WORLD_PX), 0, maxCx);
-    const cy0 = clamp(Math.floor((camY - effVh * 0.5 - 64) / CHUNK_WORLD_PX), 0, maxCy);
-    const cx1 = clamp(Math.floor((camX + effVw * 0.5 + 64) / CHUNK_WORLD_PX), 0, maxCx);
-    const cy1 = clamp(Math.floor((camY + effVh * 0.5 + 64) / CHUNK_WORLD_PX), 0, maxCy);
-
-    const epoch = checkTilesetEpoch(R);
-    const frameStartMs = nowMs();
-    let bakedThisFrame = 0;
-
-    // Chọn ứng viên gần tâm camera nhất nếu có nhiều chunk chưa bake
-    let bestMissCx = -1;
-    let bestMissCy = -1;
-    let bestMissElev = 0;
-    let bestMissKey = '';
-    let bestMissDistSq = Infinity;
-
-    enforceZeroBlurCrisp(ctx);
-
-    for (let cy = cy0; cy <= cy1; cy++) {
-      for (let cx = cx0; cx <= cx1; cx++) {
-        const elevBucket = computeChunkElevBucket(terrain, cx, cy);
-        const key = zone.id + '|' + cx + '|' + cy + '|' + elevBucket + '|' + (isDiving ? 1 : 0) + '|' + epoch;
-        const cached = lruGetChunk(key);
-        const wx = cx * CHUNK_WORLD_PX;
-        const wy = cy * CHUNK_WORLD_PX;
-        const ww = Math.min(CHUNK_WORLD_PX, zone.width - wx);
-        const wh = Math.min(CHUNK_WORLD_PX, zone.height - wy);
-
-        if (cached && cached.canvas) {
-          metrics.chunkHits++;
-          origDrawImage.call(ctx, cached.canvas, 0, 0, cached.drawW, cached.drawH, wx, wy, cached.worldW, cached.worldH);
-        } else {
-          metrics.chunkMisses++;
-          // Thử dùng chunk của epoch cũ hơn (nếu có) để tránh nháy khi tileset vừa tải xong
-          const prevEpochKey = epoch > 0
-            ? (zone.id + '|' + cx + '|' + cy + '|' + elevBucket + '|' + (isDiving ? 1 : 0) + '|' + (epoch - 1))
-            : '';
-          const staleChunk = prevEpochKey ? terrainChunkLRU.get(prevEpochKey) : null;
-          if (staleChunk && staleChunk.canvas) {
-            origDrawImage.call(ctx, staleChunk.canvas, 0, 0, staleChunk.drawW, staleChunk.drawH, wx, wy, staleChunk.worldW, staleChunk.worldH);
-          } else {
-            drawChunkBackdropFallback(origDrawImage, ctx, zone, isDiving, wx, wy, ww, wh);
-          }
-
-          const midX = wx + ww * 0.5;
-          const midY = wy + wh * 0.5;
-          const dSq = (midX - camX) * (midX - camX) + (midY - camY) * (midY - camY);
-          if (dSq < bestMissDistSq) {
-            bestMissDistSq = dSq;
-            bestMissCx = cx;
-            bestMissCy = cy;
-            bestMissElev = elevBucket;
-            bestMissKey = key;
-          }
-        }
-      }
-    }
-
-    // Time-Sliced Baking: Tối đa 1 terrain chunk mới mỗi frame & giữ <= 2.0ms/frame
-    if (bestMissCx >= 0 && bakedThisFrame < MAX_NEW_CHUNKS_PER_FRAME) {
-      const elapsed = nowMs() - frameStartMs;
-      if (elapsed < MAX_BAKE_BUDGET_MS) {
-        const t0 = nowMs();
-        const fresh = bakeTerrainChunk(R, zone, terrain, bestMissCx, bestMissCy, bestMissElev, isDiving, epoch);
-        const dtMs = nowMs() - t0;
-        metrics.lastChunkBakeMs = dtMs;
-        if (dtMs > metrics.maxChunkBakeMs) metrics.maxChunkBakeMs = dtMs;
-        if (fresh && fresh.canvas) {
-          lruPutChunk(bestMissKey, fresh);
-          metrics.chunksBaked++;
-          bakedThisFrame++;
-          const wx = bestMissCx * CHUNK_WORLD_PX;
-          const wy = bestMissCy * CHUNK_WORLD_PX;
-          origDrawImage.call(ctx, fresh.canvas, 0, 0, fresh.drawW, fresh.drawH, wx, wy, fresh.worldW, fresh.worldH);
-        }
-      }
-    }
   }
 
   /**
@@ -1382,12 +1020,6 @@
         }
         const built = origBuildZoneTerrain.call(this, zone);
         if (built) {
-          if (built.canvas) {
-            built._sourceHighResCanvas = built.canvas;
-            built.canvas._v185ChunkedTerrain = built;
-            built.canvas._v185Zone = zone;
-            built.canvas._v185IsDiving = false;
-          }
           if (zoneGridStore.size >= ZONE_GRID_LRU_MAX) {
             const oldestZone = zoneGridStore.keys().next().value;
             if (oldestZone !== undefined && oldestZone !== zone.id) {
@@ -1415,12 +1047,6 @@
         }
         const built = origBuildUnderwater.call(this, zone);
         if (built) {
-          if (built.canvas) {
-            built._sourceHighResCanvas = built.canvas;
-            built.canvas._v185ChunkedTerrain = built;
-            built.canvas._v185Zone = zone;
-            built.canvas._v185IsDiving = true;
-          }
           underwaterStore.set(zone.id, built);
           R.underwaterCache[zone.id] = built;
         }
@@ -1472,14 +1098,6 @@
         const zone = KNG.ZONES && KNG.ZONES[state.zoneId];
         if (!zone) return origRender.apply(this, arguments);
 
-        // Đảm bảo terrain đã gắn cờ chunked kể cả khi được build trước lúc hotfix nạp
-        if (state.terrain && state.terrain.canvas && !state.terrain.canvas._v185ChunkedTerrain) {
-          state.terrain._sourceHighResCanvas = state.terrain.canvas;
-          state.terrain.canvas._v185ChunkedTerrain = state.terrain;
-          state.terrain.canvas._v185Zone = zone;
-          state.terrain.canvas._v185IsDiving = false;
-        }
-
         // Cập nhật bộ theo dõi đăng nhập / hồi sinh / dịch chuyển / sang khu vực mới
         updateSpawnAndZoneTracker(state, zone);
 
@@ -1518,30 +1136,35 @@
           }
         }
 
-        // Bắt đúng lời gọi drawImage(terrain.canvas) trong World Space để thay bằng
-        // Time-Sliced Chunked Terrain + vẽ Pixel Summon Ring dưới chân nhân vật!
-        const origDrawImage = ctx.drawImage;
-        let drewSummonInWorld = false;
-
-        ctx.drawImage = function interceptedDrawImage(img) {
-          if (img && img._v185ChunkedTerrain) {
-            const targetTerrain = img._v185ChunkedTerrain;
-            const targetZone = img._v185Zone || zone;
-            const isDiving = !!img._v185IsDiving;
-            drawChunkedTerrainLayer(origDrawImage, ctx, R, targetZone, targetTerrain, state, vw, vh, isDiving);
-            if (!drewSummonInWorld && summonRingState.active) {
-              drewSummonInWorld = true;
-              drawPixelSummonRing(ctx, state);
+        // Chỉ gắn hook nhẹ lên ctx.drawImage khi vòng triệu hồi đang bật (0 overhead ở frame thường).
+        // Vẽ drawPixelSummonRing ngay sau lớp terrain, trước thực thể, không phụ thuộc cờ _v185ChunkedTerrain,
+        // và tự khôi phục ctx.drawImage ngay sau khi terrain vẽ xong.
+        const origDrawImage = summonRingState.active ? ctx.drawImage : null;
+        if (origDrawImage) {
+          let drewSummonInWorld = false;
+          ctx.drawImage = function summonAfterTerrainDrawImage(img) {
+            const ret = origDrawImage.apply(this, arguments);
+            if (!drewSummonInWorld && img) {
+              const curTr = state.terrain;
+              const curUw = state.diving && R.underwaterCache ? R.underwaterCache[zone.id] : null;
+              const isTerrainImg =
+                (curTr && img === curTr.canvas) ||
+                (curUw && img === curUw.canvas) ||
+                !!img._v186HDTerrain;
+              if (isTerrainImg) {
+                drewSummonInWorld = true;
+                ctx.drawImage = origDrawImage;
+                drawPixelSummonRing(ctx, state);
+              }
             }
-            return;
-          }
-          return origDrawImage.apply(this, arguments);
-        };
+            return ret;
+          };
+        }
 
         try {
           origRender.apply(this, arguments);
         } finally {
-          ctx.drawImage = origDrawImage;
+          if (origDrawImage) ctx.drawImage = origDrawImage;
           if (tr) {
             if (savedDecos !== null) tr.decos = savedDecos;
             if (savedLily !== null) tr.lilyPads = savedLily;
@@ -1618,8 +1241,8 @@
     },
     getMetrics: function () {
       return Object.assign({}, metrics, {
-        chunkCacheSize: terrainChunkLRU.size,
-        chunkCacheMax: TERRAIN_LRU_MAX_CHUNKS,
+        chunkCacheSize: 0,
+        chunkCacheMax: 0,
         zoneGridCacheSize: zoneGridStore.size,
         bannerActive: zoneBannerState.active,
         summonActive: summonRingState.active

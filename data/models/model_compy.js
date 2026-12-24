@@ -2,8 +2,8 @@
  * Đường dẫn lưu file: data/models/model_compy.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #02 (Đợt 1 — Khởi Đầu Thảo Nguyên & Bờ Biển)
  * Loài: Compy (id: 'compy') — Hệ Cạn | Tier 1 | Carnivore | Khủng long chạy nhanh
- * Chuẩn v1.8.6 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.6: weightClass 'light', limbCount 2,
+ * Chuẩn v1.8.7 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.7: weightClass 'light', limbCount 2,
  *   Pre-baked Sheet (6 frame cốt lõi) + drawLive siêu tốc qua Offscreen Scratch Canvas tái sử dụng.
  * - Đổ bóng 2.5D Thể tích 3 sắc độ (Base -> Mid-Shadow dưới bụng -> Rim Highlight sống lưng),
  *   chân sau & tay trước phía xa tối hơn 20% (far: true / palette.farBase), mắt bò sát phản quang 1px.
@@ -442,7 +442,7 @@
     headOverlayRatio: 0.45,
     tailOverlayRatio: 0.44,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.6 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.7 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -25 },
       up:    { x: 0,   y: -26 },
@@ -540,4 +540,5 @@
 
   window.CUSTOM_CREATURE_MODELS[COMPY_MODEL.id] = COMPY_MODEL;
 })();
+
 

@@ -2,7 +2,7 @@
 
 (function() {
   let SAVE_KEY = 'kng_save_guest';
-  const SAVE_VERSION = '1.8.6';
+  const SAVE_VERSION = '1.8.7';
   const BASE_MAX_LEVEL = 200;
   const ABSOLUTE_MAX_LEVEL = 300;
   const MAX_PLAYER_LEVEL = ABSOLUTE_MAX_LEVEL;
@@ -46,7 +46,7 @@
   let activeEnhTab = 'upgrade', selectedEnhKey = 'w:fists';
   let adminUnlocked = false, currentModal = null, gmTab = 'player';
   let statAllocMult = 1, showResetConfirm = false;
-  const GAME_VERSION = '1.8.6';
+  const GAME_VERSION = '1.8.7';
   function escHtml(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;')
@@ -397,7 +397,7 @@
       if (pt.zoneId === undefined) pt.zoneId = merged.zoneId || 'camp';
       if (pt.anchorX === undefined) pt.anchorX = pt.x || p.x || 0;
       if (pt.anchorY === undefined) pt.anchorY = pt.y || p.y || 0;
-      // v1.8.6: Recompute postTameBase for legacy pets & strictly lock base SPEED to 100%
+      // v1.8.7: Recompute postTameBase for legacy pets & strictly lock base SPEED to 100%
       if (_arkWS && _arkWS.computePostTameBaseARK) {
         const baseLv = pt.tamedBaseLevel || pt.baseLv || pt.lv || 1;
         const needsRebase = !pt.postTameBase || (baseLv > 5 && pt.postTameBase.oxy === 100 && pt.postTameBase.sta <= 230);
@@ -555,7 +555,7 @@
     const sadKey = getActiveSaddleKey();
     const sadLv = sadKey ? getEnh(sadKey).lv : 0;
     const bb = getBestiaryBonuses();
-    // Balanced ARK v1.8.6 formulas (Lv.1 -> Lv.100+ -> Lv.220) — NEVER auto-fill current HP/STA!
+    // Balanced ARK v1.8.7 formulas (Lv.1 -> Lv.100+ -> Lv.220) — NEVER auto-fill current HP/STA!
     const lvNow = p.lv || 1;
     const hpPerPt = lvNow >= 200 ? 14 : lvNow >= 100 ? 12 : 10;
     const staPerPt = lvNow >= 100 ? 12 : 10;
@@ -2548,7 +2548,7 @@
   const isOnSkyVoid = (z, x, y) => state.terrain ? state.terrain.isSkyVoid(x, y) : false;
   const getElevationAt = (z, x, y) => state.terrain ? state.terrain.getElev(x, y) : 0;
 
-  // ===== v1.8.6: PURE AQUATIC vs AMPHIBIOUS CLASSIFICATION & STRICT DIVING LOCK =====
+  // ===== v1.8.7: PURE AQUATIC vs AMPHIBIOUS CLASSIFICATION & STRICT DIVING LOCK =====
   const AMPHIBIOUS_IDS = new Set(['giant_frog', 'giant_beaver', 'sarco', 'giant_turtle', 'spinosaurus', 'mecha_spino']);
   const PURE_AQUATIC_IDS = new Set(['coelacanth', 'electric_ray', 'megalodon', 'plesiosaur', 'tusoteuthis', 'mecha_megalodon', 'boss_leviathan']);
   function isAmphibiousSpecies(spec) {
@@ -3487,7 +3487,7 @@
         const toolLv = getEnh('w:' + state.player.weaponId).lv;
         const toolMult = 1 + toolLv * 0.1;
         const harvestPet = (state.mounted && state.activePet) ? state.activePet : null;
-        // Resolve nodeSize tier from EnvFlora / EnvWorldNodes for ARK v1.8.6 Harvest Matrix
+        // Resolve nodeSize tier from EnvFlora / EnvWorldNodes for ARK v1.8.7 Harvest Matrix
         let nodeSize = pr.sizeTier || 'medium';
         if (ORGANIC_NODES.has(k) && window.KNG.EnvFlora && window.KNG.EnvFlora.getNodeTraits) {
           const ft = window.KNG.EnvFlora.getNodeTraits(pr, state.zoneId);
@@ -4186,7 +4186,7 @@
     const w = getWeapon(); toast(`Đổi vũ khí: ${w.icon} ${w.name}`, 'info'); updateHUD();
   }
 
-  // ===== v1.8.6: BULLETPROOF DISMOUNT (16-dir scan, auto-land, swim in water, NEVER returns false!) =====
+  // ===== v1.8.7: BULLETPROOF DISMOUNT (16-dir scan, auto-land, swim in water, NEVER returns false!) =====
   function dismountCreature() {
     if (!state || !state.mounted) return;
     const pet = state.activePet;
@@ -4272,7 +4272,7 @@
     return true;
   }
 
-  // ===== v1.8.6: RELEASE TO WILD (UNCLAIM) WITH CONFIRMATION DIALOG =====
+  // ===== v1.8.7: RELEASE TO WILD (UNCLAIM) WITH CONFIRMATION DIALOG =====
   function releasePetToWild(pet) {
     if (!pet || !state) return false;
     if (state.mounted && state.activePet && state.activePet.uid === pet.uid) {
@@ -9255,5 +9255,6 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
+
 
 

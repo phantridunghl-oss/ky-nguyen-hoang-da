@@ -1,5 +1,5 @@
 ﻿/* ==========================================================================
- * KỶ NGUYÊN HOANG DÃ — ENV ROCKS, MINERALS & WORLD NODES 2.5D (v1.8.6 HD)
+ * KỶ NGUYÊN HOANG DÃ — ENV ROCKS, MINERALS & WORLD NODES 2.5D (v1.8.7 HD)
  * Đường dẫn: data/models/models_env_nodes_world.js
  * --------------------------------------------------------------------------
  * Chuẩn HD Pixel Art 2.5D Tự Nhiên & Sống Động (120–240FPS+, 0% shadowBlur):
@@ -27,7 +27,7 @@
   'use strict';
 
   const KNG = (global.KNG = global.KNG || {});
-  const VERSION = '1.8.6';
+  const VERSION = '1.8.7';
   const OUTLINE = [14, 16, 24, 255];
 
   const _nodeCache = new Map();
@@ -254,8 +254,42 @@
   }
 
   // ------------------------------------------------------------------------
-  // 5. BAKE 6 DÁNG ĐÁ TỰ NHIÊN & 5 LOẠI KHOÁNG SẢN 2.5D (48x44)
+  // 5. BAKE 6 DÁNG ĐÁ TỰ NHIÊN & 5 LOẠI KHOÁNG SẢN 2.5D (48x44, ĐÁY TẠI y=42/43)
+  //    Khối bất đối xứng 3 mặt (đỉnh sáng, mặt trước nền, mặt bên tối),
+  //    4 sắc độ (hi / mid / lo / deep), đáy lởm chởm kèm 2-3 viên sỏi.
   // ------------------------------------------------------------------------
+  function makeDeepShade(hex) {
+    if (!hex || hex[0] !== '#' || hex.length !== 7) return '#111827';
+    const r = Math.max(0, Math.round(parseInt(hex.slice(1, 3), 16) * 0.62));
+    const g = Math.max(0, Math.round(parseInt(hex.slice(3, 5), 16) * 0.62));
+    const b = Math.max(0, Math.round(parseInt(hex.slice(5, 7), 16) * 0.68));
+    return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+  }
+
+  function drawBasePebbles(ctx, variant, hi, mid, lo, deep) {
+    // Luôn đặt 2-3 viên sỏi sát đáy (row 42 -> viền 1px chạm đúng row 43)
+    // Viên sỏi trái
+    poly(ctx, [[4, 42], [5, 38], [9, 37], [12, 39], [11, 42]], mid);
+    poly(ctx, [[5, 38], [9, 37], [10, 39], [6, 40]], hi);
+    rect(ctx, 9, 40, 3, 2, lo);
+    rect(ctx, 4, 42, 7, 1, deep);
+
+    // Viên sỏi phải
+    poly(ctx, [[36, 42], [38, 37], [42, 38], [44, 41], [43, 42]], lo);
+    poly(ctx, [[38, 37], [41, 38], [40, 40], [37, 40]], mid);
+    rect(ctx, 38, 38, 2, 1, hi);
+    rect(ctx, 36, 42, 7, 1, deep);
+
+    // Viên sỏi thứ 3 ở giữa/lệch (tuỳ biến thể)
+    if (variant !== 1) {
+      const px = variant === 2 ? 27 : 16;
+      poly(ctx, [[px, 42], [px + 1, 39], [px + 4, 39], [px + 6, 42]], mid);
+      rect(ctx, px + 1, 39, 3, 1, hi);
+      rect(ctx, px + 4, 40, 2, 2, lo);
+      rect(ctx, px, 42, 6, 1, deep);
+    }
+  }
+
   function bakeMineral(type, crackStage, variant, zoneId, shadeShift) {
     const rawKey = (type || 'stone').toLowerCase();
     const spec = MINERAL_SPECS[rawKey] || MINERAL_SPECS.stone;
@@ -278,86 +312,100 @@
     const hi = shiftHex(spec.hi, sh);
     const mid = shiftHex(spec.mid, sh);
     const lo = shiftHex(spec.lo, sh);
+    const deep = makeDeepShade(lo);
     const acc = spec.accent || hi;
 
     if (shape === 'river_pebble') {
-      // Đá cuội sông bo tròn xếp 3 viên tự nhiên
-      ctx.fillStyle = lo;
-      ctx.beginPath(); ctx.ellipse(22, 31, 16, 10, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = mid;
-      ctx.beginPath(); ctx.ellipse(21, 29, 14, 8, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = hi;
-      ctx.beginPath(); ctx.ellipse(17, 25, 8, 4, -0.2, 0, Math.PI * 2); ctx.fill();
-      // Viên cuội phụ bên phải
-      ctx.fillStyle = lo;
-      ctx.beginPath(); ctx.ellipse(35, 34, 8, 6, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = mid;
-      ctx.beginPath(); ctx.ellipse(34, 33, 6, 4, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = hi;
-      ctx.beginPath(); ctx.ellipse(32, 31, 3, 2, 0, 0, Math.PI * 2); ctx.fill();
-      // Ánh ướt ven đá sông
-      rect(ctx, 14, 24, 5, 1, '#f8fafc');
+      // Đá cuội sông bất đối xứng 3 mặt + 4 sắc độ + đáy lởm chởm & sỏi
+      poly(ctx, [[8, 41], [9, 27], [16, 19], [28, 17], [37, 23], [40, 35], [35, 42], [25, 41], [17, 42]], mid);
+      // Đỉnh sáng (mặt trên)
+      poly(ctx, [[9, 27], [16, 19], [28, 17], [31, 22], [20, 26], [11, 29]], hi);
+      // Mặt bên tối (phải)
+      poly(ctx, [[28, 17], [37, 23], [40, 35], [35, 42], [26, 40], [27, 26], [31, 22]], lo);
+      // Rãnh sâu chân đá (sắc độ 4)
+      poly(ctx, [[8, 41], [17, 42], [25, 41], [35, 42], [38, 39], [26, 39], [14, 39]], deep);
+      rect(ctx, 15, 20, 7, 2, '#f8fafc');
+      drawBasePebbles(ctx, v, hi, mid, lo, deep);
     } else if (shape === 'moss_boulder') {
-      // Đá tảng rêu phong vát mặt + mảng rêu xanh phủ đỉnh
-      poly(ctx, [[7, 36], [10, 20], [18, 13], [32, 14], [40, 23], [41, 36], [24, 40]], mid);
-      poly(ctx, [[10, 20], [18, 13], [27, 15], [22, 26], [11, 28]], hi);
-      poly(ctx, [[27, 15], [32, 14], [40, 23], [41, 36], [24, 40], [22, 26]], lo);
-      // Mảng rêu phong 2 sắc độ
-      poly(ctx, [[12, 19], [19, 12], [30, 13], [33, 19], [23, 21], [15, 22]], '#15803d');
-      poly(ctx, [[14, 17], [20, 12], [28, 13], [25, 17], [17, 18]], acc);
-      rect(ctx, 11, 24, 4, 3, '#166534');
+      // Đá tảng rêu phong bất đối xứng 3 mặt + 4 sắc độ + mảng rêu + đáy lởm chởm & sỏi
+      poly(ctx, [[7, 40], [9, 22], [17, 13], [27, 11], [36, 18], [41, 31], [37, 42], [26, 40], [18, 42], [11, 41]], mid);
+      // Mặt đỉnh sáng
+      poly(ctx, [[9, 22], [17, 13], [27, 11], [30, 17], [22, 23], [11, 25]], hi);
+      // Mặt bên tối
+      poly(ctx, [[27, 11], [36, 18], [41, 31], [37, 42], [27, 40], [25, 24], [30, 17]], lo);
+      // Bóng sâu đáy & khe nứt
+      poly(ctx, [[7, 40], [11, 41], [18, 42], [26, 40], [37, 42], [40, 37], [28, 38], [15, 38]], deep);
+      // Mảng rêu phong tự nhiên phủ đỉnh lệch
+      poly(ctx, [[12, 20], [18, 12], [28, 11], [32, 16], [26, 19], [18, 21]], '#15803d');
+      poly(ctx, [[15, 17], [20, 12], [26, 11], [27, 15], [19, 17]], acc);
+      rect(ctx, 11, 23, 3, 3, '#166534');
+      rect(ctx, 29, 25, 2, 4, deep);
+      drawBasePebbles(ctx, v, hi, mid, lo, deep);
     } else if (shape === 'sandstone') {
-      // Vách sa thạch xếp lớp trầm tích ngang
-      const sHi = rawKey === 'stone' || rawKey === 'rock' ? shiftHex('#fcd34d', sh) : hi;
-      const sMid = rawKey === 'stone' || rawKey === 'rock' ? shiftHex('#c2782e', sh) : mid;
-      const sLo = rawKey === 'stone' || rawKey === 'rock' ? shiftHex('#78350f', sh) : lo;
-      poly(ctx, [[6, 37], [9, 26], [39, 26], [42, 37]], sLo);
-      poly(ctx, [[8, 28], [11, 18], [37, 18], [39, 28]], sMid);
-      poly(ctx, [[12, 19], [16, 11], [33, 11], [36, 19]], sHi);
-      // Đường vân trầm tích ngang
-      rect(ctx, 10, 22, 27, 2, sLo);
-      rect(ctx, 8, 30, 31, 2, '#451a03');
-      rect(ctx, 14, 14, 16, 2, '#fef3c7');
+      // Khối sa thạch bất đối xứng 3 mặt (bỏ hoàn toàn dáng hình thang xếp tầng)
+      const sHi = (rawKey === 'stone' || rawKey === 'rock') ? shiftHex('#fde68a', sh) : hi;
+      const sMid = (rawKey === 'stone' || rawKey === 'rock') ? shiftHex('#d97706', sh) : mid;
+      const sLo = (rawKey === 'stone' || rawKey === 'rock') ? shiftHex('#92400e', sh) : lo;
+      const sDeep = makeDeepShade(sLo);
+
+      // Thân khối bất đối xứng 3 mặt
+      poly(ctx, [[7, 41], [8, 24], [15, 12], [29, 10], [38, 19], [41, 35], [36, 42], [27, 40], [19, 42], [11, 40]], sMid);
+      // Đỉnh sáng vát nghiêng
+      poly(ctx, [[8, 24], [15, 12], [29, 10], [31, 16], [22, 21], [10, 25]], sHi);
+      // Mặt bên tối sắc nét
+      poly(ctx, [[29, 10], [38, 19], [41, 35], [36, 42], [27, 40], [26, 22], [31, 16]], sLo);
+      // Bóng sâu đáy lởm chởm & gờ gãy tự nhiên
+      poly(ctx, [[7, 41], [11, 40], [19, 42], [27, 40], [36, 42], [39, 38], [26, 39], [16, 38]], sDeep);
+      // Khe nứt xiên nhẹ tự nhiên (không xếp tầng ngang đều)
+      rect(ctx, 13, 27, 8, 1, sLo);
+      rect(ctx, 20, 28, 4, 1, sDeep);
+      rect(ctx, 30, 25, 6, 1, sDeep);
+      rect(ctx, 16, 14, 9, 2, '#fef3c7');
+      drawBasePebbles(ctx, v, sHi, sMid, sLo, sDeep);
     } else if (shape === 'ice_rock') {
-      // Đá phủ băng tuyết sắc cạnh
-      poly(ctx, [[7, 36], [11, 18], [21, 11], [34, 15], [41, 26], [39, 37], [22, 40]], mid);
-      poly(ctx, [[24, 14], [34, 15], [41, 26], [39, 37], [22, 40], [23, 26]], lo);
-      // Mũ băng tuyết sáng phủ trên
-      poly(ctx, [[11, 19], [21, 10], [33, 14], [35, 21], [24, 22], [15, 23]], '#bae6fd');
-      poly(ctx, [[15, 16], [22, 10], [30, 14], [25, 18]], '#ffffff');
-      rect(ctx, 14, 22, 2, 5, '#e0f2fe');
-      rect(ctx, 29, 20, 2, 6, '#7dd3fc');
+      // Đá phủ băng tuyết bất đối xứng 3 mặt + 4 sắc độ
+      poly(ctx, [[8, 41], [10, 20], [20, 10], [31, 14], [40, 24], [38, 41], [28, 42], [20, 40], [12, 42]], mid);
+      // Mặt bên tối xanh lạnh
+      poly(ctx, [[31, 14], [40, 24], [38, 41], [28, 42], [25, 25], [29, 18]], lo);
+      // Đỉnh băng tuyết sáng
+      poly(ctx, [[10, 20], [20, 10], [31, 14], [29, 19], [20, 22], [11, 24]], hi);
+      poly(ctx, [[15, 16], [21, 10], [27, 13], [24, 17]], '#ffffff');
+      // Bóng sâu chân đá
+      poly(ctx, [[8, 41], [12, 42], [20, 40], [28, 42], [38, 41], [38, 37], [26, 38], [15, 38]], deep);
+      rect(ctx, 14, 23, 2, 5, '#e0f2fe');
+      rect(ctx, 31, 22, 2, 6, '#7dd3fc');
+      drawBasePebbles(ctx, v, hi, mid, lo, deep);
     } else if (shape === 'basalt') {
-      // Đá bazan cột lục giác nứt khe dung nham
-      rect(ctx, 9, 22, 9, 16, lo);
-      rect(ctx, 9, 22, 4, 15, mid);
-      rect(ctx, 10, 21, 7, 3, hi);
-      rect(ctx, 18, 12, 12, 27, mid);
-      rect(ctx, 18, 12, 4, 26, hi);
-      rect(ctx, 26, 12, 4, 27, lo);
-      rect(ctx, 19, 10, 10, 3, hi);
-      rect(ctx, 30, 19, 9, 19, lo);
-      rect(ctx, 30, 19, 4, 18, mid);
-      rect(ctx, 31, 18, 7, 3, hi);
-      // Khe dung nham sáng rực giữa các cột bazan
-      rect(ctx, 17, 23, 2, 13, '#ea580c');
-      rect(ctx, 17, 26, 1, 7, '#fde047');
-      rect(ctx, 29, 21, 2, 14, '#fb923c');
+      // Khối đá bazan bất đối xứng 3 mặt + khe dung nham rực lửa + 4 sắc độ
+      poly(ctx, [[7, 41], [9, 21], [19, 11], [28, 10], [37, 17], [41, 33], [36, 42], [25, 40], [17, 42]], mid);
+      // Đỉnh sáng
+      poly(ctx, [[9, 21], [19, 11], [28, 10], [30, 16], [21, 22], [11, 24]], hi);
+      // Mặt bên tối
+      poly(ctx, [[28, 10], [37, 17], [41, 33], [36, 42], [25, 40], [24, 23], [30, 16]], lo);
+      // Bóng sâu đáy
+      poly(ctx, [[7, 41], [17, 42], [25, 40], [36, 42], [40, 36], [27, 38], [14, 38]], deep);
+      // Khe dung nham chéo tự nhiên giữa các mặt đá
+      rect(ctx, 18, 22, 2, 14, '#ea580c');
+      rect(ctx, 18, 25, 1, 7, '#fde047');
+      rect(ctx, 29, 19, 2, 12, '#fb923c');
+      rect(ctx, 30, 22, 1, 5, '#fef08a');
+      drawBasePebbles(ctx, v, hi, mid, lo, deep);
     } else if (shape === 'stalagmite') {
-      // Măng đá hang ngầm 3 chóp nhọn dựng đứng
-      poly(ctx, [[14, 38], [8, 36], [13, 15], [19, 36]], lo);
-      poly(ctx, [[13, 15], [10, 35], [14, 35]], mid);
-      poly(ctx, [[31, 38], [26, 36], [33, 18], [39, 37]], lo);
-      poly(ctx, [[33, 18], [29, 36], [33, 36]], hi);
-      // Chóp chính giữa
-      poly(ctx, [[15, 39], [23, 7], [33, 39]], mid);
-      poly(ctx, [[23, 7], [15, 39], [23, 39]], hi);
-      poly(ctx, [[23, 7], [28, 39], [33, 39]], lo);
+      // Măng đá hang ngầm bất đối xứng 3 mặt nhọn dựng đứng + 4 sắc độ
+      poly(ctx, [[9, 41], [11, 24], [16, 17], [20, 24], [24, 7], [32, 21], [37, 26], [39, 41], [28, 42], [19, 40]], mid);
+      // Mặt đỉnh & sườn trái sáng
+      poly(ctx, [[24, 7], [17, 24], [11, 24], [16, 17], [20, 24], [24, 40], [18, 40]], hi);
+      // Mặt bên phải tối
+      poly(ctx, [[24, 7], [32, 21], [37, 26], [39, 41], [28, 42], [25, 25]], lo);
+      // Bóng sâu đáy
+      poly(ctx, [[9, 41], [19, 40], [28, 42], [39, 41], [39, 37], [26, 38], [14, 38]], deep);
+      drawBasePebbles(ctx, v, hi, mid, lo, deep);
     } else if (shape === 'ore_cluster') {
-      // Cụm Quặng Sắt ánh kim / Quặng Vàng nhô khối sắc nét
-      poly(ctx, [[8, 36], [11, 19], [20, 12], [33, 14], [40, 24], [39, 37], [22, 40]], mid);
-      poly(ctx, [[11, 19], [20, 12], [27, 15], [22, 27], [12, 28]], hi);
-      poly(ctx, [[27, 15], [33, 14], [40, 24], [39, 37], [22, 40], [22, 27]], lo);
+      // Cụm Quặng Sắt ánh kim / Quặng Vàng trên khối đá 3 mặt 4 sắc độ
+      poly(ctx, [[8, 41], [10, 21], [18, 12], [29, 11], [38, 20], [40, 35], [35, 42], [24, 40], [16, 42]], mid);
+      poly(ctx, [[10, 21], [18, 12], [29, 11], [30, 17], [21, 24], [11, 26]], hi);
+      poly(ctx, [[29, 11], [38, 20], [40, 35], [35, 42], [24, 40], [23, 24], [30, 17]], lo);
+      poly(ctx, [[8, 41], [16, 42], [24, 40], [35, 42], [39, 37], [26, 38], [14, 38]], deep);
       // Các cục quặng kim loại trồi lên mặt đá
       const chunks = [[13, 22, 7, 5], [25, 17, 8, 6], [28, 28, 7, 5], [17, 30, 6, 4]];
       for (let i = 0; i < chunks.length; i++) {
@@ -366,40 +414,47 @@
         rect(ctx, c[0], c[1], c[2] - 2, 2, acc);
         rect(ctx, c[0] + 1, c[1], 2, 1, '#ffffff');
       }
+      drawBasePebbles(ctx, v, hi, mid, lo, deep);
     } else if (shape === 'crystal') {
-      // Cụm Tinh Thể đa diện phản quang 4 mũi
-      poly(ctx, [[15, 38], [6, 20], [11, 14], [20, 36]], lo);
-      poly(ctx, [[11, 14], [6, 20], [13, 34]], mid);
-      poly(ctx, [[31, 38], [36, 14], [42, 20], [34, 37]], lo);
-      poly(ctx, [[36, 14], [33, 34], [39, 20]], hi);
+      // Cụm Tinh Thể đa diện phản quang 4 mũi + đáy sỏi
+      poly(ctx, [[15, 41], [6, 22], [11, 15], [20, 39]], lo);
+      poly(ctx, [[11, 15], [6, 22], [13, 37]], mid);
+      poly(ctx, [[31, 41], [36, 15], [42, 22], [34, 40]], lo);
+      poly(ctx, [[36, 15], [33, 37], [39, 22]], hi);
       // Mũi tinh thể trung tâm lớn
-      poly(ctx, [[16, 39], [21, 7], [28, 6], [34, 38]], mid);
-      poly(ctx, [[21, 7], [25, 38], [16, 39]], hi);
-      poly(ctx, [[28, 6], [34, 38], [26, 38]], lo);
+      poly(ctx, [[16, 42], [21, 7], [28, 6], [34, 41]], mid);
+      poly(ctx, [[21, 7], [25, 41], [16, 42]], hi);
+      poly(ctx, [[28, 6], [34, 41], [26, 41]], lo);
+      rect(ctx, 18, 39, 14, 3, deep);
       // Cạnh phản quang sắc trắng
       rect(ctx, 22, 10, 2, 18, '#ffffff');
-      rect(ctx, 10, 17, 1, 9, '#ffffff');
-      rect(ctx, 35, 17, 1, 8, '#ffffff');
+      rect(ctx, 10, 18, 1, 9, '#ffffff');
+      rect(ctx, 35, 18, 1, 8, '#ffffff');
+      drawBasePebbles(ctx, v, hi, mid, lo, deep);
     } else if (shape === 'shard') {
-      // Obsidian sắc cạnh góc nghiêng sắc lẹm
-      poly(ctx, [[12, 38], [5, 22], [13, 12], [22, 37]], lo);
-      poly(ctx, [[13, 12], [8, 24], [15, 36]], mid);
-      poly(ctx, [[17, 39], [25, 6], [38, 17], [35, 39]], lo);
-      poly(ctx, [[25, 6], [28, 38], [17, 39]], mid);
-      poly(ctx, [[25, 6], [23, 28], [19, 25]], hi);
+      // Obsidian sắc cạnh góc nghiêng sắc lẹm + đáy sỏi
+      poly(ctx, [[12, 41], [5, 24], [13, 13], [22, 40]], lo);
+      poly(ctx, [[13, 13], [8, 26], [15, 39]], mid);
+      poly(ctx, [[17, 42], [25, 6], [38, 18], [35, 42]], lo);
+      poly(ctx, [[25, 6], [28, 41], [17, 42]], mid);
+      poly(ctx, [[25, 6], [23, 29], [19, 26]], hi);
+      rect(ctx, 18, 40, 16, 2, deep);
       rect(ctx, 24, 9, 2, 12, acc);
-      rect(ctx, 12, 15, 1, 7, acc);
+      rect(ctx, 12, 16, 1, 7, acc);
+      drawBasePebbles(ctx, v, hi, mid, lo, deep);
     } else if (shape === 'aether') {
-      // Mạch Lõi Aether #00f7ff khảm trong khối đá cổ
-      poly(ctx, [[8, 37], [13, 17], [24, 10], [36, 17], [40, 37], [24, 41]], lo);
-      poly(ctx, [[13, 17], [24, 10], [25, 28], [11, 31]], mid);
-      poly(ctx, [[24, 10], [36, 17], [38, 35], [25, 28]], lo);
+      // Mạch Lõi Aether #00f7ff khảm trong khối đá cổ 3 mặt 4 sắc độ
+      poly(ctx, [[8, 40], [12, 19], [23, 10], [34, 16], [40, 32], [35, 42], [24, 41], [13, 42]], mid);
+      poly(ctx, [[12, 19], [23, 10], [26, 17], [21, 25], [10, 26]], hi);
+      poly(ctx, [[23, 10], [34, 16], [40, 32], [35, 42], [25, 40], [25, 24]], lo);
+      poly(ctx, [[8, 40], [13, 42], [24, 41], [35, 42], [39, 37], [24, 38], [13, 38]], deep);
       // Mạch năng lượng #00f7ff chạy dọc
-      poly(ctx, [[24, 11], [31, 24], [24, 36], [17, 24]], '#00f7ff');
-      poly(ctx, [[24, 15], [28, 24], [24, 32], [20, 24]], '#ffffff');
-      rect(ctx, 12, 24, 6, 2, '#00f7ff');
-      rect(ctx, 30, 24, 6, 2, '#00f7ff');
+      poly(ctx, [[24, 12], [31, 25], [24, 37], [17, 25]], '#00f7ff');
+      poly(ctx, [[24, 16], [28, 25], [24, 33], [20, 25]], '#ffffff');
+      rect(ctx, 12, 25, 6, 2, '#00f7ff');
+      rect(ctx, 30, 25, 6, 2, '#00f7ff');
       rect(ctx, 23, 7, 2, 4, '#fef08a');
+      drawBasePebbles(ctx, v, hi, mid, lo, deep);
     }
 
     drawCracks(ctx, stage);
@@ -445,7 +500,7 @@
   }
 
   // ------------------------------------------------------------------------
-  // 7. HÒM TIẾP TẾ 2.5D (bakeChest / drawChest) — GIỮ NGUYÊN CHUẨN v1.8.6
+  // 7. HÒM TIẾP TẾ 2.5D (bakeChest / drawChest) — GIỮ NGUYÊN CHUẨN v1.8.7
   // ------------------------------------------------------------------------
   function bakeChest(rarity, opened) {
     const r = (rarity || 'common').toLowerCase();
@@ -490,7 +545,7 @@
   }
 
   // ------------------------------------------------------------------------
-  // 8. PUBLIC API — KNG.EnvWorldNodes (v1.8.6)
+  // 8. PUBLIC API — KNG.EnvWorldNodes (v1.8.7)
   // ------------------------------------------------------------------------
   const EnvWorldNodes = {
     VERSION: VERSION,
@@ -577,6 +632,8 @@
       const sx = Math.round(x + shake);
       const dw = Math.round(48 * scale);
       const dh = Math.round(44 * scale);
+      // Đặt đáy canvas 48x44 chạm chính xác y world + 3
+      const drawTopY = Math.round(y + 3 - dh);
 
       ctx.save();
       ctx.imageSmoothingEnabled = false;
@@ -586,29 +643,31 @@
       ctx.fill();
 
       if (traits.flipX) {
+        ctx.save();
         ctx.translate(sx, 0);
         ctx.scale(-1, 1);
-        ctx.drawImage(spr, -Math.round(24 * scale), Math.round(y - 36 * scale), dw, dh);
+        ctx.drawImage(spr, -Math.round(dw / 2), drawTopY, dw, dh);
+        ctx.restore();
       } else {
-        ctx.drawImage(spr, Math.round(sx - 24 * scale), Math.round(y - 36 * scale), dw, dh);
+        ctx.drawImage(spr, Math.round(sx - dw / 2), drawTopY, dw, dh);
       }
 
-      // Lấp lánh pixel / Mạch Lõi Aether #00f7ff đập sáng (0% shadowBlur)
+      // Lấp lánh pixel / Mạch Lõi Aether #00f7ff đập sáng vẽ bằng tọa độ world (đã restore flipX)
       const spec = MINERAL_SPECS[type];
       if (spec && spec.glow) {
         const pulse = Math.sin(time * 4.2 + (traits.hash % 100) * 0.1);
         if (spec.shape === 'aether') {
           const alpha = (0.35 + (pulse + 1) * 0.32).toFixed(2);
           ctx.fillStyle = 'rgba(0, 247, 255, ' + alpha + ')';
-          ctx.fillRect(Math.round(sx - 3 * scale), Math.round(y - 22 * scale), Math.round(6 * scale), Math.round(8 * scale));
+          ctx.fillRect(Math.round(sx - 3 * scale), Math.round(y + 3 - 23 * scale), Math.round(6 * scale), Math.round(8 * scale));
           if (pulse > 0.3) {
             ctx.fillStyle = '#ffffff';
-            ctx.fillRect(Math.round(sx - 1), Math.round(y - 20 * scale), 2, 4);
+            ctx.fillRect(Math.round(sx - 1), Math.round(y + 3 - 21 * scale), 2, 4);
           }
         } else if (pulse > 0.38) {
           ctx.fillStyle = '#ffffff';
           const px = Math.round(sx - 5 * scale);
-          const py = Math.round(y - 24 * scale);
+          const py = Math.round(y + 3 - 25 * scale);
           ctx.fillRect(px - 2, py, 5, 1);
           ctx.fillRect(px, py - 2, 1, 5);
         }
@@ -773,4 +832,3 @@
 
   KNG.EnvWorldNodes = EnvWorldNodes;
 })(typeof window !== 'undefined' ? window : globalThis);
-

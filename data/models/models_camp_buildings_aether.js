@@ -1,6 +1,6 @@
 ﻿/* ==========================================================================
  * KỶ NGUYÊN HOANG DÃ — CAMP BUILDINGS 2.5D (3/3): CÔNG NGHỆ CAO & BIỂU TƯỢNG
- * Đường dẫn: data/models/models_camp_buildings_aether.js (v1.8.6 HD 2.5D)
+ * Đường dẫn: data/models/models_camp_buildings_aether.js (v1.8.7 HD 2.5D)
  * --------------------------------------------------------------------------
  * Tái sử dụng KNG.CampBuildingModels từ models_camp_buildings.js (#B11).
  * Hoàn tất 5 công trình cuối (tổng 15/15 công trình tiến hóa đủ 10 cấp):
@@ -196,4 +196,5 @@
     }
   });
 })(typeof window !== 'undefined' ? window : globalThis);
+
 

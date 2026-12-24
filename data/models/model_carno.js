@@ -2,8 +2,8 @@
  * Đường dẫn lưu file: data/models/model_carno.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #19 (Đợt 4 — Núi Lửa & Đầm Lầy)
  * Loài: Carnotaurus (id: 'carno') — Hệ Cạn | Tier 2 (Hung Thần Tốc Độ Cao 130, Đớp & Húc Sừng AOE)
- * Chuẩn v1.8.6 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.6: weightClass 'medium', limbCount 2 (dáng chạy nước rút 2 chân),
+ * Chuẩn v1.8.7 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.7: weightClass 'medium', limbCount 2 (dáng chạy nước rút 2 chân),
  *   Pre-baked Sheet (6 frame cốt lõi) + drawLive siêu tốc qua Offscreen Scratch Canvas 48x48 tái sử dụng.
  * - Giải phẫu đặc trưng: Cặp sừng bò mộng dựng sắc trên trán (+15% điểm nhấn) màu vàng xương (#ffd485, sừng xa tối 20%),
  *   mõm ngắn vuông dày khỏe đầy nanh trắng, cổ cơ bắp vươn ngang, cặp tay trước tí hon đặc trưng Carnotaurus,
@@ -459,7 +459,7 @@
     headOverlayRatio: 0.45,
     tailOverlayRatio: 0.35,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.6 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.7 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -40 },
       up:    { x: 0,   y: -40 },
@@ -560,4 +560,5 @@
 
   window.CUSTOM_CREATURE_MODELS[CARNO_MODEL.id] = CARNO_MODEL;
 })();
+
 

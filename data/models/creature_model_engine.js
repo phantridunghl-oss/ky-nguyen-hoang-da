@@ -1,8 +1,8 @@
 ﻿/**
- * Kỷ Nguyên Hoang Dã: Ký Ức Thép — HD Pixel Art 2.5D Creature Model Engine (v1.8.6 — Hình Thái Kép)
+ * Kỷ Nguyên Hoang Dã: Ký Ức Thép — HD Pixel Art 2.5D Creature Model Engine (v1.8.7 — Hình Thái Kép)
  * Đặt file tại: data/models/creature_model_engine.js (load TRƯỚC các file model_<id>.js và js/render.js)
  *
- * Kiến trúc v1.8.6 — Hình Thái Kép (Cute Juvenile vs. Sleek Adult) & 120-240FPS+:
+ * Kiến trúc v1.8.7 — Hình Thái Kép (Cute Juvenile vs. Sleek Adult) & 120-240FPS+:
  * 0. Hệ Hình Thái Kép (Dual-Form Morphology):
  *    - Thú Trưởng Thành (!isBaby & loài trung/lớn/săn mồi/rồng/mecha/boss): Tỷ lệ trường mình thanh thoát
  *      (left/right aspectX ~ 1.18–1.30, up/down thu gọn hông săn chắc aspectX ~ 0.86–0.92), đổ bóng thể tích 4 sắc độ oai vệ.
@@ -18,11 +18,11 @@
  * 2. Bộ hỗ trợ đổ bóng 2.5D Thể tích (Volumetric 2.5D Shading):
  *    - 3 sắc độ chuẩn thể tích: Base (thân chính) -> Mid-Shadow (bóng dưới bụng) -> Rim Highlight (viền sáng sống lưng).
  *    - Tách chiều sâu chân/cánh/sừng phía xa tối hơn 18-22% (mặc định 20%) kèm dịch lạnh nhẹ tạo khối 2.5D rõ nét.
- * 3. Kỷ luật 120-240FPS+ & Tương thích ngược 100% v1.8.6:
+ * 3. Kỷ luật 120-240FPS+ & Tương thích ngược 100% v1.8.7:
  *    - 0% shadowBlur: Toàn bộ sprite, bóng đổ 2.5D, yên cưỡi & hiệu ứng flash dùng Offscreen Canvas / Pre-baked Cache.
  *    - Giữ chuẩn Bottom-Center Foot Anchor, khóa cứng Yên cưỡi vào spineAnchor và Z-Order 4 hướng
  *      (khi quay down: đầu/cổ/sừng/cánh trước đè lên mũi yên; khi quay up: đuôi/cánh sau đè lên lưng người cưỡi).
- *    - Tương thích ngược 100% với mọi file model_*.js v1.8.6 cũ chưa nâng cấp và mọi điểm gọi trong js/render.js.
+ *    - Tương thích ngược 100% với mọi file model_*.js v1.8.7 cũ chưa nâng cấp và mọi điểm gọi trong js/render.js.
  */
 (function () {
   'use strict';
@@ -30,7 +30,7 @@
   window.KNG = window.KNG || {};
   window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
 
-  const ENGINE_VERSION = '1.8.6';
+  const ENGINE_VERSION = '1.8.7';
 
   // Danh sách loài nhỏ đáng yêu giữ Hình Thái Cute ngay cả khi trưởng thành (không kéo dài thân săn mồi)
   const CUTE_SMALL_SPECIES = new Set([
@@ -46,7 +46,7 @@
   ];
 
   /**
-   * Bộ giải Hình Thái Kép v1.8.6 (Cute Juvenile vs. Sleek Adult)
+   * Bộ giải Hình Thái Kép v1.8.7 (Cute Juvenile vs. Sleek Adult)
    * Trả về tỷ lệ aspectX/aspectY theo đúng hướng nhìn 4 chiều + cờ đổ bóng/biểu cảm.
    */
   function resolveMorphProfile(spec, entity, dir) {
@@ -66,10 +66,10 @@
     if (isCuteForm) {
       // Thú Non & Thú Nhỏ Đáng Yêu: dáng gọn xinh bầu bĩnh, đầu tròn dễ thương
       if (isSide) {
-        aspectX = isBaby ? 0.94 : 0.98;
-        aspectY = isBaby ? 1.06 : 1.03;
+        aspectX = isBaby ? 0.96 : 0.98;
+        aspectY = isBaby ? 1.04 : 1.02;
       } else {
-        aspectX = isBaby ? 1.05 : 1.02;
+        aspectX = isBaby ? 1.04 : 1.02;
         aspectY = isBaby ? 1.02 : 1.00;
       }
     } else {
@@ -88,34 +88,38 @@
       );
 
       if (isSide) {
-        // left/right: kéo dài trục thân-cổ-đuôi thanh thoát 1.18 - 1.30, xóa hẳn dáng tròn ngắn
+        // left/right: kéo dài trục thân-cổ-đuôi cân đối trong biên 0.96 - 1.10
         if (isBoss) {
-          aspectX = 1.28;
-          aspectY = 0.96;
-        } else if (isAgilePredator || isMecha) {
-          aspectX = tier >= 3 ? 1.30 : 1.26;
-          aspectY = 0.94;
-        } else if (isHeavyTank) {
-          aspectX = 1.18;
+          aspectX = 1.09;
           aspectY = 0.97;
-        } else {
-          aspectX = tier >= 3 ? 1.24 : 1.20;
+        } else if (isAgilePredator || isMecha) {
+          aspectX = tier >= 3 ? 1.10 : 1.08;
           aspectY = 0.96;
+        } else if (isHeavyTank) {
+          aspectX = 1.04;
+          aspectY = 0.98;
+        } else {
+          aspectX = tier >= 3 ? 1.07 : 1.05;
+          aspectY = 0.97;
         }
       } else {
-        // up/down: thu gọn hông săn chắc 0.86 - 0.92, tăng độ oai vệ theo chiều dọc
+        // up/down: thu gọn hông săn chắc trong biên 0.96 - 1.10, chiều dọc 0.96 - 1.04
         if (isAgilePredator) {
-          aspectX = 0.86;
+          aspectX = 0.96;
           aspectY = 1.04;
         } else if (isBoss || isHeavyTank) {
-          aspectX = 0.92;
+          aspectX = 0.99;
           aspectY = 1.03;
         } else {
-          aspectX = 0.89;
+          aspectX = 0.97;
           aspectY = 1.03;
         }
       }
     }
+
+    // Giới hạn cứng aspectX trong 0.96–1.10, aspectY trong 0.96–1.04
+    aspectX = Math.max(0.96, Math.min(1.10, aspectX));
+    aspectY = Math.max(0.96, Math.min(1.04, aspectY));
 
     return {
       isBaby,
@@ -325,7 +329,7 @@
 
   /**
    * Hậu xử lý tự động tăng khối 3 sắc độ cho các model có gắn cờ `volumetricAutoShade: true`
-   * (Không can thiệp vào pixel art thủ công của model v1.8.6 cũ để giữ nguyên 100% thẩm mỹ gốc).
+   * (Không can thiệp vào pixel art thủ công của model v1.8.7 cũ để giữ nguyên 100% thẩm mỹ gốc).
    */
   function applyVolumetricPostPass(canvas, palette) {
     const w = canvas.width;
@@ -388,7 +392,7 @@
 
   /**
    * Tạo bảng màu động theo biến thể (Tự nhiên / Đột biến / Nguyên tố Hỏa-Băng-Lôi-Độc / Tinh Anh / Giới tính)
-   * Tương thích 100% khóa v1.8.6 + bổ sung bộ 3 sắc độ 2.5D Thể tích & chi xa tối hơn 20%.
+   * Tương thích 100% khóa v1.8.7 + bổ sung bộ 3 sắc độ 2.5D Thể tích & chi xa tối hơn 20%.
    */
   function resolvePalette(spec, entity) {
     let base = (entity && entity.mutationColor) || (spec && spec.color) || '#8f9ea8';
@@ -439,7 +443,7 @@
       base = shadeHex(base, 0.96);
     }
 
-    // Hình Thái Kép v1.8.6: Thú Non / Thú Nhỏ tươi dịu hơn ~12% vs Thú Trưởng Thành tương phản 4 sắc độ oai vệ
+    // Hình Thái Kép v1.8.7: Thú Non / Thú Nhỏ tươi dịu hơn ~12% vs Thú Trưởng Thành tương phản 4 sắc độ oai vệ
     const morph = resolveMorphProfile(spec, entity, 'right');
     const isCuteForm = morph.isCuteForm;
     const isSleekAdult = morph.isSleekAdult;
@@ -487,7 +491,7 @@
       outline: '#0b0d12',
       eye: eyeCol,
       eyeWhite: isElite ? '#fff2a6' : '#f8fafc',
-      // v1.8.6 Volumetric 4-Tone 2.5D & Dual-Form Morphology
+      // v1.8.7 Volumetric 4-Tone 2.5D & Dual-Form Morphology
       midShadow,
       rimHighlight,
       farBase,
@@ -1079,7 +1083,7 @@
   }
 
   /**
-   * Lazy Offscreen Sprite Sheet Cache (LRU) — giữ nguyên chữ ký v1.8.6 + truyền thêm helpers v1.8.6 ở tham số thứ 6
+   * Lazy Offscreen Sprite Sheet Cache (LRU) — giữ nguyên chữ ký v1.8.7 + truyền thêm helpers v1.8.7 ở tham số thứ 6
    */
   function getOrBuildSheet(modelDef, palette) {
     const cacheKey = `${modelDef.id}::${palette.key}`;
@@ -1123,19 +1127,49 @@
       Shading
     };
 
+    const idleIdx = frames.indexOf('idle_a') >= 0 ? frames.indexOf('idle_a') : 0;
+    const footGap = { down: 0, up: 0, left: 0, right: 0 };
+    const topRowByDir = {};
+    const dirBounds = {};
+
     for (let r = 0; r < DIRS.length; r++) {
       const dir = DIRS[r];
       for (let c = 0; c < frames.length; c++) {
         const frameName = frames[c];
         cctx.clearRect(0, 0, fw, fh);
         cctx.save();
-        // Tương thích 100% model v1.8.6 (5 tham số) và model v1.8.6 (6 tham số có bakeHelpers)
+        // Tương thích 100% model v1.8.7 (5 tham số) và model v1.8.7 (6 tham số có bakeHelpers)
         modelDef.drawFrame(cctx, dir, frameName, palette, px, bakeHelpers);
         cctx.restore();
         if (modelDef.volumetricAutoShade) applyVolumetricPostPass(cell, palette);
         if (palette.elemId) applyElementalBodyMarkings(cell, palette);
         applyCrispOutline(cell, palette.outline);
         sctx.drawImage(cell, c * fw, r * fh);
+
+        // Quét frame idle của mỗi hướng: lưu footGap (alpha > 60), hàng đục cao nhất theo cột & biên thân
+        if (c === idleIdx) {
+          const idata = cctx.getImageData(0, 0, fw, fh).data;
+          let bottomY = -1;
+          let minTopY = fh;
+          const colTop = new Int16Array(fw);
+          colTop.fill(-1);
+          for (let y = 0; y < fh; y++) {
+            const rowOff = y * fw * 4;
+            for (let x = 0; x < fw; x++) {
+              if (idata[rowOff + (x << 2) + 3] > 60) {
+                if (colTop[x] < 0) colTop[x] = y;
+                if (y < minTopY) minTopY = y;
+                if (y > bottomY) bottomY = y;
+              }
+            }
+          }
+          footGap[dir] = bottomY >= 0 ? (fh - 1 - bottomY) : 0;
+          topRowByDir[dir] = colTop;
+          dirBounds[dir] = {
+            topY: minTopY < fh ? minTopY : 0,
+            bottomY: bottomY >= 0 ? bottomY : (fh - 1)
+          };
+        }
       }
     }
 
@@ -1144,7 +1178,10 @@
       fw,
       fh,
       frames,
-      dirIndex: { down: 0, up: 1, left: 2, right: 3 }
+      dirIndex: { down: 0, up: 1, left: 2, right: 3 },
+      footGap,
+      topRowByDir,
+      dirBounds
     };
     SHEET_CACHE.set(cacheKey, entry);
     return entry;
@@ -1518,7 +1555,7 @@
       const normSc = (window.KNG.getSpeciesNormalizedScale && s)
         ? window.KNG.getSpeciesNormalizedScale(s, (model && model.displayH) || 56)
         : ((entity && entity.scale) || 1);
-      const sc = normSc * (entity && entity.isElite ? 1.25 : 1) * (entity && entity.isBaby ? 0.72 : 1);
+      const sc = normSc * (entity && entity.isElite ? 1.25 : 1) * (entity && entity.isBaby ? 0.70 : 1);
       const morph = resolveMorphProfile(s, entity, d);
       const map = model && (model[anchorName] || (model.anchors && model.anchors[anchorName]));
       const pt = (map && (map[d] || map.right)) || { x: 0, y: -16 };
@@ -1530,7 +1567,7 @@
 
     /**
      * Tính ma trận biến đổi cơ thể + khóa cứng spineAnchor & Yên cưỡi (Single Source of Truth)
-     * Giữ chuẩn Bottom-Center Foot Anchor, tương thích ngược 100% v1.8.6.
+     * Giữ chuẩn Bottom-Center Foot Anchor, tương thích ngược 100% v1.8.7.
      */
     computeBodyTransform(entity, opts) {
       opts = opts || {};
@@ -1569,7 +1606,7 @@
       const babyScale = isBaby ? 0.70 : 1.0;
       const totalScale = baseScale * eliteScale * babyScale;
 
-      // Hình Thái Kép v1.8.6: Nhân đồng bộ aspectX / aspectY vào drawW, drawH, spineAnchor, head/mouthAnchor & Shadow
+      // Hình Thái Kép v1.8.7: Nhân đồng bộ aspectX / aspectY vào drawW, drawH, spineAnchor, head/mouthAnchor & Shadow
       const morph = resolveMorphProfile(spec, entity, dir);
       const aspectX = morph.aspectX;
       const aspectY = morph.aspectY;
@@ -1578,7 +1615,7 @@
       const drawW = Math.round((model.displayW || 56) * totalScale * aspectX);
       const drawH = Math.round((model.displayH || 56) * totalScale * aspectY);
 
-      // Giải chuyển động sinh học v1.8.6 (thở lồng ngực, liếc đầu, sóng cột sống/đuôi/cổ, bước chạy lon ton Cute, hitRecoil)
+      // Giải chuyển động sinh học v1.8.7 (thở lồng ngực, liếc đầu, sóng cột sống/đuôi/cổ, bước chạy lon ton Cute, hitRecoil)
       const organic = solveOrganicPose(entity, spec, model, {
         t, seed, dir, isCorpse, isKO, isMoving, isAttacking, isRoaring, isAlert, isFly, inWater, isCuteForm, isSleekAdult
       });
@@ -1641,16 +1678,54 @@
       const pivotX = cx + shakeX;
       const anchorY = cy + 12 * totalScale * aspectY + totalLiftY + waterSinkY + bodyBobY - dropZ;
 
-      // Khóa cứng spineAnchor & Yên cưỡi qua ĐÚNG ma trận thân + aspectX/aspectY (0 lệch 1px!)
+      // Tra sheet đã bake để lấy footGap & biên sống lưng (O(1) từ LRU cache)
+      const palette = resolvePalette(spec, entity);
+      const sheetEntry = getOrBuildSheet(model, palette);
+      const isLand = (!spec || !spec.habitat || spec.habitat === 'land') && !isFly;
+      const yOff = (inWater ? 6 : 4) * totalScale;
+      const dirFootGap = (sheetEntry && sheetEntry.footGap && typeof sheetEntry.footGap[dir] === 'number')
+        ? sheetEntry.footGap[dir]
+        : 0;
+      const footCorr = (isLand && sheetEntry && sheetEntry.fh > 0)
+        ? (dirFootGap * drawH / sheetEntry.fh - yOff)
+        : 0;
+
+      // Khóa cứng spineAnchor & Yên cưỡi qua ĐÚNG ma trận thân + aspectX/aspectY + footCorr
       const spineMap = model.spineAnchor || model.saddleAnchor || (model.anchors && (model.anchors.spineAnchor || model.anchors.saddleAnchor));
       const rawSpine = (spineMap && (spineMap[dir] || spineMap.right)) || { x: 0, y: -Math.round((model.displayH || 56) * 0.42) };
       const isFrontBack = (dir === 'up' || dir === 'down');
       const localSpineX = isFrontBack ? 0 : (rawSpine.x * totalScale * aspectX);
-      const downBackShift = dir === 'down' ? (-3 * totalScale * aspectY) : 0;
-      const localSpineY = (rawSpine.y - 12) * totalScale * aspectY + downBackShift;
+      let localSpineY;
 
+      if ((dir === 'left' || dir === 'right') && sheetEntry && sheetEntry.topRowByDir && sheetEntry.topRowByDir[dir]) {
+        // left/right: lấy hàng đục cao nhất tại cột spine trong sheet để đặt đáy yên chìm 2px vào lưng
+        const colTopArr = sheetEntry.topRowByDir[dir];
+        const spineCol = clamp(Math.round((0.5 + localSpineX / Math.max(1, drawW)) * sheetEntry.fw), 0, sheetEntry.fw - 1);
+        let topRow = colTopArr[spineCol];
+        if (topRow < 0) {
+          for (let dCol = 1; dCol <= 4 && topRow < 0; dCol++) {
+            if (spineCol - dCol >= 0 && colTopArr[spineCol - dCol] >= 0) topRow = colTopArr[spineCol - dCol];
+            else if (spineCol + dCol < sheetEntry.fw && colTopArr[spineCol + dCol] >= 0) topRow = colTopArr[spineCol + dCol];
+          }
+        }
+        if (topRow >= 0) {
+          localSpineY = -drawH + yOff + (topRow * drawH / sheetEntry.fh) + 2;
+        } else {
+          localSpineY = (rawSpine.y - 12) * totalScale * aspectY;
+        }
+      } else if (dir === 'up' && sheetEntry && sheetEntry.dirBounds && sheetEntry.dirBounds.up) {
+        // up: đặt yên giữa lưng (50% chiều cao thân), không trượt lên đầu
+        const bUp = sheetEntry.dirBounds.up;
+        const midBackRow = bUp.topY + (bUp.bottomY - bUp.topY) * 0.50;
+        localSpineY = -drawH + yOff + (midBackRow * drawH / sheetEntry.fh);
+      } else {
+        const downBackShift = dir === 'down' ? (-3 * totalScale * aspectY) : 0;
+        localSpineY = (rawSpine.y - 12) * totalScale * aspectY + downBackShift;
+      }
+
+      const correctedLocalSpineY = localSpineY + footCorr;
       const sScaledX = localSpineX * scaleX;
-      const sScaledY = localSpineY * scaleY;
+      const sScaledY = correctedLocalSpineY * scaleY;
       const cs = Math.cos(rot);
       const sn = Math.sin(rot);
       const spineX = pivotX + (sScaledX * cs - sScaledY * sn);
@@ -1661,7 +1736,7 @@
         y: spineY,
         rot,
         localX: localSpineX,
-        localY: localSpineY
+        localY: correctedLocalSpineY
       };
 
       return {
@@ -1673,6 +1748,7 @@
         baseX, baseY, cx, cy, pivotX, anchorY,
         totalLiftY, waterSinkY, bodyBobY, hopY, walkBounce, dropZ,
         scaleX, scaleY, rot, shakeX,
+        palette, sheetEntry, yOff, footCorr,
         organic,
         atkTf,
         spineAnchor,
@@ -1702,16 +1778,18 @@
       const fAlpha = (entity && entity.hitFlash > 0.005) ? Math.min(0.85, (entity.hitFlash / 0.12) * 0.85) : 0;
       const headRatio = (tf.model && typeof tf.model.headOverlayRatio === 'number') ? tf.model.headOverlayRatio : 0.44;
 
+      const yOff = (typeof tf.yOff === 'number') ? tf.yOff : ((tf.inWater ? 6 : 4) * tf.totalScale);
+      const corr = (typeof tf.footCorr === 'number') ? tf.footCorr : 0;
       ctx.save();
       ctx.imageSmoothingEnabled = false;
       ctx.translate(tf.pivotX, tf.anchorY);
       ctx.rotate(tf.rot);
       ctx.scale(tf.scaleX, tf.scaleY);
-      const aySc = tf.totalScale * (tf.aspectY || 1);
+      if (corr) ctx.translate(0, corr);
       ctx.beginPath();
-      ctx.rect(-tf.drawW * 0.55, -tf.drawH + 2 * aySc, tf.drawW * 1.1, tf.drawH * headRatio);
+      ctx.rect(-tf.drawW * 0.55, -tf.drawH + yOff - 2 * tf.totalScale, tf.drawW * 1.1, tf.drawH * headRatio);
       ctx.clip();
-      drawSheetCell(ctx, sheetEntry, 'down', frameIdx, -tf.drawW / 2, -tf.drawH + 4 * aySc, tf.drawW, tf.drawH, fAlpha, false);
+      drawSheetCell(ctx, sheetEntry, 'down', frameIdx, -tf.drawW / 2, -tf.drawH + yOff, tf.drawW, tf.drawH, fAlpha, false);
       ctx.restore();
       return true;
     },
@@ -1730,16 +1808,18 @@
       const fAlpha = (entity && entity.hitFlash > 0.005) ? Math.min(0.85, (entity.hitFlash / 0.12) * 0.85) : 0;
       const tailRatio = (tf.model && typeof tf.model.tailOverlayRatio === 'number') ? tf.model.tailOverlayRatio : 0.42;
 
+      const yOff = (typeof tf.yOff === 'number') ? tf.yOff : ((tf.inWater ? 6 : 4) * tf.totalScale);
+      const corr = (typeof tf.footCorr === 'number') ? tf.footCorr : 0;
       ctx.save();
       ctx.imageSmoothingEnabled = false;
       ctx.translate(tf.pivotX, tf.anchorY);
       ctx.rotate(tf.rot);
       ctx.scale(tf.scaleX, tf.scaleY);
-      const aySc = tf.totalScale * (tf.aspectY || 1);
+      if (corr) ctx.translate(0, corr);
       ctx.beginPath();
       ctx.rect(-tf.drawW * 0.55, -tf.drawH * 0.36, tf.drawW * 1.1, tf.drawH * tailRatio);
       ctx.clip();
-      drawSheetCell(ctx, sheetEntry, 'up', frameIdx, -tf.drawW / 2, -tf.drawH + 4 * aySc, tf.drawW, tf.drawH, fAlpha, false);
+      drawSheetCell(ctx, sheetEntry, 'up', frameIdx, -tf.drawW / 2, -tf.drawH + yOff, tf.drawW, tf.drawH, fAlpha, false);
       ctx.restore();
       return true;
     },
@@ -1804,18 +1884,21 @@
         ctx.drawImage(sh.canvas, Math.round(cx - sh.cx), Math.round(baseY + 12 * aySc - sh.cy));
       }
 
-      // 2. Chọn Frame cốt lõi từ Lazy Offscreen Sprite Sheet (hoặc hook drawLive cho model v1.8.6 nâng cao)
-      const palette = resolvePalette(spec, entity);
-      const sheetEntry = getOrBuildSheet(model, palette);
+      // 2. Chọn Frame cốt lõi từ Lazy Offscreen Sprite Sheet (hoặc hook drawLive cho model v1.8.7 nâng cao)
+      const palette = tf.palette || resolvePalette(spec, entity);
+      const sheetEntry = tf.sheetEntry || getOrBuildSheet(model, palette);
       const frameIdx = resolveFrameIndex(sheetEntry, tf);
       const fAlpha = (entity && entity.hitFlash > 0.005) ? Math.min(0.85, (entity.hitFlash / 0.12) * 0.85) : 0;
+      const yOff = (typeof tf.yOff === 'number') ? tf.yOff : ((inWater ? 6 : 4) * totalScale);
+      const corr = (typeof tf.footCorr === 'number') ? tf.footCorr : 0;
 
-      // 3. Vẽ Sprite từ đúng pivotX/anchorY/rot/scaleX/scaleY đã khóa cho cả Yên & Người cưỡi
+      // 3. Vẽ Sprite từ đúng pivotX/anchorY/rot/scaleX/scaleY + footCorr đã khóa cho cả Yên & Người cưỡi
       ctx.save();
       ctx.imageSmoothingEnabled = false;
       ctx.translate(pivotX, anchorY);
       ctx.rotate(rot);
       ctx.scale(scaleX, scaleY);
+      if (corr) ctx.translate(0, corr);
 
       if (typeof model.drawLive === 'function') {
         if (inWater) {
@@ -1833,10 +1916,10 @@
         ctx.beginPath();
         ctx.rect(-drawW, -drawH, drawW * 2, drawH * 0.68);
         ctx.clip();
-        drawSheetCell(ctx, sheetEntry, dir, frameIdx, -drawW / 2, -drawH + 6 * aySc, drawW, drawH, fAlpha, isCorpse);
+        drawSheetCell(ctx, sheetEntry, dir, frameIdx, -drawW / 2, -drawH + yOff, drawW, drawH, fAlpha, isCorpse);
         ctx.restore();
       } else {
-        drawSheetCell(ctx, sheetEntry, dir, frameIdx, -drawW / 2, -drawH + 4 * aySc, drawW, drawH, fAlpha, isCorpse);
+        drawSheetCell(ctx, sheetEntry, dir, frameIdx, -drawW / 2, -drawH + yOff, drawW, drawH, fAlpha, isCorpse);
       }
       ctx.restore();
 
@@ -2052,4 +2135,3 @@
   window.KNG.ModelEngine = Engine;
   window.KNG.getAnatomicalTransform = Engine.getAnatomicalTransform;
 })();
-

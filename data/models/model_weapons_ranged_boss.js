@@ -1,6 +1,6 @@
 ﻿/* ==========================================================================
  * KỶ NGUYÊN HOANG DÃ — 360° WEAPONS (2/2): HỎA LỰC, QUANG TỬ & DI VẬT BOSS
- * Đường dẫn: data/models/model_weapons_ranged_boss.js (v1.8.6 HD 2.5D)
+ * Đường dẫn: data/models/model_weapons_ranged_boss.js (v1.8.7 HD 2.5D)
  * --------------------------------------------------------------------------
  * Tái sử dụng KNG.WeaponSpriteBuilder từ model_weapons.js (#B06).
  * Đăng ký đủ 18 mục còn lại (tổng 34/34 khớp 100% data/items.js):
@@ -199,4 +199,5 @@
     Builder.registerWeaponSpec(SPECS[i]);
   }
 })(typeof window !== 'undefined' ? window : globalThis);
+
 

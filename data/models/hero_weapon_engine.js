@@ -1,5 +1,5 @@
 ﻿/* ==========================================================================
- * KỶ NGUYÊN HOANG DÃ — HERO, MODULAR ARMOR & 360° WEAPON ENGINE (v1.8.6)
+ * KỶ NGUYÊN HOANG DÃ — HERO, MODULAR ARMOR & 360° WEAPON ENGINE (v1.8.7)
  * Đường dẫn: data/models/hero_weapon_engine.js
  * --------------------------------------------------------------------------
  * Chuẩn HD Pixel Art 2.5D Tự Nhiên & Sống Động (120–240FPS+):
@@ -20,10 +20,11 @@
   const ARMOR_MODELS = (global.CUSTOM_ARMOR_MODELS = global.CUSTOM_ARMOR_MODELS || {});
   const WEAPON_MODELS = (global.CUSTOM_WEAPON_MODELS = global.CUSTOM_WEAPON_MODELS || {});
 
-  const VERSION = '1.8.6';
+  const VERSION = '1.8.7';
   const GRID = 48;
   const FOOT_X = 24;
   const FOOT_Y = 44;
+  const ART_FOOT_Y = 39;
   const SADDLE_Y = 34;
   const MAX_CACHE_ENTRIES = 640;
   const ARMOR_SLOTS = Object.freeze(['head', 'chest', 'hands', 'legs', 'feet', 'offhand']);
@@ -102,6 +103,7 @@
     GRID: GRID,
     FOOT_X: FOOT_X,
     FOOT_Y: FOOT_Y,
+    ART_FOOT_Y: ART_FOOT_Y,
     SADDLE_Y: SADDLE_Y,
     darkenHex: darkenHex,
     lightenHex: lightenHex,
@@ -186,7 +188,7 @@
       }
     },
 
-    // Khối thể tích v1.8.6: tự động sinh Base -> Mid-Shadow -> Rim Highlight + tùy chọn chi xa (-20%)
+    // Khối thể tích v1.8.7: tự động sinh Base -> Mid-Shadow -> Rim Highlight + tùy chọn chi xa (-20%)
     volumetricBox: function (ctx, x, y, w, h, baseHex, opts) {
       const o = opts || {};
       const ramp = makeToneRamp(baseHex, !!o.isFarLimb);
@@ -505,7 +507,7 @@
       }
     }
 
-    // Trường hợp 3: tương thích ngược 100% với armorId dạng chuỗi (v1.8.6)
+    // Trường hợp 3: tương thích ngược 100% với armorId dạng chuỗi (v1.8.7)
     const strId = normalizeArmorId(typeof armorInput === 'string' ? armorInput : player && player.armorId);
     if (strId) {
       loadout.head = strId;
@@ -950,6 +952,7 @@
     GRID: GRID,
     FOOT_X: FOOT_X,
     FOOT_Y: FOOT_Y,
+    ART_FOOT_Y: ART_FOOT_Y,
     SADDLE_Y: SADDLE_Y,
     ARMOR_SLOTS: ARMOR_SLOTS,
     PX: PX,
@@ -1150,7 +1153,7 @@
     getAnchors: function (anchorX, anchorY, scale, pose, dir, frame) {
       const s = scale || 1;
       const rig = computeRig(pose || 'idle', dir || 'down', frame || 0);
-      const originY = rig.riding ? SADDLE_Y : FOOT_Y;
+      const originY = rig.riding ? SADDLE_Y : ART_FOOT_Y;
       return {
         handX: anchorX + (rig.handX - FOOT_X) * s,
         handY: anchorY + (rig.handY - originY) * s,
@@ -1199,8 +1202,9 @@
       const k = ag.life != null && ag.maxLife ? Math.max(0, Math.min(1, ag.life / ag.maxLife)) : (ag.alpha != null ? ag.alpha : 0.6);
       const dw = Math.round(GRID * s);
       const dh = Math.round(GRID * s);
+      const agOriginY = (ag.pose === 'ride_saddle') ? SADDLE_Y : ART_FOOT_Y;
       const dx = Math.round((ag.x || 0) - FOOT_X * s);
-      const dy = Math.round((ag.y || 0) - FOOT_Y * s);
+      const dy = Math.round((ag.y || 0) - agOriginY * s);
 
       ctx.save();
       ctx.imageSmoothingEnabled = false;
@@ -1243,7 +1247,7 @@
       const leanShiftX = Math.round(atk.bodyLeanX * scale);
 
       const anchors = this.getAnchors(x + leanShiftX, y, scale, pose, dir, frame);
-      const originY = anchors.rig.riding ? SADDLE_Y : FOOT_Y;
+      const originY = anchors.rig.riding ? SADDLE_Y : ART_FOOT_Y;
 
       // 1. Bóng tiếp đất
       if (!opts.skipShadow && pose !== 'dead' && pose !== 'swim' && pose !== 'dive') {
@@ -1257,15 +1261,16 @@
         if (isBehindHero !== aimUp) return;
 
         // Xoay 360° + độ lệch vung chém/giật nòng 3 pha
+        const weaponScale = scale * 0.75;
         const finalAngle = aimAngle + atk.swingAngleOffset * (Math.cos(aimAngle) < 0 ? -1 : 1);
-        const recoilX = -Math.cos(aimAngle) * atk.recoilPx * scale;
-        const recoilY = -Math.sin(aimAngle) * atk.recoilPx * scale;
+        const recoilX = -Math.cos(aimAngle) * atk.recoilPx * weaponScale;
+        const recoilY = -Math.sin(aimAngle) * atk.recoilPx * weaponScale;
         const wx = anchors.handX + recoilX;
         const wy = anchors.handY + recoilY;
 
         // Vệt chém cận chiến 3 pha
         if (!atk.isRanged && atk.trailAlpha > 0.05) {
-          drawMeleeSlashArc(ctx, anchors.handX, anchors.handY, finalAngle, scale, atk.trailAlpha, weapon);
+          drawMeleeSlashArc(ctx, anchors.handX, anchors.handY, finalAngle, weaponScale, atk.trailAlpha, weapon);
         }
 
         if (weaponModel && typeof weaponModel.draw === 'function') {
@@ -1273,7 +1278,7 @@
             x: wx,
             y: wy,
             angle: finalAngle,
-            scale: scale,
+            scale: weaponScale,
             dir: dir,
             player: player,
             state: state,
@@ -1294,7 +1299,7 @@
         weaponModel.drawHolster(ctx, {
           x: anchors.backX,
           y: anchors.backY,
-          scale: scale,
+          scale: scale * 0.75,
           dir: dir,
           weapon: weapon,
           time: time
@@ -1359,4 +1364,3 @@
   KNG.HeroEngine = Engine;
   global.HERO_WEAPON_ENGINE = Engine;
 })(typeof window !== 'undefined' ? window : globalThis);
-

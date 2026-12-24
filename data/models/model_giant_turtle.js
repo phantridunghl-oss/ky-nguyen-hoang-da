@@ -2,8 +2,8 @@
  * Đường dẫn lưu file: data/models/model_giant_turtle.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #27 (Đợt 6 — Thủy Quái & Đại Dương Cổ Đại)
  * Loài: Rùa Khổng Lồ (id: 'giant_turtle') — Hệ Nước/Bờ Sông | Tier 2 (Pháo Đài Giáp Lưỡng Cư, Cắn Quét Cleave)
- * Chuẩn v1.8.6 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.6: grid 48x48 chuẩn gốc, weightClass 'heavy',
+ * Chuẩn v1.8.7 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.7: grid 48x48 chuẩn gốc, weightClass 'heavy',
  *   limbCount 4 (4 chân trụ bọc vảy móng cứng), Pre-baked Sheet (6 frame) + drawLive qua Offscreen Canvas 48x48 tái sử dụng.
  * - Giải phẫu đặc trưng: Vòm mai pháo đài ngoại cỡ ghép tấm đa giác nổi khối (+15% điểm nhấn) xanh ngọc rêu (#3b8a6b)
  *   3 sắc độ thể tích viền đai xương cát (#c9b37d) có gai gờ, đầu rùa mỏ quặp (snapping beak) vươn cổ dày khỏe,
@@ -389,7 +389,7 @@
     headOverlayRatio: 0.42,
     tailOverlayRatio: 0.30,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.6 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.7 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -25 },
       up:    { x: 0,   y: -30 },
@@ -488,4 +488,5 @@
 
   window.CUSTOM_CREATURE_MODELS[GIANT_TURTLE_MODEL.id] = GIANT_TURTLE_MODEL;
 })();
+
 

@@ -1,6 +1,6 @@
 ﻿/**
  * ============================================================================
- *  KỶ NGUYÊN HOANG DÃ — FRAME PACING & 240FPS+ OPTIMIZER (v1.8.6)
+ *  KỶ NGUYÊN HOANG DÃ — FRAME PACING & 240FPS+ OPTIMIZER (v1.8.7)
  *  File: data/models/frame_pacing_optimizer_v18.js
  * ============================================================================
  *  Module tối ưu hiệu năng độc lập — tự động hook/patch sạch vào:
@@ -20,14 +20,14 @@
   const KNG = root.KNG;
 
   // Chống nạp trùng
-  if (KNG.FramePacingOptimizer && KNG.FramePacingOptimizer._installed && KNG.FramePacingOptimizer.version === '1.8.6') {
+  if (KNG.FramePacingOptimizer && KNG.FramePacingOptimizer._installed && KNG.FramePacingOptimizer.version === '1.8.7') {
     return;
   }
 
   // ==========================================================================
   // 1. CẤU HÌNH HIỆU NĂNG 120-240FPS+
   // ==========================================================================
-  const VERSION = '1.8.6';
+  const VERSION = '1.8.7';
   const CULL_MARGIN_PX = 96;          // Biên an toàn Viewport Culling trước khi Y-Sort
   const MAX_DT_SEC = 0.05;            // Kẹp cứng dt tối đa 50ms chống nhảy vọt vị trí
   const EMA_DT_ALPHA = 0.16;          // Hệ số làm mượt EMA Delta-Time
@@ -206,19 +206,70 @@
    * Tự động bake kết quả các model có `drawLive` phức tạp vào Offscreen Frame Ring-Buffer (4 khe/hướng).
    * Khi đông thực thể trên màn hình (>= 6 thú) hoặc frame budget > 7.5ms, vẽ trực tiếp bằng 1 lệnh drawImage!
    */
+  /**
+   * Trích xuất đúng khe pha animation (0..RING_POSE_SLOTS-1) khớp với dữ liệu organic lúc bake.
+   * Trả về -1 nếu không xác định được pha (khi đó bỏ cache và gọi drawLive trực tiếp).
+   */
+  function resolveLivePoseSlot(tf) {
+    if (!tf) return -1;
+    if (tf.isKO || tf.isCorpse) return 0;
+
+    const org = tf.organic;
+    if (!org) return -1;
+
+    let normPhase = NaN;
+    if (tf.isMoving || tf.isFly) {
+      const cycle = org.gait && org.gait.cycle;
+      if (typeof cycle === 'number' && Number.isFinite(cycle)) {
+        normPhase = ((cycle % 1) + 1) % 1;
+      }
+    } else {
+      const spinePhase = org.spineSegments && org.spineSegments[0] && org.spineSegments[0].phase;
+      const tailPhase = org.tailSegments && org.tailSegments[0] && org.tailSegments[0].phase;
+      const rad = (typeof spinePhase === 'number' && Number.isFinite(spinePhase))
+        ? spinePhase
+        : ((typeof tailPhase === 'number' && Number.isFinite(tailPhase)) ? tailPhase : NaN);
+      if (Number.isFinite(rad)) {
+        const turns = rad / (Math.PI * 2);
+        normPhase = ((turns % 1) + 1) % 1;
+      }
+    }
+
+    if (!Number.isFinite(normPhase)) return -1;
+    const slot = Math.floor(normPhase * RING_POSE_SLOTS);
+    return slot >= RING_POSE_SLOTS ? (RING_POSE_SLOTS - 1) : (slot < 0 ? 0 : slot);
+  }
+
   function drawLiveViaRingBuffer(ctx, model, tf, palette, Shading, OrganicMotion, fAlpha) {
-    const pad = 16;
-    const cw = Math.max(32, Math.min(256, Math.ceil(tf.drawW + pad * 2)));
-    const ch = Math.max(32, Math.min(256, Math.ceil(tf.drawH + pad * 2)));
-    const poseSlot = tf.isKO || tf.isCorpse
-      ? 0
-      : (Math.floor((tf.t * (tf.isMoving ? 8 : 3) + (tf.seed || 0)) % RING_POSE_SLOTS) & 3);
-    const key = (tf.mid || 'm') + '|' + tf.dir + '|' + (palette.key || 'p') + '|' + cw + 'x' + ch + '|' + poseSlot + '|' + (tf.isKO ? 'k' : (tf.isCorpse ? 'c' : 'a'));
+    if (!tf || !(tf.drawW > 0) || !(tf.drawH > 0)) return false;
+
+    const poseSlot = resolveLivePoseSlot(tf);
+    if (poseSlot < 0) return false;
+
+    const totalScale = tf.totalScale || 1;
+    const pad = Math.max(16, Math.ceil(16 * totalScale));
+    // Không kẹp trần 256px để thú lớn/Boss không bao giờ bị cắt cụt đầu/đuôi/chân
+    const cw = Math.max(32, Math.ceil(tf.drawW + pad * 2));
+    const ch = Math.max(32, Math.ceil(tf.drawH + pad * 2));
+    const yOff = (typeof tf.yOff === 'number' && Number.isFinite(tf.yOff))
+      ? tf.yOff
+      : ((tf.inWater ? 6 : 4) * totalScale);
+
+    const stateFlags =
+      (tf.isKO ? 'k' : (tf.isCorpse ? 'c' : 'a')) +
+      (tf.isMoving ? 'M' : 'm') +
+      (tf.isRoaring ? 'R' : 'r') +
+      (tf.isEating ? 'E' : 'e') +
+      (tf.isAlert ? 'A' : 'a') +
+      (tf.isBaby ? 'B' : 'b') +
+      (tf.inWater ? 'W' : 'w');
+
+    const key = (tf.mid || 'm') + '|' + tf.dir + '|' + ((palette && palette.key) || 'p') + '|' + cw + 'x' + ch + '|' + poseSlot + '|' + stateFlags;
 
     let entry = l2Get(key);
     if (entry) {
       stats.l2Hits++;
-      ctx.drawImage(entry.canvas, Math.round(-cw * 0.5), Math.round(-ch + pad + 4 * tf.totalScale * (tf.aspectY || 1)));
+      ctx.drawImage(entry.canvas, -entry.anchorOffX, -entry.anchorOffY);
       return true;
     }
 
@@ -227,15 +278,18 @@
     if (!off) return false;
     const octx = off.getContext('2d');
     if (!octx) return false;
+
+    const anchorOffX = Math.round(cw * 0.5);
+    const anchorOffY = Math.round(ch - pad - yOff);
     octx.imageSmoothingEnabled = false;
     octx.save();
-    octx.translate(cw * 0.5, ch - pad - 4 * tf.totalScale * (tf.aspectY || 1));
+    octx.translate(anchorOffX, anchorOffY);
     model.drawLive(octx, tf, palette, Shading, OrganicMotion, 0);
     octx.restore();
 
-    entry = { canvas: off, cw, ch };
+    entry = { canvas: off, cw, ch, anchorOffX, anchorOffY, poseSlot };
     l2Set(key, entry);
-    ctx.drawImage(off, Math.round(-cw * 0.5), Math.round(-ch + pad + 4 * tf.totalScale * (tf.aspectY || 1)));
+    ctx.drawImage(off, -anchorOffX, -anchorOffY);
     return true;
   }
 
@@ -627,7 +681,8 @@
           model.drawLive = function pooledDrawLive(c, tf, pal, Sh, OM, fAlpha) {
             const crowded = stats.visibleEntities >= 6 || stats.budgetTier >= 1;
             if (crowded && !tf.isAttacking && fAlpha <= 0.01) {
-              if (drawLiveViaRingBuffer(c, { drawLive: origDrawLive }, tf, pal, Sh, OM, fAlpha)) {
+              const selfModel = this;
+              if (drawLiveViaRingBuffer(c, { drawLive: function (oc, t, p, S, O, fa) { return origDrawLive.call(selfModel, oc, t, p, S, O, fa); } }, tf, pal, Sh, OM, fAlpha)) {
                 return;
               }
             }
@@ -756,4 +811,3 @@
   KNG.FramePacingOptimizer = FramePacingOptimizer;
   root.FramePacingOptimizer = FramePacingOptimizer;
 })(typeof window !== 'undefined' ? window : globalThis);
-

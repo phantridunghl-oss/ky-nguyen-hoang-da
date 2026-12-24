@@ -2,8 +2,8 @@
  * Đường dẫn lưu file: data/models/model_boss_ignis_rex.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #48 (Đợt 10 — 5 Siêu Boss Huyền Thoại)
  * Siêu Boss: Hỏa Long Vương Ignis Rex (id: 'boss_ignis_rex') — Hệ Cạn | Siêu Boss Phế Tích Thép (Nguyên tố Lửa Fire)
- * Chuẩn v1.8.6 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.6: grid 64x64 (Siêu Boss Huyền Thoại, displayW/H = 120x120),
+ * Chuẩn v1.8.7 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.7: grid 64x64 (Siêu Boss Huyền Thoại, displayW/H = 120x120),
  *   weightClass 'colossal', limbCount 2 (cặp đùi Bạo Chúa Rồng đồ sộ + đôi tay 2 vuốt nóng đỏ), Pre-baked Sheet (6 frame)
  *   + drawLive qua Offscreen Canvas 64x64 tái sử dụng (0 cấp phát mỗi frame, 0% shadowBlur).
  * - Giải phẫu đặc trưng: Hộp sọ Hỏa Long Vương khổng lồ đội vương miện 4 sừng hắc diện thạch (#2c1e24) rực lửa vàng
@@ -389,7 +389,7 @@
     headOverlayRatio: 0.48,
     tailOverlayRatio: 0.38,
 
-    // Điểm neo chuẩn 4 hướng cho Boss (giữ khớp 100% v1.8.6 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng cho Boss (giữ khớp 100% v1.8.7 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -64 },
       up:    { x: 0,   y: -66 },
@@ -493,4 +493,5 @@
 
   window.CUSTOM_CREATURE_MODELS[BOSS_IGNIS_REX_MODEL.id] = BOSS_IGNIS_REX_MODEL;
 })();
+
 

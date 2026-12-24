@@ -2,8 +2,8 @@
  * Đường dẫn lưu file: data/models/model_mammoth.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #15 (Chốt Đợt 3 — Rừng Sâu & Băng Tuyết)
  * Loài: Voi Ma Mút (id: 'mammoth') — Hệ Cạn | Tier 3 Giant Apex (HP 410, AOE Quét Ngà & Đập Vòi, Farm Gỗ Khổng Lồ)
- * Chuẩn v1.8.6 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.6: grid 56x56 (Tier 3 Giant Apex), weightClass 'colossal',
+ * Chuẩn v1.8.7 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.7: grid 56x56 (Tier 3 Giant Apex), weightClass 'colossal',
  *   limbCount 4, Pre-baked Sheet (6 frame cốt lõi) + drawLive siêu tốc qua Offscreen Scratch Canvas 56x56 tái sử dụng.
  * - Giải phẫu đặc trưng: Cặp ngà cong chữ J khổng lồ (+15% vũ khí) màu ngà kem (#fff0d1, ngà xa tối hơn 20%),
  *   chỏm đầu vòm cao cùng sống lưng dốc phủ lớp lông nâu gụ xù dày tầng (#7a543e) 3 sắc độ thể tích,
@@ -533,7 +533,7 @@
     headOverlayRatio: 0.48,
     tailOverlayRatio: 0.32,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.6 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.7 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -44 },
       up:    { x: 0,   y: -44 },
@@ -638,4 +638,5 @@
 
   window.CUSTOM_CREATURE_MODELS[MAMMOTH_MODEL.id] = MAMMOTH_MODEL;
 })();
+
 

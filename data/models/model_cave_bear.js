@@ -2,8 +2,8 @@
  * Đường dẫn lưu file: data/models/model_cave_bear.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #13 (Đợt 3 — Rừng Sâu & Băng Tuyết)
  * Loài: Gấu Hang Động (id: 'cave_bear') — Hệ Cạn | Tier 2+ (Cưỡi Tank HP 270, canRoar, spd 102)
- * Chuẩn v1.8.6 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.6: weightClass 'heavy', limbCount 4,
+ * Chuẩn v1.8.7 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.7: weightClass 'heavy', limbCount 4,
  *   Pre-baked Sheet (6 frame cốt lõi) + drawLive siêu tốc qua Offscreen Scratch Canvas tái sử dụng.
  * - Giải phẫu đặc trưng: Bướu vai cơ bắp khổng lồ (con Đực bướu vai cao & bờm vai xù dày),
  *   thân gấu đồ sộ lông nâu hang động (#6b4d3b) 3 sắc độ thể tích, mõm & ngực be sáng (#c9a687)
@@ -482,7 +482,7 @@
     headOverlayRatio: 0.46,
     tailOverlayRatio: 0.34,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.6 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.7 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -34 },
       up:    { x: 0,   y: -34 },
@@ -575,4 +575,5 @@
 
   window.CUSTOM_CREATURE_MODELS[CAVE_BEAR_MODEL.id] = CAVE_BEAR_MODEL;
 })();
+
 

@@ -1,20 +1,20 @@
 ﻿/* ==========================================================================
- * KỶ NGUYÊN HOANG DÃ — UI, WORLD ICONS, BUILDINGS & ENV HOOK (v1.8.6)
+ * KỶ NGUYÊN HOANG DÃ — UI, WORLD ICONS, BUILDINGS & ENV HOOK (v1.8.7)
  * Đường dẫn: data/models/ui_world_icons_hook.js
  * --------------------------------------------------------------------------
- * Kết nối đồng bộ toàn bộ hệ thống v1.8.6–v1.8.6 vào KNG.Render & DOM UI:
+ * Kết nối đồng bộ toàn bộ hệ thống v1.8.7–v1.8.7 vào KNG.Render & DOM UI:
  *  - KNG.ItemIcons (#B08–#B10): Hotbar, Balo, 66 mảnh giáp rời, vật phẩm rơi
  *  - KNG.CampBuildingModels (#B11–#B13): 15 công trình 10 cấp có Y-sorting & mờ 0.45
- *  - KNG.EnvFlora (v1.8.6): Cây cối 12 vùng sinh thái, 5 bậc kích thước,
+ *  - KNG.EnvFlora (v1.8.7): Cây cối 12 vùng sinh thái, 5 bậc kích thước,
  *    bán kính gốc thân va chạm, làm mờ tán 0.45 khi khuất, gốc cây cụt & cỏ hoa
- *  - KNG.EnvWorldNodes (v1.8.6): 6 dáng đá & khoáng sản 2.5D 5 bậc kích thước,
+ *  - KNG.EnvWorldNodes (v1.8.7): 6 dáng đá & khoáng sản 2.5D 5 bậc kích thước,
  *    vết nứt 4 bậc, đế đá vỡ, Hòm Tiếp Tế, Waypoint, Túi Đồ Rơi & gợn mặt nước.
  * ========================================================================== */
 (function (global) {
   'use strict';
 
   const KNG = (global.KNG = global.KNG || {});
-  const HOOK_VERSION = '1.8.6';
+  const HOOK_VERSION = '1.8.7';
 
   const TALL_TYPES = {
     tent: true,
@@ -243,4 +243,5 @@
     installWorldAndIconsHook();
   }
 })(typeof window !== 'undefined' ? window : globalThis);
+
 

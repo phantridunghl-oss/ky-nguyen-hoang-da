@@ -540,7 +540,7 @@
     return { ate: true, blocked: false, itemId: pick, foodRestored: restore };
   }
 
-  // ===== v1.8.6: High-Level ARK PostTameBase Scaling (6 Stats ONLY — Base SPEED LOCKED 100%) =====
+  // ===== v1.8.7: High-Level ARK PostTameBase Scaling (6 Stats ONLY — Base SPEED LOCKED 100%) =====
   function computePostTameBaseARK(spec, wildLevel, tameEff, imprintPct) {
     const sp = spec || {};
     const wl = Math.max(1, Math.floor(Number(wildLevel) || 1));
@@ -628,5 +628,6 @@
   global.KNG.ArkWeightStats = API;
   global.KNHD_ARK_CORE = API;
 })(typeof window !== 'undefined' ? window : globalThis);
+
 
 
