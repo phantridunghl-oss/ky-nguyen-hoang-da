@@ -1,4 +1,4 @@
-﻿const CACHE_NAME = 'knhd-cache-v1.9.2';
+﻿const CACHE_NAME = 'knhd-cache-v1.9.3';
 const ASSETS = [
   './',
   './index.html',
@@ -98,6 +98,7 @@ const ASSETS = [
   './js/audio.js',
   './js/combat_touch_patch_v141.js',
   './js/game.js',
+  './data/models/hotfix_v193_perf_dummy_balance.js',
   './data/models/expansion_mythic_sauropods_v188.js',
   './data/models/model_brachiosaurus.js',
   './data/models/model_brontosaurus.js',
@@ -212,6 +213,7 @@ self.addEventListener('fetch', event => {
     })
   );
 });
+
 
 
 
