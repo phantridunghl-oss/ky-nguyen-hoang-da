@@ -1,5 +1,5 @@
 ﻿/* ==========================================================================
- * KỶ NGUYÊN HOANG DÃ — ENV ROCKS, MINERALS & WORLD NODES 2.5D (v1.8.5 HD)
+ * KỶ NGUYÊN HOANG DÃ — ENV ROCKS, MINERALS & WORLD NODES 2.5D (v1.8.6 HD)
  * Đường dẫn: data/models/models_env_nodes_world.js
  * --------------------------------------------------------------------------
  * Chuẩn HD Pixel Art 2.5D Tự Nhiên & Sống Động (120–240FPS+, 0% shadowBlur):
@@ -27,7 +27,7 @@
   'use strict';
 
   const KNG = (global.KNG = global.KNG || {});
-  const VERSION = '1.8.5';
+  const VERSION = '1.8.6';
   const OUTLINE = [14, 16, 24, 255];
 
   const _nodeCache = new Map();
@@ -445,7 +445,7 @@
   }
 
   // ------------------------------------------------------------------------
-  // 7. HÒM TIẾP TẾ 2.5D (bakeChest / drawChest) — GIỮ NGUYÊN CHUẨN v1.8.5
+  // 7. HÒM TIẾP TẾ 2.5D (bakeChest / drawChest) — GIỮ NGUYÊN CHUẨN v1.8.6
   // ------------------------------------------------------------------------
   function bakeChest(rarity, opened) {
     const r = (rarity || 'common').toLowerCase();
@@ -490,7 +490,7 @@
   }
 
   // ------------------------------------------------------------------------
-  // 8. PUBLIC API — KNG.EnvWorldNodes (v1.8.5)
+  // 8. PUBLIC API — KNG.EnvWorldNodes (v1.8.6)
   // ------------------------------------------------------------------------
   const EnvWorldNodes = {
     VERSION: VERSION,
@@ -773,3 +773,4 @@
 
   KNG.EnvWorldNodes = EnvWorldNodes;
 })(typeof window !== 'undefined' ? window : globalThis);
+

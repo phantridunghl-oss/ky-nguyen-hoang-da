@@ -2,8 +2,8 @@
  * Đường dẫn lưu file: data/models/model_argentavis.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #34 (Đợt 7 — Đại Dương Sâu & Thống Trị Bầu Trời)
  * Loài: Argentavis (id: 'argentavis') — Hệ Không | Tier 2 (Đại Bàng Khổng Lồ, Thú Bay Chiến Đấu & Chở Quặng)
- * Chuẩn v1.8.5 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.5: grid 52x52 (Tier 2 Đại Bàng sải cánh rộng), weightClass 'medium',
+ * Chuẩn v1.8.6 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.6: grid 52x52 (Tier 2 Đại Bàng sải cánh rộng), weightClass 'medium',
  *   limbCount 2 (đôi cánh lông vũ tầng bản rộng + cặp vuốt đại bàng quắp mồi), Pre-baked Sheet (6 frame) + drawLive qua Offscreen Canvas 52x52 tái sử dụng.
  * - Giải phẫu đặc trưng: Đôi cánh lông vũ tầng bản rộng xòe nan lông mút cánh (+15% điểm nhấn) màu nâu núi 3 sắc độ thể tích (#6e5849),
  *   vòng bờm cổ lông xù hoàng kim (#f5d293), đầu đại bàng mỏ quặp sắc bén, đuôi quạt bản rộng viền vàng và cặp vuốt đại bàng vàng lớn
@@ -422,7 +422,7 @@
     headOverlayRatio: 0.44,
     tailOverlayRatio: 0.36,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.5 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.6 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -34 },
       up:    { x: 0,   y: -36 },
@@ -520,3 +520,4 @@
 
   window.CUSTOM_CREATURE_MODELS[ARGENTAVIS_MODEL.id] = ARGENTAVIS_MODEL;
 })();
+

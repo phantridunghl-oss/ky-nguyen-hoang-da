@@ -2,8 +2,8 @@
  * Đường dẫn lưu file: data/models/model_raptor.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #04 (Đợt 1 — Khởi Đầu Thảo Nguyên & Bờ Biển)
  * Loài: Velociraptor (id: 'raptor') — Hệ Cạn | Tier 1+ | Săn mồi tốc độ cao (spd 158, canRoar)
- * Chuẩn v1.8.5 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.5: weightClass 'light', limbCount 2,
+ * Chuẩn v1.8.6 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.6: weightClass 'light', limbCount 2,
  *   Pre-baked Sheet (6 frame cốt lõi) + drawLive siêu tốc qua Offscreen Scratch Canvas tái sử dụng.
  * - Giải phẫu đặc trưng: Dáng sát thủ chúi ngang kiểu tên lửa, vuốt liềm cong khổng lồ (+15% điểm nhấn)
  *   giương sáng ở bàn chân sau (tách lớp chân xa tối 20%), chùm lông vũ gáy vuốt ngược + quạt lông đuôi 4 đốt
@@ -441,7 +441,7 @@
     headOverlayRatio: 0.45,
     tailOverlayRatio: 0.44,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.5 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.6 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -29 },
       up:    { x: 0,   y: -29 },
@@ -539,3 +539,4 @@
 
   window.CUSTOM_CREATURE_MODELS[RAPTOR_MODEL.id] = RAPTOR_MODEL;
 })();
+

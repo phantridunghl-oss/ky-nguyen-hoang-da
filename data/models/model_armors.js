@@ -1,5 +1,5 @@
 ﻿/* ==========================================================================
- * KỶ NGUYÊN HOANG DÃ — MODULAR ARMOR SYSTEM (1/2) — v1.8.5 HD 2.5D
+ * KỶ NGUYÊN HOANG DÃ — MODULAR ARMOR SYSTEM (1/2) — v1.8.6 HD 2.5D
  * Đường dẫn: data/models/model_armors.js
  * --------------------------------------------------------------------------
  * Chuẩn Giáp Rời 6 Slot Độc Lập (Chuẩn ARK — Mix & Match tự do):
@@ -578,3 +578,4 @@
     Engine.registerArmor(SPECS[i].id, model);
   }
 })(typeof window !== 'undefined' ? window : globalThis);
+

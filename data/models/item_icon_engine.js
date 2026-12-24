@@ -1,5 +1,5 @@
 ﻿/* ==========================================================================
- * KỶ NGUYÊN HOANG DÃ — HD PIXEL ART ITEM ICON ENGINE (v1.8.5)
+ * KỶ NGUYÊN HOANG DÃ — HD PIXEL ART ITEM ICON ENGINE (v1.8.6)
  * Đường dẫn: data/models/item_icon_engine.js
  * --------------------------------------------------------------------------
  * Chuẩn HD Pixel Art 32x32 / 48x48 (120–240FPS+, 0% ctx.shadowBlur):
@@ -16,7 +16,7 @@
   const KNG = (global.KNG = global.KNG || {});
   const CUSTOM_ICONS = (global.CUSTOM_ITEM_ICONS = global.CUSTOM_ITEM_ICONS || {});
 
-  const VERSION = '1.8.5';
+  const VERSION = '1.8.6';
   const SIZE = 32;
   const OUTLINE_RGBA = [16, 14, 24, 255];
 
@@ -609,3 +609,4 @@
 
   KNG.ItemIcons = Engine;
 })(typeof window !== 'undefined' ? window : globalThis);
+

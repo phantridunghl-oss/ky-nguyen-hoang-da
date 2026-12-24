@@ -2,8 +2,8 @@
  * Đường dẫn lưu file: data/models/model_spinosaurus.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #20 (Chốt Đợt 4 — Núi Lửa & Đầm Lầy)
  * Loài: Spinosaurus (id: 'spinosaurus') — Hệ Cạn/Bán Thủy | Tier 3 Giant Apex (HP 460, Cánh Buồm Khổng Lồ & Cào Cắn AOE)
- * Chuẩn v1.8.5 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.5: grid 56x56 (Tier 3 Giant Apex), weightClass 'colossal',
+ * Chuẩn v1.8.6 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.6: grid 56x56 (Tier 3 Giant Apex), weightClass 'colossal',
  *   limbCount 2, Pre-baked Sheet (6 frame cốt lõi) + drawLive siêu tốc qua Offscreen Scratch Canvas 56x56 tái sử dụng.
  * - Giải phẫu đặc trưng: Cánh buồm lưng vòm khổng lồ (+15% điểm nhấn) màu cam rực (#ff7d38) có nan xương dọc nổi khối
  *   và viền sáng nắng, mõm cá sấu thuôn dài đầy răng nanh hình nón kèm mào mũi nhỏ, đôi tay trước 3 vuốt móc dài sắc lẹm
@@ -468,7 +468,7 @@
     headOverlayRatio: 0.44,
     tailOverlayRatio: 0.36,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.5 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.6 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -45 },
       up:    { x: 0,   y: -46 },
@@ -569,3 +569,4 @@
 
   window.CUSTOM_CREATURE_MODELS[SPINOSAURUS_MODEL.id] = SPINOSAURUS_MODEL;
 })();
+

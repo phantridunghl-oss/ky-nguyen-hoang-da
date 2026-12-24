@@ -2,8 +2,8 @@
  * Đường dẫn lưu file: data/models/model_terror_bird.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #32 (Đợt 7 — Đại Dương Sâu & Thống Trị Bầu Trời)
  * Loài: Chim Khủng Bố (id: 'terror_bird') — Hệ Không/Lượn | Tier 1 (Sát Thủ Mỏ Rìu, Chạy Nước Rút & Lượn Ngắn)
- * Chuẩn v1.8.5 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.5: grid 44x44 (Tier 1 Sát Thủ Chạy/Lượn), weightClass 'light',
+ * Chuẩn v1.8.6 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.6: grid 44x44 (Tier 1 Sát Thủ Chạy/Lượn), weightClass 'light',
  *   limbCount 2 (2 chân đà điểu cơ bắp + 2 cánh lông vỗ lượn), Pre-baked Sheet (6 frame) + drawLive qua Offscreen Canvas 44x44 tái sử dụng.
  * - Giải phẫu đặc trưng: Chiếc mỏ rìu quặp khổng lồ (+15% vũ khí) màu vàng ngà sắc bén (#f7d894) có sống sáng lưỡi rìu,
  *   chùm mào lông đầu vút ngược, thân phủ lông nâu đồng 3 sắc độ thể tích (#8f5e3b), đôi cánh lông vỗ giữ thăng bằng
@@ -419,7 +419,7 @@
     headOverlayRatio: 0.42,
     tailOverlayRatio: 0.36,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.5 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.6 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -38 },
       up:    { x: 0,   y: -38 },
@@ -524,3 +524,4 @@
 
   window.CUSTOM_CREATURE_MODELS[TERROR_BIRD_MODEL.id] = TERROR_BIRD_MODEL;
 })();
+

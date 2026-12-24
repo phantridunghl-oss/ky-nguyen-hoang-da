@@ -1,11 +1,11 @@
 ﻿/* ==========================================================================
- * KỶ NGUYÊN HOANG DÃ — 360° WEAPON ENGINE & WEAPONS (1/2) — v1.8.5 HD 2.5D
+ * KỶ NGUYÊN HOANG DÃ — 360° WEAPON ENGINE & WEAPONS (1/2) — v1.8.6 HD 2.5D
  * Đường dẫn: data/models/model_weapons.js
  * --------------------------------------------------------------------------
  * Lõi cache Offscreen Canvas cho toàn bộ 34 vũ khí & công cụ xoay 360°:
  *  - Pre-baked Sprite + viền 1px sắc nét (#100e18), 0% ctx.shadowBlur
  *  - Tự động lật trục Y khi ngắm sang trái để búa/rìu/nỏ không bị ngược
- *  - Tương thích 3 pha vung chém/giật lực từ KNG.HeroEngine v1.8.5
+ *  - Tương thích 3 pha vung chém/giật lực từ KNG.HeroEngine v1.8.6
  *  - Đeo chéo sau lưng (`drawHolster`) khi cưỡi thú, bơi, lặn
  *
  * Đăng ký 16 mục Cận Chiến, Công Cụ & Cung/Nỏ (khớp 100% data/items.js):
@@ -387,3 +387,4 @@
     registerWeaponSpec(SPECS[i]);
   }
 })(typeof window !== 'undefined' ? window : globalThis);
+

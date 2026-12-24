@@ -2,8 +2,8 @@
  * Đường dẫn lưu file: data/models/model_plesiosaur.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #30 (Đợt 6 — Thủy Quái & Đại Dương Cổ Đại)
  * Loài: Plesiosaur (id: 'plesiosaur') — Hệ Nước/Đại Dương | Tier 3 (Thằn Lằn Cổ Dài Biển, Cưỡi Bơi Nhanh)
- * Chuẩn v1.8.5 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.5: grid 56x56 (Tier 3 Ocean Apex), weightClass 'heavy',
+ * Chuẩn v1.8.6 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.6: grid 56x56 (Tier 3 Ocean Apex), weightClass 'heavy',
  *   limbCount 4 (4 vây mái chèo quạt nước lệch pha), Pre-baked Sheet (6 frame) + drawLive qua Offscreen Canvas 56x56 tái sử dụng.
  * - Giải phẫu đặc trưng: Chiếc cổ rắn biển siêu dài uốn chữ S (+15% điểm nhấn), 4 vây mái chèo to bản
  *   (2 vây bên xa tối hơn 20%), thân thuôn tròn xanh thẳm biển sâu (#246c9e) 3 sắc độ thể tích phân mảng bụng & mào cổ
@@ -400,7 +400,7 @@
     headOverlayRatio: 0.46,
     tailOverlayRatio: 0.36,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.5 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.6 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -44 },
       up:    { x: 0,   y: -46 },
@@ -502,3 +502,4 @@
 
   window.CUSTOM_CREATURE_MODELS[PLESIOSAUR_MODEL.id] = PLESIOSAUR_MODEL;
 })();
+

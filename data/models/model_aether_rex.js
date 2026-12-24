@@ -2,8 +2,8 @@
  * Đường dẫn lưu file: data/models/model_aether_rex.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #45 (Chốt Đợt 9 — Quân Đoàn Cơ Khí Mecha Đỉnh Cao)
  * Loài: Aether-Rex (id: 'aether_rex') — Hệ Cạn | Tier 3 Mecha Apex (⚙ Hack EMP, Bạo Chúa Cơ Khí Pháo Laser RANGED)
- * Chuẩn v1.8.5 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.5: grid 56x56 (Tier 3 Mecha King Apex), weightClass 'heavy',
+ * Chuẩn v1.8.6 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.6: grid 56x56 (Tier 3 Mecha King Apex), weightClass 'heavy',
  *   limbCount 2 (cặp đùi piston hạng nặng + đôi tay 2 vuốt tí hon), Pre-baked Sheet (6 frame) + drawLive qua
  *   Offscreen Canvas 56x56 tái sử dụng (0 cấp phát mỗi frame, 0% shadowBlur).
  * - Giải phẫu đặc trưng: Hộp sọ Bạo Chúa cơ khí vuông dày cỡ đại (+15% điểm nhấn) gắn kính visor chiến thuật hồng tím
@@ -423,7 +423,7 @@
     headOverlayRatio: 0.48,
     tailOverlayRatio: 0.36,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.5 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.6 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -46 },
       up:    { x: 0,   y: -46 },
@@ -527,3 +527,4 @@
 
   window.CUSTOM_CREATURE_MODELS[AETHER_REX_MODEL.id] = AETHER_REX_MODEL;
 })();
+

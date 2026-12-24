@@ -1,6 +1,6 @@
 ﻿/* ==========================================================================
  * KỶ NGUYÊN HOANG DÃ — HD 32x32 ITEM ICONS (2/2): VŨ KHÍ & GIÁP RỜI 6 SLOT
- * Đường dẫn: data/models/icons_weapons_armors_ammo.js (v1.8.5)
+ * Đường dẫn: data/models/icons_weapons_armors_ammo.js (v1.8.6)
  * --------------------------------------------------------------------------
  * Phủ 100% ID trong data/items.js:
  *  - 33 Vũ Khí (`WEAPONS`: Đồ Đá, Kim Khí, Hỏa Lực, Quang Tử, Di Vật Boss)
@@ -334,3 +334,4 @@
     }
   }
 })(typeof window !== 'undefined' ? window : globalThis);
+

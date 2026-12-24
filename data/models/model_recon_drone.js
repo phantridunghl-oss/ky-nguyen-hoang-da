@@ -2,8 +2,8 @@
  * Đường dẫn lưu file: data/models/model_recon_drone.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #38 (Đợt 8 — Rồng Nguyên Tố & Quân Đoàn Cơ Khí Mecha)
  * Loài: Drone Trinh Sát (id: 'recon_drone') — Hệ Không | Tier 1 Mecha (⚙ Hack EMP, Bắn Đạn Năng Lượng RANGED)
- * Chuẩn v1.8.5 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.5: grid 44x44 (Tier 1 Mecha trinh sát), weightClass 'light',
+ * Chuẩn v1.8.6 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.6: grid 44x44 (Tier 1 Mecha trinh sát), weightClass 'light',
  *   limbCount 2 (cặp cụm động cơ phản lực VTOL), Pre-baked Sheet (6 frame) + drawLive qua Offscreen Canvas 44x44 tái sử dụng.
  * - Giải phẫu đặc trưng: Thân giáp đa giác vát cạnh tàng hình màu thép titan xanh xám 3 sắc độ thể tích (#3e5d7a)
  *   có viền thép sáng (#9fb9d1), ống kính cảm biến Cyclops xanh neon cỡ lớn (#2ae8ff, +15% điểm nhấn) có phản quang 1px,
@@ -337,7 +337,7 @@
     headOverlayRatio: 0.36,
     tailOverlayRatio: 0.32,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.5 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.6 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -31 },
       up:    { x: 0,   y: -31 },
@@ -431,3 +431,4 @@
 
   window.CUSTOM_CREATURE_MODELS[RECON_DRONE_MODEL.id] = RECON_DRONE_MODEL;
 })();
+

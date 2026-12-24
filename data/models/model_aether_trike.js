@@ -2,8 +2,8 @@
  * Đường dẫn lưu file: data/models/model_aether_trike.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #40 (Chốt Đợt 8 — Rồng Nguyên Tố & Quân Đoàn Cơ Khí Mecha)
  * Loài: Aether-Triceratops (id: 'aether_trike') — Hệ Cạn | Tier 3 Mecha (⚙ Hack EMP, Tank Khiên Vòm Aether & Húc 3 Sừng Plasma)
- * Chuẩn v1.8.5 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.5: grid 52x52 (Tier 3 Mecha Tank), weightClass 'heavy',
+ * Chuẩn v1.8.6 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.6: grid 52x52 (Tier 3 Mecha Tank), weightClass 'heavy',
  *   limbCount 4 (4 chân piston giáp hạng nặng), Pre-baked Sheet (6 frame) + drawLive qua Offscreen Canvas 52x52 tái sử dụng.
  * - Giải phẫu đặc trưng: Khiên cổ cơ khí lục giác cỡ đại gắn 5 mắt phát khiên Aether xanh ngọc (#2ae8ff, +15% điểm nhấn),
  *   3 mũi sừng thép bọc lưỡi plasma phát sáng, lõi phát khiên vòm (domeShield) gắn lưng, kính visor chiến thuật có phản quang 1px,
@@ -429,7 +429,7 @@
     headOverlayRatio: 0.48,
     tailOverlayRatio: 0.34,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.5 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.6 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -38 },
       up:    { x: 0,   y: -38 },
@@ -530,3 +530,4 @@
 
   window.CUSTOM_CREATURE_MODELS[AETHER_TRIKE_MODEL.id] = AETHER_TRIKE_MODEL;
 })();
+

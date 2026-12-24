@@ -1,6 +1,6 @@
-/**
+﻿/**
  * ============================================================================
- * KỶ NGUYÊN HOANG DÃ — SELF-PATCHING HOTFIX MODULE v1.8.5
+ * KỶ NGUYÊN HOANG DÃ — SELF-PATCHING HOTFIX MODULE v1.8.6
  * File: data/models/hotfix_v185_render_saddle.js
  * ============================================================================
  * Cơ chế: Module Vá Nóng Tự Động Hook (nhúng thẻ <script> vào index.html ngay
@@ -57,7 +57,7 @@
   // ==========================================================================
   // 0. HẰNG SỐ CẤU HÌNH HIỆU NĂNG & ĐỒNG HỒ CHÍNH XÁC
   // ==========================================================================
-  const VERSION = '1.8.5';
+  const VERSION = '1.8.6';
   const CHUNK_WORLD_PX = 512;          // Kích thước mỗi Terrain Chunk (px thế giới)
   const CHUNK_CANVAS_PX = 256;         // Độ phân giải offscreen canvas mỗi chunk (pixel art 2x sắc nét)
   const TERRAIN_LRU_MAX_CHUNKS = 96;   // >= 80 chunks dùng chung toàn bộ thế giới, không xóa khi đổi zone

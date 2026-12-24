@@ -1,6 +1,6 @@
 ﻿/* ==========================================================================
  * KỶ NGUYÊN HOANG DÃ — CAMP BUILDINGS 2.5D (2/3): SINH HỌC, KHO & NÂNG CẤP
- * Đường dẫn: data/models/models_camp_buildings_tech.js (v1.8.5 HD 2.5D)
+ * Đường dẫn: data/models/models_camp_buildings_tech.js (v1.8.6 HD 2.5D)
  * --------------------------------------------------------------------------
  * Tái sử dụng KNG.CampBuildingModels từ models_camp_buildings.js (#B11).
  * Đăng ký 5 công trình tiến hóa đủ 10 cấp (5 Kỷ Nguyên Lv.1 -> Lv.10):
@@ -189,3 +189,4 @@
     }
   });
 })(typeof window !== 'undefined' ? window : globalThis);
+

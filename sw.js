@@ -1,4 +1,4 @@
-﻿const CACHE_NAME = 'knhd-cache-v1.8.5';
+﻿const CACHE_NAME = 'knhd-cache-v1.8.6';
 const ASSETS = [
   './',
   './index.html',
@@ -189,4 +189,5 @@ self.addEventListener('fetch', event => {
     })
   );
 });
+
 
