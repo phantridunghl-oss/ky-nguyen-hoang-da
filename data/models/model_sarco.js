@@ -1,365 +1,634 @@
-﻿/**
+/**
  * Đường dẫn lưu file: data/models/model_sarco.js
- * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #26 (Đợt 6 — Thủy Quái & Đại Dương Cổ Đại)
- * Loài: Cá Sấu Sarco (id: 'sarco') — Hệ Nước/Đầm Lầy | Tier 2 (Hoàng Đế Đầm Lầy, Cưỡi Bơi Nhanh & Đớp Phục Kích)
+ * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #26 (Hệ Nước / Đầm Lầy — Hoàng Đế Cá Sấu Sarcosuchus)
+ * Loài: Cá Sấu Chúa (id: 'sarco') — Hệ Nước/Đầm Lầy | SizeTier 2 | Tier Medium | Carnivore | Táp Phục Kích & Xoay Xé Xác
  * Chuẩn v1.8.9 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.9: grid 52x52 chuẩn gốc, weightClass 'heavy',
- *   limbCount 4 (4 chân bò khuỳnh bọc vảy có móng sắc), Pre-baked Sheet (6 frame) + drawLive qua Offscreen Canvas 52x52 tái sử dụng.
- * - Giải phẫu đặc trưng: Bộ hàm cá sấu siêu dài đầy răng nanh so le kèm bướu chóp mũi bulla (+15% điểm nhấn),
- *   đôi mắt gờ cao kính tiềm vọng có phản quang 1px, hai hàng tấm giáp vảy xương (osteoderm) chạy dọc lưng xanh rêu
- *   (#2b704e) 3 sắc độ thể tích có điểm sáng xanh cốm (#b8e08d), đuôi mái chèo có gai vây (chân bên xa tối hơn 20%).
- * - Khác biệt giới tính: Con Đực (♂) bướu mũi bulla to nổi bật & hàng gai vảy lưng/đuôi dựng cao; Con Cái (♀) mõm thuôn sắc & giáp gọn mượt.
- * - Chuyển động sinh học: Dáng bò khuỳnh 4 chân bám đất / lướt nước (gait.limbs), đuôi mái chèo uốn lượn lệch pha 2 đốt (tailSegments),
- *   nhịp thở ngực (breath.ribShiftY), chớp mắt & liếc đầu (glance), đòn ĐỚP PHỤC KÍCH 3 pha (Anticipation -> Strike -> Recoil),
- *   hitFlash, KO (lật nghiêng lộ bụng vảy sáng, hàm hé lộ nanh, mắt nhắm >) & xác thú (isCorpse).
- * - Giữ trọn vẹn touchRadius (46px), headAnchor, spineAnchor/saddleAnchor (khóa yên cưỡi), mouthAnchor & muzzleAnchor 4 hướng.
+ * - Khung chữ nhật 104x48 -> 128x59px kéo trường thân thuôn dài thấp đặc trưng của Cá Sấu Chúa Sarcosuchus:
+ *   bộ hàm siêu dài đầy răng nanh hình nón so le kết thúc bằng bướu chóp mũi bulla đặc trưng, đôi mắt kính tiềm vọng
+ *   gờ cao, hai hàng giáp vảy xương (osteoderm) xanh rêu (#2b704e) viền xanh cốm (#b8e08d), bụng vảy sáng và đuôi
+ *   mái chèo có gai răng cưa 2 đốt uốn lượn; 0% khối hộp chữ nhật thô.
+ * - Phối màu xanh rêu đầm lầy (#2b704e) + viền giáp xanh cốm (#b8e08d) + bụng kem vảy ngang độc nhất, đổ bóng
+ *   4 sắc độ thể tích (rimHighlight -> base -> midShadow -> deep), chân & mắt phía xa tối hơn 21% lệch pha 5px.
+ * - Đòn Táp Phục Kích & Cú Xoay Xé Xác 3 pha (Anticipation mở toang hàm trên -> Strike lao táp sập hàm kèm tia
+ *   bọt nước/cắn -> Recoil), 4 bàn chân khuỳnh có móng chạm sát đáy khung vẽ (y = 46 -> 0px hở đất ở cả 4 hướng),
+ *   chuẩn hóa headAnchor / spineAnchor / saddleAnchor / mouthAnchor / muzzleAnchor cả 4 hướng (up đặt yên giữa lưng
+ *   không đội lên cổ/đầu, down đầu mõm dài đè lên trước mũi yên).
+ * - Hỗ trợ đầy đủ Cá Sấu Con dễ thương (isBaby: mõm ngắn tròn xinh, mắt to 2 đốm sáng, má hồng, vảy lưng nhỏ),
+ *   dị hình Đực/Cái (Đực bướu mũi bulla to & gai đuôi cao sắc nét), nguyên tố Hỏa/Băng/Lôi/Độc, HitFlash & KO.
  */
-(function () {
+(function (global) {
   'use strict';
 
-  window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
+  global.CUSTOM_CREATURE_MODELS = global.CUSTOM_CREATURE_MODELS || {};
 
-  // Scratch Offscreen Canvas 52x52 tái sử dụng duy nhất cho drawLive (0 cấp phát mỗi frame, 0% shadowBlur)
-  const CELL_W = 52;
-  const CELL_H = 52;
-  const LIVE_CELL = document.createElement('canvas');
-  LIVE_CELL.width = CELL_W;
-  LIVE_CELL.height = CELL_H;
-  const LIVE_CELL_CTX = LIVE_CELL.getContext('2d');
-  if (LIVE_CELL_CTX) LIVE_CELL_CTX.imageSmoothingEnabled = false;
+  const CELL_W = 104;
+  const CELL_H = 48;
+  const DISPLAY_W = 128;
+  const DISPLAY_H = 59;
 
-  const LIVE_MASK = document.createElement('canvas');
-  LIVE_MASK.width = CELL_W;
-  LIVE_MASK.height = CELL_H;
-  const LIVE_MASK_CTX = LIVE_MASK.getContext('2d');
-  if (LIVE_MASK_CTX) LIVE_MASK_CTX.imageSmoothingEnabled = false;
+  // Scratch Offscreen Canvas tái sử dụng duy nhất cho drawLive (0 cấp phát mỗi frame, 0% shadowBlur)
+  const LIVE_CELL = (typeof document !== 'undefined') ? document.createElement('canvas') : null;
+  const LIVE_MASK = (typeof document !== 'undefined') ? document.createElement('canvas') : null;
+  const LIVE_OUT = (typeof document !== 'undefined') ? document.createElement('canvas') : null;
+  let LIVE_CELL_CTX = null;
+  let LIVE_MASK_CTX = null;
+  let LIVE_OUT_CTX = null;
 
-  const LIVE_OUT = document.createElement('canvas');
-  LIVE_OUT.width = CELL_W;
-  LIVE_OUT.height = CELL_H;
-  const LIVE_OUT_CTX = LIVE_OUT.getContext('2d');
-  if (LIVE_OUT_CTX) LIVE_OUT_CTX.imageSmoothingEnabled = false;
+  if (LIVE_CELL && LIVE_MASK && LIVE_OUT) {
+    LIVE_CELL.width = CELL_W; LIVE_CELL.height = CELL_H;
+    LIVE_MASK.width = CELL_W; LIVE_MASK.height = CELL_H;
+    LIVE_OUT.width = CELL_W;  LIVE_OUT.height = CELL_H;
+    LIVE_CELL_CTX = LIVE_CELL.getContext('2d');
+    LIVE_MASK_CTX = LIVE_MASK.getContext('2d');
+    LIVE_OUT_CTX = LIVE_OUT.getContext('2d');
+    if (LIVE_CELL_CTX) LIVE_CELL_CTX.imageSmoothingEnabled = false;
+    if (LIVE_MASK_CTX) LIVE_MASK_CTX.imageSmoothingEnabled = false;
+    if (LIVE_OUT_CTX) LIVE_OUT_CTX.imageSmoothingEnabled = false;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : (v > hi ? hi : v);
+  }
 
   function px(ctx, x, y, w, h, color) {
+    const rx = Math.round(x);
+    const ry = Math.round(y);
+    const rw = Math.round(w);
+    const rh = Math.round(h);
+    if (rw <= 0 || rh <= 0) return;
     ctx.fillStyle = color;
-    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    ctx.fillRect(rx, ry, rw, rh);
   }
 
-  /**
-   * Dựng hình giải phẫu Cá Sấu Sarco HD Pixel Art 2.5D vào cell 52x52
-   * (dùng chung cho Pre-baked Sheet 6 frame & drawLive 120-240FPS+)
-   */
-  function renderSarcoPose(ctx, dir, pose, pal, shading) {
-    const drawVRect = (shading && shading.drawVolumetricRect)
-      ? shading.drawVolumetricRect
-      : (c, x, y, w, h, p) => px(c, x, y, w, h, typeof p === 'string' ? p : p.base);
-    const drawVEllipse = (shading && shading.drawVolumetricEllipse)
-      ? shading.drawVolumetricEllipse
-      : (c, cx, cy, rx, ry, p) => px(c, cx - rx, cy - ry, rx * 2, ry * 2, typeof p === 'string' ? p : p.base);
-    const farColor = (shading && shading.farLimbColor) ? shading.farLimbColor : (hex) => hex;
+  function hexToRgb(hex) {
+    if (!hex || typeof hex !== 'string' || hex[0] !== '#') return { r: 43, g: 112, b: 78 };
+    const h = hex.length === 4
+      ? hex[1] + hex[1] + hex[2] + hex[2] + hex[3] + hex[3]
+      : hex.slice(1, 7);
+    const n = parseInt(h, 16);
+    if (isNaN(n)) return { r: 43, g: 112, b: 78 };
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+  }
 
-    const hideTones = {
-      base: pal.base,
-      midShadow: pal.midShadow || pal.dark,
-      deep: pal.deep,
-      rimHighlight: pal.rimHighlight || pal.light,
-      farBase: pal.farBase || farColor(pal.base, 0.20),
-      farMidShadow: pal.farMidShadow || farColor(pal.midShadow || pal.dark, 0.20),
-      farRim: pal.farRim || farColor(pal.rimHighlight || pal.light, 0.20)
+  function rgbToHex(r, g, b) {
+    const cr = clamp(Math.round(r), 0, 255);
+    const cg = clamp(Math.round(g), 0, 255);
+    const cb = clamp(Math.round(b), 0, 255);
+    return '#' + ((1 << 24) + (cr << 16) + (cg << 8) + cb).toString(16).slice(1);
+  }
+
+  function shadeHex(hex, factor) {
+    const c = hexToRgb(hex);
+    return rgbToHex(c.r * factor, c.g * factor, c.b * factor);
+  }
+
+  function mixHex(hexA, hexB, t) {
+    const a = hexToRgb(hexA);
+    const b = hexToRgb(hexB);
+    const k = clamp(t, 0, 1);
+    return rgbToHex(
+      a.r + (b.r - a.r) * k,
+      a.g + (b.g - a.g) * k,
+      a.b + (b.b - a.b) * k
+    );
+  }
+
+  function make4Tones(baseHex, rimMix, midFactor, deepFactor) {
+    return {
+      rim: mixHex(baseHex, '#ecffdc', rimMix != null ? rimMix : 0.28),
+      base: baseHex,
+      mid: shadeHex(baseHex, midFactor != null ? midFactor : 0.79),
+      deep: shadeHex(baseHex, deepFactor != null ? deepFactor : 0.56)
     };
+  }
 
-    const belly = pal.accent || '#b8e08d';
-    const scuteD = pal.accentDark || farColor(belly, 0.26);
-    const fang = '#ffffff';
-    const claw = '#202622';
-    const farClaw = '#161b18';
-    const mouthIn = '#70202e';
-    const isMale = pal.gender !== 'female';
+  function darken4Tones(tones, factor) {
+    const f = factor != null ? factor : 0.79;
+    return {
+      rim: shadeHex(tones.rim, f),
+      base: shadeHex(tones.base, f),
+      mid: shadeHex(tones.mid, f),
+      deep: shadeHex(tones.deep, f)
+    };
+  }
 
-    const isKO = !!pose.isKO;
-    const isBlink = !!pose.isBlink;
-    const isAtk = !!pose.isAtk;
-    const ant = pose.anticipation || 0;
-    const str = pose.strike || 0;
-    const rec = pose.recoil || 0;
-    const breathY = pose.breathY || 0;
-    const glanceX = pose.glanceX || 0;
-    const glanceY = pose.glanceY || 0;
-    const fL = pose.foreL || { x: 0, y: 0 };
-    const fR = pose.foreR || { x: 0, y: 0 };
-    const hL = pose.hindL || { x: 0, y: 0 };
-    const hR = pose.hindR || { x: 0, y: 0 };
-    const t0 = pose.tail0 || { dx: 0, dy: 0 };
-    const t1 = pose.tail1 || { dx: 0, dy: 0 };
+  function resolvePalette(pal) {
+    const src = pal || {};
+    const baseHex = src.body || src.primary || src.color || '#2b704e';
+    const accentHex = src.accent || src.secondary || '#b8e08d';
+    const elemType = src.element || src.elementType || src.elem || null;
 
-    const snapPhase = isAtk && str > 0.18;
+    const body = make4Tones(baseHex, 0.28, 0.79, 0.55);
+    const bodyFar = darken4Tones(body, 0.79);
+    const scute = make4Tones(mixHex(baseHex, '#112e21', 0.46), 0.20, 0.78, 0.54);
+    const scuteHi = make4Tones(accentHex, 0.30, 0.82, 0.62);
+    const belly = make4Tones(mixHex(accentHex, '#f0f5dc', 0.52), 0.28, 0.84, 0.66);
+    const claw = make4Tones('#dfd8c0', 0.26, 0.76, 0.50);
+    const clawFar = darken4Tones(claw, 0.79);
+    const tooth = '#f9f7ec';
+    const mouthInner = '#9c2d42';
+    const mouthDeep = '#5c1524';
+    const eyeIris = '#ffd23b';
+    const eyePupil = '#111a14';
+    const outline = src.outline || '#0f2419';
 
-    // ========= 1. TRẠNG THÁI XỈU / CHẾT (KO_DOWN) =========
-    // Lật nghiêng lộ bụng vảy sáng, 4 chân duỗi bất lực, hàm cá sấu dài hé lộ răng nanh, mắt nhắm >
-    if (isKO) {
-      if (dir === 'left') {
-        ctx.translate(CELL_W, 0);
-        ctx.scale(-1, 1);
+    let elemGlow = null;
+    if (elemType === 'fire') elemGlow = '#ff7224';
+    else if (elemType === 'ice') elemGlow = '#7ce8ff';
+    else if (elemType === 'lightning') elemGlow = '#ffe652';
+    else if (elemType === 'poison') elemGlow = '#82f046';
+
+    return {
+      body, bodyFar, scute, scuteHi, belly, claw, clawFar,
+      tooth, mouthInner, mouthDeep, eyeIris, eyePupil,
+      outline, elemType, elemGlow,
+      cheek: '#f58ca0'
+    };
+  }
+
+  /**
+   * Vẽ khối elip hữu cơ 4 sắc độ thể tích (rim -> base -> mid -> deep) bằng pixel bước mượt
+   */
+  function drawOrganicEllipse(ctx, cx, cy, rx, ry, tones, lightDir) {
+    const rxi = Math.max(1, Math.round(rx));
+    const ryi = Math.max(1, Math.round(ry));
+    const x0 = Math.round(cx);
+    const y0 = Math.round(cy);
+    const lx = lightDir || -0.3;
+
+    for (let dy = -ryi; dy <= ryi; dy++) {
+      const ny = dy / ryi;
+      const span = Math.sqrt(Math.max(0, 1 - ny * ny));
+      const halfW = Math.round(rxi * span);
+      if (halfW <= 0 && rxi > 1) continue;
+      const py = y0 + dy;
+      if (py < 1 || py > CELL_H - 2) continue;
+
+      const xL = Math.max(1, x0 - halfW);
+      const xR = Math.min(CELL_W - 2, x0 + halfW);
+      if (xR < xL) continue;
+
+      for (let pxX = xL; pxX <= xR; pxX++) {
+        const nx = (pxX - x0) / Math.max(1, rxi);
+        const shade = ny * 0.72 + nx * lx * 0.42;
+        let col = tones.base;
+        if (shade < -0.44) col = tones.rim;
+        else if (shade > 0.48) col = tones.deep;
+        else if (shade > 0.14) col = tones.mid;
+        ctx.fillStyle = col;
+        ctx.fillRect(pxX, py, 1, 1);
       }
-      // Đuôi mái chèo có gai nằm bệt bên trái
-      drawVRect(ctx, 1, 29, 13, 6, hideTones, { rimTop: false });
-      drawVRect(ctx, 3, 27, 9, 3, hideTones, { rimTop: true });
-      px(ctx, 4, 26, 2, 2, scuteD);
-      px(ctx, 9, 26, 2, 2, scuteD);
-
-      // 2 chân bên xa duỗi sau (tối hơn 20%)
-      drawVRect(ctx, 16, 34, 5, 4, hideTones, { far: true, rimTop: false });
-      drawVRect(ctx, 27, 34, 5, 4, hideTones, { far: true, rimTop: false });
-
-      // Thân dài bọc giáp lật nghiêng lộ bụng vảy sáng 3 sắc độ thể tích
-      drawVEllipse(ctx, 22, 30, 10, 7, hideTones, { rimTop: true });
-      px(ctx, 14, 29, 16, 7, belly); // Bụng vảy lộ rõ khi lật nghiêng!
-      px(ctx, 17, 30, 1, 5, hideTones.midShadow);
-      px(ctx, 22, 30, 1, 5, hideTones.midShadow);
-      px(ctx, 27, 30, 1, 5, hideTones.midShadow);
-
-      // 2 chân bên gần duỗi bất lực
-      drawVRect(ctx, 14, 36, 6, 4, hideTones, { rimTop: false });
-      px(ctx, 19, 38, 3, 2, claw);
-      drawVRect(ctx, 25, 36, 6, 4, hideTones, { rimTop: false });
-      px(ctx, 30, 38, 3, 2, claw);
-
-      // Đầu & bộ hàm Sarco dài ngoằng gục sang phải
-      drawVRect(ctx, 31, 25, 19, 8, hideTones, { rimTop: true });
-      if (isMale) drawVRect(ctx, 47, 24, 4, 4, hideTones, { rimTop: true }); // Chóp mũi bulla
-      // Hàm hé mở lộ răng nanh trắng
-      px(ctx, 38, 31, 11, 3, mouthIn);
-      px(ctx, 40, 31, 1, 2, fang);
-      px(ctx, 44, 31, 1, 2, fang);
-      px(ctx, 47, 31, 1, 2, fang);
-
-      // Mắt gờ cao nhắm chữ > rõ nét
-      px(ctx, 33, 26, 2, 1, '#12141c');
-      px(ctx, 35, 27, 1, 1, '#12141c');
-      px(ctx, 33, 28, 2, 1, '#12141c');
-      return;
-    }
-
-    // ========= 2. HƯỚNG CHÍNH DIỆN (DOWN) =========
-    if (dir === 'down') {
-      const bobY = Math.round(breathY * 0.55 - str * 0.5 + ant * 0.5);
-      const lungeY = Math.round(str * 3.0 - ant * 1.2 + rec * 0.6);
-      const gx = Math.round(glanceX * 0.7);
-      const gy = Math.round(glanceY * 0.4);
-      const legL = Math.round(fL.y * 0.9 + fL.x * 0.4);
-      const legR = Math.round(fR.y * 0.9 + fR.x * 0.4);
-      const hindLY = Math.round(hL.y * 0.8);
-      const hindRY = Math.round(hR.y * 0.8);
-      const tailSway = Math.round(t1.dx * 0.9);
-
-      // Đuôi có vây lấp ló phía trên lưng (tối hơn 20% vì ở sâu phía sau)
-      drawVRect(ctx, 23 + tailSway, 6 + bobY, 6, 8, hideTones, { far: true, rimTop: false });
-      px(ctx, 25 + tailSway, 5 + bobY, 2, 6, belly);
-
-      // 4 chân bò khuỳnh ngang 2 bên thân (2 chân sau tối hơn 20%)
-      drawVRect(ctx, 8, 20 + bobY + hindRY, 7, 7, hideTones, { far: true, rimTop: false });
-      drawVRect(ctx, 37, 20 + bobY + hindLY, 7, 7, hideTones, { far: true, rimTop: false });
-      drawVRect(ctx, 7, 28 + bobY + legL, 8, 8, hideTones, { rimTop: true });
-      px(ctx, 6, 34 + bobY + legL, 8, 3, claw);
-      drawVRect(ctx, 37, 28 + bobY + legR, 8, 8, hideTones, { rimTop: true });
-      px(ctx, 38, 34 + bobY + legR, 8, 3, claw);
-
-      // Thân rộng bọc 2 hàng tấm giáp vảy xương nổi khối 3 sắc độ
-      drawVEllipse(ctx, 26, 23 + bobY, 13, 11, hideTones, { rimTop: true });
-      px(ctx, 19, 15 + bobY, 4, 4, scuteD);
-      px(ctx, 29, 15 + bobY, 4, 4, scuteD);
-      px(ctx, 20, 15 + bobY, 2, 2, belly);
-      px(ctx, 30, 15 + bobY, 2, 2, belly);
-      px(ctx, 18, 29 + bobY, 16, 5, belly);
-
-      // Đầu & gờ mắt kính tiềm vọng nhô cao
-      const hx = gx;
-      const hy = bobY + lungeY + gy;
-      drawVRect(ctx, 17 + hx, 19 + hy, 18, 10, hideTones, { rimTop: true });
-      drawVRect(ctx, 18 + hx, 17 + hy, 5, 4, hideTones, { rimTop: true }); // Gờ mắt trái
-      drawVRect(ctx, 29 + hx, 17 + hy, 5, 4, hideTones, { rimTop: true }); // Gờ mắt phải
-
-      if (isBlink) {
-        px(ctx, 19 + hx, 19 + hy, 3, 1, pal.eye);
-        px(ctx, 30 + hx, 19 + hy, 3, 1, pal.eye);
-      } else {
-        px(ctx, 19 + hx, 18 + hy, 3, 3, pal.eyeWhite);
-        px(ctx, 20 + hx, 19 + hy, 2, 2, pal.eye);
-        px(ctx, 20 + hx, 18 + hy, 1, 1, '#ffffff');
-        px(ctx, 30 + hx, 18 + hy, 3, 3, pal.eyeWhite);
-        px(ctx, 30 + hx, 19 + hy, 2, 2, pal.eye);
-        px(ctx, 31 + hx, 18 + hy, 1, 1, '#ffffff');
-      }
-
-      // MÕM CÁ SẤU DÀI NGOẰNG ĐẦY NANH (+15% ĐIỂM NHẤN — VƯƠN THẲNG XUỐNG!)
-      if (snapPhase) {
-        px(ctx, 20 + hx, 26 + hy, 12, 13, mouthIn);
-        drawVRect(ctx, 19 + hx, 25 + hy, 14, 4, hideTones, { rimTop: true }); // Hàm trên
-        drawVRect(ctx, 19 + hx, 38 + hy, 14, 4, hideTones, { rimTop: false }); // Hàm dưới mở rộng
-        // Hai hàng răng nanh trắng sắc lẹm dọc 2 bên hàm!
-        px(ctx, 20 + hx, 29 + hy, 2, 3, fang);
-        px(ctx, 30 + hx, 29 + hy, 2, 3, fang);
-        px(ctx, 20 + hx, 34 + hy, 2, 3, fang);
-        px(ctx, 30 + hx, 34 + hy, 2, 3, fang);
-        px(ctx, 24 + hx, 37 + hy, 4, 2, fang);
-      } else {
-        drawVRect(ctx, 20 + hx, 26 + hy, 12, 12, hideTones, { rimTop: true });
-        px(ctx, 22 + hx, 27 + hy, 8, 8, hideTones.rimHighlight);
-        if (isMale) {
-          // Chóp mũi phình bulla đặc trưng Sarco Đực
-          drawVRect(ctx, 19 + hx, 35 + hy, 14, 4, hideTones, { rimTop: false });
-        }
-        // Răng nanh so le ló 2 bên mép mõm
-        px(ctx, 19 + hx, 30 + hy, 2, 2, fang);
-        px(ctx, 31 + hx, 30 + hy, 2, 2, fang);
-        px(ctx, 19 + hx, 34 + hy, 2, 2, fang);
-        px(ctx, 31 + hx, 34 + hy, 2, 2, fang);
-      }
-      return;
-    }
-
-    // ========= 3. HƯỚNG LƯNG (UP) =========
-    if (dir === 'up') {
-      const bobY = Math.round(breathY * 0.55 - str * 0.8);
-      const legL = Math.round(fL.y * 0.9 + fL.x * 0.4);
-      const legR = Math.round(fR.y * 0.9 + fR.x * 0.4);
-      const hindLY = Math.round(hL.y * 0.9);
-      const hindRY = Math.round(hR.y * 0.9);
-      const tailWag0 = Math.round(t0.dx * 1.1);
-      const tailWag1 = Math.round(t1.dx * 1.8);
-
-      // Mõm dài vươn thẳng lên phía trước
-      const snoutY = Math.round(bobY - str * 2.0);
-      drawVRect(ctx, 21, 4 + snoutY, 10, 11, hideTones, { rimTop: true });
-      if (isMale) drawVRect(ctx, 20, 3 + snoutY, 12, 3, hideTones, { rimTop: false });
-
-      // 4 chân khuỳnh 2 bên (chân trước ở xa tối hơn 20%)
-      drawVRect(ctx, 8, 17 + bobY + legL, 8, 7, hideTones, { far: true, rimTop: false });
-      drawVRect(ctx, 36, 17 + bobY + legR, 8, 7, hideTones, { far: true, rimTop: false });
-      drawVRect(ctx, 8, 28 + bobY + hindRY, 8, 8, hideTones, { rimTop: true });
-      drawVRect(ctx, 36, 28 + bobY + hindLY, 8, 8, hideTones, { rimTop: true });
-
-      // Thân dài bọc 2 hàng tấm giáp vảy xương nổi cực ngầu
-      drawVEllipse(ctx, 26, 24 + bobY, 12, 11, hideTones, { rimTop: true });
-      for (let sy = 16; sy <= 31; sy += 5) {
-        px(ctx, 19, sy + bobY, 4, 3, scuteD);
-        px(ctx, 29, sy + bobY, 4, 3, scuteD);
-        px(ctx, 20, sy + bobY, 2, 2, belly);
-        px(ctx, 30, sy + bobY, 2, 2, belly);
-      }
-
-      // Đuôi mái chèo có sống gai vẩy lệch pha 2 đốt đẩy nước
-      drawVRect(ctx, 21 + tailWag0, 34 + bobY, 10, 7, hideTones, { rimTop: true });
-      drawVRect(ctx, 22 + tailWag1, 40 + bobY, 8, 8, hideTones, { rimTop: false });
-      px(ctx, 25 + tailWag1, 36 + bobY, 2, 12, belly); // Sống vây đuôi sáng
-      return;
-    }
-
-    // ========= 4. HƯỚNG NGANG (RIGHT & LEFT MIRRORED) =========
-    if (dir === 'left') {
-      ctx.translate(CELL_W, 0);
-      ctx.scale(-1, 1);
-    }
-
-    const bobY = Math.round(breathY * 0.55 - str * 0.5 + ant * 0.5);
-    const atkX = Math.round(str * 3.0 - ant * 1.4 + rec * 0.6);
-    const gx = Math.round(glanceX * 0.5);
-    const gy = Math.round(glanceY * 0.4);
-    const tailWave0 = Math.round(t0.dy * 0.85);
-    const tailWave1 = Math.round(t1.dy * 1.4);
-    const nearHindX = Math.round(hL.x * 0.85);
-    const nearHindY = Math.round(hL.y * 0.6);
-    const nearForeX = Math.round(fL.x * 0.85);
-    const nearForeY = Math.round(fL.y * 0.6);
-    const farHindX = Math.round(hR.x * 0.7);
-    const farForeX = Math.round(fR.x * 0.7);
-
-    // 4a. HAI CHÂN BÊN XA (tối hơn 20% tạo chiều sâu 2.5D chuẩn)
-    drawVRect(ctx, 16 + farHindX, 31 + bobY, 5, 8, hideTones, { far: true, rimTop: false });
-    px(ctx, 15 + farHindX, 37 + bobY, 6, 2, farClaw);
-    drawVRect(ctx, 27 + farForeX, 31 + bobY, 5, 8, hideTones, { far: true, rimTop: false });
-    px(ctx, 27 + farForeX, 37 + bobY, 6, 2, farClaw);
-
-    // 4b. ĐUÔI MÁI CHÈO CÓ GAI VÂY BÊN TRÁI (uốn lượn lệch pha 2 đốt đẩy nước!)
-    drawVRect(ctx, 1, 25 + bobY + tailWave1, 9, 6, hideTones, { rimTop: false });
-    drawVRect(ctx, 7, 24 + bobY + tailWave0, 10, 9, hideTones, { rimTop: true });
-    // Hàng gai vây lưng trên đuôi
-    const finH = isMale ? 4 : 3;
-    px(ctx, 3, 25 - finH + 1 + bobY + tailWave1, 3, finH, scuteD);
-    px(ctx, 8, 24 - finH + 1 + bobY + tailWave0, 3, finH, belly);
-
-    // 4c. THÂN DÀI THẤP SÁT ĐẤT BỌC GIÁP VẢY XƯƠNG 3 SẮC ĐỘ + BỤNG VẢY SÁNG
-    drawVEllipse(ctx, 23, 27 + bobY, 10, 6, hideTones, { rimTop: true });
-    px(ctx, 15, 30 + bobY, 16, 4, belly);
-    // Hàng tấm giáp gai xương (osteoderm) sắc cạnh chạy dọc sống lưng
-    const ridgeH = isMale ? 4 : 3;
-    px(ctx, 14, 21 - ridgeH + 1 + bobY, 3, ridgeH, belly);
-    px(ctx, 19, 20 - ridgeH + 1 + bobY, 3, ridgeH, scuteD);
-    px(ctx, 24, 20 - ridgeH + 1 + bobY, 3, ridgeH, belly);
-    px(ctx, 29, 21 - ridgeH + 1 + bobY, 3, ridgeH, scuteD);
-
-    // 4d. HAI CHÂN KHUỲNH BỌC VẢY BÊN GẦN CÓ MÓNG SẮC
-    drawVRect(ctx, 14 + nearHindX, 29 + bobY + nearHindY, 6, 9, hideTones, { rimTop: true });
-    px(ctx, 13 + nearHindX, 36 + bobY + Math.min(0, nearHindY), 8, 3, claw);
-    drawVRect(ctx, 26 + nearForeX, 29 + bobY + nearForeY, 6, 9, hideTones, { rimTop: true });
-    px(ctx, 26 + nearForeX, 36 + bobY + Math.min(0, nearForeY), 8, 3, claw);
-
-    // 4e. ĐẦU & MÕM CÁ SẤU SARCO DÀI NGOẰNG (+15% ĐIỂM NHẤN — VƯƠN XA BÊN PHẢI!)
-    const hx = 31 + atkX + gx;
-    const hy = 19 + bobY + gy;
-    // Gờ mắt bên xa (tối hơn 20%) & gờ sọ + mắt kính tiềm vọng bên gần
-    drawVRect(ctx, hx + 4, hy - 2, 4, 3, hideTones, { far: true, rimTop: false });
-    drawVRect(ctx, hx, hy, 8, 9, hideTones, { rimTop: true });
-    drawVRect(ctx, hx + 2, hy - 2, 5, 3, hideTones, { rimTop: true });
-    if (isBlink) {
-      px(ctx, hx + 3, hy, 3, 1, pal.eye);
-    } else {
-      px(ctx, hx + 3, hy - 1, 3, 3, pal.eyeWhite);
-      px(ctx, hx + 4, hy, 2, 2, pal.eye);
-      px(ctx, hx + 4, hy - 1, 1, 1, '#ffffff');
-    }
-
-    // 4f. BỘ HÀM CÁ SẤU SIÊU DÀI + BƯỚU CHÓP MŨI BULLA + 2 HÀNG NANH TRẮNG!
-    if (snapPhase) {
-      // Há ngoác bộ hàm đớp xé phục kích!
-      drawVRect(ctx, hx + 6, hy - 1, 13, 5, hideTones, { rimTop: true }); // Hàm trên hất lên
-      if (isMale) drawVRect(ctx, hx + 16, hy - 2, 4, 4, hideTones, { rimTop: true });
-      px(ctx, hx + 5, hy + 4, 13, 6, mouthIn);
-      drawVRect(ctx, hx + 4, hy + 9, 14, 3, hideTones, { rimTop: false }); // Hàm dưới mở toạc
-      // Răng nanh trắng trên & dưới dày đặc
-      px(ctx, hx + 8, hy + 4, 2, 3, fang);
-      px(ctx, hx + 12, hy + 4, 2, 3, fang);
-      px(ctx, hx + 16, hy + 4, 2, 3, fang);
-      px(ctx, hx + 10, hy + 7, 2, 2, fang);
-      px(ctx, hx + 14, hy + 7, 2, 2, fang);
-      // Vệt sáng đớp hàm sắc bén!
-      px(ctx, Math.min(CELL_W - 2, hx + 19), hy + 2, 2, 6, fang);
-    } else {
-      // Mõm dài khép chặt lộ hàng răng nanh so le kinh điển!
-      drawVRect(ctx, hx + 6, hy + 2, 13, 6, hideTones, { rimTop: true });
-      if (isMale) drawVRect(ctx, hx + 16, hy + 1, 4, 5, hideTones, { rimTop: true }); // Bướu mũi bulla Sarco Đực
-      drawVRect(ctx, hx + 6, hy + 7, 13, 3, hideTones, { rimTop: false });
-      // Nanh trắng so le ló dọc mép hàm
-      px(ctx, hx + 9, hy + 6, 2, 3, fang);
-      px(ctx, hx + 13, hy + 7, 2, 2, fang);
-      px(ctx, hx + 17, hy + 6, 2, 3, fang);
     }
   }
 
   /**
-   * Bọc viền đen 1px (4-hướng sắc nét) + Hit-Flash / Corpse tint trên Offscreen Scratch Canvas 52x52 tái sử dụng
-   * (Tuyệt đối không dùng ctx.shadowBlur hay getImageData)
+   * Vẽ đoạn thân/đuôi/chân thuôn mượt 4 sắc độ
    */
-  function blitLiveWithOutline(ctx, tf, pal, fAlpha) {
-    LIVE_MASK_CTX.globalCompositeOperation = 'source-over';
+  function drawTaperedSegment(ctx, x1, y1, x2, y2, r1, r2, tones) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) * 1.4));
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const cx = x1 + dx * t;
+      const cy = y1 + dy * t;
+      const r = r1 + (r2 - r1) * t;
+      if (r <= 0.75) {
+        const ix = Math.round(cx);
+        const iy = Math.round(cy);
+        if (ix >= 1 && ix <= CELL_W - 2 && iy >= 1 && iy <= CELL_H - 2) {
+          ctx.fillStyle = tones.base;
+          ctx.fillRect(ix, iy, 1, 1);
+        }
+        continue;
+      }
+      const ri = Math.max(1, Math.round(r));
+      const ix0 = Math.round(cx);
+      const iy0 = Math.round(cy);
+      for (let oy = -ri; oy <= ri; oy++) {
+        const py = iy0 + oy;
+        if (py < 1 || py > CELL_H - 2) continue;
+        const ny = oy / ri;
+        const hw = Math.round(ri * Math.sqrt(Math.max(0, 1 - ny * ny)));
+        const xl = Math.max(1, ix0 - hw);
+        const xr = Math.min(CELL_W - 2, ix0 + hw);
+        let col = tones.base;
+        if (ny < -0.45) col = tones.rim;
+        else if (ny > 0.45) col = tones.deep;
+        else if (ny > 0.12) col = tones.mid;
+        ctx.fillStyle = col;
+        ctx.fillRect(xl, py, xr - xl + 1, 1);
+      }
+    }
+  }
+
+  /**
+   * Vẽ chân bò khuỳnh bọc vảy có móng sắc chạm sát đáy khung (y = groundY = 46)
+   */
+  function drawCrocLegSide(ctx, hipX, hipY, groundY, facingDir, tones, clawTones, isBaby, liftY, stepX) {
+    const f = facingDir;
+    const fy = clamp(Math.round(groundY - (liftY || 0)), 14, CELL_H - 2);
+    const kneeX = clamp(Math.round(hipX - f * 2 + (stepX || 0) * 0.5), 2, CELL_W - 3);
+    const kneeY = Math.round((hipY + fy) * 0.5);
+    const ankleX = clamp(Math.round(hipX + f * 1 + (stepX || 0)), 2, CELL_W - 3);
+
+    drawTaperedSegment(ctx, hipX, hipY, kneeX, kneeY, isBaby ? 2.4 : 3.4, isBaby ? 1.8 : 2.5, tones);
+    drawTaperedSegment(ctx, kneeX, kneeY, ankleX, fy - 2, isBaby ? 1.8 : 2.4, isBaby ? 1.4 : 1.8, tones);
+
+    // Bàn chân 3 móng bám đất chuẩn tại y = fy
+    const footLen = isBaby ? 6 : 8;
+    const sx = f < 0 ? ankleX - footLen + 2 : ankleX - 1;
+    px(ctx, clamp(sx, 1, CELL_W - 2 - footLen), fy - 2, footLen, 2, tones.mid);
+    px(ctx, clamp(sx + (f < 0 ? 1 : 0), 1, CELL_W - 2 - (footLen - 1)), fy, footLen - 1, 1, tones.deep);
+    px(ctx, clamp(ankleX + f * (footLen - 2), 1, CELL_W - 2), fy - 1, 1, 1, clawTones.rim);
+    px(ctx, clamp(ankleX + f * (footLen - 2), 1, CELL_W - 2), fy, 1, 1, clawTones.base);
+  }
+
+  /**
+   * Vẽ đuôi mái chèo có hàng gai vây răng cưa (serrated scutes) 2 đốt uốn lượn
+   */
+  function drawCrocTailSide(ctx, baseX, baseY, facingDir, p, isBaby, isMale, tail0, tail1) {
+    const b = -facingDir;
+    const len1 = isBaby ? 12 : 18;
+    const len2 = isBaby ? 11 : 18;
+
+    const midX = baseX + b * len1 + (tail0 ? tail0.dx * 0.45 : 0);
+    const midY = baseY + (isBaby ? 1 : 1) + (tail0 ? tail0.dy * 0.55 : 0);
+    const tipX = clamp(midX + b * len2 + (tail1 ? tail1.dx * 0.65 : 0), 2, CELL_W - 3);
+    const tipY = clamp(midY + (tail1 ? tail1.dy * 0.85 : 0), 8, CELL_H - 5);
+
+    drawTaperedSegment(ctx, baseX, baseY, midX, midY, isBaby ? 4.2 : 5.8, isBaby ? 2.5 : 3.4, p.body);
+    drawTaperedSegment(ctx, midX, midY, tipX, tipY, isBaby ? 2.5 : 3.4, isBaby ? 1.0 : 1.3, p.body);
+    drawTaperedSegment(ctx, baseX, baseY + (isBaby ? 2 : 3), midX, midY + 1, isBaby ? 1.8 : 2.4, 1.0, p.belly);
+
+    // Hàng gai vây răng cưa dọc sống đuôi (Đực dựng cao sắc nét hơn)
+    const scuteCount = isBaby ? 5 : 9;
+    const scuteH = isBaby ? 2 : (isMale ? 4 : 3);
+    for (let i = 1; i <= scuteCount; i++) {
+      const t = i / (scuteCount + 1);
+      const sx = Math.round(baseX + (tipX - baseX) * t);
+      const sy = Math.round(baseY + (tipY - baseY) * t);
+      const h = Math.max(1, Math.round(scuteH * (1 - t * 0.45)));
+      const yTop = clamp(sy - Math.round((isBaby ? 3 : 4) * (1 - t * 0.5)) - h, 2, CELL_H - 4);
+      px(ctx, clamp(sx, 2, CELL_W - 4), yTop, 2, h, p.scute.base);
+      px(ctx, clamp(sx, 2, CELL_W - 3), yTop, 1, 1, p.elemGlow || p.scuteHi.rim);
+    }
+  }
+
+  /**
+   * Vẽ Đầu & Bộ Hàm Cá Sấu Chúa Siêu Dài kèm Bướu Chóp Mũi Bulla + Mắt Kính Tiềm Vọng
+   */
+  function drawSarcoHeadSide(ctx, headX, headY, facingDir, p, isBaby, isMale, pose) {
+    const f = facingDir;
+    const hx = Math.round(headX);
+    const hy = Math.round(headY);
+    const jawOpen = pose.isAtk
+      ? clamp(Math.round((pose.anticipation * 4.5 + pose.strike * 6.0) * (isBaby ? 0.65 : 1)), 0, 6)
+      : (pose.isKO ? 1 : 0);
+
+    // Mắt gờ cao phía xa (2.5D tối hơn 21%, lệch pha)
+    drawOrganicEllipse(ctx, clamp(hx + f * 3, 2, CELL_W - 3), hy - (isBaby ? 4 : 5), isBaby ? 2.2 : 2.6, isBaby ? 2.0 : 2.4, p.bodyFar, -f * 0.2);
+
+    // Sọ sau phẳng bọc giáp
+    drawOrganicEllipse(ctx, hx, hy, isBaby ? 5.6 : 7.4, isBaby ? 4.0 : 4.8, p.body, -f * 0.35);
+
+    // Mõm trên siêu dài đặc trưng Sarcosuchus (nghiêng lên khi há hàm)
+    const snoutLen = isBaby ? 10 : 20;
+    const snoutTipX = clamp(hx + f * snoutLen, 3, CELL_W - 4);
+    const upperLift = jawOpen > 0 ? Math.round(jawOpen * 0.65) : 0;
+    const tipY = clamp(hy - upperLift, 4, CELL_H - 8);
+
+    drawTaperedSegment(ctx, hx + f * 3, hy - 1, snoutTipX, tipY, isBaby ? 3.2 : 3.9, isBaby ? 1.8 : 2.2, p.body);
+
+    // Bướu chóp mũi Bulla (đặc trưng độc nhất của Sarcosuchus — Đực to nổi bật)
+    const bullaR = isBaby ? 2.0 : (isMale ? 3.2 : 2.5);
+    drawOrganicEllipse(ctx, snoutTipX, tipY - 0.5, bullaR, bullaR * 0.9, p.body, -f * 0.3);
+    px(ctx, clamp(snoutTipX, 2, CELL_W - 3), clamp(tipY - 2, 2, CELL_H - 3), 1, 1, p.outline); // lỗ mũi trên bulla
+
+    // Khoang miệng đỏ thẫm khi há hàm
+    const lowerY = clamp(hy + (isBaby ? 2 : 3) + Math.round(jawOpen * 0.45), 6, CELL_H - 4);
+    if (jawOpen > 0) {
+      const mStartX = f < 0 ? snoutTipX + 2 : hx + 2;
+      const mW = Math.max(4, Math.abs(snoutTipX - hx) - 3);
+      px(ctx, clamp(mStartX, 2, CELL_W - 2 - mW), Math.min(tipY + 1, hy + 1), mW, jawOpen + 1, p.mouthInner);
+      px(ctx, clamp(hx + f * 2, 2, CELL_W - 5), hy + 1, 3, jawOpen, p.mouthDeep);
+    }
+
+    // Hàm dưới thuôn dài vảy sáng
+    drawTaperedSegment(ctx, hx + f * 2, hy + (isBaby ? 2 : 3), snoutTipX - f * 1, lowerY, isBaby ? 2.0 : 2.4, isBaby ? 1.2 : 1.5, p.belly);
+
+    // Hàng răng nanh hình nón so le dày đặc dọc 2 hàm
+    const toothCount = isBaby ? 4 : 7;
+    for (let i = 0; i < toothCount; i++) {
+      const t = (i + 1) / (toothCount + 1);
+      const tx = Math.round(hx + f * 3 + (snoutTipX - (hx + f * 3)) * t);
+      const ty = Math.round(hy + (tipY - hy) * t) + 2;
+      if (tx < 2 || tx > CELL_W - 3) continue;
+      const big = (!isBaby && (i === 1 || i === 4 || i === 6));
+      px(ctx, tx, clamp(ty, 2, CELL_H - 3), 1, big ? 2 : 1, p.tooth);
+      if (jawOpen >= 2 && i % 2 === 0) {
+        px(ctx, tx, clamp(lowerY - 1, 2, CELL_H - 3), 1, 1, p.tooth);
+      }
+    }
+
+    // Mắt kính tiềm vọng phía gần (Con non mắt to 2 đốm sáng + má hồng; Trưởng thành mắt vàng hổ phách)
+    const eyeCx = clamp(hx + f * (isBaby ? 0 : 1), 3, CELL_W - 4);
+    const eyeCy = hy - (isBaby ? 4 : 5);
+    drawOrganicEllipse(ctx, eyeCx, eyeCy, isBaby ? 2.6 : 3.0, isBaby ? 2.4 : 2.7, p.body, -f * 0.3);
+
+    if (pose.isKO) {
+      px(ctx, eyeCx - 1, eyeCy, 2, 1, p.outline);
+      px(ctx, eyeCx, eyeCy + 1, 1, 1, p.outline);
+    } else if (pose.isBlink) {
+      px(ctx, eyeCx - 1, eyeCy, 3, 1, p.outline);
+    } else if (isBaby) {
+      px(ctx, eyeCx - 1, eyeCy - 1, 3, 3, '#111a14');
+      px(ctx, eyeCx - 1, eyeCy - 1, 1, 1, '#ffffff');
+      px(ctx, eyeCx + 1, eyeCy + 1, 1, 1, '#ffffff');
+      px(ctx, clamp(eyeCx + f * 1, 2, CELL_W - 4), eyeCy + 3, 2, 1, p.cheek);
+    } else {
+      px(ctx, eyeCx - 1, eyeCy - 1, 2, 2, p.eyeIris);
+      px(ctx, eyeCx + (f < 0 ? -1 : 0), eyeCy - 1, 1, 2, p.eyePupil);
+      px(ctx, eyeCx + (f < 0 ? 0 : -1), eyeCy - 1, 1, 1, '#ffffff');
+    }
+
+    // Hiệu ứng táp hàm & tia bọt nước khi Strike
+    if (pose.isAtk && pose.strike > 0.25) {
+      const fxX = clamp(snoutTipX + f * 2, 1, CELL_W - 3);
+      const fxY = clamp(tipY + 2, 2, CELL_H - 6);
+      const spark = p.elemGlow || '#e8ffdf';
+      px(ctx, fxX, fxY - 2, 2, 1, spark);
+      px(ctx, clamp(fxX + f * 1, 1, CELL_W - 3), fxY, 2, 1, '#ffffff');
+      px(ctx, fxX, fxY + 2, 2, 1, p.scuteHi.rim);
+    }
+  }
+
+  /**
+   * Dựng hình Cá Sấu Chúa góc ngang (Left / Right) — 2.5D rõ chân & mắt xa tối hơn 21% lệch pha 5px
+   */
+  function renderSideView(ctx, facingDir, pose, p, isBaby, isMale) {
+    const f = facingDir;
+    const groundY = CELL_H - 2; // 46 -> 1px outline tại y = 47 (footGap = 0)
+    const breathY = pose.breathY || 0;
+
+    if (pose.isKO) {
+      const cx = Math.round(CELL_W * 0.50);
+      const cy = groundY - (isBaby ? 6 : 7);
+      drawCrocTailSide(ctx, cx - f * (isBaby ? 11 : 16), cy + 1, f, p, isBaby, isMale, { dx: 0, dy: 2 }, { dx: 0, dy: 3 });
+      drawOrganicEllipse(ctx, cx, cy, isBaby ? 14 : 20, isBaby ? 5.5 : 6.8, p.body, -f * 0.25);
+      drawOrganicEllipse(ctx, cx, cy + 2, isBaby ? 11 : 16, isBaby ? 3.2 : 4.2, p.belly, -f * 0.2);
+      drawCrocLegSide(ctx, cx - f * 9, cy + 2, groundY, f, p.body, p.claw, isBaby, 0, 0);
+      drawCrocLegSide(ctx, cx + f * 9, cy + 2, groundY, f, p.body, p.claw, isBaby, 0, 0);
+      drawSarcoHeadSide(ctx, cx + f * (isBaby ? 14 : 21), cy + 1, f, p, isBaby, isMale, pose);
+      return;
+    }
+
+    const atkPush = pose.isAtk ? Math.round(pose.strike * 4.0 - pose.anticipation * 2.5) : 0;
+    const stepA = pose.legFar ? Math.round(pose.legFar.x * 1.3) : 0;
+    const liftA = pose.legFar ? Math.max(0, Math.round(-pose.legFar.y * 1.1)) : 0;
+    const stepB = pose.legNear ? Math.round(pose.legNear.x * 1.3) : 0;
+    const liftB = pose.legNear ? Math.max(0, Math.round(-pose.legNear.y * 1.1)) : 0;
+
+    const cx = Math.round(CELL_W * 0.48 + f * atkPush);
+    const cy = Math.round((isBaby ? 35 : 33) + breathY * 0.5);
+
+    // 1. Hai chân phía xa (tối hơn 21%, lệch pha +5px)
+    const hindX = cx - f * (isBaby ? 8 : 12);
+    const frontX = cx + f * (isBaby ? 8 : 12);
+    drawCrocLegSide(ctx, hindX + f * 5, cy + 3, groundY, f, p.bodyFar, p.clawFar, isBaby, liftA, stepA);
+    drawCrocLegSide(ctx, frontX + f * 5, cy + 3, groundY, f, p.bodyFar, p.clawFar, isBaby, liftB, stepB);
+
+    // 2. Đuôi mái chèo răng cưa dài 2 đốt
+    drawCrocTailSide(
+      ctx,
+      cx - f * (isBaby ? 11 : 17),
+      cy + 1,
+      f,
+      p,
+      isBaby,
+      isMale,
+      pose.tail0,
+      pose.tail1
+    );
+
+    // 3. Thân cá sấu dài thấp bọc giáp 4 sắc độ + bụng vảy sáng
+    drawOrganicEllipse(ctx, cx, cy, isBaby ? 15 : 22, isBaby ? 6.2 : 8.0, p.body, -f * 0.35);
+    drawOrganicEllipse(ctx, cx + f * 1, cy + (isBaby ? 3.2 : 4.2), isBaby ? 12 : 17, isBaby ? 2.6 : 3.4, p.belly, -f * 0.2);
+
+    // Hai hàng tấm giáp vảy xương (osteoderm) nổi khối chạy dọc lưng
+    const scuteCount = isBaby ? 5 : 8;
+    for (let i = 0; i < scuteCount; i++) {
+      const sx = Math.round(cx - f * (isBaby ? 10 : 15) + f * i * (isBaby ? 4.5 : 4.2));
+      const sy = cy - (isBaby ? 5 : 7);
+      px(ctx, clamp(sx, 2, CELL_W - 5), clamp(sy, 2, CELL_H - 4), 3, isBaby ? 2 : 3, p.scute.base);
+      px(ctx, clamp(sx, 2, CELL_W - 4), clamp(sy - 1, 2, CELL_H - 4), 2, 1, p.elemGlow || p.scuteHi.rim);
+      // Vằn hông sẫm
+      if (i % 2 === 0) {
+        px(ctx, clamp(sx + f, 2, CELL_W - 4), clamp(cy - 2, 2, CELL_H - 4), 2, 3, p.scute.mid);
+      }
+    }
+
+    // 4. Hai chân phía gần bám sát đáy khung (y = 46 -> footGap = 0)
+    drawCrocLegSide(ctx, hindX, cy + 3, groundY, f, p.body, p.claw, isBaby, liftB, stepB);
+    drawCrocLegSide(ctx, frontX, cy + 3, groundY, f, p.body, p.claw, isBaby, liftA, stepA);
+
+    // 5. Đầu & bộ hàm siêu dài có bướu mũi bulla
+    const headX = clamp(cx + f * (isBaby ? 14 : 21) + (pose.glanceX || 0), 14, CELL_W - 15);
+    const headY = clamp(cy - (isBaby ? 1 : 2) + (pose.glanceY || 0) * 0.6, 8, CELL_H - 10);
+    drawSarcoHeadSide(ctx, headX, headY, f, p, isBaby, isMale, pose);
+  }
+
+  /**
+   * Dựng hình Cá Sấu Chúa góc Chính diện (Down) — Mõm dài & mắt gờ cao đè lên trước mũi yên
+   */
+  function renderFrontView(ctx, pose, p, isBaby, isMale) {
+    const cx = Math.round(CELL_W * 0.50);
+    const groundY = CELL_H - 2; // 46
+    const breathY = pose.breathY || 0;
+
+    if (pose.isKO) {
+      const cy = groundY - 7;
+      drawOrganicEllipse(ctx, cx, cy, isBaby ? 12 : 16, isBaby ? 5.5 : 7, p.belly, -0.2);
+      px(ctx, cx - 13, groundY - 2, 6, 3, p.body.mid);
+      px(ctx, cx + 8, groundY - 2, 6, 3, p.body.mid);
+      px(ctx, cx - 5, cy - 3, 2, 1, p.outline);
+      px(ctx, cx + 3, cy - 3, 2, 1, p.outline);
+      return;
+    }
+
+    const stepL = pose.legFar ? Math.max(0, Math.round(-pose.legFar.y * 1.1)) : 0;
+    const stepR = pose.legNear ? Math.max(0, Math.round(-pose.legNear.y * 1.1)) : 0;
+    const cy = Math.round((isBaby ? 32 : 29) + breathY * 0.5);
+
+    // 1. Đuôi ló nhẹ phía sau lệch pha
+    const tailShift = pose.tail0 ? Math.round(pose.tail0.dx * 1.1) : 0;
+    drawOrganicEllipse(ctx, cx + tailShift, cy - 10, isBaby ? 4 : 5.5, isBaby ? 4 : 5, p.bodyFar, 0.2);
+
+    // 2. Thân bọc giáp thấp bè 4 sắc độ + bụng vảy sáng
+    drawOrganicEllipse(ctx, cx, cy, isBaby ? 12.5 : 16.5, isBaby ? 8.0 : 10.2, p.body, -0.25);
+    drawOrganicEllipse(ctx, cx, cy + 4, isBaby ? 8.5 : 11.2, isBaby ? 4.2 : 5.2, p.belly, -0.15);
+    // Hàng giáp xương trên lưng
+    px(ctx, cx - 6, cy - 7, 3, 2, p.scuteHi.base);
+    px(ctx, cx + 4, cy - 7, 3, 2, p.scuteHi.base);
+
+    // 3. Bốn chân khuỳnh hai bên chạm sát đáy y = 46
+    for (let s = -1; s <= 1; s += 2) {
+      const ly = clamp(groundY - (s < 0 ? stepL : stepR), 14, groundY);
+      const fx = cx + s * (isBaby ? 12 : 16);
+      drawTaperedSegment(ctx, cx + s * (isBaby ? 8 : 11), cy + 3, fx, ly - 2, isBaby ? 2.4 : 3.2, isBaby ? 1.6 : 2.1, p.body);
+      px(ctx, fx - 3, ly - 2, 6, 2, p.body.mid);
+      px(ctx, fx - 3, ly, 2, 1, p.claw.base);
+      px(ctx, fx, ly, 2, 1, p.claw.rim);
+      px(ctx, fx + 2, ly, 1, 1, p.claw.base);
+    }
+
+    // 4. Đầu phẳng, mắt kính tiềm vọng & mõm siêu dài vươn thẳng về trước
+    const headX = cx + Math.round((pose.glanceX || 0) * 1.2);
+    const headY = Math.round((isBaby ? 25 : 22) + breathY * 0.4);
+    const jawOpen = pose.isAtk ? clamp(Math.round(pose.anticipation * 3 + pose.strike * 5), 0, 5) : 0;
+
+    drawOrganicEllipse(ctx, headX, headY, isBaby ? 7.5 : 9.4, isBaby ? 5.0 : 5.8, p.body, -0.25);
+
+    // Đôi mắt gờ cao 2 bên đỉnh sọ
+    const eyeOff = isBaby ? 4 : 5;
+    for (let s = -1; s <= 1; s += 2) {
+      const ex = headX + s * eyeOff;
+      const ey = headY - 4;
+      drawOrganicEllipse(ctx, ex, ey, isBaby ? 2.6 : 3.0, isBaby ? 2.4 : 2.7, p.body, -0.25);
+      if (pose.isBlink) {
+        px(ctx, ex - 1, ey, 3, 1, p.outline);
+      } else if (isBaby) {
+        px(ctx, ex - 1, ey - 1, 3, 3, '#111a14');
+        px(ctx, ex - 1, ey - 1, 1, 1, '#ffffff');
+        px(ctx, ex + 1, ey + 1, 1, 1, '#ffffff');
+        px(ctx, ex - 1, ey + 3, 2, 1, p.cheek);
+      } else {
+        px(ctx, ex - 1, ey - 1, 2, 2, p.eyeIris);
+        px(ctx, ex, ey - 1, 1, 2, p.eyePupil);
+        px(ctx, ex - 1, ey - 1, 1, 1, '#ffffff');
+      }
+    }
+
+    // Mõm siêu dài thuôn xuống + bướu mũi bulla phía trước
+    const snoutH = isBaby ? 9 : 14;
+    drawTaperedSegment(ctx, headX, headY + 2, headX, headY + snoutH, isBaby ? 4.4 : 5.4, isBaby ? 2.8 : 3.5, p.body);
+    const bullaR = isBaby ? 3.2 : (isMale ? 4.6 : 3.8);
+    drawOrganicEllipse(ctx, headX, headY + snoutH, bullaR, bullaR * 0.75, p.body, -0.2);
+    px(ctx, headX - 2, headY + snoutH - 1, 1, 1, p.outline);
+    px(ctx, headX + 2, headY + snoutH - 1, 1, 1, p.outline);
+
+    // Khoang miệng & răng nanh 2 bên mõm
+    if (jawOpen > 0) {
+      px(ctx, headX - 4, headY + snoutH + 1, 9, jawOpen + 1, p.mouthInner);
+      px(ctx, headX - 4, headY + snoutH + jawOpen + 1, 9, 2, p.belly.mid);
+    }
+    px(ctx, headX - 4, headY + snoutH - 2, 1, 2, p.tooth);
+    px(ctx, headX - 2, headY + snoutH + 1, 1, 2, p.tooth);
+    px(ctx, headX + 2, headY + snoutH + 1, 1, 2, p.tooth);
+    px(ctx, headX + 4, headY + snoutH - 2, 1, 2, p.tooth);
+  }
+
+  /**
+   * Dựng hình Cá Sấu Chúa góc Từ sau (Up) — Yên đặt giữa lưng, 2 hàng giáp xương & đuôi gai răng cưa phía trước
+   */
+  function renderBackView(ctx, pose, p, isBaby, isMale) {
+    const cx = Math.round(CELL_W * 0.50);
+    const groundY = CELL_H - 2; // 46
+    const breathY = pose.breathY || 0;
+
+    if (pose.isKO) {
+      const cy = groundY - 7;
+      drawOrganicEllipse(ctx, cx, cy, isBaby ? 12 : 16, isBaby ? 5.5 : 7, p.body, 0.2);
+      px(ctx, cx - 13, groundY - 2, 6, 3, p.body.mid);
+      px(ctx, cx + 8, groundY - 2, 6, 3, p.body.mid);
+      return;
+    }
+
+    const stepL = pose.legFar ? Math.max(0, Math.round(-pose.legFar.y * 1.1)) : 0;
+    const stepR = pose.legNear ? Math.max(0, Math.round(-pose.legNear.y * 1.1)) : 0;
+    const cy = Math.round((isBaby ? 28 : 25) + breathY * 0.5);
+
+    // 1. Đầu & mõm vươn về phía trước
+    drawTaperedSegment(ctx, cx, cy - 6, cx, cy - (isBaby ? 15 : 19), isBaby ? 4.4 : 5.4, isBaby ? 2.4 : 3.0, p.bodyFar);
+    drawOrganicEllipse(ctx, cx, cy - (isBaby ? 16 : 20), isBaby ? 2.8 : (isMale ? 4.0 : 3.4), 2.4, p.bodyFar, 0.2);
+
+    // 2. Thân lưng bọc giáp rộng 4 sắc độ + 2 hàng vảy xương osteoderm
+    drawOrganicEllipse(ctx, cx, cy, isBaby ? 12.5 : 16.5, isBaby ? 8.0 : 10.2, p.body, 0.2);
+    for (let y = cy - 6; y <= cy + 4; y += 3) {
+      px(ctx, cx - 4, y, 2, 2, p.scute.base);
+      px(ctx, cx - 4, y, 1, 1, p.elemGlow || p.scuteHi.rim);
+      px(ctx, cx + 3, y, 2, 2, p.scute.base);
+      px(ctx, cx + 3, y, 1, 1, p.elemGlow || p.scuteHi.rim);
+    }
+
+    // 3. Chân khuỳnh 2 bên bám đất chuẩn y = 46
+    for (let s = -1; s <= 1; s += 2) {
+      const ly = clamp(groundY - (s < 0 ? stepL : stepR), 14, groundY);
+      const fx = cx + s * (isBaby ? 12 : 16);
+      drawTaperedSegment(ctx, cx + s * (isBaby ? 8 : 11), cy + 3, fx, ly - 2, isBaby ? 2.4 : 3.2, isBaby ? 1.6 : 2.1, p.body);
+      px(ctx, fx - 3, ly - 2, 6, 2, p.body.mid);
+      px(ctx, fx - 3, ly, 2, 1, p.claw.mid);
+      px(ctx, fx, ly, 2, 1, p.body.deep);
+      px(ctx, fx + 2, ly, 1, 1, p.claw.mid);
+    }
+
+    // 4. Đuôi mái chèo có gai răng cưa uốn lượn phía trước
+    const t0x = pose.tail0 ? pose.tail0.dx * 0.9 : 0;
+    const t1x = pose.tail1 ? pose.tail1.dx * 1.2 : 0;
+    const midX = cx + t0x;
+    const midY = cy + 9;
+    const tipX = clamp(cx + t1x, 14, CELL_W - 15);
+    const tipY = groundY - 1;
+
+    drawTaperedSegment(ctx, cx, cy + 5, midX, midY, isBaby ? 4.6 : 6.0, isBaby ? 2.8 : 3.6, p.body);
+    drawTaperedSegment(ctx, midX, midY, tipX, tipY, isBaby ? 2.8 : 3.6, 1.2, p.body);
+    // Hàng gai giữa sống đuôi
+    for (let i = 1; i <= 5; i++) {
+      const t = i / 6;
+      const gx = Math.round(cx + (tipX - cx) * t);
+      const gy = Math.round(cy + 6 + (tipY - (cy + 6)) * t);
+      px(ctx, clamp(gx, 2, CELL_W - 3), clamp(gy, 2, CELL_H - 3), 1, 2, p.scuteHi.rim);
+    }
+  }
+
+  /**
+   * Hàm dựng hình trung tâm cho cả Pre-baked Sheet (6 frame) & drawLive (120-240FPS+)
+   */
+  function renderSarcoPose(ctx, dir, pose, pal) {
+    const p = resolvePalette(pal);
+    const isBaby = !!(
+      (pose && pose.isBaby) ||
+      (pal && (pal.isBaby || pal.isCuteForm || pal.formKey === 'juv' || pal.stage === 'baby'))
+    );
+    const sexRaw = (pose && pose.sex) || (pal && (pal.sex || pal.gender)) || 'M';
+    const isMale = (sexRaw === 'M' || sexRaw === 'male' || sexRaw === '♂');
+
+    if (dir === 'left') {
+      renderSideView(ctx, -1, pose, p, isBaby, isMale);
+    } else if (dir === 'right') {
+      renderSideView(ctx, 1, pose, p, isBaby, isMale);
+    } else if (dir === 'up') {
+      renderBackView(ctx, pose, p, isBaby, isMale);
+    } else {
+      renderFrontView(ctx, pose, p, isBaby, isMale);
+    }
+  }
+
+  /**
+   * Áp viền pixel 1px sắc nét & hitFlash qua Offscreen Scratch Canvas tái sử dụng (0% shadowBlur)
+   */
+  function blitLiveWithOutline(ctx, tf, pal, flashAlpha) {
+    if (!LIVE_CELL_CTX || !LIVE_MASK_CTX || !LIVE_OUT_CTX) return;
+    const outlineCol = (pal && pal.outline) || '#0f2419';
+
     LIVE_MASK_CTX.clearRect(0, 0, CELL_W, CELL_H);
+    LIVE_MASK_CTX.globalCompositeOperation = 'source-over';
     LIVE_MASK_CTX.drawImage(LIVE_CELL, 0, 0);
     LIVE_MASK_CTX.globalCompositeOperation = 'source-in';
-    LIVE_MASK_CTX.fillStyle = pal.outline || '#0e1118';
+    LIVE_MASK_CTX.fillStyle = outlineCol;
     LIVE_MASK_CTX.fillRect(0, 0, CELL_W, CELL_H);
     LIVE_MASK_CTX.globalCompositeOperation = 'source-over';
 
-    LIVE_OUT_CTX.globalCompositeOperation = 'source-over';
     LIVE_OUT_CTX.clearRect(0, 0, CELL_W, CELL_H);
     LIVE_OUT_CTX.drawImage(LIVE_MASK, -1, 0);
     LIVE_OUT_CTX.drawImage(LIVE_MASK, 1, 0);
@@ -367,146 +636,131 @@
     LIVE_OUT_CTX.drawImage(LIVE_MASK, 0, 1);
     LIVE_OUT_CTX.drawImage(LIVE_CELL, 0, 0);
 
-    // Hit-flash trắng hoặc tint xác thú (isCorpse) sạch sắc nét không lem bóng
-    if (fAlpha > 0.01 || tf.isCorpse) {
-      LIVE_MASK_CTX.globalCompositeOperation = 'source-over';
+    if (flashAlpha > 0.02) {
       LIVE_MASK_CTX.clearRect(0, 0, CELL_W, CELL_H);
+      LIVE_MASK_CTX.globalCompositeOperation = 'source-over';
       LIVE_MASK_CTX.drawImage(LIVE_OUT, 0, 0);
       LIVE_MASK_CTX.globalCompositeOperation = 'source-in';
-      LIVE_MASK_CTX.fillStyle = tf.isCorpse ? '#090b10' : '#ffffff';
+      LIVE_MASK_CTX.fillStyle = 'rgba(255,255,255,' + clamp(flashAlpha, 0, 0.85).toFixed(2) + ')';
       LIVE_MASK_CTX.fillRect(0, 0, CELL_W, CELL_H);
       LIVE_MASK_CTX.globalCompositeOperation = 'source-over';
-
-      LIVE_OUT_CTX.save();
-      LIVE_OUT_CTX.globalAlpha = tf.isCorpse ? 0.34 : Math.min(0.90, fAlpha);
       LIVE_OUT_CTX.drawImage(LIVE_MASK, 0, 0);
-      LIVE_OUT_CTX.restore();
     }
 
-    const yOff = (tf.inWater ? 6 : 4) * tf.totalScale;
-    ctx.drawImage(LIVE_OUT, 0, 0, CELL_W, CELL_H, -tf.drawW / 2, -tf.drawH + yOff, tf.drawW, tf.drawH);
+    const drawW = (tf && tf.drawW) || DISPLAY_W;
+    const drawH = (tf && tf.drawH) || DISPLAY_H;
+    const drawX = (tf && tf.drawX != null) ? tf.drawX : (-drawW * 0.5);
+    const drawY = (tf && tf.drawY != null) ? tf.drawY : (-drawH + 12);
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(LIVE_OUT, 0, 0, CELL_W, CELL_H, Math.round(drawX), Math.round(drawY), Math.round(drawW), Math.round(drawH));
+    ctx.restore();
   }
+
+  function toAnchor(pxX, pxY) {
+    return {
+      x: Math.round((((pxX / CELL_W) - 0.5) * DISPLAY_W) * 10) / 10,
+      y: Math.round((((pxY / CELL_H) - 1.0) * DISPLAY_H + 12) * 10) / 10
+    };
+  }
+
+  const HEAD_ANCHOR = {
+    down:  toAnchor(52, 22),
+    up:    toAnchor(52, 12),
+    left:  toAnchor(31, 31),
+    right: toAnchor(73, 31)
+  };
+  const SPINE_ANCHOR = {
+    down:  toAnchor(52, 26),
+    up:    toAnchor(52, 25),
+    left:  toAnchor(54, 28),
+    right: toAnchor(50, 28)
+  };
+  const MOUTH_ANCHOR = {
+    down:  toAnchor(52, 37),
+    up:    toAnchor(52, 6),
+    left:  toAnchor(11, 31),
+    right: toAnchor(93, 31)
+  };
 
   const SARCO_MODEL = {
     id: 'sarco',
-    name: 'Cá Sấu Sarco',
+    name: 'Cá Sấu Chúa',
     habitat: 'water',
     weightClass: 'heavy',
     limbCount: 4,
     frameW: CELL_W,
     frameH: CELL_H,
-    displayW: 76,
-    displayH: 76,
+    displayW: DISPLAY_W,
+    displayH: DISPLAY_H,
     frames: ['idle_a', 'idle_b', 'walk_a', 'walk_b', 'attack', 'ko_down'],
 
-    // Hỗ trợ cảm ứng Mobile (Tier 2 thân dài bọc giáp, bán kính chạm rộng ~24%)
-    touchRadius: 46,
-
-    // Tỷ lệ cắt Z-Order 4 hướng (mõm dài & mắt gờ cao đè mũi yên hướng down, đuôi vây đè lưng người cưỡi hướng up)
+    touchRadius: 48,
     headOverlayRatio: 0.44,
     tailOverlayRatio: 0.36,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.9 + khóa cứng spineAnchor)
-    headAnchor: {
-      down:  { x: 0,   y: -25 },
-      up:    { x: 0,   y: -31 },
-      left:  { x: -21, y: -23 },
-      right: { x: 21,  y: -23 }
-    },
-    spineAnchor: {
-      down:  { x: 0,  y: -23 },
-      up:    { x: 0,  y: -23 },
-      left:  { x: 2,  y: -23 },
-      right: { x: -2, y: -23 }
-    },
-    saddleAnchor: {
-      down:  { x: 0,  y: -23 },
-      up:    { x: 0,  y: -23 },
-      left:  { x: 2,  y: -23 },
-      right: { x: -2, y: -23 }
-    },
-    mouthAnchor: {
-      down:  { x: 0,   y: -12 },
-      up:    { x: 0,   y: -34 },
-      left:  { x: -31, y: -19 },
-      right: { x: 31,  y: -19 }
-    },
-    // Khai báo muzzleAnchor đồng bộ cho game.js khi bắn chiêu đặc biệt / nguyên tố từ mõm cá sấu
-    muzzleAnchor: {
-      down:  { x: 0,   y: -10 },
-      up:    { x: 0,   y: -36 },
-      left:  { x: -33, y: -19 },
-      right: { x: 33,  y: -19 }
-    },
+    headAnchor: HEAD_ANCHOR,
+    spineAnchor: SPINE_ANCHOR,
+    saddleAnchor: SPINE_ANCHOR,
+    mouthAnchor: MOUTH_ANCHOR,
+    muzzleAnchor: MOUTH_ANCHOR,
 
-    /**
-     * Bake 6 frame cốt lõi vào Sprite Sheet (dùng cho headOverlay/tailOverlay & tương thích ngược)
-     */
-    drawFrame(ctx, dir, frameName, pal, _px, helpers) {
-      const shading = (helpers && helpers.Shading) || (window.KNG && window.KNG.ModelEngine && window.KNG.ModelEngine.Shading);
-      const isBlink = frameName === 'idle_b';
-      const isWalkA = frameName === 'walk_a';
-      const isWalkB = frameName === 'walk_b';
-      const isAtk = frameName === 'attack';
-
+    drawFrame(ctx, dir, frameName, pal, shading, extra) {
       const pose = {
         isKO: frameName === 'ko_down',
-        isBlink,
-        isAtk,
+        isBlink: false,
+        isAtk: frameName === 'attack',
         anticipation: 0,
-        strike: isAtk ? 1 : 0,
+        strike: frameName === 'attack' ? 0.92 : 0,
         recoil: 0,
-        breathY: (isWalkA || isWalkB) ? -1 : (isBlink ? 1 : 0),
+        breathY: frameName === 'idle_b' ? -1.0 : 0,
         glanceX: 0,
         glanceY: 0,
-        foreL: { x: isWalkA ? -2.2 : isWalkB ? 2.2 : 0, y: isWalkA ? -1.8 : isWalkB ? 1.8 : 0 },
-        foreR: { x: isWalkA ? 2.2 : isWalkB ? -2.2 : 0, y: isWalkA ? 1.8 : isWalkB ? -1.8 : 0 },
-        hindL: { x: isWalkA ? 2.2 : isWalkB ? -2.2 : 0, y: isWalkA ? -1.8 : isWalkB ? 1.8 : 0 },
-        hindR: { x: isWalkA ? -2.2 : isWalkB ? 2.2 : 0, y: isWalkA ? 1.8 : isWalkB ? -1.8 : 0 },
-        tail0: { dx: isWalkA ? -1.2 : isWalkB ? 1.2 : 0, dy: isWalkA ? -1.2 : isWalkB ? 1.2 : 0 },
-        tail1: { dx: isWalkA ? -1.8 : isWalkB ? 1.8 : (isBlink ? 0.6 : 0), dy: isWalkA ? -1.6 : isWalkB ? 1.6 : 0 }
+        tail0: frameName === 'walk_a' ? { dx: 1.8, dy: -1.0 } : (frameName === 'walk_b' ? { dx: -1.8, dy: 1.0 } : { dx: 0, dy: 0 }),
+        tail1: frameName === 'walk_a' ? { dx: 3.0, dy: -1.5 } : (frameName === 'walk_b' ? { dx: -3.0, dy: 1.5 } : { dx: 0, dy: 0 }),
+        legFar: frameName === 'walk_a' ? { x: -2.6, y: -1.8 } : (frameName === 'walk_b' ? { x: 2.6, y: 0 } : { x: 0, y: 0 }),
+        legNear: frameName === 'walk_a' ? { x: 2.6, y: 0 } : (frameName === 'walk_b' ? { x: -2.6, y: -1.8 } : { x: 0, y: 0 }),
+        isBaby: !!(extra && extra.isBaby),
+        sex: (extra && extra.sex) || (pal && pal.sex) || 'M'
       };
-      renderSarcoPose(ctx, dir, pose, pal, shading);
+      renderSarcoPose(ctx, dir || 'right', pose, pal, shading);
     },
 
-    /**
-     * Render sống động 120-240FPS+ với đuôi mái chèo uốn lượn 2 đốt, dáng bò khuỳnh & đớp phục kích 3 pha (0% shadowBlur)
-     */
-    drawLive(ctx, tf, pal, Shading, _OrganicMotion, fAlpha) {
-      const org = tf.organic || {};
-      const limbs = (org.gait && org.gait.limbs) || [];
-      const tailSegs = org.tailSegments || [];
-      const atk = tf.atkTf || { anticipation: 0, strike: 0, recoil: 0 };
+    drawLive(ctx, tf, pal, Shading) {
+      if (!LIVE_CELL_CTX) return;
+      const org = (tf && tf.organic) || {};
+      const atk = (tf && tf.attackPhase) || {};
+      const limbs = (tf && tf.limbs) || [];
+      const tailSegs = (org.tail && org.tail.segments) || [];
+      const fAlpha = (tf && tf.hitFlashAlpha) || 0;
 
       const pose = {
-        isKO: tf.isKO || tf.isCorpse,
+        isKO: !!(tf && (tf.isKO || tf.isCorpse)),
         isBlink: !!(org.blink && org.blink.isBlinking),
-        isAtk: tf.isAttacking,
+        isAtk: !!(tf && tf.isAttacking),
         anticipation: atk.anticipation || 0,
         strike: atk.strike || 0,
         recoil: atk.recoil || 0,
         breathY: (org.breath && org.breath.ribShiftY) || 0,
         glanceX: (org.glance && org.glance.yaw) || 0,
         glanceY: (org.glance && org.glance.pitch) || 0,
-        foreL: limbs[0] || { x: 0, y: 0 },
-        foreR: limbs[1] || { x: 0, y: 0 },
-        hindL: limbs[2] || limbs[0] || { x: 0, y: 0 },
-        hindR: limbs[3] || limbs[1] || { x: 0, y: 0 },
         tail0: tailSegs[0] || { dx: 0, dy: 0 },
-        tail1: tailSegs[1] || tailSegs[0] || { dx: 0, dy: 0 }
+        tail1: tailSegs[1] || tailSegs[0] || { dx: 0, dy: 0 },
+        legFar: limbs[0] || { x: 0, y: 0 },
+        legNear: limbs[1] || { x: 0, y: 0 },
+        isBaby: !!(tf && (tf.isBaby || tf.isCuteForm || tf.formKey === 'juv')),
+        sex: (tf && tf.sex) || (pal && pal.sex) || 'M'
       };
 
       LIVE_CELL_CTX.clearRect(0, 0, CELL_W, CELL_H);
       LIVE_CELL_CTX.save();
-      renderSarcoPose(LIVE_CELL_CTX, tf.dir, pose, pal, Shading);
+      renderSarcoPose(LIVE_CELL_CTX, (tf && tf.dir) || 'right', pose, pal, Shading);
       LIVE_CELL_CTX.restore();
 
       blitLiveWithOutline(ctx, tf, pal, fAlpha);
     }
   };
 
-  window.CUSTOM_CREATURE_MODELS[SARCO_MODEL.id] = SARCO_MODEL;
-})();
-
-
-
+  global.CUSTOM_CREATURE_MODELS[SARCO_MODEL.id] = SARCO_MODEL;
+})(typeof window !== 'undefined' ? window : globalThis);

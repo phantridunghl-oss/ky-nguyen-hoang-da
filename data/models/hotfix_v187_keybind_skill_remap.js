@@ -1,4 +1,4 @@
-﻿/**
+/**
  * ============================================================================
  * KỶ NGUYÊN HOANG DÃ — HOTFIX v1.8.9: CHUẨN HÓA PHÍM TẮT & CHIÊU THỨC CHUẨN ARK
  * Đường dẫn lưu file: data/models/hotfix_v187_keybind_skill_remap.js
@@ -51,7 +51,7 @@
     sprint: 'ShiftLeft',
     sit: 'KeyZ',
     dash: 'Space',
-    fly: 'KeyF',
+    fly: 'Space',
     dive: 'KeyC',
     interact: 'KeyE',
     skillQ: 'KeyQ',       // Đi bộ: Chiêu Tướng | Cưỡi: Đòn 3 (Chiêu Đặc Biệt)
@@ -416,6 +416,9 @@
       //    - Đi bộ: CHỈ Nạp đạn tầm xa (tuyệt đối không gọi nhầm toggleMount)
       //    - Cưỡi thú: Đòn 4 Chiêu Sinh Học trực tiếp (1 phím R, không cần Shift+R)
       if (code === kMountR && !modalOpen) {
+        if (st && st.mounted && st.activePet) {
+          if (KNG.HotfixV190 && KNG.HotfixV190._installed) return;
+        }
         e.preventDefault();
         e.stopImmediatePropagation();
         if (!e.repeat) {
@@ -444,6 +447,7 @@
       //    - Shift + F khi cưỡi thú: Mở nhanh Kho & Chỉ số thú cưỡi (pet_detail)
       //    - F đơn khi cưỡi thú bay: Cất cánh / Hạ cánh NGAY LẬP TỨC (không mở nhầm pet_detail!)
       if (code === kFly) {
+        if (KNG.HotfixV190 && KNG.HotfixV190._installed) return;
         if (modalOpen) return; // Cho phép game.js đóng modal pet_detail nếu đang mở
         if (st && st.mounted && st.activePet) {
           e.preventDefault();
@@ -463,6 +467,7 @@
 
       // 7. PHÍM SPACE khi đang cưỡi thú bay: Bấm 1 lần là Cất cánh / Hạ cánh ngay!
       if (code === kDash && !modalOpen && isMountedFlyer(st)) {
+        if (KNG.HotfixV190 && KNG.HotfixV190._installed) return;
         e.preventDefault();
         e.stopImmediatePropagation();
         if (!e.repeat) triggerFlyToggleNow();
