@@ -46,7 +46,7 @@
 
   const VERSION = '1.9.0-all-in-one';
   const KNG = (root.KNG = root.KNG || {});
-  const KEYBIND_STORAGE_KEY = 'knhd_keybinds_v1';
+  const KEYBIND_STORAGE_KEY = 'KNG_KEYBINDS';
 
   if (KNG.HotfixV190 && KNG.HotfixV190._installed) return;
 
@@ -156,9 +156,10 @@
 
   function getBindCode(action, fallback) {
     if (action === 'fly') return 'Space';
-    if (KNG.HotfixV187 && typeof KNG.HotfixV187.getBind === 'function') {
+    const v187 = KNG.HotfixV187KeybindRemap || KNG.HotfixV187;
+    if (v187 && typeof v187.getBind === 'function') {
       try {
-        const b = KNG.HotfixV187.getBind(action);
+        const b = v187.getBind(action);
         if (b) return b;
       } catch (_) {}
     }
@@ -904,7 +905,7 @@
     const R = KNG.Render;
     if (R && typeof R.tryDrawCustomCreature === 'function' && !R._v190CustomHooked) {
       const origTryDraw = R.tryDrawCustomCreature;
-      R.tryDrawCustomCreature = function v190TryDrawCustomCreature(ctx, entity, opts) {
+      const v190TryDrawCustomCreature = function v190TryDrawCustomCreature(ctx, entity, opts) {
         const o = opts || {};
         const sp = o.spec || (entity && entity.spec) || (entity && KNG.CREATURE_MAP && KNG.CREATURE_MAP[entity.creatureId]);
         if (sp && sp.id && root.CUSTOM_CREATURE_MODELS && root.CUSTOM_CREATURE_MODELS[sp.id]) {
@@ -912,6 +913,8 @@
         }
         return origTryDraw.call(this, ctx, entity, o);
       };
+      v190TryDrawCustomCreature._isV189TryDraw = true;
+      R.tryDrawCustomCreature = v190TryDrawCustomCreature;
       R._v190CustomHooked = true;
     }
 
@@ -1121,11 +1124,13 @@
     const origDrawSaddle = ME.drawLockedSaddle;
 
     if (typeof origCompute === 'function') {
-      ME.computeBodyTransform = function v190ComputeBodyTransform(entity, opts) {
+      const v190ComputeBodyTransform = function v190ComputeBodyTransform(entity, opts) {
         const tf = origCompute.call(this, entity, opts);
         if (!tf) return tf;
         return snapSaddleToActualBack(tf);
       };
+      v190ComputeBodyTransform._isV189Snap = true;
+      ME.computeBodyTransform = v190ComputeBodyTransform;
     }
 
     if (typeof origDrawSaddle === 'function') {
@@ -1426,7 +1431,7 @@
       }
 
       // 2. PHÍM SPACE khi đang cưỡi thú bay -> Cất cánh / Hạ cánh chuẩn ARK PC!
-      if (code === getBindCode('dash', 'Space') && !isModalOpen() && isMountedFlyer(st)) {
+      if (code === getBindCode('fly', 'Space') && !isModalOpen() && isMountedFlyer(st)) {
         e.preventDefault();
         e.stopImmediatePropagation();
         if (!e.repeat) {

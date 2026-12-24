@@ -98,6 +98,29 @@ const ASSETS = [
   './js/audio.js',
   './js/combat_touch_patch_v141.js',
   './js/game.js',
+  './data/models/expansion_mythic_sauropods_v188.js',
+  './data/models/model_brachiosaurus.js',
+  './data/models/model_brontosaurus.js',
+  './data/models/model_cerberus.js',
+  './data/models/model_diplodocus.js',
+  './data/models/model_doedicurus.js',
+  './data/models/model_giganotosaurus.js',
+  './data/models/model_griffin.js',
+  './data/models/model_kirin.js',
+  './data/models/model_mosasaurus.js',
+  './data/models/model_phoenix.js',
+  './data/models/model_roc.js',
+  './data/models/model_rock_drake.js',
+  './data/models/model_therizinosaurus.js',
+  './data/models/model_unicorn.js',
+  './data/models/hotfix_v185_render_saddle.js',
+  './data/models/hotfix_v185_gameplay_ai.js',
+  './data/models/hotfix_v186_terrain_flora_flicker.js',
+  './data/models/hotfix_v187_keybind_skill_remap.js',
+  './data/models/ark_baby_maturation_v187.js',
+  './data/models/ark_stat_speed_overhaul_v188.js',
+  './data/models/hotfix_v189_newmodels_saddle_snap.js',
+  './data/models/hotfix_v190_all_in_one_ark_fix.js',
   './assets/icon-192.png',
   './assets/icon-512.png',
   './assets/character_ninja_blue_sprite.png',
@@ -189,6 +212,7 @@ self.addEventListener('fetch', event => {
     })
   );
 });
+
 
 
 
