@@ -786,7 +786,7 @@
 
     const switchBar = `<div class="ark-center-switch-bar">
       <button type="button" class="ark-tab-btn ${petTabMode !== 'pet' ? 'is-active' : ''}" data-pct="player">🧑 NHÂN VẬT (BẠN)</button>
-      <button type="button" class="ark-tab-btn ${petTabMode === 'pet' ? 'is-active' : ''}" data-pct="pet" ${petObj ? '' : 'disabled'}>🦖 THÚ CƯỠI</button>
+      ${petObj ? `<button type="button" class="ark-tab-btn ${petTabMode === 'pet' ? 'is-active' : ''}" data-pct="pet">🦖 THÚ CƯỠI</button>` : ''}
     </div>`;
 
     if (petTabMode === 'pet' && petObj) {

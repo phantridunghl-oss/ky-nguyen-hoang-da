@@ -1928,6 +1928,23 @@ window.KNG = window.KNG || {};
     const targetCreatureId = o.targetCreatureId || null;
     const stationId = o.stationId || 'workbench';
 
+    // Preserve scroll positions inside modal when selecting recipes or items
+    const refreshPreservingScroll = () => {
+      const sels = ['.ark-craft-grid', '.ark-item-grid', '.ark-left', '#modal-content'];
+      const saved = sels.map(s => {
+        const el = (s === '#modal-content') ? document.getElementById('modal-content') : body.querySelector(s);
+        return el ? el.scrollTop : -1;
+      });
+      refreshFn();
+      const mc = document.getElementById('modal-content');
+      if (!mc) return;
+      sels.forEach((s, idx) => {
+        if (saved[idx] < 0) return;
+        const el = (s === '#modal-content') ? mc : mc.querySelector(s);
+        if (el) el.scrollTop = saved[idx];
+      });
+    };
+
     // Left Pane Tabs [🎒 TÚI ĐỒ | ⚒ CHẾ TẠO]
     body.querySelectorAll('[data-left-tab]').forEach(b => {
       b.onclick = () => { arkLeftTab = b.dataset.leftTab; refreshFn(); };
@@ -2013,7 +2030,7 @@ window.KNG = window.KNG || {};
             saveGame(true); refreshFn(); return;
           }
         }
-        refreshFn();
+        refreshPreservingScroll();
       };
     });
 
@@ -2027,14 +2044,14 @@ window.KNG = window.KNG || {};
     const techBtn = body.querySelector('#ark-open-tech');
     if (techBtn) techBtn.onclick = () => openModal('tech');
     body.querySelectorAll('[data-rec-pick]').forEach(el => {
-      el.onclick = () => { arkSelectedRecipeIdx = Number(el.dataset.recPick); refreshFn(); };
+      el.onclick = () => { arkSelectedRecipeIdx = Number(el.dataset.recPick); refreshPreservingScroll(); };
     });
     body.querySelectorAll('[data-cr-go]').forEach(b => {
       b.onclick = () => {
         const [idxStr, qtyStr] = b.dataset.crGo.split(':');
         const q = qtyStr === 'max' ? 'max' : Number(qtyStr);
         enqueueCraft(Number(idxStr), q, stationId);
-        refreshFn();
+        refreshPreservingScroll();
       };
     });
 
@@ -3077,6 +3094,12 @@ window.KNG = window.KNG || {};
       if (window.KNG.Audio) window.KNG.Audio.setAmbience(zoneId, false);
       state.terrain = window.KNG.Render.buildZoneTerrain(zone);
       state.props = buildPropsForZone(zone);
+      if (window.KNG.WorldCraftingBalance && typeof window.KNG.WorldCraftingBalance.generateBalancedProps === 'function') {
+        state.props = window.KNG.WorldCraftingBalance.generateBalancedProps(zone, state.terrain);
+      }
+      if (window.KNG.FramePacingOptimizer && typeof window.KNG.FramePacingOptimizer.prewarmZoneAssets === 'function') {
+        window.KNG.FramePacingOptimizer.prewarmZoneAssets(state);
+      }
       const spPos = findSafeArrivalPos(zone, tx !== undefined ? tx : (zone.spawnX || zone.width / 2), ty !== undefined ? ty : (zone.spawnY || zone.height / 2), state.props, state.terrain);
       state.player.x = spPos.x;
       state.player.y = spPos.y;
@@ -4841,6 +4864,17 @@ window.KNG = window.KNG || {};
     return true;
   }
 
+  const _hudCache = { partySig: '', bars: Object.create(null) };
+  function setBarWidthDirty(id, pctVal) {
+    const rounded = Math.max(0, Math.min(100, Math.round(pctVal)));
+    if (_hudCache.bars[id] === rounded) return;
+    const el = document.getElementById(id);
+    if (!el) return;
+    _hudCache.bars[id] = rounded;
+    el.style.width = rounded + '%';
+  }
+  let _lastMiniTs = 0, _lastHudTs = 0;
+
   function updateHUD() {
     const p = state.player;
     const hero = window.KNG.HEROES.find(h => h.id === p.heroId) || window.KNG.HEROES[0];
@@ -4858,15 +4892,19 @@ window.KNG = window.KNG || {};
     if (partyEl) {
       const members = (window.KNG.MP && window.KNG.MP.party && window.KNG.MP.party.members) || [];
       if (!members.length) {
-        partyEl.classList.add('hidden');
+        if (_hudCache.partySig !== '') { _hudCache.partySig = ''; partyEl.classList.add('hidden'); }
       } else {
         partyEl.classList.remove('hidden');
-        partyEl.innerHTML = members.map(m => {
+        const nextPartyHtml = members.map(m => {
           const pr = Object.values(state.peers || {}).find(x => x.name === m.name);
           const hp = pr ? Math.round(pr.hp || 100) : 100, mhp = pr ? (pr.maxHp || 100) : 100;
           const pct = Math.max(0, Math.min(100, Math.round(hp / Math.max(1, mhp) * 100)));
           return `<div class="party-row"><span>🤝 ${escHtml(m.name)}</span><div class="p-bar"><div class="p-fill" style="width:${pct}%"></div></div></div>`;
         }).join('');
+        if (_hudCache.partySig !== nextPartyHtml) {
+          _hudCache.partySig = nextPartyHtml;
+          partyEl.innerHTML = nextPartyHtml;
+        }
       }
     }
     if (state.mounted && state.activePet) {
@@ -4877,38 +4915,38 @@ window.KNG = window.KNG || {};
       document.getElementById('hud-hero-name').textContent = `🐎 ${mt.name}`;
       document.getElementById('hud-lv').textContent = 'Lv.' + mt.lv;
       document.getElementById('hud-hero-realm').textContent = `ATK ${mt.atk}${pend > 0 ? ' ⬆️' + pend : ''}`;
-      document.getElementById('bar-hp').style.width = Math.max(0, Math.min(100, (mt.hp / Math.max(1, mt.maxHp)) * 100)) + '%';
+      setBarWidthDirty('bar-hp', (mt.hp / Math.max(1, mt.maxHp)) * 100);
       document.getElementById('txt-hp').textContent = `🐾 ${Math.round(mt.hp)}/${mt.maxHp}`;
-      document.getElementById('bar-sta').style.width = Math.max(0, Math.min(100, (mt.sta / Math.max(1, mt.maxSta)) * 100)) + '%';
+      setBarWidthDirty('bar-sta', (mt.sta / Math.max(1, mt.maxSta)) * 100);
       document.getElementById('txt-sta').textContent = `🐾 ${Math.round(mt.sta)}/${mt.maxSta}`;
       const barExpM = document.getElementById('bar-exp');
       barExpM.classList.remove('cap-gold');
-      barExpM.style.width = Math.max(0, Math.min(100, (mt.exp / Math.max(1, mt.maxExp || 100)) * 100)) + '%';
+      setBarWidthDirty('bar-exp', (mt.exp / Math.max(1, mt.maxExp || 100)) * 100);
       document.getElementById('txt-exp').textContent = pend > 0 ? `+${pend} ĐIỂM CHỜ [E]` : `${Math.round(mt.exp || 0)}/${mt.maxExp || 100}`;
       if (ownerWrap) {
         ownerWrap.classList.remove('hidden');
-        document.getElementById('bar-owner-hp').style.width = Math.max(0, Math.min(100, (p.hp / Math.max(1, p.maxHp)) * 100)) + '%';
+        setBarWidthDirty('bar-owner-hp', (p.hp / Math.max(1, p.maxHp)) * 100);
         document.getElementById('txt-owner-hp').textContent = `🧑 Chủ ${Math.round(p.hp)}/${p.maxHp}`;
       }
     } else {
       document.getElementById('hud-hero-name').textContent = p.name;
       document.getElementById('hud-lv').textContent = 'Lv.' + p.lv;
       document.getElementById('hud-hero-realm').textContent = window.KNG.getRealmName(p.lv);
-      document.getElementById('bar-hp').style.width = Math.max(0, (p.hp / p.maxHp) * 100) + '%';
+      setBarWidthDirty('bar-hp', (p.hp / Math.max(1, p.maxHp)) * 100);
       document.getElementById('txt-hp').textContent = `${Math.round(p.hp)}/${p.maxHp}`;
-      document.getElementById('bar-sta').style.width = Math.max(0, (p.sta / p.maxSta) * 100) + '%';
+      setBarWidthDirty('bar-sta', (p.sta / Math.max(1, p.maxSta)) * 100);
       document.getElementById('txt-sta').textContent = `${Math.round(p.sta)}/${p.maxSta}`;
       const expCap = getPlayerMaxLevel();
       const atSubCap = p.lv >= expCap && expCap < ABSOLUTE_MAX_LEVEL;
       const barExp = document.getElementById('bar-exp');
-      barExp.style.width = Math.max(0, Math.min(100, (p.exp / p.maxExp) * 100)) + '%';
+      setBarWidthDirty('bar-exp', (p.exp / Math.max(1, p.maxExp)) * 100);
       barExp.classList.toggle('cap-gold', atSubCap);
       document.getElementById('txt-exp').textContent = atSubCap
         ? `LV.${p.lv} MAX — HẠ SIÊU BOSS ĐỂ ĐỘT PHÁ!`
         : `${Math.round(p.exp)}/${p.maxExp}`;
       if (ownerWrap) ownerWrap.classList.add('hidden');
     }
-    document.getElementById('bar-food').style.width = Math.max(0, (p.food / p.maxFood) * 100) + '%';
+    setBarWidthDirty('bar-food', (p.food / Math.max(1, p.maxFood)) * 100);
     document.getElementById('txt-food').textContent = `🍖 ${Math.round(p.food)}/${p.maxFood}`;
     const oxyWrap = document.getElementById('bar-oxy-wrap');
     const wNow = getWeapon();
@@ -6851,11 +6889,22 @@ window.KNG = window.KNG || {};
       const targetStep = fm === '30' ? 1 / 31 : 1 / 61;
       frameAccum += rawDt; if (frameAccum < targetStep) return;
       step(frameAccum); frameAccum = 0;
-    } else step(rawDt);
+    } else {
+      const smoothDt = (window.KNG.FramePacingOptimizer && window.KNG.FramePacingOptimizer.smoothDeltaTime)
+        ? window.KNG.FramePacingOptimizer.smoothDeltaTime(rawDt)
+        : rawDt;
+      step(smoothDt);
+    }
     ctx.setTransform(curDpr, 0, 0, curDpr, 0, 0);
     window.KNG.Render.render(ctx, state, viewW, viewH);
-    window.KNG.Render.renderMinimap(miniCanvas, state);
-    updateHUD();
+    if (ts - _lastMiniTs >= 64) {
+      _lastMiniTs = ts;
+      window.KNG.Render.renderMinimap(miniCanvas, state);
+    }
+    if (ts - _lastHudTs >= 55) {
+      _lastHudTs = ts;
+      updateHUD();
+    }
     fpsCount++; fpsTimer += rawDt;
     if (fpsTimer >= 0.8) { curFps = Math.round(fpsCount / fpsTimer); fpsCount = 0; fpsTimer = 0; }
   }
@@ -7465,7 +7514,8 @@ window.KNG = window.KNG || {};
       const pMaxW = window.KNG.Taming.getPlayerMaxWeight(p) + getBestiaryBonuses().weightBonus;
       const pCurW = window.KNG.Taming.getInvWeight(state.inv);
       const isPort = window.innerHeight > window.innerWidth;
-      if (!state.activePet) petCenterTab = 'player';
+      const mountedPet = state.mounted ? state.activePet : null;
+      if (!mountedPet) petCenterTab = 'player';
       title.textContent = `🎒 Balo & Chế Tạo — ${p.name} [Lv.${p.lv}/${cap}]`;
       if (_v151) {
         body.innerHTML = `<div class="ark-split-grid ark-v151">
@@ -7475,10 +7525,10 @@ window.KNG = window.KNG || {};
             pCurW, pMaxW, isPortrait: isPort, hasTarget: false,
             stationId: 'workbench', spdMult: getCraftSpeedFactor('workbench'), getAvailMat
           })}
-          ${_v151.renderArkCenterHeroPane(state, petCenterTab, state.activePet)}
+          ${_v151.renderArkCenterHeroPane(state, petCenterTab, mountedPet)}
           ${_v151.renderArkRightStatsPane(state, cap, pMaxW, arkStatStep)}
         </div>`;
-        bindArkV151Common(body, () => openModal('bag', 'keep_tab'), { stationId: 'workbench', petObj: state.activePet });
+        bindArkV151Common(body, () => openModal('bag', 'keep_tab'), { stationId: 'workbench', petObj: mountedPet });
       }
     } else if (type === 'pets') {
       title.textContent = `🐾 Quản Lý Thú Thuần Hóa & Đồ Giám (${state.pets.length})`;

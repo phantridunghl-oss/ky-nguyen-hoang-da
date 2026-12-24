@@ -1310,55 +1310,46 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
     return c;
   };
 
+  // Native 10-tier camp buildings handled directly in drawStructure (prevents Array.prototype.sort monkey-patch!)
+  R._campV2HookInstalled = true;
+  R._worldRenderWrapped180 = true;
+
+  // Hoisted module-scope lookup sets & zero-allocation Y-sort pool (120-240FPS+ zero GC)
+  const _treeKindSet = new Set(['pine','oak','autumn','sakura','willow','bamboo','palm','big_green','big_snow','dead_tree','moss_log']);
+  const _bushKindSet = new Set(['bush','tall_grass','glow_shroom']);
+  const _mineralTypeMap = {
+    rock: 'stone', vine_rock: 'stone', metal_node: 'iron_ore',
+    crystal_node: 'crystal', obsidian_node: 'obsidian', sulfur: 'lava_stone',
+    ruin_scrap: 'aether', alloy: 'aether'
+  };
+  const _tallStructSet = new Set(['tent','main_house','forge','workbench','vault','incubator','stone_gate','ancient_arena','crystal_mine','sky_observatory','bio_hatchery','cryo_depot','mecha_foundry','beacon_tower','abandoned_lab','broken_antenna']);
+  const _smallPropSet = new Set(['rock','vine_rock','metal_node','crystal_node','obsidian_node','ruin_scrap','alloy','sulfur','moss_log','glow_shroom','bush','tall_grass']);
+  const _swayableSet = new Set(['pine','autumn','sakura','willow','palm','oak','big_green']);
+  const _drawPool = [];
+  const _mineralScratch = { x: 0, y: 0, kind: '', hp: 0, maxHp: 0, seed: 0, border: false, shakeT: 0, falling: null, regrowAt: 0, type: 'stone' };
+  function cmpDrawY(a, b) { return a.y - b.y; }
+  function drawEmoteBubble(ctx, x, y, em) {
+    if (!em || (em.until && em.until < Date.now())) return;
+    const lbl = `${em.icon || ''} ${em.text || ''}`.trim();
+    ctx.save();
+    ctx.font = 'bold 11px Segoe UI, sans-serif';
+    const tw = Math.max(44, ctx.measureText(lbl).width + 14);
+    const bx = x - tw / 2, by = y - 24;
+    ctx.fillStyle = 'rgba(20,26,38,0.92)'; ctx.strokeStyle = '#ffe169'; ctx.lineWidth = 1.6;
+    ctx.fillRect(bx, by, tw, 20); ctx.strokeRect(bx, by, tw, 20);
+    ctx.fillStyle = '#fff5cc'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(lbl, x, by + 10);
+    ctx.restore();
+  }
+
   function drawStructure(ctx, st, t, campLevels, state) {
+    if (window.KNG.CampBuildingModels && window.KNG.CampBuildingModels.has(st.type)) {
+      return window.KNG.CampBuildingModels.drawBuilding(ctx, st, t, campLevels, state);
+    }
     const x = st.x, y = st.y;
-    const tsHouse = R.assets.ts_house;
-    const tsElem = R.assets.ts_element;
-    const sc = 3; // Crisp uniform Pixel Art scale = 3
     ctx.save();
     ctx.imageSmoothingEnabled = false;
-    if (isImgReady(tsHouse) && HOUSE_RECTS[st.type]) {
-      const hr = HOUSE_RECTS[st.type];
-      const dw = hr.sw * sc, dh = hr.sh * sc;
-      drawShadow(ctx, x, y + 18, dw * 0.44, 14, 0.25);
-      ctx.drawImage(tsHouse, hr.sx, hr.sy, hr.sw, hr.sh, Math.round(x - dw / 2), Math.round(y - dh + 26), dw, dh);
-      if (st.type === 'forge') {
-        ctx.fillStyle = `rgba(255,130,30,${0.45 + 0.25 * Math.sin(t * 7)})`;
-        ctx.beginPath(); ctx.arc(x, y - 4, 16, 0, Math.PI * 2); ctx.fill();
-      } else if (st.type === 'incubator') {
-        ctx.fillStyle = `rgba(74,240,255,${0.4 + 0.2 * Math.sin(t * 5)})`;
-        ctx.beginPath(); ctx.ellipse(x, y - 2, 12, 14, 0, 0, Math.PI * 2); ctx.fill();
-      }
-    } else if (st.type === 'campfire') {
-      drawShadow(ctx, x, y + 8, 22, 9, 0.25);
-      if (isImgReady(tsElem)) ctx.drawImage(tsElem, 64, 16, 16, 16, x - 24, y - 28, 48, 48);
-      else px(ctx, x - 14, y - 4, 28, 12, '#6e4728');
-      ctx.fillStyle = `rgba(255,130,28,${0.78 + 0.22 * Math.sin(t * 10)})`;
-      ctx.beginPath(); ctx.moveTo(x - 10, y - 2); ctx.lineTo(x, y - 28 - Math.sin(t * 12) * 4); ctx.lineTo(x + 10, y - 2); ctx.closePath(); ctx.fill();
-    } else if (st.type === 'stone_gate') {
-      drawShadow(ctx, x, y + 20, 74, 18, 0.25); px(ctx, x - 64, y - 62, 28, 82, '#7d8896'); px(ctx, x + 36, y - 62, 28, 82, '#7d8896'); px(ctx, x - 72, y - 78, 144, 22, '#626d7d');
-    } else if (st.type === 'tent') {
-      drawShadow(ctx, x, y + 18, 44, 14, 0.25); ctx.fillStyle = '#e0cfa6';
-      ctx.beginPath(); ctx.moveTo(x, y - 48); ctx.lineTo(x - 42, y + 16); ctx.lineTo(x + 42, y + 16); ctx.closePath(); ctx.fill();
-    } else if (st.type === 'forge') {
-      drawShadow(ctx, x, y + 14, 34, 12, 0.25); px(ctx, x - 28, y - 24, 56, 36, '#555e6e');
-    } else if (st.type === 'workbench') {
-      drawShadow(ctx, x, y + 14, 34, 11, 0.25); px(ctx, x - 28, y - 20, 56, 28, '#8f5e34');
-    } else if (st.type === 'vault') {
-      drawShadow(ctx, x, y + 14, 32, 11, 0.25); px(ctx, x - 24, y - 24, 48, 34, '#475c7a');
-    } else if (st.type === 'incubator') {
-      drawShadow(ctx, x, y + 14, 28, 10, 0.25); px(ctx, x - 22, y - 24, 44, 34, '#364d66');
-    } else if (st.type === 'hero_pedestal') {
-      drawShadow(ctx, x, y + 12, 26, 10, 0.25); ctx.fillStyle = '#8b99ab'; ctx.beginPath(); ctx.ellipse(x, y, 24, 14, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = '#ffd866'; ctx.beginPath(); ctx.arc(x, y - 16 + Math.sin(t * 4) * 3, 9, 0, Math.PI * 2); ctx.fill();
-    } else if (st.type === 'teleporter') {
-      drawShadow(ctx, x, y + 12, 28, 11, 0.25); ctx.fillStyle = '#2d4766'; ctx.beginPath(); ctx.ellipse(x, y, 26, 15, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#2ae8ff'; ctx.lineWidth = 2.5; ctx.stroke();
-    } else if (st.type === 'enhancer') {
-      drawShadow(ctx, x, y + 14, 34, 12, 0.25); px(ctx, x - 26, y - 18, 52, 28, '#3b335c'); px(ctx, x - 22, y - 22, 44, 8, '#f5b942');
-      ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 2; ctx.strokeRect(x - 26, y - 18, 52, 28);
-      const bob = Math.sin(t * 5) * 3; ctx.fillStyle = '#2ae8ff'; ctx.beginPath(); ctx.moveTo(x, y - 44 + bob); ctx.lineTo(x - 10, y - 30 + bob); ctx.lineTo(x, y - 18 + bob); ctx.lineTo(x + 10, y - 30 + bob); ctx.closePath(); ctx.fill();
-    } else if (st.type === 'ancient_arena') {
+    if (st.type === 'ancient_arena') {
       drawShadow(ctx, x, y + 24, 118, 44, 0.26);
       ctx.fillStyle = '#a89476'; ctx.beginPath(); ctx.ellipse(x, y, 112, 54, 0, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 3; ctx.stroke();
@@ -1399,32 +1390,6 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       ctx.fillStyle = `rgba(54,245,255,${0.35 + 0.25 * Math.sin(t * 4)})`;
       ctx.beginPath(); ctx.arc(x, y - 20, 28, 0, Math.PI * 2); ctx.fill();
       px(ctx, x - 12, y - 82, 24, 22, '#ff6b81'); px(ctx, x - 52, y - 74, 14, 16, '#c56cf0'); px(ctx, x + 38, y - 74, 14, 16, '#32ff7e');
-    } else if (st.type === 'bio_hatchery') {
-      drawShadow(ctx, x, y + 16, 46, 14, 0.28);
-      px(ctx, x - 34, y - 40, 68, 52, '#2d594e'); px(ctx, x - 38, y - 46, 76, 12, '#4fd1a5');
-      ctx.fillStyle = `rgba(125,255,190,${0.5 + 0.25 * Math.sin(t * 4)})`;
-      ctx.fillRect(x - 20, y - 28, 40, 28);
-      ctx.fillStyle = '#f5f0e0'; ctx.beginPath(); ctx.ellipse(x, y - 14 + Math.sin(t * 5) * 2, 10, 12, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 2; ctx.strokeRect(x - 34, y - 40, 68, 52);
-    } else if (st.type === 'cryo_depot') {
-      drawShadow(ctx, x, y + 16, 46, 14, 0.28);
-      px(ctx, x - 34, y - 42, 68, 54, '#24486b'); px(ctx, x - 38, y - 48, 76, 12, '#9ce8ff');
-      px(ctx, x - 22, y - 26, 44, 30, '#4bb9e6'); px(ctx, x - 12, y - 18, 24, 14, '#e6faff');
-      ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 2; ctx.strokeRect(x - 34, y - 42, 68, 54);
-    } else if (st.type === 'mecha_foundry') {
-      drawShadow(ctx, x, y + 16, 48, 15, 0.30);
-      px(ctx, x - 36, y - 44, 72, 56, '#2b3447'); px(ctx, x - 40, y - 50, 80, 10, '#f5a623');
-      ctx.fillStyle = `rgba(0,247,255,${0.55 + 0.3 * Math.sin(t * 6)})`;
-      ctx.fillRect(x - 24, y - 24, 48, 12); px(ctx, x - 10, y - 34, 20, 12, '#00f7ff');
-      ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 2; ctx.strokeRect(x - 36, y - 44, 72, 56);
-    } else if (st.type === 'beacon_tower') {
-      drawShadow(ctx, x, y + 16, 38, 12, 0.30);
-      px(ctx, x - 24, y - 12, 48, 24, '#3d4c63'); px(ctx, x - 12, y - 68, 24, 58, '#5e738f');
-      px(ctx, x - 18, y - 72, 36, 8, '#2ae8ff');
-      const rRad = 12 + (t * 28) % 34;
-      ctx.strokeStyle = `rgba(42,232,255,${Math.max(0.1, 1 - rRad / 46)})`; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(x, y - 76, rRad, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = '#e8fbff'; ctx.beginPath(); ctx.arc(x, y - 76, 8, 0, Math.PI * 2); ctx.fill();
     } else if (st.type === 'waypoint') {
       const lit = !!(state && state.activatedWaypoints && state.activatedWaypoints[st.wpId]);
       drawShadow(ctx, x, y + 14, 30, 11, 0.30);
@@ -2045,531 +2010,116 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       ctx.fillStyle = '#ffe994'; ctx.fillText('[E] ' + gate.name, gate.x, gate.y + 27);
     });
 
-    // Zero-allocation reusable drawList (avoids GC churn at 120-240FPS!)
+    // Zero-allocation reusable drawList + pooled slots + strict viewport culling BEFORE Y-sort (120-240FPS+!)
     const drawList = R._drawList || (R._drawList = []);
-    drawList.length = 0;
+    let drawCount = 0;
+    const cullX = effVw * 0.5 + 120;
+    const cullY = effVh * 0.5 + 140;
     const plRef = state.player;
-    if (state.diving) {
-      (zone.underwaterStructures || []).forEach(st => drawList.push({ y: st.y, fn: () => drawStructure(ctx, st, t, state.campLevels, state) }));
-    } else {
-      (zone.structures || []).forEach(st => drawList.push({ y: st.y, fn: () => {
-        const tall = ['tent','forge','workbench','vault','incubator','stone_gate','ancient_arena','crystal_mine','sky_observatory','bio_hatchery','cryo_depot','mecha_foundry','beacon_tower','abandoned_lab','broken_antenna'].includes(st.type);
-        const occ = tall && !state.flying && plRef.y < st.y && plRef.y > st.y - 125 && Math.abs(plRef.x - st.x) < 68;
-        ctx.save(); if (occ) ctx.globalAlpha = 0.45;
-        drawStructure(ctx, st, t, state.campLevels, state);
-        ctx.restore();
-      } }));
+    const pushDraw = (y, kind, ref) => {
+      let slot = _drawPool[drawCount];
+      if (!slot) { slot = { y: 0, kind: 0, ref: null }; _drawPool[drawCount] = slot; }
+      slot.y = y; slot.kind = kind; slot.ref = ref;
+      drawList[drawCount++] = slot;
+    };
+
+    const stArr = state.diving ? zone.underwaterStructures : zone.structures;
+    if (stArr && stArr.length) {
+      for (let i = 0; i < stArr.length; i++) {
+        const st = stArr[i];
+        if (!st || Math.abs(st.x - camX) > cullX + 80 || Math.abs(st.y - camY) > cullY + 80) continue;
+        pushDraw(st.y, 1, st);
+      }
     }
 
-    const _treeKindSet = new Set(['pine','oak','autumn','sakura','willow','bamboo','palm','big_green','big_snow','dead_tree','moss_log']);
-    const _bushKindSet = new Set(['bush','tall_grass','glow_shroom']);
-    const _mineralTypeMap = {
-      rock: 'stone', vine_rock: 'stone', metal_node: 'iron_ore',
-      crystal_node: 'crystal', obsidian_node: 'obsidian', sulfur: 'lava_stone',
-      ruin_scrap: 'aether', alloy: 'aether'
-    };
-    (state.diving ? [] : (state.props || [])).forEach(p => {
-      const isDepleted = p.hp <= 0 && !p.falling;
-      if ((isDepleted && !p.regrowAt) || Math.abs(p.x - camX) > vw * 0.68 || Math.abs(p.y - camY) > vh * 0.68) return;
-      drawList.push({
-        y: isDepleted ? p.y - 6 : p.y,
-        fn: () => {
-          const isTallTree = _treeKindSet.has(p.kind);
-          const isBush = _bushKindSet.has(p.kind);
-          const mType = _mineralTypeMap[p.kind];
-          const canDrawFlora = isTallTree && typeof R.drawFloraTree === 'function';
-          const canDrawBush = isBush && typeof R.drawFloraBush === 'function';
-          const canDrawMineral = !!mType && typeof R.drawMineralNode === 'function';
-
-          if (canDrawFlora || canDrawBush || canDrawMineral) {
-            ctx.save();
-            if (p.falling) {
-              const fp = Math.min(1, p.falling.t / (p.falling.dur || 0.25));
-              ctx.globalAlpha = Math.max(0, 1 - fp * 0.85);
-              ctx.translate(p.x, p.y);
-              ctx.rotate((p.falling.dir || 1) * fp * 1.45);
-              ctx.translate(-p.x, -p.y);
-            }
-            let drew = false;
-            if (canDrawFlora) {
-              drew = R.drawFloraTree(ctx, p, t, state.zoneId, state);
-            } else if (canDrawBush && !isDepleted) {
-              drew = R.drawFloraBush(ctx, p, t, state.zoneId);
-            } else if (canDrawMineral) {
-              drew = R.drawMineralNode(ctx, Object.assign({}, p, { type: mType }), t, state.zoneId);
-            }
-            ctx.restore();
-            if (drew) {
-              if (p.kind === 'glow_shroom' && !isDepleted && q !== 'low') {
-                const gl = 0.18 + 0.08 * Math.sin(t * 3 + p.x * 0.1);
-                ctx.fillStyle = `rgba(78,230,255,${gl})`; ctx.beginPath(); ctx.arc(p.x, p.y - 2, 22, 0, Math.PI * 2); ctx.fill();
-              }
-              if (!isDepleted && p.hp < p.maxHp && !p.border) {
-                ctx.fillStyle = '#000'; ctx.fillRect(p.x - 18, p.y - 54, 36, 5);
-                ctx.fillStyle = '#5be068'; ctx.fillRect(p.x - 17, p.y - 53, 34 * (p.hp / p.maxHp), 3);
-              }
-              return;
-            }
-          }
-          if (isDepleted) return;
-          const occ = isTallTree && !state.flying && plRef.y < p.y && plRef.y > p.y - 110 && Math.abs(plRef.x - p.x) < 48;
-          ctx.save();
-          if (p.falling) {
-            const fp = Math.min(1, p.falling.t / (p.falling.dur || 0.25));
-            ctx.globalAlpha = Math.max(0, 1 - fp * 0.85);
-            ctx.translate(p.x, p.y);
-            ctx.rotate((p.falling.dir || 1) * fp * 1.45);
-            ctx.translate(-p.x, -p.y);
-          } else if (occ) {
-            ctx.globalAlpha = 0.45;
-          }
-          const tsNat = R.assets.ts_nature;
-          const nr = NATURE_RECTS[p.kind];
-          const shakeX = p.shakeT > 0 ? Math.sin(t * 58) * 5 * Math.min(1, p.shakeT * 4) : 0;
-          const shakeRot = p.shakeT > 0 ? Math.sin(t * 48) * 0.08 * Math.min(1, p.shakeT * 4) : 0;
-          // Use verified TilesetNature full trees ONLY; ALL rocks, ores, crystals, obsidian, ruins, bushes, logs, bamboo, shrooms use complete Offscreen HD Pixel Art!
-          if (isImgReady(tsNat) && nr) {
-            const sc = nr.sw >= 48 ? 2.4 : 3.0;
-            const dw = Math.round(nr.sw * sc), dh = Math.round(nr.sh * sc);
-            if (p.kind !== 'tall_grass') drawShadow(ctx, p.x, p.y, Math.min(42, dw * 0.36), Math.max(7, dh * 0.10), 0.32);
-            const swayable = ['pine','autumn','sakura','willow','palm','oak','big_green'].includes(p.kind);
-            if ((swayable && q !== 'low') || p.shakeT > 0) {
-              const sway = (swayable && q !== 'low' ? Math.sin(t * 2.1 + p.x * 0.05) * 0.04 : 0) + shakeRot;
-              ctx.save();
-              ctx.translate(p.x + shakeX, p.y);
-              ctx.transform(1, 0, sway, 1, 0, 0);
-              ctx.drawImage(tsNat, nr.sx, nr.sy, nr.sw, nr.sh, -dw / 2, -dh + 4, dw, dh);
-              ctx.restore();
-            } else {
-              ctx.drawImage(tsNat, nr.sx, nr.sy, nr.sw, nr.sh, Math.round(p.x + shakeX - dw / 2), Math.round(p.y - dh + 4), dw, dh);
-            }
-          } else {
-            const isSmall = ['rock','vine_rock','metal_node','crystal_node','obsidian_node','ruin_scrap','alloy','sulfur','moss_log','glow_shroom','bush','tall_grass'].includes(p.kind);
-            const sz = p.kind === 'tall_grass' ? 38 : p.kind === 'bush' ? 44 : isSmall ? 52 : 74;
-            if (p.kind !== 'tall_grass') drawShadow(ctx, p.x, p.y, isSmall ? 20 : 22, 8, 0.34);
-            const sprKind = (p.kind === 'bush' && zone.terrainStyle === 'snow') ? 'bush_snow' : p.kind;
-            ctx.drawImage(R.bakeTree(sprKind), Math.round(p.x + shakeX - sz / 2), Math.round(p.y - sz + 8), sz, sz);
-          }
-          ctx.restore();
-          if (p.kind === 'glow_shroom' && q !== 'low') {
-            const gl = 0.18 + 0.08 * Math.sin(t * 3 + p.x * 0.1);
-            ctx.fillStyle = `rgba(78,230,255,${gl})`; ctx.beginPath(); ctx.arc(p.x, p.y - 2, 22, 0, Math.PI * 2); ctx.fill();
-          }
-          if (p.hp < p.maxHp && !p.border) { ctx.fillStyle = '#000'; ctx.fillRect(p.x - 18, p.y - 54, 36, 5); ctx.fillStyle = '#5be068'; ctx.fillRect(p.x - 17, p.y - 53, 34 * (p.hp / p.maxHp), 3); }
+    if (!state.diving) {
+      const propsArr = state.props;
+      if (propsArr && propsArr.length) {
+        for (let i = 0; i < propsArr.length; i++) {
+          const pr = propsArr[i];
+          if (!pr) continue;
+          const isDepleted = pr.hp <= 0 && !pr.falling;
+          if ((isDepleted && !pr.regrowAt) || Math.abs(pr.x - camX) > cullX || Math.abs(pr.y - camY) > cullY) continue;
+          pushDraw(isDepleted ? pr.y - 6 : pr.y, 2, pr);
         }
-      });
-    });
+      }
+    }
 
-    (state.builds[state.zoneId] || []).forEach(b => {
-      drawList.push({
-        y: b.y,
-        fn: () => {
-          if (b.type === 'campfire') {
-            drawShadow(ctx, b.x, b.y + 8, 22, 9); px(ctx, b.x - 14, b.y - 4, 28, 12, '#6e4728');
-            ctx.fillStyle = `rgba(255,120,25,${0.75 + 0.25 * Math.sin(t * 10)})`; ctx.beginPath(); ctx.moveTo(b.x - 10, b.y); ctx.lineTo(b.x, b.y - 24 - Math.sin(t * 12) * 4); ctx.lineTo(b.x + 10, b.y); ctx.closePath(); ctx.fill();
-          } else if (b.type === 'dino_gate') {
-            drawShadow(ctx, b.x, b.y + 14, 46, 13); px(ctx, b.x - 42, b.y - 44, 16, 58, '#6e4728'); px(ctx, b.x + 26, b.y - 44, 16, 58, '#6e4728'); px(ctx, b.x - 46, b.y - 52, 92, 14, '#59391f');
-            ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 2; ctx.strokeRect(b.x - 42, b.y - 44, 16, 58); ctx.strokeRect(b.x + 26, b.y - 44, 16, 58); ctx.strokeRect(b.x - 46, b.y - 52, 92, 14);
-          }
-        }
-      });
-    });
+    const buildsArr = state.builds[state.zoneId];
+    if (buildsArr && buildsArr.length) {
+      for (let i = 0; i < buildsArr.length; i++) {
+        const b = buildsArr[i];
+        if (!b || Math.abs(b.x - camX) > cullX || Math.abs(b.y - camY) > cullY) continue;
+        pushDraw(b.y, 3, b);
+      }
+    }
 
     if (state.supplyDrop && state.supplyDrop.zoneId === state.zoneId && !state.supplyDrop.opened) {
       const sd = state.supplyDrop;
-      drawList.push({
-        y: sd.y,
-        fn: () => {
-          const bCol = sd.color || '#2ae8ff';
-          const pulse = 0.72 + 0.28 * Math.sin(t * 5);
-          const grad = ctx.createLinearGradient(sd.x, sd.y - 420, sd.x, sd.y);
-          grad.addColorStop(0, 'rgba(255,255,255,0)');
-          grad.addColorStop(0.7, bCol);
-          grad.addColorStop(1, '#ffffff');
-          ctx.save();
-          ctx.globalAlpha = 0.55 * pulse;
-          ctx.fillStyle = grad; ctx.fillRect(sd.x - 18, sd.y - 420, 36, 420);
-          ctx.globalAlpha = 0.35; ctx.fillRect(sd.x - 32, sd.y - 420, 64, 420);
-          ctx.restore();
-          const rr = 24 + (t * 24) % 26;
-          ctx.strokeStyle = bCol; ctx.lineWidth = 2;
-          ctx.beginPath(); ctx.ellipse(sd.x, sd.y + 4, rr, rr * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
-          px(ctx, sd.x - 18, sd.y - 26, 36, 28, '#2b4c6e'); ctx.strokeStyle = bCol; ctx.lineWidth = 2.5; ctx.strokeRect(sd.x - 18, sd.y - 26, 36, 28);
-          ctx.font = 'bold 10px Consolas, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffe875'; ctx.fillText('[E] Hòm Tiếp Tế ' + sd.rarityName, sd.x, sd.y - 34);
-        }
-      });
+      if (Math.abs(sd.x - camX) <= cullX && Math.abs(sd.y - camY) <= cullY + 320) {
+        pushDraw(sd.y, 4, sd);
+      }
     }
 
-    (state.chests || []).forEach(ch => {
-      if (ch.zoneId !== state.zoneId || Math.abs(ch.x - camX) > vw * 0.65 || Math.abs(ch.y - camY) > vh * 0.65) return;
-      drawList.push({
-        y: ch.y,
-        fn: () => {
-          drawShadow(ctx, ch.x, ch.y + 12, 18, 7, 0.25);
-          const tsEl = R.assets.ts_element;
-          if (isImgReady(tsEl)) {
-            const sx = ch.opened ? 112 : (ch.tier === 'silver' ? 48 : ch.tier === 'gold' ? 96 : 96);
-            const sy = (!ch.opened && ch.tier === 'silver') ? 16 : 0;
-            ctx.drawImage(tsEl, sx, sy, 16, 16, ch.x - 24, ch.y - 32, 48, 48);
-          } else {
-            ctx.drawImage(R.bakeChest(ch.tier, ch.opened), ch.x - 24, ch.y - 32, 48, 48);
-          }
-        }
-      });
-    });
-    (state.eggs || []).forEach(eg => {
-      if (eg.zoneId !== state.zoneId) return;
-      const isFert = eg.fertilized !== false;
-      const wob = isFert ? Math.sin(t * 8 + eg.x) * 0.14 : 0;
-      const rx = eg.itemId === 'egg_special' ? 11 : eg.itemId === 'egg_large' ? 10 : eg.itemId === 'egg_small' ? 7 : 8.5;
-      const ry = Math.round(rx * 1.28);
-      drawList.push({ y: eg.y, fn: () => {
-        drawShadow(ctx, eg.x, eg.y + 8, rx + 3, 5);
-        ctx.save(); ctx.translate(eg.x, eg.y - 4); ctx.rotate(wob);
-        if (isFert) {
-          // Warm pulsing golden-orange life aura for Fertilized Eggs!
-          ctx.fillStyle = `rgba(255,130,45,${(0.24 + 0.14 * Math.sin(t * 6 + eg.x)).toFixed(2)})`;
-          ctx.beginPath(); ctx.arc(0, 0, rx + 7, 0, Math.PI * 2); ctx.fill();
-          if (eg.element && window.KNG.ELEMENTS[eg.element]) {
-            ctx.fillStyle = window.KNG.ELEMENTS[eg.element].glow;
-            ctx.beginPath(); ctx.arc(0, 0, rx + 4, 0, Math.PI * 2); ctx.fill();
-          }
-          // Rising warm life embers
-          const ph = ((t * 1.6 + eg.x * 0.05) % 1);
-          px(ctx, -4, -6 - ph * 16, 2, 2, '#ffaa44');
-          px(ctx, 4, -8 - ((ph + 0.5) % 1) * 16, 2, 2, '#ffe066');
-        }
-        ctx.fillStyle = eg.color || (isFert ? '#ffe4a8' : '#e6dfd0');
-        ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = isFert ? '#ff7b29' : '#0b0d12'; ctx.lineWidth = 2; ctx.stroke();
-        ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(-Math.round(rx * 0.45), -Math.round(ry * 0.5), 3, 4);
-        ctx.restore();
-        if (Math.hypot(eg.x - state.player.x, eg.y - state.player.y) < 110) {
-          ctx.font = 'bold 9px Consolas, monospace'; ctx.textAlign = 'center';
-          const lbl = isFert ? `[E] Ấp [Lv.${eg.eggLevel || 1}]` : '[E] Nhặt Trứng';
-          ctx.fillStyle = '#000'; ctx.fillText(lbl, eg.x + 1, eg.y - ry - 11);
-          ctx.fillStyle = isFert ? '#ffb35c' : '#f0ece0'; ctx.fillText(lbl, eg.x, eg.y - ry - 12);
-        }
-      } });
-    });
+    const chestsArr = state.chests;
+    if (chestsArr && chestsArr.length) {
+      for (let i = 0; i < chestsArr.length; i++) {
+        const ch = chestsArr[i];
+        if (!ch || ch.zoneId !== state.zoneId || Math.abs(ch.x - camX) > cullX || Math.abs(ch.y - camY) > cullY) continue;
+        pushDraw(ch.y, 5, ch);
+      }
+    }
+
+    const eggsArr = state.eggs;
+    if (eggsArr && eggsArr.length) {
+      for (let i = 0; i < eggsArr.length; i++) {
+        const eg = eggsArr[i];
+        if (!eg || eg.zoneId !== state.zoneId || Math.abs(eg.x - camX) > cullX || Math.abs(eg.y - camY) > cullY) continue;
+        pushDraw(eg.y, 6, eg);
+      }
+    }
 
     // ===== v1.6.8: 2.5D Corpse Entities (rotated 90° on side, darkened 30%, corpseHp bar, decay timer & loot badge) =====
-    (state.corpses || []).forEach(c => {
-      if (!c || c.zoneId !== state.zoneId) return;
-      if (Math.abs(c.x - camX) > vw * 0.65 || Math.abs(c.y - camY) > vh * 0.65) return;
-      drawList.push({
-        y: c.y - 2,
-        fn: () => {
-          const sp = c.spec || (window.KNG.CREATURE_MAP && window.KNG.CREATURE_MAP[c.creatureId]);
-          const drew = sp && typeof R.tryDrawCustomCreature === 'function' && R.tryDrawCustomCreature(ctx, c, {
-            spec: sp, x: c.x, y: c.y, time: t, quality: q, dir: c.dir || 'right', isCorpse: true, skipShadow: false
-          });
-          if (!drew) {
-            ctx.save();
-            ctx.translate(c.x, c.y);
-            ctx.rotate(Math.PI / 2);
-            ctx.globalAlpha = 0.72;
-            ctx.fillStyle = c.isPetCorpse ? '#7f3b3b' : '#4f4646';
-            ctx.beginPath(); ctx.ellipse(0, 0, 14, 22, 0, 0, Math.PI * 2); ctx.fill();
-            ctx.restore();
-          }
-          const hpPct = Math.max(0, Math.min(1, (c.corpseHp || 0) / Math.max(1, c.maxCorpseHp || 100)));
-          const remS = Math.max(0, Math.ceil(((c.expiresAt || 0) - Date.now()) / 1000));
-          const hasLoot = c.inv && Object.values(c.inv).some(v => v > 0);
-          ctx.save();
-          ctx.fillStyle = 'rgba(10,12,18,0.78)'; ctx.fillRect(c.x - 24, c.y - 34, 48, 5);
-          ctx.fillStyle = '#e06040'; ctx.fillRect(c.x - 23, c.y - 33, Math.round(46 * hpPct), 3);
-          ctx.font = 'bold 9px Consolas, monospace'; ctx.textAlign = 'center';
-          const tag = hasLoot ? `🎒 Yên/Đồ (${remS}s)` : `☠ ${c.name || 'Xác'} (${remS}s)`;
-          ctx.fillStyle = '#000'; ctx.fillText(tag, c.x + 1, c.y - 38);
-          ctx.fillStyle = hasLoot ? '#ffe169' : '#d6b8b8'; ctx.fillText(tag, c.x, c.y - 39);
-          ctx.restore();
-        }
-      });
-    });
+    const corpseArr = state.corpses;
+    if (corpseArr && corpseArr.length) {
+      for (let i = 0; i < corpseArr.length; i++) {
+        const c = corpseArr[i];
+        if (!c || c.zoneId !== state.zoneId || Math.abs(c.x - camX) > cullX || Math.abs(c.y - camY) > cullY) continue;
+        pushDraw(c.y - 2, 7, c);
+      }
+    }
 
-    (state.entities || []).forEach(e => {
-      if (e.dead || e === state.grabbedEntity || Math.abs(e.x - camX) > vw * 0.65 || Math.abs(e.y - camY) > vh * 0.65) return;
-      if (state.diving && e.habitat !== 'water' && !e.underwaterOnly) return;
-      if (!state.diving && e.underwaterOnly) return;
-      drawList.push({
-        y: e.y,
-        fn: () => {
-          const isFly = e.habitat === 'air';
-          const bob = isFly ? Math.sin(t * 5.2 + e.x * 0.02) * 7 - 32 : 0;
-          const sc = e.scale || 1, sz = Math.round(((e.spec.sizeTier || 2) >= 3 ? 72 : 58) * sc);
-          const dir = e.dir || (e.faceX < 0 ? 'left' : 'right');
-          const moving = !!(e.moving || e.fleeTimer > 0 || e.provoked > 0 || isFly);
-          const frame = e.sleeping || e.hackable ? 0 : (moving ? Math.floor(t * (isFly ? 8.5 : 6) + (e.seed || 0)) % 4 : Math.floor(t * 1.4 + (e.seed || 0)) % 2);
-          const breatheY = e.sleeping ? 0.72 : (1 + Math.sin(t * 3.1 + (e.seed || 0)) * 0.03);
-          const eatBob = e.eatT > 0 ? Math.abs(Math.sin(t * 18)) * 5 : 0;
-          const atkTf = (window.KNG.getAnatomicalTransform ? window.KNG.getAnatomicalTransform(e, e.spec, sc) : { dx: 0, dy: 0, rot: 0, scaleX: 1, scaleY: 1 });
-          const dropZ = e.dropZ || 0;
-          const climbOff = e.climbing ? -10 : 0;
-          const ex = e.x + atkTf.dx, ey = e.y + atkTf.dy;
+    const entsArr = state.entities;
+    if (entsArr && entsArr.length) {
+      for (let i = 0; i < entsArr.length; i++) {
+        const e = entsArr[i];
+        if (!e || e.dead || e === state.grabbedEntity || Math.abs(e.x - camX) > cullX || Math.abs(e.y - camY) > cullY) continue;
+        if (state.diving && e.habitat !== 'water' && !e.underwaterOnly) continue;
+        if (!state.diving && e.underwaterOnly) continue;
+        pushDraw(e.y, 8, e);
+      }
+    }
 
-          // Armored Camp DPS Training Dummy
-          if (e.isDummy) {
-            drawShadow(ctx, e.x, e.y + 4, 18, 7, 0.34);
-            const wob = e.hitFlash > 0 ? Math.sin(t * 50) * 0.14 : 0;
-            ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(wob);
-            px(ctx, -4, -36, 8, 40, '#6e4b2e'); // wooden post
-            px(ctx, -18, -30, 36, 6, '#8f6239'); // crossbeam arms
-            px(ctx, -11, -32, 22, 22, '#c9a659'); // straw torso
-            px(ctx, -9, -30, 18, 16, '#5c6b7a'); // iron plate
-            ctx.fillStyle = '#e84545'; ctx.beginPath(); ctx.arc(0, -22, 6, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, -22, 3, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#e84545'; ctx.beginPath(); ctx.arc(0, -22, 1.5, 0, Math.PI * 2); ctx.fill();
-            px(ctx, -8, -46, 16, 14, '#d9bd7a'); // straw head
-            px(ctx, -9, -48, 18, 4, '#5c6b7a'); // helmet rim
-            ctx.restore();
-            ctx.save(); ctx.font = 'bold 10px Consolas, monospace'; ctx.textAlign = 'center';
-            ctx.fillStyle = 'rgba(12,16,24,0.82)'; ctx.fillRect(e.x - 42, e.y - 68, 84, 16);
-            ctx.fillStyle = '#ffe066'; ctx.fillText(`DPS: ${e.liveDps || 0}`, e.x, e.y - 56);
-            ctx.restore();
-            return;
-          }
-          // Wingtip wind trails when flying
-          if (isFly && q !== 'low') {
-            ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 2;
-            const wa = Math.sin(t * 10 + (e.seed || 0)) * 6;
-            ctx.beginPath(); ctx.moveTo(ex - sz * 0.42, ey - 20 + bob + wa); ctx.lineTo(ex - sz * 0.62, ey - 16 + bob + wa); ctx.stroke();
-            ctx.beginPath(); ctx.moveTo(ex + sz * 0.42, ey - 20 + bob + wa); ctx.lineTo(ex + sz * 0.62, ey - 16 + bob + wa); ctx.stroke();
-            ctx.restore();
-          }
+    // All Tamed Companion Pets in current zone
+    const petsArr = state.pets;
+    if (petsArr && petsArr.length) {
+      for (let i = 0; i < petsArr.length; i++) {
+        const pet = petsArr[i];
+        if (!pet || pet.zoneId !== state.zoneId) continue;
+        if (state.mounted && state.activePet && state.activePet.uid === pet.uid) continue;
+        if (Math.abs(pet.x - camX) > cullX || Math.abs(pet.y - camY) > cullY) continue;
+        pushDraw(pet.y, 9, pet);
+      }
+    }
 
-          const inWaterSurf = !state.diving && !isFly && terrain.isWater(ex, ey);
-          const P1 = window.KNG.PatchPart1V144 && window.KNG.PatchPart1V144.MountAndWaterRenderer;
-          const renderDir = e.roarT > 0 ? (e.faceX < 0 ? 'left' : 'right') : (!moving && !e.sleeping && Math.sin(t * 0.7 + (e.seed || 0) * 3) > 0.75 ? 'down' : (e.dir || (e.faceX < 0 ? 'left' : 'right')));
-          const wTf = (P1 && inWaterSurf) ? P1.resolveTransform({
-            x: ex, y: e.y + climbOff, scale: sc, dir: renderDir, habitat: e.habitat,
-            creatureId: e.creatureId, name: e.name, inWater: true, animTime: t, elevation: terrain.getElev ? terrain.getElev(ex, ey) : -1
-          }, { visualHeight: sz }, { inWater: true, waterDepth: (terrain.getElev && terrain.getElev(ex, ey) <= -2) ? 2 : 1 }) : null;
-          const stepPulse = moving && !isFly ? (1 + Math.sin(t * 10 + (e.seed || 0)) * 0.07) : 1.0;
-          const dropShrink = Math.max(0.55, 1 - dropZ * 0.008);
-          if (!inWaterSurf) {
-            drawShadow(ctx, ex, e.y, (isFly ? 13 : 19) * sc * stepPulse * dropShrink, (isFly ? 5.5 : 7.5) * sc * stepPulse * dropShrink, (isFly ? 0.22 : 0.34) * dropShrink);
-          }
-          const eSinkY = wTf ? wTf.waterSinkY : 0;
-          const eCutY = (P1 && wTf) ? P1.beginWaterSubmersionClip(ctx, e.y + climbOff, wTf.clipBottomRatio, sz) : null;
-          const renderedNew = typeof R.tryDrawCustomCreature === 'function' && R.tryDrawCustomCreature(ctx, e, {
-            spec: e.spec, x: e.x, y: e.y + climbOff + eSinkY, time: t, quality: q,
-            dir: renderDir,
-            moving,
-            inWater: inWaterSurf,
-            isCorpse: !!(e.corpse || e.isCorpse),
-            skipShadow: true
-          });
-          if (!renderedNew) {
-            const spr = R.bakeCreature4Dir(e.spec, renderDir, frame);
-            ctx.save();
-            // Grounded Bottom-Center Foot Anchor (ex, ey) touching shadow cleanly!
-            ctx.translate(ex, ey - sz * 0.36 + bob + climbOff + eatBob - dropZ + eSinkY);
-            const roarSc = e.roarT > 0 ? 1.12 : 1.0;
-            ctx.scale(roarSc * atkTf.scaleX, breatheY * roarSc * atkTf.scaleY);
-            if (atkTf.rot) ctx.rotate(atkTf.rot);
-            if (e.hitFlash > 0) ctx.rotate((e.faceX || 1) * -0.14);
-            else if (e.roarT > 0) ctx.rotate((e.faceX || 1) * -0.16);
-            const eFlash = (e.hitFlash > 0.005) ? Math.min(0.85, (e.hitFlash / 0.12) * 0.85) : 0;
-            drawWithHitFlash(ctx, spr, -sz / 2, -sz / 2, sz, sz, eFlash);
-            ctx.restore();
-          }
-          if (P1 && wTf && eCutY !== null) {
-            P1.endWaterSubmersionAndDrawRipples(ctx, ex, eCutY, sz * 0.72, t, !!(terrain.getElev && terrain.getElev(ex, ey) <= -2));
-          }
-          // NO circular aura rings! Crisp body-hugging Pixel FX particles for Elemental & Elite variants
-          if (q !== 'low') {
-            if (e.element === 'fire') {
-              for (let i = 0; i < 3; i++) {
-                const ph = ((t * 2.2 + i * 0.33 + (e.seed || 0)) % 1);
-                px(ctx, ex - 12 + i * 11, ey - 10 + bob + climbOff - ph * 34, 3, 3, ph < 0.5 ? '#ff9d2e' : '#ff4d1a');
-              }
-            } else if (e.element === 'ice') {
-              for (let i = 0; i < 3; i++) {
-                const ph = ((t * 1.8 + i * 0.37 + (e.seed || 0)) % 1);
-                px(ctx, ex - 14 + i * 13, ey - 38 + bob + climbOff + ph * 32, 3, 3, ph < 0.5 ? '#c4f8ff' : '#47e4ff');
-              }
-            } else if (e.element === 'lightning') {
-              if (Math.sin(t * 22 + (e.seed || 0) * 5) > 0.15) {
-                ctx.strokeStyle = '#ffe545'; ctx.lineWidth = 1.2;
-                ctx.beginPath();
-                ctx.moveTo(ex - 10, ey - 28 + bob + climbOff);
-                ctx.lineTo(ex - 2, ey - 20 + bob + climbOff);
-                ctx.lineTo(ex + 6, ey - 26 + bob + climbOff);
-                ctx.lineTo(ex + 12, ey - 16 + bob + climbOff);
-                ctx.stroke();
-              }
-            } else if (e.element === 'poison') {
-              for (let i = 0; i < 3; i++) {
-                const ph = ((t * 1.6 + i * 0.4 + (e.seed || 0)) % 1);
-                px(ctx, ex - 10 + i * 10, ey - 12 + bob + climbOff - ph * 26, 3, 3, ph < 0.5 ? '#8aff42' : '#42c96b');
-              }
-            }
-            if (e.isElite) {
-              // Glowing crimson eyes + 2-3 fierce spark flecks (NO ellipse under feet!)
-              const eyeDir = (e.faceX || 1) >= 0 ? 1 : -1;
-              px(ctx, ex + eyeDir * 10 * sc, ey - 30 * sc + bob + climbOff, 3, 3, '#ff3b3b');
-              px(ctx, ex + eyeDir * 15 * sc, ey - 30 * sc + bob + climbOff, 3, 3, '#ffe14a');
-              const spPh = (t * 2.5 + (e.seed || 0)) % 1;
-              px(ctx, ex - 16 * sc, ey - 18 * sc + bob + climbOff - spPh * 20, 3, 3, '#ff6a26');
-              px(ctx, ex + 16 * sc, ey - 14 * sc + bob + climbOff - ((spPh + 0.5) % 1) * 20, 3, 3, '#ffd24d');
-            }
-          }
-
-          // Strict proximity highlight ONLY when within MAX_INTERACT_DIST (<= 90px edge distance)
-          if (state.interactCandidate && state.interactCandidate === e) {
-            ctx.save();
-            ctx.strokeStyle = 'rgba(72,240,255,0.85)';
-            ctx.lineWidth = 2;
-            ctx.setLineDash([5, 4]);
-            ctx.beginPath(); ctx.ellipse(ex, ey + 2, 24 * sc, 10 * sc, 0, 0, Math.PI * 2); ctx.stroke();
-            ctx.setLineDash([]);
-            ctx.font = 'bold 10px Consolas, monospace'; ctx.textAlign = 'center';
-            ctx.fillStyle = 'rgba(10,20,30,0.78)'; ctx.fillRect(ex - 13, ey - sz * 0.8 + bob - 38, 26, 13);
-            ctx.fillStyle = '#7ef2ff'; ctx.fillText('[E]', ex, ey - sz * 0.8 + bob - 28);
-            ctx.restore();
-          }
-          // DoT mini-icons floating near head
-          const dotStr = e.statusEffects ? Object.keys(e.statusEffects).map(k => (window.KNG.DOT_DEFS && window.KNG.DOT_DEFS[k] ? window.KNG.DOT_DEFS[k].icon : '')).join('') : '';
-          const arkCore = window.KNHD_ARK_CORE || window.KNG.ArkWeightStats;
-          const wakeSec = e.sleeping
-            ? (e.wakeupSec !== undefined ? e.wakeupSec : (arkCore && arkCore.getTorporWakeupSeconds ? arkCore.getTorporWakeupSeconds(e) : 0))
-            : 0;
-          const wakeFmt = e.sleeping
-            ? ((arkCore && arkCore.formatTorporTime) ? arkCore.formatTorporTime(wakeSec) : `${String(Math.floor(wakeSec / 60)).padStart(2, '0')}:${String(Math.floor(wakeSec % 60)).padStart(2, '0')}`)
-            : '';
-          const stText = (e.trapped > 0 ? '⛩ BỊ BẪY' : e.sleeping ? `💤 Tỉnh: ${wakeFmt}` : e.hackable ? '⚡ EMP (E)' : e.fleeTimer > 0 ? '🏃 Chạy!' : e.isBaby ? '🍼 [Non]' : (e.element ? window.KNG.ELEMENTS[e.element].icon : '')) + (dotStr ? ' ' + dotStr : '');
-          drawNameplate(ctx, ex, ey - sz * 0.8 + bob, e.lv, e.name, e.hp, e.maxHp, {
-            prefix: e.isElite ? '★ TINH ANH' : '',
-            wide: e.isBoss || e.isElite, gender: e.gender, mateBoost: e.mateBoost,
-            nameColor: e.isBoss ? '#ff8a5b' : e.isElite ? '#ffae38' : e.mecha ? '#78f4ff' : '#fff',
-            torpor: e.torpor, maxTorpor: e.maxTorpor || 100, emp: e.emp, statusText: stText.trim()
-          });
-        }
-      });
-    });
-
-    // All Tamed Companion Pets in current zone (4-dir animated + Eat/HitFlash!)
-    (state.pets || []).forEach(pet => {
-      if (pet.zoneId !== state.zoneId) return;
-      if (state.mounted && state.activePet && state.activePet.uid === pet.uid) return;
-      if (Math.abs(pet.x - camX) > vw * 0.65 || Math.abs(pet.y - camY) > vh * 0.65) return;
-      drawList.push({
-        y: pet.y,
-        fn: () => {
-          const sp = window.KNG.CREATURE_MAP[pet.creatureId]; if (!sp) return;
-          const isFly = sp.habitat === 'air';
-          const bob = isFly && !pet.resting ? Math.sin(t * 5 + pet.x * 0.02) * 6 - 24 : 0;
-          const dir = pet.resting ? 'down' : (pet.dir || 'right');
-          const fr = pet.resting ? 0 : Math.floor(t * (isFly ? 8 : 5) + pet.x * 0.01) % 4;
-          const sz = (sp.sizeTier || 2) >= 3 ? 62 : 50;
-          const P1Pet = window.KNG.PatchPart1V144 && window.KNG.PatchPart1V144.MountAndWaterRenderer;
-          const petInWater = !state.diving && !isFly && terrain.isWater(pet.x, pet.y);
-          const pTf144 = P1Pet ? P1Pet.resolveTransform({
-            x: pet.x, y: pet.y, scale: (sp.sizeTier || 2) >= 3 ? 1.1 : 0.95, dir, habitat: sp.habitat,
-            creatureId: sp.id, name: pet.name, inWater: petInWater, animTime: t,
-            isAirborne: isFly && !pet.resting, flyAltitude: (isFly && !pet.resting) ? 18 : 0
-          }, { visualHeight: sz, saddleAnchor: { x: 0, y: -Math.round(sz * 0.42) } }, { inWater: petInWater, waterDepth: (terrain.getElev && terrain.getElev(pet.x, pet.y) <= -2) ? 2 : 1 }) : null;
-          if (!petInWater) {
-            drawShadow(ctx, pet.x, pet.y, pet.resting ? 18 : 15, 6.5, isFly && !pet.resting ? 0.20 : 0.34);
-          }
-          const petSinkY = (pTf144 && petInWater) ? pTf144.waterSinkY : 0;
-          const petCutY = (P1Pet && pTf144 && petInWater) ? P1Pet.beginWaterSubmersionClip(ctx, pet.y, pTf144.clipBottomRatio, sz) : null;
-          const renderedPet = typeof R.tryDrawCustomCreature === 'function' && R.tryDrawCustomCreature(ctx, pet, {
-            spec: sp, x: pet.x, y: pet.y, waterSinkY: petSinkY, time: t, quality: q,
-            dir: pet.resting ? 'down' : (pet.dir || 'right'),
-            inWater: petInWater,
-            isKO: !!pet.resting,
-            skipShadow: true
-          });
-          if (!renderedPet) {
-            const pTf = window.KNG.getAnatomicalTransform ? window.KNG.getAnatomicalTransform(pet, sp, 1) : { dx: 0, dy: 0, rot: 0, scaleX: 1, scaleY: 1 };
-            const pDropZ = pet.dropZ || 0;
-            ctx.save();
-            ctx.translate(pet.x + pTf.dx, pet.y + pTf.dy + (pet.resting ? 5 : 0) + bob - pDropZ + petSinkY);
-            if (pet.resting) ctx.scale(1.06, 0.72);
-            else if (pet.roarT > 0) ctx.scale(1.12, 1.12);
-            else ctx.scale(pTf.scaleX, pTf.scaleY);
-            if (pTf.rot) ctx.rotate(pTf.rot);
-            const pFlash = (pet.hitFlash > 0.005) ? Math.min(0.85, (pet.hitFlash / 0.12) * 0.85) : 0;
-            drawWithHitFlash(ctx, R.bakeCreature4Dir(sp, dir, fr), -sz / 2, -sz * 0.78, sz, sz, pFlash);
-            ctx.restore();
-          }
-          if (P1Pet && pTf144 && petCutY !== null) {
-            P1Pet.endWaterSubmersionAndDrawRipples(ctx, pet.x, petCutY, sz * 0.68, t, !!(terrain.getElev && terrain.getElev(pet.x, pet.y) <= -2));
-          }
-          // Visual Saddle Overlay — strictly welded to creature spine transform (NO independent wobble/bob!)
-          if (pet.saddle && !pet.resting) {
-            if (renderedPet && pet._lockedBodyTf && window.KNG.ModelEngine && window.KNG.ModelEngine.drawLockedSaddle) {
-              window.KNG.ModelEngine.drawLockedSaddle(ctx, pet._lockedBodyTf, sp);
-            } else {
-              const isM = !!sp.mecha;
-              if (P1Pet && pTf144) {
-                const sadTf = Object.assign({}, pTf144.saddle, { x: pet.x, y: pet.y - sz * 0.36 + bob - (pet.dropZ || 0) + petSinkY });
-                P1Pet.drawProceduralSaddleFallback(ctx, sadTf, isM ? '#2b3e52' : '#6e4323', isM ? '#2ae8ff' : '#c9974c');
-              }
-            }
-          }
-          if (state.interactCandidate && state.interactCandidate === pet) {
-            ctx.save();
-            ctx.strokeStyle = 'rgba(255,224,102,0.88)';
-            ctx.lineWidth = 2;
-            ctx.setLineDash([5, 4]);
-            ctx.beginPath(); ctx.ellipse(pet.x, pet.y + 2, 22, 9, 0, 0, Math.PI * 2); ctx.stroke();
-            ctx.setLineDash([]);
-            ctx.font = 'bold 10px Consolas, monospace'; ctx.textAlign = 'center';
-            ctx.fillStyle = 'rgba(20,16,8,0.78)'; ctx.fillRect(pet.x - 13, pet.y - sz * 0.76 + bob - 36, 26, 13);
-            ctx.fillStyle = '#ffe066'; ctx.fillText('[E]', pet.x, pet.y - sz * 0.76 + bob - 26);
-            ctx.restore();
-          }
-          const icons = window.KNG.Taming ? window.KNG.Taming.getBehaviorIcons(pet) : '';
-          const hasPts = ((pet.pendingPts || 0) + (pet.statPts || 0)) > 0;
-          drawNameplate(ctx, pet.x, pet.y - sz * 0.76 + bob, pet.lv, (pet.imprinted ? '★' : '') + pet.name, pet.hp, pet.maxHp, { prefix: icons, gender: pet.gender, mateBoost: pet.mateBoost, hasPendingPts: hasPts, statusText: pet.resting ? '💤' : '', nameColor: '#7cffb2', barColor: '#42e88a' });
-        }
-      });
-    });
-
-    const drawEmoteBubble = (x, y, em) => {
-      if (!em || (em.until && em.until < Date.now())) return;
-      const lbl = `${em.icon || ''} ${em.text || ''}`.trim();
-      ctx.save();
-      ctx.font = 'bold 11px Segoe UI, sans-serif';
-      const tw = Math.max(44, ctx.measureText(lbl).width + 14);
-      const bx = x - tw / 2, by = y - 24;
-      ctx.fillStyle = 'rgba(20,26,38,0.92)'; ctx.strokeStyle = '#ffe169'; ctx.lineWidth = 1.6;
-      ctx.fillRect(bx, by, tw, 20); ctx.strokeRect(bx, by, tw, 20);
-      ctx.fillStyle = '#fff5cc'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(lbl, x, by + 10);
-      ctx.restore();
-    };
-
-    Object.values(state.peers || {}).forEach(peer => {
-      if (peer.zoneId !== state.zoneId) return;
-      drawList.push({
-        y: peer.flying ? (peer.y + 99990) : peer.y,
-        fn: () => {
-          const h = window.KNG.HEROES.find(x => x.id === peer.heroId) || window.KNG.HEROES[0];
-          const isAlly = window.KNG.MP && window.KNG.MP.isAlly && window.KNG.MP.isAlly(peer, state);
-          let nameY = peer.y - 40;
-          if (peer.mounted && peer.mountId && window.KNG.CREATURE_MAP && window.KNG.CREATURE_MAP[peer.mountId]) {
-            const msp = window.KNG.CREATURE_MAP[peer.mountId];
-            if (window.KNG.ModelEngine && window.KNG.ModelEngine.hasModel(msp.id)) {
-              window.KNG.ModelEngine.render(ctx, { x: peer.x, y: peer.y, scale: 1, gender: peer.mountGender || 'male', element: peer.mountElem || null, spec: msp, dir: peer.dir || 'right', moving: true }, { spec: msp, dir: peer.dir || 'right', x: peer.x, y: peer.y, time: t, quality: 'medium', landed: !peer.flying });
-            } else {
-              drawShadow(ctx, peer.x, peer.y + 12, 18, 8);
-            }
-            const seatY = peer.y - 28 - (peer.flying ? 32 : 0);
-            ctx.drawImage(R.bakeHero(h, peer.dir || 'down', 0), peer.x - 18, seatY - 22, 36, 36);
-            nameY = seatY - 28;
-          } else {
-            drawShadow(ctx, peer.x, peer.y + 12, 15, 7);
-            ctx.drawImage(R.bakeHero(h, peer.dir || 'down', 0), peer.x - 24, peer.y - 40 + (peer.sitting ? 6 : 0), 48, 48);
-          }
-          drawNameplate(ctx, peer.x, nameY, peer.lv || 1, (peer.isGM ? '[GM] ' : '') + (peer.name || 'Đồng đội'), peer.hp || 100, peer.maxHp || 100, { nameColor: isAlly ? '#7cffb2' : '#75f4ff', barColor: isAlly ? '#42c96b' : '#2ae8ff' });
-          drawEmoteBubble(peer.x, nameY - 12, peer.emote);
-        }
-      });
-    });
+    if (state.peers) {
+      const peerKeys = Object.keys(state.peers);
+      for (let i = 0; i < peerKeys.length; i++) {
+        const peer = state.peers[peerKeys[i]];
+        if (!peer || peer.zoneId !== state.zoneId || Math.abs(peer.x - camX) > cullX || Math.abs(peer.y - camY) > cullY) continue;
+        pushDraw(peer.flying ? (peer.y + 99990) : peer.y, 10, peer);
+      }
+    }
 
     // Player (4-Dir Ninja Adventure sheet columns, Dive horizontal pose, Sit crouch, Roar swell, Swim clip, Fly lift, Eat bob & Hit-Flash!)
     const p = state.player, hero = window.KNG.HEROES.find(h => h.id === p.heroId) || window.KNG.HEROES[0];
@@ -2612,9 +2162,416 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       ctx.closePath(); ctx.fill();
       ctx.restore();
     }
-    drawList.push({
-      y: state.flying ? (p.y + 99999) : p.y,
-      fn: () => {
+    pushDraw(state.flying ? (p.y + 99999) : p.y, 11, p);
+
+    drawList.length = drawCount;
+    drawList.sort(cmpDrawY);
+
+    for (let _di = 0; _di < drawCount; _di++) {
+      const _item = drawList[_di];
+      const _kind = _item.kind;
+      const _ref = _item.ref;
+      if (_kind === 1) {
+        const st = _ref;
+        if (state.diving) {
+          drawStructure(ctx, st, t, state.campLevels, state);
+        } else {
+          const occ = _tallStructSet.has(st.type) && !state.flying && plRef.y < st.y && plRef.y > st.y - 125 && Math.abs(plRef.x - st.x) < 68;
+          if (occ) { ctx.save(); ctx.globalAlpha = 0.45; drawStructure(ctx, st, t, state.campLevels, state); ctx.restore(); }
+          else drawStructure(ctx, st, t, state.campLevels, state);
+        }
+      } else if (_kind === 2) {
+        const pr = _ref;
+        const isDepleted = pr.hp <= 0 && !pr.falling;
+        const isTallTree = _treeKindSet.has(pr.kind);
+        const isBush = _bushKindSet.has(pr.kind);
+        const mType = _mineralTypeMap[pr.kind];
+        const canDrawFlora = isTallTree && typeof R.drawFloraTree === 'function';
+        const canDrawBush = isBush && typeof R.drawFloraBush === 'function';
+        const canDrawMineral = !!mType && typeof R.drawMineralNode === 'function';
+        if (canDrawFlora || canDrawBush || canDrawMineral) {
+          let drew = false;
+          if (pr.falling) {
+            ctx.save();
+            const fp = Math.min(1, pr.falling.t / (pr.falling.dur || 0.25));
+            ctx.globalAlpha = Math.max(0, 1 - fp * 0.85);
+            ctx.translate(pr.x, pr.y);
+            ctx.rotate((pr.falling.dir || 1) * fp * 1.45);
+            ctx.translate(-pr.x, -pr.y);
+          }
+          if (canDrawFlora) {
+            drew = R.drawFloraTree(ctx, pr, t, state.zoneId, state);
+          } else if (canDrawBush && !isDepleted) {
+            drew = R.drawFloraBush(ctx, pr, t, state.zoneId);
+          } else if (canDrawMineral) {
+            _mineralScratch.x = pr.x; _mineralScratch.y = pr.y; _mineralScratch.kind = pr.kind;
+            _mineralScratch.hp = pr.hp; _mineralScratch.maxHp = pr.maxHp; _mineralScratch.seed = pr.seed;
+            _mineralScratch.border = pr.border; _mineralScratch.shakeT = pr.shakeT; _mineralScratch.falling = pr.falling;
+            _mineralScratch.regrowAt = pr.regrowAt; _mineralScratch.type = mType;
+            drew = R.drawMineralNode(ctx, _mineralScratch, t, state.zoneId);
+          }
+          if (pr.falling) ctx.restore();
+          if (drew) {
+            if (pr.kind === 'glow_shroom' && !isDepleted && q !== 'low') {
+              const gl = 0.18 + 0.08 * Math.sin(t * 3 + pr.x * 0.1);
+              ctx.fillStyle = `rgba(78,230,255,${gl})`; ctx.beginPath(); ctx.arc(pr.x, pr.y - 2, 22, 0, Math.PI * 2); ctx.fill();
+            }
+            if (!isDepleted && pr.hp < pr.maxHp && !pr.border) {
+              ctx.fillStyle = '#000'; ctx.fillRect(pr.x - 18, pr.y - 54, 36, 5);
+              ctx.fillStyle = '#5be068'; ctx.fillRect(pr.x - 17, pr.y - 53, 34 * (pr.hp / pr.maxHp), 3);
+            }
+            continue;
+          }
+        }
+        if (isDepleted) continue;
+        const occ = isTallTree && !state.flying && plRef.y < pr.y && plRef.y > pr.y - 110 && Math.abs(plRef.x - pr.x) < 48;
+        ctx.save();
+        if (pr.falling) {
+          const fp = Math.min(1, pr.falling.t / (pr.falling.dur || 0.25));
+          ctx.globalAlpha = Math.max(0, 1 - fp * 0.85);
+          ctx.translate(pr.x, pr.y);
+          ctx.rotate((pr.falling.dir || 1) * fp * 1.45);
+          ctx.translate(-pr.x, -pr.y);
+        } else if (occ) {
+          ctx.globalAlpha = 0.45;
+        }
+        const tsNat = R.assets.ts_nature;
+        const nr = NATURE_RECTS[pr.kind];
+        const shakeX = pr.shakeT > 0 ? Math.sin(t * 58) * 5 * Math.min(1, pr.shakeT * 4) : 0;
+        const shakeRot = pr.shakeT > 0 ? Math.sin(t * 48) * 0.08 * Math.min(1, pr.shakeT * 4) : 0;
+        if (isImgReady(tsNat) && nr) {
+          const sc = nr.sw >= 48 ? 2.4 : 3.0;
+          const dw = Math.round(nr.sw * sc), dh = Math.round(nr.sh * sc);
+          if (pr.kind !== 'tall_grass') drawShadow(ctx, pr.x, pr.y, Math.min(42, dw * 0.36), Math.max(7, dh * 0.10), 0.32);
+          const swayable = _swayableSet.has(pr.kind);
+          if ((swayable && q !== 'low') || pr.shakeT > 0) {
+            const sway = (swayable && q !== 'low' ? Math.sin(t * 2.1 + pr.x * 0.05) * 0.04 : 0) + shakeRot;
+            ctx.save();
+            ctx.translate(pr.x + shakeX, pr.y);
+            ctx.transform(1, 0, sway, 1, 0, 0);
+            ctx.drawImage(tsNat, nr.sx, nr.sy, nr.sw, nr.sh, -dw / 2, -dh + 4, dw, dh);
+            ctx.restore();
+          } else {
+            ctx.drawImage(tsNat, nr.sx, nr.sy, nr.sw, nr.sh, Math.round(pr.x + shakeX - dw / 2), Math.round(pr.y - dh + 4), dw, dh);
+          }
+        } else {
+          const isSmall = _smallPropSet.has(pr.kind);
+          const sz = pr.kind === 'tall_grass' ? 38 : pr.kind === 'bush' ? 44 : isSmall ? 52 : 74;
+          if (pr.kind !== 'tall_grass') drawShadow(ctx, pr.x, pr.y, isSmall ? 20 : 22, 8, 0.34);
+          const sprKind = (pr.kind === 'bush' && zone.terrainStyle === 'snow') ? 'bush_snow' : pr.kind;
+          ctx.drawImage(R.bakeTree(sprKind), Math.round(pr.x + shakeX - sz / 2), Math.round(pr.y - sz + 8), sz, sz);
+        }
+        ctx.restore();
+        if (pr.kind === 'glow_shroom' && q !== 'low') {
+          const gl = 0.18 + 0.08 * Math.sin(t * 3 + pr.x * 0.1);
+          ctx.fillStyle = `rgba(78,230,255,${gl})`; ctx.beginPath(); ctx.arc(pr.x, pr.y - 2, 22, 0, Math.PI * 2); ctx.fill();
+        }
+        if (pr.hp < pr.maxHp && !pr.border) { ctx.fillStyle = '#000'; ctx.fillRect(pr.x - 18, pr.y - 54, 36, 5); ctx.fillStyle = '#5be068'; ctx.fillRect(pr.x - 17, pr.y - 53, 34 * (pr.hp / pr.maxHp), 3); }
+      } else if (_kind === 3) {
+        const b = _ref;
+        if (b.type === 'campfire') {
+          if (window.KNG.CampBuildingModels && window.KNG.CampBuildingModels.has('campfire')) {
+            window.KNG.CampBuildingModels.drawBuilding(ctx, b, t, state.campLevels, state);
+          } else {
+            drawShadow(ctx, b.x, b.y + 8, 22, 9); px(ctx, b.x - 14, b.y - 4, 28, 12, '#6e4728');
+            ctx.fillStyle = `rgba(255,120,25,${0.75 + 0.25 * Math.sin(t * 10)})`; ctx.beginPath(); ctx.moveTo(b.x - 10, b.y); ctx.lineTo(b.x, b.y - 24 - Math.sin(t * 12) * 4); ctx.lineTo(b.x + 10, b.y); ctx.closePath(); ctx.fill();
+          }
+        } else if (b.type === 'dino_gate') {
+          drawShadow(ctx, b.x, b.y + 14, 46, 13); px(ctx, b.x - 42, b.y - 44, 16, 58, '#6e4728'); px(ctx, b.x + 26, b.y - 44, 16, 58, '#6e4728'); px(ctx, b.x - 46, b.y - 52, 92, 14, '#59391f');
+          ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 2; ctx.strokeRect(b.x - 42, b.y - 44, 16, 58); ctx.strokeRect(b.x + 26, b.y - 44, 16, 58); ctx.strokeRect(b.x - 46, b.y - 52, 92, 14);
+        }
+      } else if (_kind === 4) {
+        const sd = _ref;
+        const bCol = sd.color || '#2ae8ff';
+        const pulse = 0.72 + 0.28 * Math.sin(t * 5);
+        const grad = ctx.createLinearGradient(sd.x, sd.y - 420, sd.x, sd.y);
+        grad.addColorStop(0, 'rgba(255,255,255,0)');
+        grad.addColorStop(0.7, bCol);
+        grad.addColorStop(1, '#ffffff');
+        ctx.save();
+        ctx.globalAlpha = 0.55 * pulse;
+        ctx.fillStyle = grad; ctx.fillRect(sd.x - 18, sd.y - 420, 36, 420);
+        ctx.globalAlpha = 0.35; ctx.fillRect(sd.x - 32, sd.y - 420, 64, 420);
+        ctx.restore();
+        const rr = 24 + (t * 24) % 26;
+        ctx.strokeStyle = bCol; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(sd.x, sd.y + 4, rr, rr * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
+        px(ctx, sd.x - 18, sd.y - 26, 36, 28, '#2b4c6e'); ctx.strokeStyle = bCol; ctx.lineWidth = 2.5; ctx.strokeRect(sd.x - 18, sd.y - 26, 36, 28);
+        ctx.font = 'bold 10px Consolas, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffe875'; ctx.fillText('[E] Hòm Tiếp Tế ' + sd.rarityName, sd.x, sd.y - 34);
+      } else if (_kind === 5) {
+        const ch = _ref;
+        drawShadow(ctx, ch.x, ch.y + 12, 18, 7, 0.25);
+        const tsEl = R.assets.ts_element;
+        if (isImgReady(tsEl)) {
+          const sx = ch.opened ? 112 : (ch.tier === 'silver' ? 48 : 96);
+          const sy = (!ch.opened && ch.tier === 'silver') ? 16 : 0;
+          ctx.drawImage(tsEl, sx, sy, 16, 16, ch.x - 24, ch.y - 32, 48, 48);
+        } else {
+          ctx.drawImage(R.bakeChest(ch.tier, ch.opened), ch.x - 24, ch.y - 32, 48, 48);
+        }
+      } else if (_kind === 6) {
+        const eg = _ref;
+        const isFert = eg.fertilized !== false;
+        const wob = isFert ? Math.sin(t * 8 + eg.x) * 0.14 : 0;
+        const rx = eg.itemId === 'egg_special' ? 11 : eg.itemId === 'egg_large' ? 10 : eg.itemId === 'egg_small' ? 7 : 8.5;
+        const ry = Math.round(rx * 1.28);
+        drawShadow(ctx, eg.x, eg.y + 8, rx + 3, 5);
+        ctx.save(); ctx.translate(eg.x, eg.y - 4); ctx.rotate(wob);
+        if (isFert) {
+          ctx.fillStyle = `rgba(255,130,45,${(0.24 + 0.14 * Math.sin(t * 6 + eg.x)).toFixed(2)})`;
+          ctx.beginPath(); ctx.arc(0, 0, rx + 7, 0, Math.PI * 2); ctx.fill();
+          if (eg.element && window.KNG.ELEMENTS[eg.element]) {
+            ctx.fillStyle = window.KNG.ELEMENTS[eg.element].glow;
+            ctx.beginPath(); ctx.arc(0, 0, rx + 4, 0, Math.PI * 2); ctx.fill();
+          }
+          const ph = ((t * 1.6 + eg.x * 0.05) % 1);
+          px(ctx, -4, -6 - ph * 16, 2, 2, '#ffaa44');
+          px(ctx, 4, -8 - ((ph + 0.5) % 1) * 16, 2, 2, '#ffe066');
+        }
+        ctx.fillStyle = eg.color || (isFert ? '#ffe4a8' : '#e6dfd0');
+        ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = isFert ? '#ff7b29' : '#0b0d12'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(-Math.round(rx * 0.45), -Math.round(ry * 0.5), 3, 4);
+        ctx.restore();
+        if (Math.hypot(eg.x - state.player.x, eg.y - state.player.y) < 110) {
+          ctx.font = 'bold 9px Consolas, monospace'; ctx.textAlign = 'center';
+          const lbl = isFert ? `[E] Ấp [Lv.${eg.eggLevel || 1}]` : '[E] Nhặt Trứng';
+          ctx.fillStyle = '#000'; ctx.fillText(lbl, eg.x + 1, eg.y - ry - 11);
+          ctx.fillStyle = isFert ? '#ffb35c' : '#f0ece0'; ctx.fillText(lbl, eg.x, eg.y - ry - 12);
+        }
+      } else if (_kind === 7) {
+        const c = _ref;
+        const sp = c.spec || (window.KNG.CREATURE_MAP && window.KNG.CREATURE_MAP[c.creatureId]);
+        const drew = sp && typeof R.tryDrawCustomCreature === 'function' && R.tryDrawCustomCreature(ctx, c, {
+          spec: sp, x: c.x, y: c.y, time: t, quality: q, dir: c.dir || 'right', isCorpse: true, skipShadow: false
+        });
+        if (!drew) {
+          ctx.save();
+          ctx.translate(c.x, c.y);
+          ctx.rotate(Math.PI / 2);
+          ctx.globalAlpha = 0.72;
+          ctx.fillStyle = c.isPetCorpse ? '#7f3b3b' : '#4f4646';
+          ctx.beginPath(); ctx.ellipse(0, 0, 14, 22, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+        const hpPct = Math.max(0, Math.min(1, (c.corpseHp || 0) / Math.max(1, c.maxCorpseHp || 100)));
+        const remS = Math.max(0, Math.ceil(((c.expiresAt || 0) - Date.now()) / 1000));
+        const hasLoot = c.inv && Object.values(c.inv).some(v => v > 0);
+        ctx.save();
+        ctx.fillStyle = 'rgba(10,12,18,0.78)'; ctx.fillRect(c.x - 24, c.y - 34, 48, 5);
+        ctx.fillStyle = '#e06040'; ctx.fillRect(c.x - 23, c.y - 33, Math.round(46 * hpPct), 3);
+        ctx.font = 'bold 9px Consolas, monospace'; ctx.textAlign = 'center';
+        const tag = hasLoot ? `🎒 Yên/Đồ (${remS}s)` : `☠ ${c.name || 'Xác'} (${remS}s)`;
+        ctx.fillStyle = '#000'; ctx.fillText(tag, c.x + 1, c.y - 38);
+        ctx.fillStyle = hasLoot ? '#ffe169' : '#d6b8b8'; ctx.fillText(tag, c.x, c.y - 39);
+        ctx.restore();
+      } else if (_kind === 8) {
+        const e = _ref;
+        if (e.isDummy) {
+          if (window.KNG.CampBuildingModels && window.KNG.CampBuildingModels.drawTrainingDummy) {
+            window.KNG.CampBuildingModels.drawTrainingDummy(ctx, e, t, state.campLevels);
+          }
+          continue;
+        }
+        const isFly = e.habitat === 'air';
+        const bob = isFly ? Math.sin(t * 5.2 + e.x * 0.02) * 7 - 32 : 0;
+        const sc = e.scale || 1, sz = Math.round(((e.spec.sizeTier || 2) >= 3 ? 72 : 58) * sc);
+        const moving = !!(e.moving || e.fleeTimer > 0 || e.provoked > 0 || isFly);
+        const frame = e.sleeping || e.hackable ? 0 : (moving ? Math.floor(t * (isFly ? 8.5 : 6) + (e.seed || 0)) % 4 : Math.floor(t * 1.4 + (e.seed || 0)) % 2);
+        const breatheY = e.sleeping ? 0.72 : (1 + Math.sin(t * 3.1 + (e.seed || 0)) * 0.03);
+        const eatBob = e.eatT > 0 ? Math.abs(Math.sin(t * 18)) * 5 : 0;
+        const atkTf = (window.KNG.getAnatomicalTransform ? window.KNG.getAnatomicalTransform(e, e.spec, sc) : { dx: 0, dy: 0, rot: 0, scaleX: 1, scaleY: 1 });
+        const dropZ = e.dropZ || 0;
+        const climbOff = e.climbing ? -10 : 0;
+        const ex = e.x + atkTf.dx, ey = e.y + atkTf.dy;
+        if (isFly && q !== 'low') {
+          ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 2;
+          const wa = Math.sin(t * 10 + (e.seed || 0)) * 6;
+          ctx.beginPath(); ctx.moveTo(ex - sz * 0.42, ey - 20 + bob + wa); ctx.lineTo(ex - sz * 0.62, ey - 16 + bob + wa); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(ex + sz * 0.42, ey - 20 + bob + wa); ctx.lineTo(ex + sz * 0.62, ey - 16 + bob + wa); ctx.stroke();
+          ctx.restore();
+        }
+        const inWaterSurf = !state.diving && !isFly && terrain.isWater(ex, ey);
+        const P1 = window.KNG.PatchPart1V144 && window.KNG.PatchPart1V144.MountAndWaterRenderer;
+        const renderDir = e.roarT > 0 ? (e.faceX < 0 ? 'left' : 'right') : (!moving && !e.sleeping && Math.sin(t * 0.7 + (e.seed || 0) * 3) > 0.75 ? 'down' : (e.dir || (e.faceX < 0 ? 'left' : 'right')));
+        const wTf = (P1 && inWaterSurf) ? P1.resolveTransform({
+          x: ex, y: e.y + climbOff, scale: sc, dir: renderDir, habitat: e.habitat,
+          creatureId: e.creatureId, name: e.name, inWater: true, animTime: t, elevation: terrain.getElev ? terrain.getElev(ex, ey) : -1
+        }, { visualHeight: sz }, { inWater: true, waterDepth: (terrain.getElev && terrain.getElev(ex, ey) <= -2) ? 2 : 1 }) : null;
+        const stepPulse = moving && !isFly ? (1 + Math.sin(t * 10 + (e.seed || 0)) * 0.07) : 1.0;
+        const dropShrink = Math.max(0.55, 1 - dropZ * 0.008);
+        if (!inWaterSurf) {
+          drawShadow(ctx, ex, e.y, (isFly ? 13 : 19) * sc * stepPulse * dropShrink, (isFly ? 5.5 : 7.5) * sc * stepPulse * dropShrink, (isFly ? 0.22 : 0.34) * dropShrink);
+        }
+        const eSinkY = wTf ? wTf.waterSinkY : 0;
+        const eCutY = (P1 && wTf) ? P1.beginWaterSubmersionClip(ctx, e.y + climbOff, wTf.clipBottomRatio, sz) : null;
+        const renderedNew = typeof R.tryDrawCustomCreature === 'function' && R.tryDrawCustomCreature(ctx, e, {
+          spec: e.spec, x: e.x, y: e.y + climbOff + eSinkY, time: t, quality: q,
+          dir: renderDir, moving, inWater: inWaterSurf, isCorpse: !!(e.corpse || e.isCorpse), skipShadow: true
+        });
+        if (!renderedNew) {
+          const spr = R.bakeCreature4Dir(e.spec, renderDir, frame);
+          ctx.save();
+          ctx.translate(ex, ey - sz * 0.36 + bob + climbOff + eatBob - dropZ + eSinkY);
+          const roarSc = e.roarT > 0 ? 1.12 : 1.0;
+          ctx.scale(roarSc * atkTf.scaleX, breatheY * roarSc * atkTf.scaleY);
+          if (atkTf.rot) ctx.rotate(atkTf.rot);
+          if (e.hitFlash > 0) ctx.rotate((e.faceX || 1) * -0.14);
+          else if (e.roarT > 0) ctx.rotate((e.faceX || 1) * -0.16);
+          const eFlash = (e.hitFlash > 0.005) ? Math.min(0.85, (e.hitFlash / 0.12) * 0.85) : 0;
+          drawWithHitFlash(ctx, spr, -sz / 2, -sz / 2, sz, sz, eFlash);
+          ctx.restore();
+        }
+        if (P1 && wTf && eCutY !== null) {
+          P1.endWaterSubmersionAndDrawRipples(ctx, ex, eCutY, sz * 0.72, t, !!(terrain.getElev && terrain.getElev(ex, ey) <= -2));
+        }
+        if (q !== 'low') {
+          if (e.element === 'fire') {
+            for (let i = 0; i < 3; i++) {
+              const ph = ((t * 2.2 + i * 0.33 + (e.seed || 0)) % 1);
+              px(ctx, ex - 12 + i * 11, ey - 10 + bob + climbOff - ph * 34, 3, 3, ph < 0.5 ? '#ff9d2e' : '#ff4d1a');
+            }
+          } else if (e.element === 'ice') {
+            for (let i = 0; i < 3; i++) {
+              const ph = ((t * 1.8 + i * 0.37 + (e.seed || 0)) % 1);
+              px(ctx, ex - 14 + i * 13, ey - 38 + bob + climbOff + ph * 32, 3, 3, ph < 0.5 ? '#c4f8ff' : '#47e4ff');
+            }
+          } else if (e.element === 'lightning') {
+            if (Math.sin(t * 22 + (e.seed || 0) * 5) > 0.15) {
+              ctx.strokeStyle = '#ffe545'; ctx.lineWidth = 1.2;
+              ctx.beginPath();
+              ctx.moveTo(ex - 10, ey - 28 + bob + climbOff);
+              ctx.lineTo(ex - 2, ey - 20 + bob + climbOff);
+              ctx.lineTo(ex + 6, ey - 26 + bob + climbOff);
+              ctx.lineTo(ex + 12, ey - 16 + bob + climbOff);
+              ctx.stroke();
+            }
+          } else if (e.element === 'poison') {
+            for (let i = 0; i < 3; i++) {
+              const ph = ((t * 1.6 + i * 0.4 + (e.seed || 0)) % 1);
+              px(ctx, ex - 10 + i * 10, ey - 12 + bob + climbOff - ph * 26, 3, 3, ph < 0.5 ? '#8aff42' : '#42c96b');
+            }
+          }
+          if (e.isElite) {
+            const eyeDir = (e.faceX || 1) >= 0 ? 1 : -1;
+            px(ctx, ex + eyeDir * 10 * sc, ey - 30 * sc + bob + climbOff, 3, 3, '#ff3b3b');
+            px(ctx, ex + eyeDir * 15 * sc, ey - 30 * sc + bob + climbOff, 3, 3, '#ffe14a');
+            const spPh = (t * 2.5 + (e.seed || 0)) % 1;
+            px(ctx, ex - 16 * sc, ey - 18 * sc + bob + climbOff - spPh * 20, 3, 3, '#ff6a26');
+            px(ctx, ex + 16 * sc, ey - 14 * sc + bob + climbOff - ((spPh + 0.5) % 1) * 20, 3, 3, '#ffd24d');
+          }
+        }
+        if (state.interactCandidate && state.interactCandidate === e) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(72,240,255,0.85)'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+          ctx.beginPath(); ctx.ellipse(ex, ey + 2, 24 * sc, 10 * sc, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.font = 'bold 10px Consolas, monospace'; ctx.textAlign = 'center';
+          ctx.fillStyle = 'rgba(10,20,30,0.78)'; ctx.fillRect(ex - 13, ey - sz * 0.8 + bob - 38, 26, 13);
+          ctx.fillStyle = '#7ef2ff'; ctx.fillText('[E]', ex, ey - sz * 0.8 + bob - 28);
+          ctx.restore();
+        }
+        const dotStr = e.statusEffects ? Object.keys(e.statusEffects).map(k => (window.KNG.DOT_DEFS && window.KNG.DOT_DEFS[k] ? window.KNG.DOT_DEFS[k].icon : '')).join('') : '';
+        const arkCore = window.KNHD_ARK_CORE || window.KNG.ArkWeightStats;
+        const wakeSec = e.sleeping
+          ? (e.wakeupSec !== undefined ? e.wakeupSec : (arkCore && arkCore.getTorporWakeupSeconds ? arkCore.getTorporWakeupSeconds(e) : 0))
+          : 0;
+        const wakeFmt = e.sleeping
+          ? ((arkCore && arkCore.formatTorporTime) ? arkCore.formatTorporTime(wakeSec) : `${String(Math.floor(wakeSec / 60)).padStart(2, '0')}:${String(Math.floor(wakeSec % 60)).padStart(2, '0')}`)
+          : '';
+        const stText = (e.trapped > 0 ? '⛩ BỊ BẪY' : e.sleeping ? `💤 Tỉnh: ${wakeFmt}` : e.hackable ? '⚡ EMP (E)' : e.fleeTimer > 0 ? '🏃 Chạy!' : e.isBaby ? '🍼 [Non]' : (e.element ? window.KNG.ELEMENTS[e.element].icon : '')) + (dotStr ? ' ' + dotStr : '');
+        drawNameplate(ctx, ex, ey - sz * 0.8 + bob, e.lv, e.name, e.hp, e.maxHp, {
+          prefix: e.isElite ? '★ TINH ANH' : '',
+          wide: e.isBoss || e.isElite, gender: e.gender, mateBoost: e.mateBoost,
+          nameColor: e.isBoss ? '#ff8a5b' : e.isElite ? '#ffae38' : e.mecha ? '#78f4ff' : '#fff',
+          torpor: e.torpor, maxTorpor: e.maxTorpor || 100, emp: e.emp, statusText: stText.trim()
+        });
+      } else if (_kind === 9) {
+        const pet = _ref;
+        const sp = window.KNG.CREATURE_MAP[pet.creatureId]; if (!sp) continue;
+        const isFly = sp.habitat === 'air';
+        const bob = isFly && !pet.resting ? Math.sin(t * 5 + pet.x * 0.02) * 6 - 24 : 0;
+        const dir = pet.resting ? 'down' : (pet.dir || 'right');
+        const fr = pet.resting ? 0 : Math.floor(t * (isFly ? 8 : 5) + pet.x * 0.01) % 4;
+        const sz = (sp.sizeTier || 2) >= 3 ? 62 : 50;
+        const P1Pet = window.KNG.PatchPart1V144 && window.KNG.PatchPart1V144.MountAndWaterRenderer;
+        const petInWater = !state.diving && !isFly && terrain.isWater(pet.x, pet.y);
+        const pTf144 = P1Pet ? P1Pet.resolveTransform({
+          x: pet.x, y: pet.y, scale: (sp.sizeTier || 2) >= 3 ? 1.1 : 0.95, dir, habitat: sp.habitat,
+          creatureId: sp.id, name: pet.name, inWater: petInWater, animTime: t,
+          isAirborne: isFly && !pet.resting, flyAltitude: (isFly && !pet.resting) ? 18 : 0
+        }, { visualHeight: sz, saddleAnchor: { x: 0, y: -Math.round(sz * 0.42) } }, { inWater: petInWater, waterDepth: (terrain.getElev && terrain.getElev(pet.x, pet.y) <= -2) ? 2 : 1 }) : null;
+        if (!petInWater) {
+          drawShadow(ctx, pet.x, pet.y, pet.resting ? 18 : 15, 6.5, isFly && !pet.resting ? 0.20 : 0.34);
+        }
+        const petSinkY = (pTf144 && petInWater) ? pTf144.waterSinkY : 0;
+        const petCutY = (P1Pet && pTf144 && petInWater) ? P1Pet.beginWaterSubmersionClip(ctx, pet.y, pTf144.clipBottomRatio, sz) : null;
+        const renderedPet = typeof R.tryDrawCustomCreature === 'function' && R.tryDrawCustomCreature(ctx, pet, {
+          spec: sp, x: pet.x, y: pet.y, waterSinkY: petSinkY, time: t, quality: q,
+          dir: pet.resting ? 'down' : (pet.dir || 'right'), inWater: petInWater, isKO: !!pet.resting, skipShadow: true
+        });
+        if (!renderedPet) {
+          const pTf = window.KNG.getAnatomicalTransform ? window.KNG.getAnatomicalTransform(pet, sp, 1) : { dx: 0, dy: 0, rot: 0, scaleX: 1, scaleY: 1 };
+          const pDropZ = pet.dropZ || 0;
+          ctx.save();
+          ctx.translate(pet.x + pTf.dx, pet.y + pTf.dy + (pet.resting ? 5 : 0) + bob - pDropZ + petSinkY);
+          if (pet.resting) ctx.scale(1.06, 0.72);
+          else if (pet.roarT > 0) ctx.scale(1.12, 1.12);
+          else ctx.scale(pTf.scaleX, pTf.scaleY);
+          if (pTf.rot) ctx.rotate(pTf.rot);
+          const pFlash = (pet.hitFlash > 0.005) ? Math.min(0.85, (pet.hitFlash / 0.12) * 0.85) : 0;
+          drawWithHitFlash(ctx, R.bakeCreature4Dir(sp, dir, fr), -sz / 2, -sz * 0.78, sz, sz, pFlash);
+          ctx.restore();
+        }
+        if (P1Pet && pTf144 && petCutY !== null) {
+          P1Pet.endWaterSubmersionAndDrawRipples(ctx, pet.x, petCutY, sz * 0.68, t, !!(terrain.getElev && terrain.getElev(pet.x, pet.y) <= -2));
+        }
+        if (pet.saddle && !pet.resting) {
+          if (renderedPet && pet._lockedBodyTf && window.KNG.ModelEngine && window.KNG.ModelEngine.drawLockedSaddle) {
+            window.KNG.ModelEngine.drawLockedSaddle(ctx, pet._lockedBodyTf, sp);
+          } else {
+            const isM = !!sp.mecha;
+            if (P1Pet && pTf144) {
+              const sadTf = Object.assign({}, pTf144.saddle, { x: pet.x, y: pet.y - sz * 0.36 + bob - (pet.dropZ || 0) + petSinkY });
+              P1Pet.drawProceduralSaddleFallback(ctx, sadTf, isM ? '#2b3e52' : '#6e4323', isM ? '#2ae8ff' : '#c9974c');
+            }
+          }
+        }
+        if (state.interactCandidate && state.interactCandidate === pet) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(255,224,102,0.88)'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+          ctx.beginPath(); ctx.ellipse(pet.x, pet.y + 2, 22, 9, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.font = 'bold 10px Consolas, monospace'; ctx.textAlign = 'center';
+          ctx.fillStyle = 'rgba(20,16,8,0.78)'; ctx.fillRect(pet.x - 13, pet.y - sz * 0.76 + bob - 36, 26, 13);
+          ctx.fillStyle = '#ffe066'; ctx.fillText('[E]', pet.x, pet.y - sz * 0.76 + bob - 26);
+          ctx.restore();
+        }
+        const icons = window.KNG.Taming ? window.KNG.Taming.getBehaviorIcons(pet) : '';
+        const hasPts = ((pet.pendingPts || 0) + (pet.statPts || 0)) > 0;
+        drawNameplate(ctx, pet.x, pet.y - sz * 0.76 + bob, pet.lv, (pet.imprinted ? '★' : '') + pet.name, pet.hp, pet.maxHp, { prefix: icons, gender: pet.gender, mateBoost: pet.mateBoost, hasPendingPts: hasPts, statusText: pet.resting ? '💤' : '', nameColor: '#7cffb2', barColor: '#42e88a' });
+      } else if (_kind === 10) {
+        const peer = _ref;
+        const h = window.KNG.HEROES.find(x => x.id === peer.heroId) || window.KNG.HEROES[0];
+        const isAlly = window.KNG.MP && window.KNG.MP.isAlly && window.KNG.MP.isAlly(peer, state);
+        let nameY = peer.y - 40;
+        if (peer.mounted && peer.mountId && window.KNG.CREATURE_MAP && window.KNG.CREATURE_MAP[peer.mountId]) {
+          const msp = window.KNG.CREATURE_MAP[peer.mountId];
+          if (window.KNG.ModelEngine && window.KNG.ModelEngine.hasModel(msp.id)) {
+            window.KNG.ModelEngine.render(ctx, { x: peer.x, y: peer.y, scale: 1, gender: peer.mountGender || 'male', element: peer.mountElem || null, spec: msp, dir: peer.dir || 'right', moving: true }, { spec: msp, dir: peer.dir || 'right', x: peer.x, y: peer.y, time: t, quality: 'medium', landed: !peer.flying });
+          } else {
+            drawShadow(ctx, peer.x, peer.y + 12, 18, 8);
+          }
+          const seatY = peer.y - 28 - (peer.flying ? 32 : 0);
+          ctx.drawImage(R.bakeHero(h, peer.dir || 'down', 0), peer.x - 18, seatY - 22, 36, 36);
+          nameY = seatY - 28;
+        } else {
+          drawShadow(ctx, peer.x, peer.y + 12, 15, 7);
+          ctx.drawImage(R.bakeHero(h, peer.dir || 'down', 0), peer.x - 24, peer.y - 40 + (peer.sitting ? 6 : 0), 48, 48);
+        }
+        drawNameplate(ctx, peer.x, nameY, peer.lv || 1, (peer.isGM ? '[GM] ' : '') + (peer.name || 'Đồng đội'), peer.hp || 100, peer.maxHp || 100, { nameColor: isAlly ? '#7cffb2' : '#75f4ff', barColor: isAlly ? '#42c96b' : '#2ae8ff' });
+        drawEmoteBubble(ctx, peer.x, nameY - 12, peer.emote);
+      } else if (_kind === 11) {
         const flyOff = state.flying ? -38 - Math.sin(t * 5) * 5 : 0;
         const dropOff = -(p.dropZ || 0);
         const climbOff = state.climbing ? -10 : 0;
@@ -2623,11 +2580,10 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         const sitY = state.sitting ? 6 : 0;
         const moving = Math.hypot(p.vx || 0, p.vy || 0) > 6;
         const pDir = p.dir || (Math.abs(Math.cos(p.aimAngle || 0)) > Math.abs(Math.sin(p.aimAngle || 0)) ? ((p.faceX || 1) < 0 ? 'left' : 'right') : (Math.sin(p.aimAngle || 0) < 0 ? 'up' : 'down'));
-        if (p.emote && p.emote.until > Date.now()) drawEmoteBubble(p.x, p.y - 52 + flyOff + dropOff, p.emote);
+        if (p.emote && p.emote.until > Date.now()) drawEmoteBubble(ctx, p.x, p.y - 52 + flyOff + dropOff, p.emote);
         const dirCol = pDir === 'up' ? 1 : pDir === 'left' ? 2 : pDir === 'right' ? 3 : 0;
         const frameRow = (p.swingT > 0.35 || p.recoil > 0.5) ? 4 : (moving ? (Math.floor(t * 9) % 4) : 0);
         let riderX = p.x, riderY = p.y - 16 + flyOff + dropOff + climbOff + swimBob + eatBob + sitY;
-
         if (state.sitting) {
           ctx.save(); ctx.strokeStyle = 'rgba(130,255,165,0.45)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]);
           ctx.beginPath(); ctx.ellipse(p.x, p.y + 10, 24, 11, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
@@ -2641,7 +2597,6 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           const sitWid = state.sitting ? 1.18 : 1.0;
           const dropShrink = Math.max(0.55, 1 - (p.dropZ || 0) * 0.008);
           if (state.mounted && state.activePet) {
-            // Single unified shadow under mount only (NO separate player ground shadow!)
             drawShadow(ctx, p.x, p.y, (state.flying ? 18 : 24) * spPulse * dropShrink, (state.flying ? 7 : 10) * spPulse * dropShrink, (state.flying ? 0.22 : 0.34) * dropShrink);
           } else {
             drawShadow(ctx, p.x, p.y, (state.flying ? 11 : 15) * spPulse * sitWid * dropShrink, (state.flying ? 4.5 : 6.5) * spPulse * sitWid * dropShrink, (state.flying ? 0.22 : state.sitting ? 0.40 : 0.34) * dropShrink);
@@ -2671,16 +2626,13 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         }
         const mSinkY = mInWater ? mTargetSink : (state.activePet ? (state.activePet._smoothSinkY || 0) : 0);
         const renderMountSprite = (msp) => {
-          state.activePet.x = p.x;
-          state.activePet.y = p.y;
-          state.activePet.dir = pDir;
+          state.activePet.x = p.x; state.activePet.y = p.y; state.activePet.dir = pDir;
           const prevDrop = state.activePet.dropZ;
           state.activePet.dropZ = p.dropZ || 0;
           const mtCutY = (P1Mt && mTf144 && mInWater) ? P1Mt.beginWaterSubmersionClip(ctx, p.y, mTf144.clipBottomRatio, 56) : null;
           const renderedMount = typeof R.tryDrawCustomCreature === 'function' && R.tryDrawCustomCreature(ctx, state.activePet, {
             spec: msp, x: p.x, y: p.y + 4 + climbOff, externalFlyLift: flyOff, waterSinkY: mSinkY, time: t, quality: q, dir: pDir,
-            moving, crouching: !!state.sitting, landed: !state.flying,
-            inWater: mInWater || !!state.swimming, skipShadow: true
+            moving, crouching: !!state.sitting, landed: !state.flying, inWater: mInWater || !!state.swimming, skipShadow: true
           });
           state.activePet.dropZ = prevDrop;
           if (!renderedMount) {
@@ -2700,28 +2652,21 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         const msp = (state.mounted && state.activePet) ? window.KNG.CREATURE_MAP[state.activePet.creatureId] : null;
         let lockedMountTf = null;
         if (msp) {
-          state.activePet.x = p.x;
-          state.activePet.y = p.y;
-          state.activePet.dir = pDir;
+          state.activePet.x = p.x; state.activePet.y = p.y; state.activePet.dir = pDir;
           const prevDrop = state.activePet.dropZ;
           state.activePet.dropZ = p.dropZ || 0;
-          // Compute exact spine-locked transform ONCE so saddle & rider inherit 100% of body transform (NO independent wobble/lag!)
           if (window.KNG.ModelEngine && window.KNG.ModelEngine.computeBodyTransform) {
             lockedMountTf = window.KNG.ModelEngine.computeBodyTransform(state.activePet, {
               spec: msp, x: p.x, y: p.y + 4 + climbOff, externalFlyLift: flyOff, waterSinkY: mSinkY, time: t, quality: q, dir: pDir,
-              moving, crouching: !!state.sitting, landed: !state.flying,
-              inWater: mInWater || !!state.swimming, skipShadow: true
+              moving, crouching: !!state.sitting, landed: !state.flying, inWater: mInWater || !!state.swimming, skipShadow: true
             });
           }
           state.activePet.dropZ = prevDrop;
           if (lockedMountTf && lockedMountTf.saddle) {
-            riderX = lockedMountTf.saddle.x;
-            riderY = lockedMountTf.saddle.y - 6;
+            riderX = lockedMountTf.saddle.x; riderY = lockedMountTf.saddle.y - 6;
           } else {
-            riderX = p.x;
-            riderY = p.y - 30 + flyOff + dropOff + climbOff + swimBob + mSinkY;
+            riderX = p.x; riderY = p.y - 30 + flyOff + dropOff + climbOff + swimBob + mSinkY;
           }
-          // Draw mount body/legs first so saddle & rider rest firmly ON the spine in all 4 dirs
           renderMountSprite(msp);
           if (state.activePet._lockedBodyTf) lockedMountTf = state.activePet._lockedBodyTf;
         }
@@ -2729,7 +2674,6 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         const wAng = p.aimAngle || 0;
         const handX = riderX + Math.cos(wAng) * 10;
         const handY = riderY + 4 + Math.sin(wAng) * 6;
-        // Saddle welded strictly to creature spine transform
         if (msp) {
           if (lockedMountTf && window.KNG.ModelEngine && window.KNG.ModelEngine.drawLockedSaddle) {
             window.KNG.ModelEngine.drawLockedSaddle(ctx, lockedMountTf, msp);
@@ -2740,7 +2684,6 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
             }
           }
         }
-        // Draw weapon behind hero when facing up or aiming upward (sin(aimAngle) < -0.55)
         if (pDir === 'up' || Math.sin(wAng) < -0.55) drawHeldWeapon(ctx, p, activeWpn, handX, handY);
         ctx.save();
         ctx.translate(riderX, riderY);
@@ -2752,18 +2695,13 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         const ext = hero.spriteKey && R.assets[hero.spriteKey];
         const heroFlash = (p.hitFlash > 0.005) ? Math.min(0.85, (p.hitFlash / 0.12) * 0.85) : 0;
         if (state.mounted) {
-          // Clip lower standing legs & draw L-bent thighs/boots gripping the saddle in all 4 directions!
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(-24, -28, 48, 34);
-          ctx.clip();
+          ctx.save(); ctx.beginPath(); ctx.rect(-24, -28, 48, 34); ctx.clip();
           if (ext && ext.complete && ext.naturalWidth >= 64) {
             ctx.drawImage(ext, dirCol * 16, frameRow * 16, 16, 16, -24, -26, 48, 48);
           } else {
             drawWithHitFlash(ctx, R.bakeHero(hero, pDir, frameRow % 4), -24, -26, 48, 48, heroFlash);
           }
           ctx.restore();
-          // Seated L-bent rider legs gripping saddle flanks
           if (pDir === 'left' || pDir === 'right') {
             const lx = pDir === 'right' ? 4 : -10;
             px(ctx, lx, 6, 8, 5, '#0b0d12'); px(ctx, lx + 1, 7, 6, 3, '#3b4a66');
@@ -2782,35 +2720,27 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           drawWithHitFlash(ctx, R.bakeHero(hero, pDir, frameRow % 4), -24, -26, 48, 48, heroFlash);
         }
         if (state.swimming) {
-          ctx.fillStyle = 'rgba(28,145,190,0.42)';
-          ctx.fillRect(-18, 4, 36, 18);
+          ctx.fillStyle = 'rgba(28,145,190,0.42)'; ctx.fillRect(-18, 4, 36, 18);
         }
         ctx.restore();
-        // When facing DOWN, draw head/neck/horns/front-wings OVER front of saddle.
-        // When facing UP, draw tail/raised-wings OVER rear of rider.
         if (msp && pDir === 'down' && window.KNG.ModelEngine && window.KNG.ModelEngine.drawCreatureHeadOverlay) {
           window.KNG.ModelEngine.drawCreatureHeadOverlay(ctx, state.activePet, {
             spec: msp, x: p.x, y: p.y + 4 + climbOff, externalFlyLift: flyOff, waterSinkY: mSinkY, time: t, quality: q, dir: pDir,
-            moving, crouching: !!state.sitting, landed: !state.flying,
-            inWater: mInWater || !!state.swimming, skipShadow: true
+            moving, crouching: !!state.sitting, landed: !state.flying, inWater: mInWater || !!state.swimming, skipShadow: true
           });
         } else if (msp && pDir === 'up' && window.KNG.ModelEngine && window.KNG.ModelEngine.drawCreatureTailOverlay) {
           window.KNG.ModelEngine.drawCreatureTailOverlay(ctx, state.activePet, {
             spec: msp, x: p.x, y: p.y + 4 + climbOff, externalFlyLift: flyOff, waterSinkY: mSinkY, time: t, quality: q, dir: pDir,
-            moving, crouching: !!state.sitting, landed: !state.flying,
-            inWater: mInWater || !!state.swimming, skipShadow: true
+            moving, crouching: !!state.sitting, landed: !state.flying, inWater: mInWater || !!state.swimming, skipShadow: true
           });
         }
         if (pDir !== 'up' && Math.sin(wAng) >= -0.55) drawHeldWeapon(ctx, p, activeWpn, handX, handY);
         if (p.respawnShield > 0) {
           const sa = 0.45 + 0.3 * Math.sin(t * 14);
           ctx.save();
-          ctx.strokeStyle = `rgba(120,245,255,${sa})`;
-          ctx.lineWidth = 2.2;
-          ctx.setLineDash([6, 4]);
+          ctx.strokeStyle = `rgba(120,245,255,${sa})`; ctx.lineWidth = 2.2; ctx.setLineDash([6, 4]);
           ctx.beginPath(); ctx.arc(riderX, riderY + 2, 26, t * 2, t * 2 + Math.PI * 2); ctx.stroke();
-          ctx.strokeStyle = `rgba(255,230,110,${sa * 0.85})`;
-          ctx.lineWidth = 1.4;
+          ctx.strokeStyle = `rgba(255,230,110,${sa * 0.85})`; ctx.lineWidth = 1.4;
           ctx.beginPath(); ctx.arc(riderX, riderY + 2, 22, -t * 2.5, -t * 2.5 + Math.PI * 2); ctx.stroke();
           ctx.restore();
         }
@@ -2820,10 +2750,7 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         }
         drawNameplate(ctx, riderX, riderY - 24, p.lv, (state.isGM ? '[GM] ' : '') + p.name, p.hp, p.maxHp, { nameColor: state.isGM ? '#ff8e8e' : '#ffe875', barColor: '#42e88a', statusText: pDots.trim() });
       }
-    });
-
-    drawList.sort((a, b) => a.y - b.y);
-    drawList.forEach(item => item.fn());
+    }
     if (state.qAiming && state.qAiming.active) drawQAimingOverlay(ctx, state, hero, t, true);
 
     // Spyglass locked target ring in world space

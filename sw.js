@@ -1,4 +1,4 @@
-const CACHE_NAME = 'knhd-cache-v1.8.0';
+const CACHE_NAME = 'knhd-cache-v1.8.4';
 const ASSETS = [
   './',
   './index.html',
@@ -88,6 +88,9 @@ const ASSETS = [
   './data/models/ark_balance_engine.js',
   './data/models/ark_hud_crafting_overhaul.js',
   './data/models/pixelfx_vfx_engine.js',
+  './data/models/world_crafting_balance_v18.js',
+  './data/models/skill_aim_vfx_sync.js',
+  './data/models/frame_pacing_optimizer_v18.js',
   './js/auth.js',
   './js/render.js',
   './js/taming.js',

@@ -1,8 +1,15 @@
 /**
- * Kỷ Nguyên Hoang Dã: Ký Ức Thép — HD Pixel Art 2.5D Creature Model Engine (v1.8.0)
+ * Kỷ Nguyên Hoang Dã: Ký Ức Thép — HD Pixel Art 2.5D Creature Model Engine (v1.8.3 — Hình Thái Kép)
  * Đặt file tại: data/models/creature_model_engine.js (load TRƯỚC các file model_<id>.js và js/render.js)
  *
- * Kiến trúc v1.8.0 — HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+):
+ * Kiến trúc v1.8.3 — Hình Thái Kép (Cute Juvenile vs. Sleek Adult) & 120-240FPS+:
+ * 0. Hệ Hình Thái Kép (Dual-Form Morphology):
+ *    - Thú Trưởng Thành (!isBaby & loài trung/lớn/săn mồi/rồng/mecha/boss): Tỷ lệ trường mình thanh thoát
+ *      (left/right aspectX ~ 1.18–1.30, up/down thu gọn hông săn chắc aspectX ~ 0.86–0.92), đổ bóng thể tích 4 sắc độ oai vệ.
+ *    - Thú Non (isBaby === true) & Thú Nhỏ Đáng Yêu (dodo, compy...): Dáng bầu bĩnh dễ thương, màu tươi dịu hơn ~12%,
+ *      đốm sáng mắt long lanh kép (cute catchlight), bước chạy lon ton nhún nhảy & nghiêng đầu tò mò sống động.
+ *    - Đồng bộ 100% aspectX/aspectY vào drawW/drawH, spineAnchor (khóa cứng Yên cưỡi), headAnchor, mouthAnchor,
+ *      Z-Order 4 hướng và hình elip bóng đổ mặt đất. Giữ chuẩn Bottom-Center Foot Anchor & 0% ctx.shadowBlur.
  * 1. Bộ giải chuyển động sinh học (Procedural Organic Animation):
  *    - Nhịp thở lồng ngực đa hài bất đối xứng (hít chậm -> giữ nhẹ -> thở êm) + liếc đầu & chớp mắt tự nhiên theo seed khi đứng yên.
  *    - Sóng cột sống, đuôi & cổ 3-4 đốt lệch pha mượt (phase-shifted traveling wave).
@@ -23,9 +30,105 @@
   window.KNG = window.KNG || {};
   window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
 
-  const ENGINE_VERSION = '1.8.0';
-  const MAX_CACHED_SHEETS = 28; // LRU cache gọn nhẹ cho cả Mobile & 240FPS Desktop
-  const MAX_CACHED_SHADOWS = 24;
+  const ENGINE_VERSION = '1.8.3';
+
+  // Danh sách loài nhỏ đáng yêu giữ Hình Thái Cute ngay cả khi trưởng thành (không kéo dài thân săn mồi)
+  const CUTE_SMALL_SPECIES = new Set([
+    'dodo', 'compy', 'giant_frog', 'giant_beaver', 'coelacanth',
+    'pachy', 'lava_beetle', 'otter', 'jerboa', 'glowtail', 'shinehorn', 'bulbdog'
+  ]);
+
+  // Nhóm thú săn mồi / rồng / bay / mecha tốc độ cao -> trường mình cực thanh thoát (aspectX 1.26 - 1.30)
+  const SLEEK_AGILE_KEYWORDS = [
+    'raptor', 'dilo', 'deinonychus', 'wyvern', 'dragon', 'ptera', 'spino',
+    'rex', 'giga', 'carno', 'allo', 'saber', 'wolf', 'panther', 'lion',
+    'shark', 'megalodon', 'mosa', 'leviathan', 'phoenix', 'griffin', 'chrono', 'aether'
+  ];
+
+  /**
+   * Bộ giải Hình Thái Kép v1.8.3 (Cute Juvenile vs. Sleek Adult)
+   * Trả về tỷ lệ aspectX/aspectY theo đúng hướng nhìn 4 chiều + cờ đổ bóng/biểu cảm.
+   */
+  function resolveMorphProfile(spec, entity, dir) {
+    const isBaby = !!(entity && entity.isBaby);
+    const isBoss = !!(entity && entity.isBoss) || !!(spec && spec.isBoss);
+    const isMecha = !!(spec && spec.mecha) || !!(entity && entity.mecha);
+    const sid = String((spec && spec.id) || (entity && entity.creatureId) || '').toLowerCase();
+    const tier = (spec && spec.sizeTier) || 2;
+    const isCuteSmall = !isBoss && !isMecha && CUTE_SMALL_SPECIES.has(sid);
+    const isCuteForm = isBaby || isCuteSmall;
+    const isSleekAdult = !isCuteForm;
+    const isSide = (dir === 'left' || dir === 'right');
+
+    let aspectX = 1.0;
+    let aspectY = 1.0;
+
+    if (isCuteForm) {
+      // Thú Non & Thú Nhỏ Đáng Yêu: dáng gọn xinh bầu bĩnh, đầu tròn dễ thương
+      if (isSide) {
+        aspectX = isBaby ? 0.94 : 0.98;
+        aspectY = isBaby ? 1.06 : 1.03;
+      } else {
+        aspectX = isBaby ? 1.05 : 1.02;
+        aspectY = isBaby ? 1.02 : 1.00;
+      }
+    } else {
+      // Thú Trưởng Thành: kiểm tra độ thanh thoát (săn mồi / rồng / mecha / boss vs giáp nặng)
+      let isAgilePredator = false;
+      for (let i = 0; i < SLEEK_AGILE_KEYWORDS.length; i++) {
+        if (sid.indexOf(SLEEK_AGILE_KEYWORDS[i]) >= 0) {
+          isAgilePredator = true;
+          break;
+        }
+      }
+      const isHeavyTank = !isAgilePredator && (
+        sid.indexOf('ankylo') >= 0 || sid.indexOf('stego') >= 0 || sid.indexOf('trike') >= 0 ||
+        sid.indexOf('mammoth') >= 0 || sid.indexOf('turtle') >= 0 || sid.indexOf('crab') >= 0 ||
+        sid.indexOf('golem') >= 0 || sid.indexOf('rhino') >= 0
+      );
+
+      if (isSide) {
+        // left/right: kéo dài trục thân-cổ-đuôi thanh thoát 1.18 - 1.30, xóa hẳn dáng tròn ngắn
+        if (isBoss) {
+          aspectX = 1.28;
+          aspectY = 0.96;
+        } else if (isAgilePredator || isMecha) {
+          aspectX = tier >= 3 ? 1.30 : 1.26;
+          aspectY = 0.94;
+        } else if (isHeavyTank) {
+          aspectX = 1.18;
+          aspectY = 0.97;
+        } else {
+          aspectX = tier >= 3 ? 1.24 : 1.20;
+          aspectY = 0.96;
+        }
+      } else {
+        // up/down: thu gọn hông săn chắc 0.86 - 0.92, tăng độ oai vệ theo chiều dọc
+        if (isAgilePredator) {
+          aspectX = 0.86;
+          aspectY = 1.04;
+        } else if (isBoss || isHeavyTank) {
+          aspectX = 0.92;
+          aspectY = 1.03;
+        } else {
+          aspectX = 0.89;
+          aspectY = 1.03;
+        }
+      }
+    }
+
+    return {
+      isBaby,
+      isCuteSmall,
+      isCuteForm,
+      isSleekAdult,
+      aspectX,
+      aspectY,
+      formKey: isBaby ? 'juv' : (isCuteSmall ? 'cute' : 'slk')
+    };
+  }
+  const MAX_CACHED_SHEETS = 128; // LRU cache lớn chống re-bake getImageData khi đông thú
+  const MAX_CACHED_SHADOWS = 96;
   const SHEET_CACHE = new Map();
   const SHADOW_CACHE = new Map();
   const SADDLE_CACHE = new Map();
@@ -232,6 +335,11 @@
     const d = img.data;
     const [rr, rg, rb] = hexToRgb(palette.rimHighlight);
     const [sr, sg, sb] = hexToRgb(palette.midShadow);
+    const [dr, dg, db] = hexToRgb(palette.deepShadow || palette.deep || palette.midShadow);
+    const isSleek = !!(palette && palette.isSleekAdult);
+    const isCute = !!(palette && palette.isCuteForm);
+    const rimStrength = isSleek ? 0.42 : (isCute ? 0.26 : 0.32);
+    const shdStrength = isSleek ? 0.44 : (isCute ? 0.24 : 0.34);
 
     for (let y = 1; y < h - 1; y++) {
       for (let x = 1; x < w - 1; x++) {
@@ -242,14 +350,24 @@
 
         const aboveEmpty = d[((y - 1) * w + x) * 4 + 3] < 25;
         const belowEmpty = d[((y + 1) * w + x) * 4 + 3] < 25;
+        const below2Empty = (y + 2 < h) ? (d[((y + 2) * w + x) * 4 + 3] < 25) : true;
         if (aboveEmpty && !belowEmpty) {
-          d[i] = Math.round(lerp(d[i], rr, 0.32));
-          d[i + 1] = Math.round(lerp(d[i + 1], rg, 0.32));
-          d[i + 2] = Math.round(lerp(d[i + 2], rb, 0.32));
+          d[i] = Math.round(lerp(d[i], rr, rimStrength));
+          d[i + 1] = Math.round(lerp(d[i + 1], rg, rimStrength));
+          d[i + 2] = Math.round(lerp(d[i + 2], rb, rimStrength));
         } else if (belowEmpty && !aboveEmpty) {
-          d[i] = Math.round(lerp(d[i], sr, 0.34));
-          d[i + 1] = Math.round(lerp(d[i + 1], sg, 0.34));
-          d[i + 2] = Math.round(lerp(d[i + 2], sb, 0.34));
+          // Lớp 4 (Deep Shadow) sắc nét cho Thú Trưởng Thành oai vệ
+          const tr = isSleek ? dr : sr;
+          const tg = isSleek ? dg : sg;
+          const tb = isSleek ? db : sb;
+          d[i] = Math.round(lerp(d[i], tr, shdStrength));
+          d[i + 1] = Math.round(lerp(d[i + 1], tg, shdStrength));
+          d[i + 2] = Math.round(lerp(d[i + 2], tb, shdStrength));
+        } else if (isSleek && below2Empty && !aboveEmpty) {
+          // Lớp 3 (Mid-Shadow) chuyển khối bụng sâu cho Thú Trưởng Thành
+          d[i] = Math.round(lerp(d[i], sr, 0.26));
+          d[i + 1] = Math.round(lerp(d[i + 1], sg, 0.26));
+          d[i + 2] = Math.round(lerp(d[i + 2], sb, 0.26));
         }
       }
     }
@@ -321,26 +439,46 @@
       base = shadeHex(base, 0.96);
     }
 
+    // Hình Thái Kép v1.8.3: Thú Non / Thú Nhỏ tươi dịu hơn ~12% vs Thú Trưởng Thành tương phản 4 sắc độ oai vệ
+    const morph = resolveMorphProfile(spec, entity, 'right');
+    const isCuteForm = morph.isCuteForm;
+    const isSleekAdult = morph.isSleekAdult;
+
+    if (isCuteForm) {
+      base = mixHex(shadeHex(base, 1.09), '#fff6e8', 0.12);
+      dark = mixHex(shadeHex(dark, 1.08), '#f5eadb', 0.10);
+      deep = mixHex(shadeHex(deep, 1.08), '#e8dccb', 0.08);
+      light = mixHex(shadeHex(light, 1.06), '#ffffff', 0.14);
+      belly = mixHex(belly, '#fffdf5', 0.16);
+      accent = mixHex(shadeHex(accent, 1.06), '#fff6dc', 0.10);
+    } else if (isSleekAdult) {
+      dark = shadeHex(dark, 0.92);
+      deep = shadeHex(deep, 0.84);
+      light = shadeHex(light, 1.07);
+    }
+
     // Mắt phát sáng rực cho Tinh Anh (hoặc lõi xanh cho Mecha)
     const eyeCol = isElite
       ? (elemId === 'ice' ? '#7ef7ff' : elemId === 'poison' ? '#8aff42' : '#ff3b30')
       : (spec && spec.mecha ? '#00f7ff' : '#12141c');
 
-    // Bộ 3 sắc độ thể tích 2.5D + tách lớp chân/cánh xa tối hơn 20%
-    const midShadow = mixHex(dark, '#141b2b', 0.16);
-    const rimHighlight = mixHex(light, '#fff7dc', elemId === 'ice' ? 0.14 : 0.24);
-    const farBase = farLimbColor(base, 0.20);
-    const farDark = farLimbColor(dark, 0.20);
+    // Bộ 4 sắc độ thể tích 2.5D (Deep Shadow -> Mid-Shadow -> Base -> Rim Highlight) + chi xa tối hơn 20%
+    const deepShadow = mixHex(deep, '#090d18', isSleekAdult ? 0.34 : 0.16);
+    const midShadow = mixHex(dark, '#141b2b', isSleekAdult ? 0.24 : 0.12);
+    const rimHighlight = mixHex(light, '#fff7dc', elemId === 'ice' ? 0.16 : (isSleekAdult ? 0.30 : 0.20));
+    const farBase = farLimbColor(base, isSleekAdult ? 0.22 : 0.18);
+    const farDark = farLimbColor(dark, isSleekAdult ? 0.22 : 0.18);
     const farMidShadow = farLimbColor(midShadow, 0.20);
     const farRim = farLimbColor(rimHighlight, 0.20);
     const farAccent = farLimbColor(accent, 0.20);
     const farBelly = farLimbColor(belly, 0.20);
 
     return {
-      key: `${base}_${accent}_${elemId || 'nat'}_${isElite ? 'el' : 'nm'}_${gender}`,
+      key: `${base}_${accent}_${elemId || 'nat'}_${isElite ? 'el' : 'nm'}_${gender}_${morph.formKey}`,
       base,
       dark,
       deep,
+      deepShadow,
       light,
       belly,
       accent,
@@ -349,7 +487,7 @@
       outline: '#0b0d12',
       eye: eyeCol,
       eyeWhite: isElite ? '#fff2a6' : '#f8fafc',
-      // v1.8.0 Volumetric 2.5D & Far-Limb Depth Separation (18-22% darker)
+      // v1.8.3 Volumetric 4-Tone 2.5D & Dual-Form Morphology
       midShadow,
       rimHighlight,
       farBase,
@@ -360,7 +498,10 @@
       farBelly,
       elemId,
       isElite,
-      gender
+      gender,
+      isCuteForm,
+      isSleekAdult,
+      formKey: morph.formKey
     };
   }
 
@@ -679,16 +820,18 @@
     let stepSquashX = 1;
     let stepSquashY = 1;
     let stepRoll = 0;
+    const isCuteMove = !!(state.isCuteForm);
     if (state.isMoving && !state.isFly && !state.inWater && !state.isKO && !state.isCorpse) {
       const ph2 = gait.cycle * TWO_PI * 2; // 2 bước trên 1 chu kỳ đầy đủ
-      // Đỉnh nhún khi bước, nén nhẹ khi tiếp đất theo trọng lượng
+      // Đỉnh nhún khi bước, nén nhẹ khi tiếp đất theo trọng lượng (Thú Non/Nhỏ chạy lon ton nhún nhảy rõ nét hơn)
+      const cuteBounceMul = isCuteMove ? 1.42 : 1.0;
       const liftWave = Math.abs(Math.sin(gait.cycle * Math.PI * 2));
       const impact = Math.max(0, Math.cos(ph2)); // Cực đại ở thời điểm chân tiếp đất
       const impactPow = impact * impact * impact;
-      stepBounceY = -liftWave * wp.bodyBob + impactPow * (wp.mass * 0.85);
-      stepSquashX = 1 + impactPow * wp.impactSquash * 0.85;
-      stepSquashY = 1 - impactPow * wp.impactSquash;
-      stepRoll = Math.sin(gait.cycle * TWO_PI) * wp.hipRoll;
+      stepBounceY = -liftWave * wp.bodyBob * cuteBounceMul + impactPow * (wp.mass * 0.85);
+      stepSquashX = 1 + impactPow * wp.impactSquash * (isCuteMove ? 1.15 : 0.85);
+      stepSquashY = 1 - impactPow * wp.impactSquash * (isCuteMove ? 1.15 : 1.0);
+      stepRoll = Math.sin(gait.cycle * TWO_PI) * wp.hipRoll * (isCuteMove ? 1.45 : 1.0);
     } else if (state.isFly && !state.isKO && !state.isCorpse) {
       // Nhịp nhún nâng thân theo đập cánh
       stepBounceY = gait.wingLiftY * 0.42;
@@ -1178,6 +1321,38 @@
     ctx.restore();
   }
 
+  /**
+   * Đốm sáng long lanh kép (Cute Catchlight) cho Thú Non & Thú Nhỏ Đáng Yêu (0% shadowBlur)
+   */
+  function drawCuteEyeCatchlight(ctx, hx, hy, dir, t, sc, isBlinking, isBaby) {
+    if (dir === 'up' || isBlinking) return;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    const sparkle = 0.78 + 0.22 * Math.sin(t * 7.2);
+    const sz = Math.max(1, Math.round((isBaby ? 1.4 : 1.15) * sc));
+    const ex = Math.round(hx + (dir === 'left' ? -2.2 * sc : dir === 'right' ? 2.2 * sc : 0));
+    const ey = Math.round(hy + 4.2 * sc);
+
+    ctx.globalAlpha = sparkle;
+    if (dir === 'down') {
+      const eyeGap = Math.max(2, Math.round(3.6 * sc));
+      for (const ox of [-eyeGap, eyeGap]) {
+        const x = ex + ox;
+        // Đốm sáng chính góc trên trái + đốm lấp lánh phụ góc dưới phải
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x - 1, ey - 1, sz, sz);
+        ctx.fillStyle = '#d9f6ff';
+        ctx.fillRect(x + sz, ey + sz - 1, 1, 1);
+      }
+    } else {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(ex - 1, ey - 1, sz, sz);
+      ctx.fillStyle = '#d9f6ff';
+      ctx.fillRect(ex + sz, ey + sz - 1, 1, 1);
+    }
+    ctx.restore();
+  }
+
   function drawDizzyStars(ctx, hx, hy, t, sc) {
     ctx.save();
     for (let i = 0; i < 3; i++) {
@@ -1300,6 +1475,9 @@
     solveFootArc,
     MODEL_ID_ALIASES,
     resolveModelId,
+    CUTE_SMALL_SPECIES,
+    resolveMorphProfile,
+    drawCuteEyeCatchlight,
 
     clearCache() {
       SHEET_CACHE.clear();
@@ -1327,7 +1505,9 @@
         : ((entity && entity.scale) || 1);
       const eliteMul = entity && entity.isElite ? 1.25 : 1.0;
       const babyMul = entity && entity.isBaby ? 0.72 : 1.0;
-      return Math.round(baseR * normSc * eliteMul * babyMul);
+      const morph = resolveMorphProfile(s, entity, (entity && entity.dir) || 'right');
+      const morphMul = Math.sqrt(morph.aspectX * morph.aspectY);
+      return Math.round(baseR * normSc * eliteMul * babyMul * morphMul);
     },
 
     getAnchor(entity, spec, anchorName, dir) {
@@ -1339,11 +1519,12 @@
         ? window.KNG.getSpeciesNormalizedScale(s, (model && model.displayH) || 56)
         : ((entity && entity.scale) || 1);
       const sc = normSc * (entity && entity.isElite ? 1.25 : 1) * (entity && entity.isBaby ? 0.72 : 1);
+      const morph = resolveMorphProfile(s, entity, d);
       const map = model && (model[anchorName] || (model.anchors && model.anchors[anchorName]));
       const pt = (map && (map[d] || map.right)) || { x: 0, y: -16 };
       return {
-        x: (entity ? entity.x : 0) + pt.x * sc,
-        y: (entity ? entity.y : 0) + pt.y * sc
+        x: (entity ? entity.x : 0) + pt.x * sc * morph.aspectX,
+        y: (entity ? entity.y : 0) + pt.y * sc * morph.aspectY
       };
     },
 
@@ -1387,12 +1568,19 @@
       const eliteScale = isElite ? 1.25 : 1.0;
       const babyScale = isBaby ? 0.70 : 1.0;
       const totalScale = baseScale * eliteScale * babyScale;
-      const drawW = Math.round((model.displayW || 56) * totalScale);
-      const drawH = Math.round((model.displayH || 56) * totalScale);
 
-      // Giải chuyển động sinh học v1.8.0 (thở lồng ngực, liếc đầu, sóng cột sống/đuôi/cổ, bước chân theo trọng lượng, hitRecoil)
+      // Hình Thái Kép v1.8.3: Nhân đồng bộ aspectX / aspectY vào drawW, drawH, spineAnchor, head/mouthAnchor & Shadow
+      const morph = resolveMorphProfile(spec, entity, dir);
+      const aspectX = morph.aspectX;
+      const aspectY = morph.aspectY;
+      const isCuteForm = morph.isCuteForm;
+      const isSleekAdult = morph.isSleekAdult;
+      const drawW = Math.round((model.displayW || 56) * totalScale * aspectX);
+      const drawH = Math.round((model.displayH || 56) * totalScale * aspectY);
+
+      // Giải chuyển động sinh học v1.8.3 (thở lồng ngực, liếc đầu, sóng cột sống/đuôi/cổ, bước chạy lon ton Cute, hitRecoil)
       const organic = solveOrganicPose(entity, spec, model, {
-        t, seed, dir, isCorpse, isKO, isMoving, isAttacking, isRoaring, isAlert, isFly, inWater
+        t, seed, dir, isCorpse, isKO, isMoving, isAttacking, isRoaring, isAlert, isFly, inWater, isCuteForm, isSleekAdult
       });
 
       const atkTf = Engine.getAnatomicalTransform(entity, spec, totalScale);
@@ -1437,23 +1625,29 @@
         }
         if (isWakeUp) shakeX += Math.sin(t * 54) * 2.6;
         if (isEating) scaleY *= 0.94 + Math.abs(Math.sin(t * 16)) * 0.08;
-        if (isBaby) { scaleX *= 1.08; scaleY *= 0.96; }
+        if (isCuteForm && !isAttacking && !isRoaring) {
+          // Nghiêng đầu tò mò sống động cho Thú Non & Thú Nhỏ Đáng Yêu
+          const curiousWave = Math.sin(t * 2.2 + seed * 3.7);
+          if (Math.abs(curiousWave) > 0.55) {
+            rot += (curiousWave > 0 ? 1 : -1) * (Math.abs(curiousWave) - 0.55) * (isBaby ? 0.24 : 0.14);
+          }
+        }
         scaleX *= atkTf.scaleX;
         scaleY *= atkTf.scaleY;
         rot += atkTf.rot;
       }
 
-      // Chuẩn Bottom-Center Foot Anchor (chân tiếp đất chuẩn tâm bóng)
+      // Chuẩn Bottom-Center Foot Anchor (chân tiếp đất chuẩn tâm bóng, đồng bộ aspectY)
       const pivotX = cx + shakeX;
-      const anchorY = cy + 12 * totalScale + totalLiftY + waterSinkY + bodyBobY - dropZ;
+      const anchorY = cy + 12 * totalScale * aspectY + totalLiftY + waterSinkY + bodyBobY - dropZ;
 
-      // Khóa cứng spineAnchor & Yên cưỡi qua ĐÚNG ma trận thân (0 trễ, 0 rung lệch)
+      // Khóa cứng spineAnchor & Yên cưỡi qua ĐÚNG ma trận thân + aspectX/aspectY (0 lệch 1px!)
       const spineMap = model.spineAnchor || model.saddleAnchor || (model.anchors && (model.anchors.spineAnchor || model.anchors.saddleAnchor));
       const rawSpine = (spineMap && (spineMap[dir] || spineMap.right)) || { x: 0, y: -Math.round((model.displayH || 56) * 0.42) };
       const isFrontBack = (dir === 'up' || dir === 'down');
-      const localSpineX = isFrontBack ? 0 : (rawSpine.x * totalScale);
-      const downBackShift = dir === 'down' ? (-3 * totalScale) : 0;
-      const localSpineY = (rawSpine.y - 12) * totalScale + downBackShift;
+      const localSpineX = isFrontBack ? 0 : (rawSpine.x * totalScale * aspectX);
+      const downBackShift = dir === 'down' ? (-3 * totalScale * aspectY) : 0;
+      const localSpineY = (rawSpine.y - 12) * totalScale * aspectY + downBackShift;
 
       const sScaledX = localSpineX * scaleX;
       const sScaledY = localSpineY * scaleY;
@@ -1474,6 +1668,7 @@
         model, mid, spec, dir, t, seed,
         isCorpse, isKO, isWakeUp, isCrouching, isAttacking, isRoaring, isAlert, isEating,
         isBaby, isElite, isMecha, isFly, isMoving, inWater, isDizzy,
+        isCuteForm, isSleekAdult, morph, aspectX, aspectY,
         baseScale, totalScale, drawW, drawH,
         baseX, baseY, cx, cy, pivotX, anchorY,
         totalLiftY, waterSinkY, bodyBobY, hopY, walkBounce, dropZ,
@@ -1485,8 +1680,8 @@
           x: spineX,
           y: spineY,
           rot,
-          scaleX: (dir === 'down' ? 0.58 : (dir === 'up' ? 0.62 : 1.0)) * totalScale * (dir === 'left' ? -1 : 1),
-          scaleY: totalScale,
+          scaleX: (dir === 'down' ? 0.58 : (dir === 'up' ? 0.62 : 1.0)) * totalScale * aspectX * (dir === 'left' ? -1 : 1),
+          scaleY: totalScale * aspectY,
           viewMode: dir === 'down' ? 'front' : (dir === 'up' ? 'back' : 'side'),
           spineAnchor
         }
@@ -1512,10 +1707,11 @@
       ctx.translate(tf.pivotX, tf.anchorY);
       ctx.rotate(tf.rot);
       ctx.scale(tf.scaleX, tf.scaleY);
+      const aySc = tf.totalScale * (tf.aspectY || 1);
       ctx.beginPath();
-      ctx.rect(-tf.drawW * 0.55, -tf.drawH + 2 * tf.totalScale, tf.drawW * 1.1, tf.drawH * headRatio);
+      ctx.rect(-tf.drawW * 0.55, -tf.drawH + 2 * aySc, tf.drawW * 1.1, tf.drawH * headRatio);
       ctx.clip();
-      drawSheetCell(ctx, sheetEntry, 'down', frameIdx, -tf.drawW / 2, -tf.drawH + 4 * tf.totalScale, tf.drawW, tf.drawH, fAlpha, false);
+      drawSheetCell(ctx, sheetEntry, 'down', frameIdx, -tf.drawW / 2, -tf.drawH + 4 * aySc, tf.drawW, tf.drawH, fAlpha, false);
       ctx.restore();
       return true;
     },
@@ -1539,10 +1735,11 @@
       ctx.translate(tf.pivotX, tf.anchorY);
       ctx.rotate(tf.rot);
       ctx.scale(tf.scaleX, tf.scaleY);
+      const aySc = tf.totalScale * (tf.aspectY || 1);
       ctx.beginPath();
       ctx.rect(-tf.drawW * 0.55, -tf.drawH * 0.36, tf.drawW * 1.1, tf.drawH * tailRatio);
       ctx.clip();
-      drawSheetCell(ctx, sheetEntry, 'up', frameIdx, -tf.drawW / 2, -tf.drawH + 4 * tf.totalScale, tf.drawW, tf.drawH, fAlpha, false);
+      drawSheetCell(ctx, sheetEntry, 'up', frameIdx, -tf.drawW / 2, -tf.drawH + 4 * aySc, tf.drawW, tf.drawH, fAlpha, false);
       ctx.restore();
       return true;
     },
@@ -1584,6 +1781,7 @@
         model, spec, dir, t, seed,
         isCorpse, isKO, isAttacking, isRoaring, isAlert, isEating,
         isElite, isMecha, isFly, inWater, isDizzy,
+        isCuteForm, aspectX, aspectY,
         baseScale, totalScale, drawW, drawH,
         cx, cy, baseY, pivotX, anchorY,
         totalLiftY, waterSinkY, hopY, dropZ,
@@ -1591,18 +1789,19 @@
       } = tf;
       const q = (opts && opts.quality) || 'high';
       const isBaby = tf.isBaby;
+      const aySc = totalScale * aspectY;
 
-      // 1. Bóng đổ 2.5D từ Pre-baked Offscreen Cache (0% shadowBlur, bám mặt đất theo dropZ & bước chân)
+      // 1. Bóng đổ 2.5D từ Pre-baked Offscreen Cache (0% shadowBlur, đồng bộ elip theo aspectX/aspectY & Bottom-Center Foot Anchor)
       if (!(opts && opts.skipShadow)) {
         const dropShrink = Math.max(0.55, 1 - dropZ * 0.008);
         const stepPulse = (tf.isMoving && !isFly && !isKO && !isCorpse)
           ? (1 - (organic.stepBounceY / Math.max(1, organic.weight.bodyBob * 2.2)) * 0.08)
           : 1.0;
-        const srx = (isKO || isCorpse ? 21 : isFly ? 12 : 17) * totalScale * dropShrink * stepPulse;
-        const sry = (isKO || isCorpse ? 8 : isFly ? 5 : 7) * totalScale * dropShrink * stepPulse;
+        const srx = (isKO || isCorpse ? 21 : isFly ? 12 : 17) * totalScale * aspectX * dropShrink * stepPulse;
+        const sry = (isKO || isCorpse ? 8 : isFly ? 5 : 7) * totalScale * (dir === 'up' || dir === 'down' ? Math.max(0.95, aspectY) : Math.min(1.04, aspectY)) * dropShrink * stepPulse;
         const sAlpha = isFly ? 0.18 : isCorpse ? 0.22 : 0.32 * dropShrink;
         const sh = getOrBuildShadowSprite(srx, sry, sAlpha);
-        ctx.drawImage(sh.canvas, Math.round(cx - sh.cx), Math.round(baseY + 12 * totalScale - sh.cy));
+        ctx.drawImage(sh.canvas, Math.round(cx - sh.cx), Math.round(baseY + 12 * aySc - sh.cy));
       }
 
       // 2. Chọn Frame cốt lõi từ Lazy Offscreen Sprite Sheet (hoặc hook drawLive cho model v1.8.0 nâng cao)
@@ -1634,10 +1833,10 @@
         ctx.beginPath();
         ctx.rect(-drawW, -drawH, drawW * 2, drawH * 0.68);
         ctx.clip();
-        drawSheetCell(ctx, sheetEntry, dir, frameIdx, -drawW / 2, -drawH + 6 * totalScale, drawW, drawH, fAlpha, isCorpse);
+        drawSheetCell(ctx, sheetEntry, dir, frameIdx, -drawW / 2, -drawH + 6 * aySc, drawW, drawH, fAlpha, isCorpse);
         ctx.restore();
       } else {
-        drawSheetCell(ctx, sheetEntry, dir, frameIdx, -drawW / 2, -drawH + 4 * totalScale, drawW, drawH, fAlpha, isCorpse);
+        drawSheetCell(ctx, sheetEntry, dir, frameIdx, -drawW / 2, -drawH + 4 * aySc, drawW, drawH, fAlpha, isCorpse);
       }
       ctx.restore();
 
@@ -1677,6 +1876,8 @@
         const headPt = Engine.getAnchor({ x: cx, y: fxAnchorY, scale: baseScale, isElite, isBaby }, spec, 'headAnchor', dir);
         if (isElite && !isKO) {
           drawEliteEyeGlint(ctx, headPt.x, headPt.y, dir, t, totalScale, palette.elemId, organic.blink.isBlinking);
+        } else if (isCuteForm && !isKO && !isMecha) {
+          drawCuteEyeCatchlight(ctx, headPt.x, headPt.y, dir, t, totalScale, organic.blink.isBlinking, isBaby);
         }
         if (isDizzy) drawDizzyStars(ctx, headPt.x, headPt.y, t, totalScale);
         if (isKO) drawSleepZzz(ctx, headPt.x, headPt.y, t, totalScale, isMecha);
