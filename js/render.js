@@ -2171,6 +2171,8 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       const _item = drawList[_di];
       const _kind = _item.kind;
       const _ref = _item.ref;
+      ctx.save();
+      try {
       if (_kind === 1) {
         const st = _ref;
         if (state.diving) {
@@ -2650,6 +2652,9 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           return renderedMount;
         };
         const msp = (state.mounted && state.activePet) ? window.KNG.CREATURE_MAP[state.activePet.creatureId] : null;
+        const isLargeFlyerMount = !!(state.mounted && state.activePet && msp && (
+          msp.id === 'roc' || msp.id === 'quetzal' || msp.id === 'griffin' || msp.id === 'phoenix' || msp.id === 'argentavis'
+        ));
         let lockedMountTf = null;
         if (msp) {
           state.activePet.x = p.x; state.activePet.y = p.y; state.activePet.dir = pDir;
@@ -2662,19 +2667,25 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
             });
           }
           state.activePet.dropZ = prevDrop;
-          if (lockedMountTf && lockedMountTf.saddle) {
+          if (lockedMountTf && lockedMountTf.saddle && Number.isFinite(lockedMountTf.saddle.x) && Number.isFinite(lockedMountTf.saddle.y)) {
             riderX = lockedMountTf.saddle.x; riderY = lockedMountTf.saddle.y - 6;
           } else {
             riderX = p.x; riderY = p.y - 30 + flyOff + dropOff + climbOff + swimBob + mSinkY;
           }
           renderMountSprite(msp);
-          if (state.activePet._lockedBodyTf) lockedMountTf = state.activePet._lockedBodyTf;
+          if (state.activePet._lockedBodyTf) {
+            lockedMountTf = state.activePet._lockedBodyTf;
+            if (lockedMountTf.saddle && Number.isFinite(lockedMountTf.saddle.x) && Number.isFinite(lockedMountTf.saddle.y)) {
+              riderX = lockedMountTf.saddle.x; riderY = lockedMountTf.saddle.y - 6;
+            }
+          }
         }
-        const riderRot = (lockedMountTf && lockedMountTf.saddle) ? lockedMountTf.saddle.rot : 0;
+        const riderRot = (lockedMountTf && lockedMountTf.saddle && Number.isFinite(lockedMountTf.saddle.rot)) ? lockedMountTf.saddle.rot : 0;
         const wAng = p.aimAngle || 0;
         const handX = riderX + Math.cos(wAng) * 10;
         const handY = riderY + 4 + Math.sin(wAng) * 6;
         if (msp) {
+          ctx.globalAlpha = 1;
           if (lockedMountTf && window.KNG.ModelEngine && window.KNG.ModelEngine.drawLockedSaddle) {
             window.KNG.ModelEngine.drawLockedSaddle(ctx, lockedMountTf, msp);
           } else {
@@ -2686,6 +2697,7 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         }
         if (pDir === 'up' || Math.sin(wAng) < -0.55) drawHeldWeapon(ctx, p, activeWpn, handX, handY);
         ctx.save();
+        ctx.globalAlpha = 1;
         ctx.translate(riderX, riderY);
         if (state.mounted && riderRot) ctx.rotate(riderRot);
         if (state.mounted) ctx.scale(0.96, 0.90);
@@ -2695,7 +2707,11 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         const ext = hero.spriteKey && R.assets[hero.spriteKey];
         const heroFlash = (p.hitFlash > 0.005) ? Math.min(0.85, (p.hitFlash / 0.12) * 0.85) : 0;
         if (state.mounted) {
-          ctx.save(); ctx.beginPath(); ctx.rect(-24, -28, 48, 34); ctx.clip();
+          ctx.save();
+          ctx.globalAlpha = 1;
+          if (!isLargeFlyerMount) {
+            ctx.beginPath(); ctx.rect(-24, -28, 48, 34); ctx.clip();
+          }
           if (ext && ext.complete && ext.naturalWidth >= 64) {
             ctx.drawImage(ext, dirCol * 16, frameRow * 16, 16, 16, -24, -26, 48, 48);
           } else {
@@ -2723,12 +2739,12 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           ctx.fillStyle = 'rgba(28,145,190,0.42)'; ctx.fillRect(-18, 4, 36, 18);
         }
         ctx.restore();
-        if (msp && pDir === 'down' && window.KNG.ModelEngine && window.KNG.ModelEngine.drawCreatureHeadOverlay) {
+        if (msp && !isLargeFlyerMount && pDir === 'down' && window.KNG.ModelEngine && window.KNG.ModelEngine.drawCreatureHeadOverlay) {
           window.KNG.ModelEngine.drawCreatureHeadOverlay(ctx, state.activePet, {
             spec: msp, x: p.x, y: p.y + 4 + climbOff, externalFlyLift: flyOff, waterSinkY: mSinkY, time: t, quality: q, dir: pDir,
             moving, crouching: !!state.sitting, landed: !state.flying, inWater: mInWater || !!state.swimming, skipShadow: true
           });
-        } else if (msp && pDir === 'up' && window.KNG.ModelEngine && window.KNG.ModelEngine.drawCreatureTailOverlay) {
+        } else if (msp && !isLargeFlyerMount && pDir === 'up' && window.KNG.ModelEngine && window.KNG.ModelEngine.drawCreatureTailOverlay) {
           window.KNG.ModelEngine.drawCreatureTailOverlay(ctx, state.activePet, {
             spec: msp, x: p.x, y: p.y + 4 + climbOff, externalFlyLift: flyOff, waterSinkY: mSinkY, time: t, quality: q, dir: pDir,
             moving, crouching: !!state.sitting, landed: !state.flying, inWater: mInWater || !!state.swimming, skipShadow: true
@@ -2749,6 +2765,11 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           window.KNG.PixelFxVFX.drawStatusOverlay(ctx, p, riderX, riderY + 10, t, 0.9);
         }
         drawNameplate(ctx, riderX, riderY - 24, p.lv, (state.isGM ? '[GM] ' : '') + p.name, p.hp, p.maxHp, { nameColor: state.isGM ? '#ff8e8e' : '#ffe875', barColor: '#42e88a', statusText: pDots.trim() });
+      }
+      } catch (_err) {
+      } finally {
+        ctx.restore();
+        ctx.globalAlpha = 1;
       }
     }
     if (state.qAiming && state.qAiming.active) drawQAimingOverlay(ctx, state, hero, t, true);
@@ -3336,6 +3357,7 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       }
       ctx.restore();
     }
+    ctx.globalAlpha = 1;
   };
 
   R.renderMinimap = function(canvas, state) {

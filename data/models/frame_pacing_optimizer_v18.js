@@ -1,4 +1,4 @@
-﻿/**
+/**
  * ============================================================================
  *  KỶ NGUYÊN HOANG DÃ — FRAME PACING & 240FPS+ OPTIMIZER (v1.8.9)
  *  File: data/models/frame_pacing_optimizer_v18.js
@@ -28,7 +28,7 @@
   // 1. CẤU HÌNH HIỆU NĂNG 120-240FPS+
   // ==========================================================================
   const VERSION = '1.8.9';
-  const CULL_MARGIN_PX = 96;          // Biên an toàn Viewport Culling trước khi Y-Sort
+  const CULL_MARGIN_PX = 240;         // Biên an toàn Viewport Culling (>= 220px cho sải cánh lớn roc/quetzal/brontosaurus)
   const MAX_DT_SEC = 0.05;            // Kẹp cứng dt tối đa 50ms chống nhảy vọt vị trí
   const EMA_DT_ALPHA = 0.16;          // Hệ số làm mượt EMA Delta-Time
   const IDLE_BAKE_BUDGET_MS = 2.5;    // Trần thời gian mỗi lát cắt Idle Frame Baker
@@ -584,7 +584,8 @@
           return origRender.call(this, ctx, state, vw, vh);
         }
 
-        const zoom = state.camZoom || 1.0;
+        const rawZoom = state.camZoom;
+        const zoom = (typeof rawZoom === 'number' && Number.isFinite(rawZoom) && rawZoom > 0) ? rawZoom : 1.0;
         const camX = state.camX || 0;
         const camY = state.camY || 0;
         const halfW = ((vw || 1280) / zoom) * 0.5 + CULL_MARGIN_PX;
@@ -598,6 +599,25 @@
 
         if (Array.isArray(origEnts)) {
           stats.culledEntities = cullArrayByViewport(origEnts, camX, camY, halfW, halfH, _visEntities, 0);
+          if (state.mounted && state.activePet) {
+            const activePet = state.activePet;
+            let inVis = false;
+            for (let i = 0; i < _visEntities.length; i++) {
+              if (_visEntities[i] === activePet || (activePet.uid && _visEntities[i] && _visEntities[i].uid === activePet.uid)) {
+                inVis = true;
+                break;
+              }
+            }
+            if (!inVis) {
+              for (let i = 0; i < origEnts.length; i++) {
+                if (origEnts[i] === activePet || (activePet.uid && origEnts[i] && origEnts[i].uid === activePet.uid)) {
+                  _visEntities.push(origEnts[i]);
+                  if (stats.culledEntities > 0) stats.culledEntities--;
+                  break;
+                }
+              }
+            }
+          }
           stats.visibleEntities = _visEntities.length;
           state.entities = _visEntities;
         }
@@ -811,4 +831,3 @@
   KNG.FramePacingOptimizer = FramePacingOptimizer;
   root.FramePacingOptimizer = FramePacingOptimizer;
 })(typeof window !== 'undefined' ? window : globalThis);
-

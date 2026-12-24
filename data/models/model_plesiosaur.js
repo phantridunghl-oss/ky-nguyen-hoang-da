@@ -1,507 +1,842 @@
-﻿/**
+/**
  * Đường dẫn lưu file: data/models/model_plesiosaur.js
- * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #30 (Đợt 6 — Thủy Quái & Đại Dương Cổ Đại)
- * Loài: Plesiosaur (id: 'plesiosaur') — Hệ Nước/Đại Dương | Tier 3 (Thằn Lằn Cổ Dài Biển, Cưỡi Bơi Nhanh)
+ * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #30 (Hệ Nước / Đại Dương — Rắn Biển Plesiosaurus)
+ * Loài: Rắn Biển Plesiosaurus (id: 'plesiosaur') — Hệ Nước/Đại Dương | SizeTier 3 | Tier Large | Carnivore | Quất Cổ Đớp Răng Kim
  * Chuẩn v1.8.9 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.9: grid 56x56 (Tier 3 Ocean Apex), weightClass 'heavy',
- *   limbCount 4 (4 vây mái chèo quạt nước lệch pha), Pre-baked Sheet (6 frame) + drawLive qua Offscreen Canvas 56x56 tái sử dụng.
- * - Giải phẫu đặc trưng: Chiếc cổ rắn biển siêu dài uốn chữ S (+15% điểm nhấn), 4 vây mái chèo to bản
- *   (2 vây bên xa tối hơn 20%), thân thuôn tròn xanh thẳm biển sâu (#246c9e) 3 sắc độ thể tích phân mảng bụng & mào cổ
- *   xanh băng (#8ff0ff), đầu nhỏ đầy răng kim sắc bén, mắt phản quang 1px và đuôi bánh lái nhọn.
- * - Khác biệt giới tính: Con Đực (♂) vây mào cổ & sống lưng xanh băng dựng cao sắc nét; Con Cái (♀) dáng cổ mượt thanh thoát.
- * - Chuyển động sinh học: Cổ dài 3 đốt uốn nhịp (neckSegments + glance), 4 vây chèo quạt nước ngược pha (gait.limbs),
- *   đuôi bánh lái lắc 2 đốt (tailSegments), nhịp thở (breath.ribShiftY), chớp mắt (blink), đòn QUẤT CỔ ĐỚP RĂNG KIM 3 pha
- *   (Anticipation: cuộn cổ lấy đà -> Strike: quất lao đớp mồi -> Recoil), hitFlash, KO (nổi nghiêng rũ cổ, mắt nhắm >) & xác thú (isCorpse).
- * - Giữ trọn vẹn touchRadius (50px), headAnchor, spineAnchor/saddleAnchor (khóa yên cưỡi), mouthAnchor & muzzleAnchor 4 hướng.
+ * - Khung chữ nhật 108x66 -> 146x89px đúng tầm vóc thủy quái cổ dài đại dương (scale chuẩn, HP 780, ATK 52):
+ *   cổ rắn biển siêu dài 3 đốt uốn chữ S thanh thoát, thân thuôn tròn cơ bắp có mảng lưng xanh biển sâu (#246c9e)
+ *   phân mảng bụng & mào cổ xanh băng (#8ff0ff), 4 vây mái chèo to bản quạt nước lệch pha, đầu nhỏ đầy răng kim
+ *   sắc bén và đuôi bánh lái nhọn; 0% khối hộp chữ nhật thô.
+ * - Đổ bóng 4 sắc độ thể tích (rim -> base -> mid -> deep), 2 vây chèo phía xa tối hơn 21% (0.79x) và lệch pha 5px.
+ * - Hỗ trợ đầy đủ Con Non dễ thương (isBaby: cổ ngắn bầu bĩnh, mắt to 2 đốm sáng, má hồng, vây nhỏ xinh),
+ *   dị hình Đực/Cái (Đực mào cổ & sống lưng xanh băng dựng cao sắc nét; Cái cổ mượt thanh thoát),
+ *   nguyên tố Hỏa/Băng/Lôi/Độc, HitFlash & KO nổi nghiêng rũ cổ.
+ * - Chóp vây mái chèo chạm chuẩn đáy khung (maxY = 64 = CELL_H - 2 -> footGap = 0 trên cả 4 hướng ở idle_a),
+ *   chuẩn hóa headAnchor / spineAnchor / saddleAnchor / mouthAnchor / muzzleAnchor cả 4 hướng.
  */
-(function () {
+(function (global) {
   'use strict';
 
-  window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
+  global.CUSTOM_CREATURE_MODELS = global.CUSTOM_CREATURE_MODELS || {};
 
-  // Scratch Offscreen Canvas 56x56 tái sử dụng duy nhất cho drawLive (0 cấp phát mỗi frame, 0% shadowBlur)
-  const CELL_W = 56;
-  const CELL_H = 56;
-  const LIVE_CELL = document.createElement('canvas');
-  LIVE_CELL.width = CELL_W;
-  LIVE_CELL.height = CELL_H;
-  const LIVE_CELL_CTX = LIVE_CELL.getContext('2d');
-  if (LIVE_CELL_CTX) LIVE_CELL_CTX.imageSmoothingEnabled = false;
+  const CELL_W = 108;
+  const CELL_H = 66;
+  const DISPLAY_W = 146;
+  const DISPLAY_H = 89;
 
-  const LIVE_MASK = document.createElement('canvas');
-  LIVE_MASK.width = CELL_W;
-  LIVE_MASK.height = CELL_H;
-  const LIVE_MASK_CTX = LIVE_MASK.getContext('2d');
-  if (LIVE_MASK_CTX) LIVE_MASK_CTX.imageSmoothingEnabled = false;
+  // Scratch Offscreen Canvas tái sử dụng duy nhất cho drawLive (0 cấp phát mỗi frame, 0% shadowBlur)
+  const LIVE_CELL = (typeof document !== 'undefined') ? document.createElement('canvas') : null;
+  const LIVE_MASK = (typeof document !== 'undefined') ? document.createElement('canvas') : null;
+  const LIVE_OUT = (typeof document !== 'undefined') ? document.createElement('canvas') : null;
+  let LIVE_CELL_CTX = null;
+  let LIVE_MASK_CTX = null;
+  let LIVE_OUT_CTX = null;
 
-  const LIVE_OUT = document.createElement('canvas');
-  LIVE_OUT.width = CELL_W;
-  LIVE_OUT.height = CELL_H;
-  const LIVE_OUT_CTX = LIVE_OUT.getContext('2d');
-  if (LIVE_OUT_CTX) LIVE_OUT_CTX.imageSmoothingEnabled = false;
-
-  function px(ctx, x, y, w, h, color) {
-    ctx.fillStyle = color;
-    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  if (LIVE_CELL && LIVE_MASK && LIVE_OUT) {
+    LIVE_CELL.width = CELL_W; LIVE_CELL.height = CELL_H;
+    LIVE_MASK.width = CELL_W; LIVE_MASK.height = CELL_H;
+    LIVE_OUT.width = CELL_W;  LIVE_OUT.height = CELL_H;
+    LIVE_CELL_CTX = LIVE_CELL.getContext('2d');
+    LIVE_MASK_CTX = LIVE_MASK.getContext('2d');
+    LIVE_OUT_CTX = LIVE_OUT.getContext('2d');
+    if (LIVE_CELL_CTX) LIVE_CELL_CTX.imageSmoothingEnabled = false;
+    if (LIVE_MASK_CTX) LIVE_MASK_CTX.imageSmoothingEnabled = false;
+    if (LIVE_OUT_CTX) LIVE_OUT_CTX.imageSmoothingEnabled = false;
   }
 
-  /**
-   * Dựng hình giải phẫu Plesiosaur HD Pixel Art 2.5D vào cell 56x56
-   * (dùng chung cho Pre-baked Sheet 6 frame & drawLive 120-240FPS+)
-   */
-  function renderPlesiosaurPose(ctx, dir, pose, pal, shading) {
-    const drawVRect = (shading && shading.drawVolumetricRect)
-      ? shading.drawVolumetricRect
-      : (c, x, y, w, h, p) => px(c, x, y, w, h, typeof p === 'string' ? p : p.base);
-    const drawVEllipse = (shading && shading.drawVolumetricEllipse)
-      ? shading.drawVolumetricEllipse
-      : (c, cx, cy, rx, ry, p) => px(c, cx - rx, cy - ry, rx * 2, ry * 2, typeof p === 'string' ? p : p.base);
-    const farColor = (shading && shading.farLimbColor) ? shading.farLimbColor : (hex) => hex;
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : (v > hi ? hi : v);
+  }
 
-    const skinTones = {
-      base: pal.base,
-      midShadow: pal.midShadow || pal.dark,
-      deep: pal.deep,
-      rimHighlight: pal.rimHighlight || pal.light,
-      farBase: pal.farBase || farColor(pal.base, 0.20),
-      farMidShadow: pal.farMidShadow || farColor(pal.midShadow || pal.dark, 0.20),
-      farRim: pal.farRim || farColor(pal.rimHighlight || pal.light, 0.20)
+  // Giữ toàn bộ pixel vẽ bên trong biên an toàn [1..CELL_W-2] x [1..CELL_H-2]
+  function px(ctx, x, y, w, h, color) {
+    let rx = Math.round(x);
+    let ry = Math.round(y);
+    let rw = Math.round(w);
+    let rh = Math.round(h);
+    if (rw <= 0 || rh <= 0) return;
+    if (rx < 1) { rw -= (1 - rx); rx = 1; }
+    if (ry < 1) { rh -= (1 - ry); ry = 1; }
+    if (rx + rw > CELL_W - 1) rw = (CELL_W - 1) - rx;
+    if (ry + rh > CELL_H - 1) rh = (CELL_H - 1) - ry;
+    if (rw <= 0 || rh <= 0) return;
+    ctx.fillStyle = color;
+    ctx.fillRect(rx, ry, rw, rh);
+  }
+
+  function hexToRgb(hex) {
+    if (!hex || typeof hex !== 'string' || hex[0] !== '#') return { r: 36, g: 108, b: 158 };
+    const h = hex.length === 4
+      ? hex[1] + hex[1] + hex[2] + hex[2] + hex[3] + hex[3]
+      : hex.slice(1, 7);
+    const n = parseInt(h, 16);
+    if (isNaN(n)) return { r: 36, g: 108, b: 158 };
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+  }
+
+  function rgbToHex(r, g, b) {
+    const cr = clamp(Math.round(r), 0, 255);
+    const cg = clamp(Math.round(g), 0, 255);
+    const cb = clamp(Math.round(b), 0, 255);
+    return '#' + ((1 << 24) + (cr << 16) + (cg << 8) + cb).toString(16).slice(1);
+  }
+
+  function shadeHex(hex, factor) {
+    const c = hexToRgb(hex);
+    return rgbToHex(c.r * factor, c.g * factor, c.b * factor);
+  }
+
+  function mixHex(hexA, hexB, t) {
+    const a = hexToRgb(hexA);
+    const b = hexToRgb(hexB);
+    const k = clamp(t, 0, 1);
+    return rgbToHex(
+      a.r + (b.r - a.r) * k,
+      a.g + (b.g - a.g) * k,
+      a.b + (b.b - a.b) * k
+    );
+  }
+
+  function make4Tones(baseHex, rimMix, midFactor, deepFactor) {
+    return {
+      rim: mixHex(baseHex, '#e2f8ff', rimMix != null ? rimMix : 0.28),
+      base: baseHex,
+      mid: shadeHex(baseHex, midFactor != null ? midFactor : 0.79),
+      deep: shadeHex(baseHex, deepFactor != null ? deepFactor : 0.56)
     };
+  }
 
-    const aqua = pal.accent || '#8ff0ff';
-    const aquaD = pal.accentDark || farColor(aqua, 0.26);
-    const tooth = '#ffffff';
-    const mouthIn = '#5a1e38';
-    const isMale = pal.gender !== 'female';
+  function darken4Tones(tones, factor) {
+    const f = factor != null ? factor : 0.79;
+    return {
+      rim: shadeHex(tones.rim, f),
+      base: shadeHex(tones.base, f),
+      mid: shadeHex(tones.mid, f),
+      deep: shadeHex(tones.deep, f)
+    };
+  }
 
+  function resolvePalette(pal) {
+    const src = pal || {};
+    const baseHex = src.body || src.primary || src.color || '#246c9e';
+    const accentHex = src.accent || src.secondary || '#8ff0ff';
+    const elemType = src.element || src.elementType || src.elem || null;
+
+    let bodyBase = baseHex;
+    let dorsalBase = shadeHex(baseHex, 0.72);
+    let bellyBase = mixHex(accentHex, '#e8fbff', 0.48);
+    let crestBase = accentHex;
+    let glowHex = mixHex(accentHex, '#ffffff', 0.35);
+
+    if (elemType === 'fire') {
+      bodyBase = mixHex(baseHex, '#9e3824', 0.45);
+      dorsalBase = mixHex(dorsalBase, '#641b12', 0.55);
+      bellyBase = '#ffd2a6';
+      crestBase = '#ff7b3b';
+      glowHex = '#ffe27a';
+    } else if (elemType === 'ice') {
+      bodyBase = mixHex(baseHex, '#3e88c2', 0.35);
+      dorsalBase = mixHex(dorsalBase, '#1e4e7c', 0.45);
+      bellyBase = '#eefaff';
+      crestBase = '#8cecff';
+      glowHex = '#d9fcff';
+    } else if (elemType === 'lightning') {
+      bodyBase = mixHex(baseHex, '#33489c', 0.42);
+      dorsalBase = mixHex(dorsalBase, '#1d2761', 0.52);
+      bellyBase = '#dfe8ff';
+      crestBase = '#a8e8ff';
+      glowHex = '#fff58f';
+    } else if (elemType === 'poison') {
+      bodyBase = mixHex(baseHex, '#2a7562', 0.42);
+      dorsalBase = mixHex(dorsalBase, '#18443a', 0.52);
+      bellyBase = '#d6f5d8';
+      crestBase = '#7ef28d';
+      glowHex = '#d4ff6b';
+    }
+
+    const skin = make4Tones(bodyBase, 0.28, 0.79, 0.56);
+    const dorsal = make4Tones(dorsalBase, 0.20, 0.78, 0.55);
+    const belly = make4Tones(bellyBase, 0.32, 0.85, 0.68);
+    const crest = make4Tones(crestBase, 0.36, 0.80, 0.58);
+
+    return {
+      skin,
+      skinFar: darken4Tones(skin, 0.79),
+      dorsal,
+      dorsalFar: darken4Tones(dorsal, 0.79),
+      belly,
+      bellyFar: darken4Tones(belly, 0.79),
+      crest,
+      crestFar: darken4Tones(crest, 0.79),
+      glow: glowHex,
+      eyeIris: elemType === 'fire' ? '#ffb347' : (elemType === 'poison' ? '#95ff6b' : '#ffe875'),
+      eyeDark: '#0c1c2c',
+      cheek: '#ff8da8',
+      mouthIn: '#5a1e38',
+      tooth: '#ffffff',
+      outline: src.outline || '#071422',
+      flash: src.flash || '#ffffff',
+      elemType
+    };
+  }
+
+  // Vẽ hình elip pixel 4 sắc độ thể tích (bo tròn tự nhiên, 0% khối hộp thô)
+  function fillEllipse4(ctx, cx, cy, rx, ry, tones, opts) {
+    const o = opts || {};
+    const rxi = Math.max(1, Math.round(rx));
+    const ryi = Math.max(1, Math.round(ry));
+    const cxi = Math.round(cx);
+    const cyi = Math.round(cy);
+
+    for (let dy = -ryi; dy <= ryi; dy++) {
+      const ny = dy / ryi;
+      const span = Math.floor(rxi * Math.sqrt(Math.max(0, 1 - ny * ny)));
+      if (span <= 0) continue;
+      for (let dx = -span; dx <= span; dx++) {
+        const nx = dx / rxi;
+        const shade = o.lightTop ? (ny * 0.8 + Math.abs(nx) * 0.25) : (ny * 0.72 + nx * 0.35);
+        let col = tones.base;
+        if (shade < -0.45) col = tones.rim;
+        else if (shade > 0.56) col = tones.deep;
+        else if (shade > 0.22) col = tones.mid;
+        px(ctx, cxi + dx, cyi + dy, 1, 1, col);
+      }
+    }
+  }
+
+  // Vẽ elip 1 màu phẳng / phân mảng bụng
+  function fillEllipseFlat(ctx, cx, cy, rx, ry, col) {
+    const rxi = Math.max(1, Math.round(rx));
+    const ryi = Math.max(1, Math.round(ry));
+    const cxi = Math.round(cx);
+    const cyi = Math.round(cy);
+    for (let dy = -ryi; dy <= ryi; dy++) {
+      const ny = dy / ryi;
+      const span = Math.floor(rxi * Math.sqrt(Math.max(0, 1 - ny * ny)));
+      if (span > 0) px(ctx, cxi - span, cyi + dy, span * 2 + 1, 1, col);
+    }
+  }
+
+  // Vẽ vây mái chèo cong 4 sắc độ bằng nội suy Bézier bậc 2
+  function drawPaddleFlipper(ctx, x0, y0, cx1, cy1, x1, y1, w0, wMid, w1, tones, crestCol) {
+    const steps = 18;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const mt = 1 - t;
+      const x = mt * mt * x0 + 2 * mt * t * cx1 + t * t * x1;
+      const y = mt * mt * y0 + 2 * mt * t * cy1 + t * t * y1;
+      // Bề rộng phình ở giữa mái chèo rồi thon dần ra chóp
+      let w;
+      if (t < 0.45) {
+        const k = t / 0.45;
+        w = w0 + (wMid - w0) * Math.sin(k * Math.PI * 0.5);
+      } else {
+        const k = (t - 0.45) / 0.55;
+        w = wMid + (w1 - wMid) * k * k;
+      }
+      const rx = Math.max(1.2, w * 0.5);
+      const ry = Math.max(1.2, w * 0.36);
+      fillEllipse4(ctx, x, y, rx, ry, tones, { lightTop: true });
+      if (crestCol && t > 0.25 && t < 0.88 && i % 3 === 0) {
+        px(ctx, x + rx * 0.2, y - ry * 0.2, 1, 1, crestCol);
+      }
+    }
+  }
+
+  // Vẽ mắt Plesiosaur (Baby mắt to tròn 2 đốm sáng + má hồng; Adult mắt sắc có phản quang)
+  function drawSideEye(ctx, ex, ey, isBaby, isBlink, isAtk, p) {
+    if (isBlink) {
+      px(ctx, ex - 1, ey, isBaby ? 4 : 3, 1, p.eyeDark);
+      return;
+    }
+    if (isBaby) {
+      px(ctx, ex - 1, ey - 1, 4, 4, p.eyeDark);
+      px(ctx, ex - 1, ey - 1, 2, 2, '#ffffff');
+      px(ctx, ex + 2, ey + 2, 1, 1, '#d8f4ff');
+      px(ctx, ex - 2, ey + 3, 2, 1, p.cheek);
+    } else {
+      px(ctx, ex, ey, 3, 3, p.eyeDark);
+      px(ctx, ex, ey + 1, 2, 1, p.eyeIris);
+      px(ctx, ex + 1, ey + 1, 1, 1, p.eyeDark);
+      px(ctx, ex, ey, 1, 1, '#ffffff');
+      if (isAtk) px(ctx, ex - 1, ey - 1, 3, 1, p.dorsal.deep);
+    }
+  }
+
+  // =========================================================================
+  // 1. SIDE VIEW (RIGHT — tự lật ngang cho LEFT)
+  // =========================================================================
+  function renderSide(ctx, pose, p) {
+    const isBaby = !!pose.isBaby;
+    const isMale = pose.sex !== 'F' && pose.sex !== 'female';
     const isKO = !!pose.isKO;
     const isBlink = !!pose.isBlink;
     const isAtk = !!pose.isAtk;
     const ant = pose.anticipation || 0;
     const str = pose.strike || 0;
     const rec = pose.recoil || 0;
-    const breathY = pose.breathY || 0;
-    const glanceX = pose.glanceX || 0;
-    const glanceY = pose.glanceY || 0;
-    const rowF = pose.rowF || 0;
-    const rowR = pose.rowR || 0;
+    const breathY = (pose.breathY || 0) * (isBaby ? 0.5 : 0.7);
+    const gX = clamp((pose.glanceX || 0) * 1.4, -2, 2);
+    const gY = clamp((pose.glanceY || 0) * 1.2, -2, 2);
     const n0 = pose.neck0 || { dx: 0, dy: 0 };
     const n1 = pose.neck1 || { dx: 0, dy: 0 };
     const t0 = pose.tail0 || { dx: 0, dy: 0 };
     const t1 = pose.tail1 || { dx: 0, dy: 0 };
+    const fFar = pose.legFar || { x: 0, y: 0 };
+    const fNear = pose.legNear || { x: 0, y: 0 };
+    const strikeOpen = isAtk && str > 0.16;
 
-    const strikePhase = isAtk && str > 0.18;
-
-    // ========= 1. TRẠNG THÁI XỈU / CHẾT (KO_DOWN) =========
-    // Nổi nghiêng rũ cổ dài gục xuống bên phải, 4 vây chèo xòe lỏng, mắt nhắm >
+    // --- KO: Nổi nghiêng rũ cổ dài gục xuống ---
     if (isKO) {
-      if (dir === 'left') {
-        ctx.translate(CELL_W, 0);
-        ctx.scale(-1, 1);
+      // Đuôi rũ trái
+      drawPaddleFlipper(ctx, 26, 46, 16, 48, 7, 45, 7, 5, 2, p.skin, p.crest.mid);
+      px(ctx, 5, 43, 5, 3, p.crest.mid);
+      // 2 vây chèo xa buông lơi
+      drawPaddleFlipper(ctx, 36, 46, 33, 54, 30, 62, 6, 8, 2, p.skinFar);
+      drawPaddleFlipper(ctx, 58, 46, 61, 54, 64, 62, 6, 9, 2, p.skinFar);
+      // Thân nghiêng lộ bụng xanh băng
+      fillEllipse4(ctx, 48, 44, isBaby ? 15 : 19, isBaby ? 8 : 10, p.skin);
+      fillEllipseFlat(ctx, 48, 47, isBaby ? 12 : 16, 5, p.belly.base);
+      fillEllipseFlat(ctx, 48, 48, isBaby ? 9 : 13, 3, p.belly.rim);
+      // Mảng lưng sẫm & đốm phát sáng
+      fillEllipseFlat(ctx, 46, 39, isBaby ? 12 : 15, 4, p.dorsal.mid);
+      px(ctx, 38, 39, 2, 2, p.glow);
+      px(ctx, 47, 38, 2, 2, p.glow);
+      px(ctx, 55, 40, 2, 2, p.glow);
+      // 2 vây chèo gần xòe xuống chạm đáy khung
+      drawPaddleFlipper(ctx, 33, 48, 27, 56, 22, 64, 7, 10, 2.5, p.skin, p.crest.mid);
+      drawPaddleFlipper(ctx, 56, 48, 60, 56, 62, 64, 8, 11, 2.5, p.skin, p.crest.mid);
+      // Cổ dài rũ mềm sang phải
+      const neckPts = [
+        { x: 64, y: 42, rx: 6.5, ry: 5.2 },
+        { x: 72, y: 44, rx: 5.2, ry: 4.2 },
+        { x: 80, y: 48, rx: 4.5, ry: 3.8 },
+        { x: 88, y: 52, rx: 4.0, ry: 3.2 }
+      ];
+      for (let i = 0; i < neckPts.length; i++) {
+        const s = neckPts[i];
+        fillEllipse4(ctx, s.x, s.y, s.rx, s.ry, p.skin);
+        fillEllipseFlat(ctx, s.x, s.y + 2, s.rx * 0.7, 1.5, p.belly.base);
       }
-      // Đuôi bánh lái nằm ngang bên trái
-      drawVRect(ctx, 2, 30, 10, 4, skinTones, { rimTop: false });
-      px(ctx, 1, 29, 4, 4, aquaD);
-
-      // 2 vây chèo bên xa rũ sau (tối hơn 20%)
-      drawVRect(ctx, 14, 33, 8, 4, skinTones, { far: true, rimTop: false });
-      drawVRect(ctx, 26, 33, 9, 4, skinTones, { far: true, rimTop: false });
-
-      // Thân rùa biển dài lật nghiêng lộ bụng xanh băng sáng 3 sắc độ
-      drawVEllipse(ctx, 21, 29, 11, 7, skinTones, { rimTop: true });
-      px(ctx, 13, 32, 16, 4, aqua);
-      // Đốm phát sáng biển sâu trên lưng
-      px(ctx, 16, 26, 2, 2, aqua);
-      px(ctx, 22, 25, 2, 2, aqua);
-      px(ctx, 27, 27, 2, 2, aqua);
-
-      // 2 vây chèo bên gần buông rũ xuống dưới
-      drawVRect(ctx, 12, 35, 9, 5, skinTones, { rimTop: false });
-      drawVRect(ctx, 24, 35, 10, 5, skinTones, { rimTop: false });
-
-      // Cổ dài rũ thấp nằm cuộn sang phải
-      drawVRect(ctx, 30, 28, 12, 6, skinTones, { rimTop: true });
-      px(ctx, 32, 32, 9, 2, aqua);
-      if (isMale) {
-        px(ctx, 34, 26, 3, 2, aqua);
-        px(ctx, 39, 26, 3, 2, aqua);
-      }
-
-      // Đầu nhỏ gục sát đất + răng kim hé lộ
-      drawVRect(ctx, 41, 27, 10, 7, skinTones, { rimTop: true });
-      px(ctx, 46, 32, 5, 2, mouthIn);
-      px(ctx, 48, 32, 1, 2, tooth);
-      px(ctx, 50, 32, 1, 2, tooth);
-
-      // Mắt nhắm chữ > rõ nét
-      px(ctx, 43, 29, 2, 1, '#12141c');
-      px(ctx, 45, 30, 1, 1, '#12141c');
-      px(ctx, 43, 31, 2, 1, '#12141c');
+      // Đầu gục nhắm mắt >
+      fillEllipse4(ctx, 94, 53, 7, 4, p.skin);
+      fillEllipseFlat(ctx, 95, 55, 5, 1.8, p.belly.base);
+      px(ctx, 93, 51, 2, 1, p.eyeDark);
+      px(ctx, 94, 52, 2, 1, p.eyeDark);
+      px(ctx, 93, 53, 2, 1, p.eyeDark);
       return;
     }
 
-    // ========= 2. HƯỚNG CHÍNH DIỆN (DOWN) =========
-    if (dir === 'down') {
-      const rF = Math.round(rowF * 1.4);
-      const rR = Math.round(rowR * 1.3);
-      const bobY = Math.round(breathY * 0.55 - str * 0.5 + ant * 0.4);
-      const atkDrop = Math.round(str * 5.0 - ant * 1.8 + rec * 0.8);
-      const nx = Math.round(n1.dx * 0.9 + glanceX * 0.8);
-      const ny = Math.round(glanceY * 0.5);
+    const bodyCX = isBaby ? 50 : 48;
+    const bodyCY = (isBaby ? 45 : 42) + breathY;
+    const bodyRX = isBaby ? 15 : 21;
+    const bodyRY = isBaby ? 9 : 11;
 
-      // 4 VÂY MÁI CHÈO TO BẢN QUẠT NƯỚC 2 BÊN
-      // Cặp vây sau (tối hơn 20% ở phía sau)
-      drawVRect(ctx, 6, 26 + bobY - rR, 10, 5, skinTones, { far: true, rimTop: false });
-      drawVRect(ctx, 40, 26 + bobY - rR, 10, 5, skinTones, { far: true, rimTop: false });
-      // Cặp vây trước (to bản quạt nước nhịp nhàng!)
-      drawVRect(ctx, 3, 32 + bobY + rF, 14, 7, skinTones, { rimTop: true });
-      drawVRect(ctx, 1, 34 + bobY + rF, 5, 5, skinTones, { rimTop: false });
-      drawVRect(ctx, 39, 32 + bobY + rF, 14, 7, skinTones, { rimTop: true });
-      drawVRect(ctx, 50, 34 + bobY + rF, 5, 5, skinTones, { rimTop: false });
+    // 1. Vây chèo phía XA (21% darker, lệch +5px ngang so với vây gần)
+    const farRearX = bodyCX - (isBaby ? 8 : 11) + 5 + clamp(fFar.x * 0.8, -3, 3);
+    const farRearTipX = farRearX - 6 - clamp(fFar.x * 1.4, -4, 4);
+    const farRearTipY = 63 + clamp(fFar.y * 1.2, -3, 1);
+    drawPaddleFlipper(
+      ctx,
+      farRearX, bodyCY + 5,
+      farRearX - 3, bodyCY + 14,
+      farRearTipX, farRearTipY,
+      isBaby ? 6 : 8, isBaby ? 8 : 11, 2.2,
+      p.skinFar
+    );
 
-      // Thân thuôn tròn vạm vỡ 3 sắc độ + bụng xanh băng sáng
-      drawVEllipse(ctx, 28, 32 + bobY, 14, 8, skinTones, { rimTop: true });
-      px(ctx, 19, 34 + bobY, 18, 6, aqua);
-      px(ctx, 16, 29 + bobY, 3, 2, aqua);
-      px(ctx, 37, 29 + bobY, 3, 2, aqua);
+    const farFrontX = bodyCX + (isBaby ? 9 : 13) + 5 + clamp(fNear.x * 0.7, -3, 3);
+    const farFrontTipX = farFrontX + 3 - clamp(fNear.x * 1.4, -4, 4);
+    const farFrontTipY = 63 + clamp(fNear.y * 1.2, -3, 1);
+    drawPaddleFlipper(
+      ctx,
+      farFrontX, bodyCY + 5,
+      farFrontX + 4, bodyCY + 14,
+      farFrontTipX, farFrontTipY,
+      isBaby ? 6.5 : 9, isBaby ? 9 : 13, 2.4,
+      p.skinFar
+    );
 
-      // CHIẾC CỔ RẮN BIỂN SIÊU DÀI VƯƠN CAO (+15% ĐIỂM NHẤN!)
-      const neckH = Math.max(10, 18 - atkDrop);
-      drawVRect(ctx, 23 + Math.round(nx * 0.4), 12 + bobY + atkDrop, 10, neckH, skinTones, { rimTop: true });
-      px(ctx, 25 + Math.round(nx * 0.4), 13 + bobY + atkDrop, 6, Math.max(8, neckH - 1), aqua);
-      if (isMale) {
-        // Vây mào cổ xanh băng dựng sắc
-        px(ctx, 26 + nx, 6 + bobY + atkDrop + ny, 4, 5, aqua);
-        px(ctx, 27 + nx, 5 + bobY + atkDrop + ny, 2, 4, tooth);
-      }
-
-      // Đầu nhỏ thon gọn trên đỉnh cổ dài
-      const hx = 20 + nx;
-      const hy = 9 + bobY + atkDrop + ny;
-      drawVRect(ctx, hx, hy, 16, 10, skinTones, { rimTop: true });
-
-      // Đôi mắt đại dương sáng sắc + 1px specular glint
-      if (isBlink) {
-        px(ctx, hx + 1, hy + 4, 3, 1, pal.eye);
-        px(ctx, hx + 12, hy + 4, 3, 1, pal.eye);
-      } else {
-        px(ctx, hx + 1, hy + 3, 3, 3, pal.eyeWhite);
-        px(ctx, hx + 2, hy + 4, 2, 2, pal.eye);
-        px(ctx, hx + 2, hy + 3, 1, 1, '#ffffff');
-        px(ctx, hx + 12, hy + 3, 3, 3, pal.eyeWhite);
-        px(ctx, hx + 12, hy + 4, 2, 2, pal.eye);
-        px(ctx, hx + 13, hy + 3, 1, 1, '#ffffff');
-      }
-
-      // Miệng & hàng răng kim sắc bén
-      if (strikePhase) {
-        px(ctx, hx + 2, hy + 7, 12, 7, mouthIn);
-        px(ctx, hx + 3, hy + 7, 2, 3, tooth);
-        px(ctx, hx + 7, hy + 7, 2, 3, tooth);
-        px(ctx, hx + 11, hy + 7, 2, 3, tooth);
-        px(ctx, hx + 5, hy + 12, 2, 2, tooth);
-        px(ctx, hx + 9, hy + 12, 2, 2, tooth);
-      } else {
-        px(ctx, hx + 2, hy + 8, 12, 2, skinTones.deep);
-        px(ctx, hx + 4, hy + 9, 1, 2, tooth);
-        px(ctx, hx + 11, hy + 9, 1, 2, tooth);
-      }
-      return;
+    // 2. Đuôi bánh lái 2 đốt thuôn nhọn (trái)
+    const tailMidX = bodyCX - bodyRX - 6 + t0.dx * 0.5;
+    const tailMidY = bodyCY + 2 + t0.dy * 0.7;
+    const tailTipX = clamp(tailMidX - (isBaby ? 11 : 18) + t1.dx, 5, 32);
+    const tailTipY = clamp(tailMidY + 3 + t1.dy, 28, 56);
+    drawPaddleFlipper(
+      ctx,
+      bodyCX - bodyRX + 5, bodyCY + 1,
+      tailMidX, tailMidY,
+      tailTipX, tailTipY,
+      isBaby ? 8 : 11, isBaby ? 5.5 : 7, 1.8,
+      p.skin, p.crest.mid
+    );
+    // Vây lái nhỏ ở chóp đuôi
+    fillEllipse4(ctx, tailTipX - 1, tailTipY - 1, isBaby ? 3.5 : 4.5, isBaby ? 2.5 : 3.2, p.crest);
+    if (isMale && !isBaby) {
+      px(ctx, tailMidX - 1, tailMidY - 5, 3, 2, p.crest.base);
+      px(ctx, tailMidX - 5, tailMidY - 3, 3, 2, p.crest.rim);
     }
 
-    // ========= 3. HƯỚNG LƯNG (UP) =========
-    if (dir === 'up') {
-      const rF = Math.round(rowF * 1.4);
-      const rR = Math.round(rowR * 1.3);
-      const bobY = Math.round(breathY * 0.55 - str * 0.6);
-      const tailWag0 = Math.round(t0.dx * 1.0);
-      const tailWag1 = Math.round(t1.dx * 1.6);
-      const nx = Math.round(n1.dx * 0.8);
-      const headReach = Math.round(-str * 2.5 + ant * 1.2);
+    // 3. Thân thuôn tròn cơ bắp 4 sắc độ + bụng xanh băng
+    fillEllipse4(ctx, bodyCX, bodyCY, bodyRX, bodyRY, p.skin);
+    // Mảng lưng sẫm đại dương
+    fillEllipse4(ctx, bodyCX - 1, bodyCY - 4, bodyRX * 0.86, bodyRY * 0.56, p.dorsal);
+    // Mảng bụng sáng phân mảng countershading
+    fillEllipse4(ctx, bodyCX + 1, bodyCY + 5, bodyRX * 0.80, bodyRY * 0.45, p.belly, { lightTop: true });
+    // Đường gợn sườn & đốm phát quang biển sâu
+    px(ctx, bodyCX - 11, bodyCY - 2, 2, 2, p.glow);
+    px(ctx, bodyCX - 3, bodyCY - 4, 2, 2, p.glow);
+    px(ctx, bodyCX + 5, bodyCY - 3, 2, 2, p.glow);
+    px(ctx, bodyCX + 12, bodyCY - 1, 2, 1, p.crest.rim);
+    if (!isBaby) {
+      px(ctx, bodyCX - 7, bodyCY + 1, 3, 1, p.dorsal.deep);
+      px(ctx, bodyCX + 1, bodyCY + 2, 4, 1, p.dorsal.deep);
+      px(ctx, bodyCX + 9, bodyCY + 1, 3, 1, p.dorsal.deep);
+    }
 
-      // Cặp vây trước to bản quạt 2 bên (ở xa nên tối nhẹ hơn vây sau)
-      drawVRect(ctx, 3, 21 + bobY + rF, 14, 7, skinTones, { far: true, rimTop: false });
-      drawVRect(ctx, 1, 23 + bobY + rF, 5, 5, skinTones, { far: true, rimTop: false });
-      drawVRect(ctx, 39, 21 + bobY + rF, 14, 7, skinTones, { far: true, rimTop: false });
-      drawVRect(ctx, 50, 23 + bobY + rF, 5, 5, skinTones, { far: true, rimTop: false });
+    // Mào sống lưng con Đực (cao, sắc nét xanh băng) / Con Cái (viền mượt)
+    if (isMale && !isBaby) {
+      for (let i = 0; i < 5; i++) {
+        const sx = bodyCX - 14 + i * 6;
+        const sh = i === 2 ? 5 : (i === 1 || i === 3 ? 4 : 3);
+        px(ctx, sx, bodyCY - bodyRY - sh + 2, 3, sh, p.crest.base);
+        px(ctx, sx, bodyCY - bodyRY - sh + 1, 2, 1, p.crest.rim);
+      }
+    } else {
+      for (let i = 0; i < 4; i++) {
+        const sx = bodyCX - 10 + i * 6;
+        px(ctx, sx, bodyCY - bodyRY, 3, 2, p.crest.rim);
+      }
+    }
 
-      // Cặp vây sau 2 bên
-      drawVRect(ctx, 7, 32 + bobY - rR, 10, 6, skinTones, { rimTop: true });
-      drawVRect(ctx, 39, 32 + bobY - rR, 10, 6, skinTones, { rimTop: true });
+    // 4. Cổ rắn biển 3 đốt uốn chữ S thanh thoát (đòn đánh quất cổ 3 pha)
+    const whipX = -ant * 7 + str * 14 - rec * 5 + gX;
+    const whipY = -ant * 5 + str * 9 + rec * 2 + gY;
 
-      // Thân sau 3 sắc độ & đốm sáng đại dương
-      drawVEllipse(ctx, 28, 29 + bobY, 14, 9, skinTones, { rimTop: true });
-      px(ctx, 18, 27 + bobY, 3, 3, aqua);
-      px(ctx, 35, 27 + bobY, 3, 3, aqua);
-      px(ctx, 26, 25 + bobY, 4, 3, aqua);
+    const nbX = bodyCX + (isBaby ? 11 : 15);
+    const nbY = bodyCY - (isBaby ? 3 : 4);
+    const nm1X = nbX + (isBaby ? 6 : 8) + n0.dx * 0.6 + whipX * 0.22;
+    const nm1Y = nbY - (isBaby ? 8 : 13) + n0.dy * 0.6 + whipY * 0.22;
+    const nm2X = nm1X + (isBaby ? 2 : 3) + n1.dx * 0.8 + whipX * 0.55;
+    const nm2Y = nm1Y - (isBaby ? 7 : 12) + n1.dy * 0.8 + whipY * 0.45;
+    const headX = clamp(nm2X + (isBaby ? 7 : 10) + whipX * 0.35, 62, 93);
+    const headY = clamp(nm2Y - (isBaby ? 1 : 2) + whipY * 0.28, 10, 40);
 
-      // Cổ dài vươn thẳng lên phía trước + sống vây mào
-      drawVRect(ctx, 24 + Math.round(nx * 0.5), 8 + bobY + headReach, 8, 15, skinTones, { rimTop: true });
-      drawVRect(ctx, 21 + nx, 5 + bobY + headReach, 14, 6, skinTones, { rimTop: true });
-      if (isMale) {
-        for (let gy = 7; gy <= 28; gy += 5) {
-          px(ctx, 27 + (gy < 18 ? Math.round(nx * 0.5) : 0), gy + bobY + (gy < 15 ? headReach : 0), 2, 3, aqua);
+    const segSteps = isBaby ? 16 : 24;
+    for (let i = 0; i <= segSteps; i++) {
+      const t = i / segSteps;
+      const mt = 1 - t;
+      // Đường cong Bézier bậc 3 tạo dáng cổ chữ S đặc trưng Plesiosaurus
+      const sx = mt * mt * mt * nbX + 3 * mt * mt * t * (nbX + 10) + 3 * mt * t * t * (nm2X - 4) + t * t * t * headX;
+      const sy = mt * mt * mt * nbY + 3 * mt * mt * t * (nm1Y + 6) + 3 * mt * t * t * (nm2Y - 4) + t * t * t * headY;
+      const r = (isBaby ? 5.6 : 6.4) * (1 - t * 0.44);
+      fillEllipse4(ctx, sx, sy, r, r * 0.9, p.skin);
+      // Bụng cổ xanh băng chạy dọc mặt trước-dưới
+      fillEllipseFlat(ctx, sx + r * 0.32, sy + r * 0.22, r * 0.56, r * 0.52, p.belly.base);
+      if (t > 0.14 && t < 0.88 && i % 3 === 0) {
+        if (isMale && !isBaby) {
+          // Mào cổ sắc nét con Đực
+          px(ctx, sx - r - 2, sy - 1, 3, 2, p.crest.base);
+          px(ctx, sx - r - 2, sy - 2, 2, 1, p.crest.rim);
+        } else {
+          px(ctx, sx - r, sy - 1, 2, 1, p.crest.rim);
         }
       }
+      if (t > 0.2 && t < 0.8 && i % 6 === 0) {
+        px(ctx, sx - 1, sy, 2, 1, p.glow);
+      }
+    }
 
-      // Đuôi bánh lái nhọn vẩy lệch pha 2 đốt phía dưới
-      drawVRect(ctx, 24 + tailWag0, 37 + bobY, 8, 6, skinTones, { rimTop: true });
-      drawVRect(ctx, 25 + tailWag1, 42 + bobY, 6, 7, skinTones, { rimTop: false });
-      px(ctx, 26 + tailWag1, 45 + bobY, 4, 4, aquaD);
+    // 5. Đầu rắn biển nhỏ + bộ hàm răng kim
+    const hRX = isBaby ? 6.5 : 8.5;
+    const hRY = isBaby ? 5.0 : 4.6;
+    fillEllipse4(ctx, headX + 2, headY, hRX, hRY, p.skin);
+    fillEllipse4(ctx, headX + 1, headY - 2, hRX * 0.8, hRY * 0.48, p.dorsal);
+    if (isMale && !isBaby) {
+      // Mào đỉnh đầu con Đực
+      px(ctx, headX - 4, headY - 5, 4, 2, p.crest.base);
+      px(ctx, headX - 5, headY - 6, 3, 1, p.crest.rim);
+    }
+
+    // Hàm dưới & răng kim sắc bén
+    const jawDrop = strikeOpen ? 4 : 0;
+    fillEllipseFlat(ctx, headX + 5, headY + 2 + jawDrop * 0.5, isBaby ? 4.8 : 6.2, 2.0, p.belly.base);
+    if (strikeOpen) {
+      px(ctx, headX + 2, headY + 1, 8, 3, p.mouthIn);
+      px(ctx, headX + 3, headY + 1, 1, 2, p.tooth);
+      px(ctx, headX + 5, headY + 1, 1, 2, p.tooth);
+      px(ctx, headX + 7, headY + 1, 1, 2, p.tooth);
+      px(ctx, headX + 9, headY + 1, 1, 2, p.tooth);
+      px(ctx, headX + 4, headY + 3, 1, 1, p.tooth);
+      px(ctx, headX + 6, headY + 3, 1, 1, p.tooth);
+      px(ctx, headX + 8, headY + 3, 1, 1, p.tooth);
+      // Tia sóng/bọt nước khi lao đớp
+      px(ctx, clamp(headX + 12, 1, CELL_W - 4), headY - 1, 2, 1, p.glow);
+      px(ctx, clamp(headX + 13, 1, CELL_W - 4), headY + 2, 2, 1, p.crest.rim);
+    } else if (!isBaby) {
+      // Răng kim lộ nhẹ dọc mép hàm
+      px(ctx, headX + 5, headY + 2, 1, 1, p.tooth);
+      px(ctx, headX + 7, headY + 2, 1, 1, p.tooth);
+    }
+    px(ctx, headX + 7, headY - 1, 1, 1, p.dorsal.deep); // Lỗ mũi
+    drawSideEye(ctx, headX + 1, headY - 2, isBaby, isBlink, isAtk, p);
+
+    // 6. Vây mái chèo phía GẦN (sải rộng, chạm chuẩn đáy y = 64 -> footGap = 0 trên idle_a)
+    const nearRearX = bodyCX - (isBaby ? 8 : 11) + clamp(fNear.x * 0.8, -3, 3);
+    const nearRearTipX = nearRearX - 7 - clamp(fNear.x * 1.4, -4, 4);
+    const nearRearTipY = 64 + clamp(fNear.y * 1.2, -3, 0);
+    drawPaddleFlipper(
+      ctx,
+      nearRearX, bodyCY + 6,
+      nearRearX - 4, bodyCY + 15,
+      nearRearTipX, nearRearTipY,
+      isBaby ? 7 : 9, isBaby ? 9.5 : 12.5, 2.4,
+      p.skin, p.crest.rim
+    );
+
+    const nearFrontX = bodyCX + (isBaby ? 8 : 12) + clamp(fFar.x * 0.8, -3, 3);
+    const nearFrontTipX = nearFrontX + 2 - clamp(fFar.x * 1.4, -4, 4);
+    const nearFrontTipY = 64 + clamp(fFar.y * 1.2, -3, 0);
+    drawPaddleFlipper(
+      ctx,
+      nearFrontX, bodyCY + 6,
+      nearFrontX + 3, bodyCY + 15,
+      nearFrontTipX, nearFrontTipY,
+      isBaby ? 7.5 : 10, isBaby ? 10.5 : 14, 2.6,
+      p.skin, p.crest.rim
+    );
+  }
+
+  // =========================================================================
+  // 2. FRONT VIEW (DOWN — cổ vươn phía trước đè lên mũi yên)
+  // =========================================================================
+  function renderDown(ctx, pose, p) {
+    const isBaby = !!pose.isBaby;
+    const isMale = pose.sex !== 'F' && pose.sex !== 'female';
+    const isKO = !!pose.isKO;
+    const isBlink = !!pose.isBlink;
+    const isAtk = !!pose.isAtk;
+    const str = pose.strike || 0;
+    const breathY = (pose.breathY || 0) * (isBaby ? 0.5 : 0.7);
+    const gX = clamp((pose.glanceX || 0) * 1.2, -2, 2);
+    const fFar = pose.legFar || { x: 0, y: 0 };
+    const fNear = pose.legNear || { x: 0, y: 0 };
+    const cx = 54;
+    const cy = (isBaby ? 44 : 41) + breathY;
+
+    if (isKO) {
+      drawPaddleFlipper(ctx, cx - 18, cy + 5, cx - 28, cy + 12, cx - 35, 62, 7, 10, 2, p.skinFar);
+      drawPaddleFlipper(ctx, cx + 18, cy + 5, cx + 28, cy + 12, cx + 35, 62, 7, 10, 2, p.skinFar);
+      fillEllipse4(ctx, cx, cy, isBaby ? 16 : 20, isBaby ? 10 : 12, p.skin, { lightTop: true });
+      fillEllipse4(ctx, cx, cy + 3, isBaby ? 13 : 16, isBaby ? 6 : 7, p.belly, { lightTop: true });
+      fillEllipse4(ctx, cx, cy + 11, 8, 5, p.skin);
+      px(ctx, cx - 5, cy + 10, 3, 1, p.eyeDark);
+      px(ctx, cx + 2, cy + 10, 3, 1, p.eyeDark);
       return;
     }
 
-    // ========= 4. HƯỚNG NGANG (RIGHT & LEFT MIRRORED) =========
+    // 2 vây mái chèo sau hơi tối hơn ở phía sau
+    drawPaddleFlipper(ctx, cx - 14, cy + 4, cx - 26, cy + 11, cx - 32 + fFar.x, 62, 7, 9, 2.2, p.skinFar);
+    drawPaddleFlipper(ctx, cx + 14, cy + 4, cx + 26, cy + 11, cx + 32 - fFar.x, 62, 7, 9, 2.2, p.skinFar);
+
+    // 2 vây mái chèo trước sải rộng, chạm chuẩn y = 64 -> footGap = 0
+    drawPaddleFlipper(ctx, cx - 13, cy + 6, cx - 24, cy + 15, cx - 29 + fNear.x, 64, 8.5, 11.5, 2.5, p.skin, p.crest.rim);
+    drawPaddleFlipper(ctx, cx + 13, cy + 6, cx + 24, cy + 15, cx + 29 - fNear.x, 64, 8.5, 11.5, 2.5, p.skin, p.crest.rim);
+
+    // Thân bầu dục tròn 4 sắc độ + bụng sáng xanh băng
+    fillEllipse4(ctx, cx, cy, isBaby ? 15 : 19, isBaby ? 10 : 12, p.skin, { lightTop: true });
+    fillEllipse4(ctx, cx, cy - 3, isBaby ? 13 : 16, isBaby ? 6 : 7, p.dorsal, { lightTop: true });
+    fillEllipse4(ctx, cx, cy + 4, isBaby ? 11 : 14, isBaby ? 6 : 7, p.belly, { lightTop: true });
+    px(ctx, cx - 10, cy - 4, 2, 2, p.glow);
+    px(ctx, cx + 8, cy - 4, 2, 2, p.glow);
+
+    // Cổ dài vươn thẳng lên trước (đè lên trước mũi yên)
+    const headY = (isBaby ? 19 : 14) + (isAtk ? str * 4 : 0);
+    const headX = cx + gX;
+    const steps = 16;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const sx = cx + (headX - cx) * t;
+      const sy = (cy - 2) + (headY - (cy - 2)) * t;
+      const r = (isBaby ? 6.2 : 6.8) * (1 - t * 0.30);
+      fillEllipse4(ctx, sx, sy, r, r * 0.85, p.skin, { lightTop: true });
+      fillEllipseFlat(ctx, sx, sy + 1, r * 0.62, r * 0.55, p.belly.base);
+      if (isMale && !isBaby && t > 0.2 && t < 0.85 && i % 4 === 0) {
+        px(ctx, sx - 1, sy - r, 2, 2, p.crest.rim);
+      }
+    }
+
+    // Đầu nhìn thẳng đối xứng
+    fillEllipse4(ctx, headX, headY, isBaby ? 8 : 9, isBaby ? 6 : 6.5, p.skin, { lightTop: true });
+    fillEllipse4(ctx, headX, headY - 2, isBaby ? 6.5 : 7.5, 3.5, p.dorsal, { lightTop: true });
+    if (isMale && !isBaby) {
+      px(ctx, headX - 2, headY - 8, 4, 3, p.crest.base);
+      px(ctx, headX - 1, headY - 9, 2, 1, p.crest.rim);
+    }
+
+    // Mắt 2 bên
+    if (isBlink) {
+      px(ctx, headX - 5, headY - 1, 3, 1, p.eyeDark);
+      px(ctx, headX + 2, headY - 1, 3, 1, p.eyeDark);
+    } else if (isBaby) {
+      px(ctx, headX - 6, headY - 2, 4, 4, p.eyeDark);
+      px(ctx, headX - 6, headY - 2, 2, 2, '#ffffff');
+      px(ctx, headX - 3, headY + 1, 1, 1, '#d8f4ff');
+      px(ctx, headX + 2, headY - 2, 4, 4, p.eyeDark);
+      px(ctx, headX + 2, headY - 2, 2, 2, '#ffffff');
+      px(ctx, headX + 5, headY + 1, 1, 1, '#d8f4ff');
+      px(ctx, headX - 7, headY + 2, 2, 1, p.cheek);
+      px(ctx, headX + 5, headY + 2, 2, 1, p.cheek);
+    } else {
+      px(ctx, headX - 6, headY - 2, 3, 3, p.eyeDark);
+      px(ctx, headX - 5, headY - 1, 1, 1, p.eyeIris);
+      px(ctx, headX - 6, headY - 2, 1, 1, '#ffffff');
+      px(ctx, headX + 3, headY - 2, 3, 3, p.eyeDark);
+      px(ctx, headX + 4, headY - 1, 1, 1, p.eyeIris);
+      px(ctx, headX + 3, headY - 2, 1, 1, '#ffffff');
+    }
+
+    // Miệng & răng kim
+    if (isAtk && str > 0.16) {
+      px(ctx, headX - 4, headY + 2, 8, 4, p.mouthIn);
+      px(ctx, headX - 3, headY + 2, 1, 2, p.tooth);
+      px(ctx, headX - 1, headY + 2, 1, 2, p.tooth);
+      px(ctx, headX + 1, headY + 2, 1, 2, p.tooth);
+      px(ctx, headX + 3, headY + 2, 1, 2, p.tooth);
+    } else {
+      px(ctx, headX - 3, headY + 3, 6, 1, p.mouthIn);
+    }
+  }
+
+  // =========================================================================
+  // 3. BACK VIEW (UP — giữa lưng trống để đặt yên, cổ vươn xa phía trước)
+  // =========================================================================
+  function renderUp(ctx, pose, p) {
+    const isBaby = !!pose.isBaby;
+    const isMale = pose.sex !== 'F' && pose.sex !== 'female';
+    const isKO = !!pose.isKO;
+    const breathY = (pose.breathY || 0) * (isBaby ? 0.5 : 0.7);
+    const fFar = pose.legFar || { x: 0, y: 0 };
+    const fNear = pose.legNear || { x: 0, y: 0 };
+    const cx = 54;
+    const cy = (isBaby ? 44 : 41) + breathY;
+
+    if (isKO) {
+      drawPaddleFlipper(ctx, cx - 18, cy + 4, cx - 28, cy + 12, cx - 35, 62, 7, 10, 2, p.skinFar);
+      drawPaddleFlipper(ctx, cx + 18, cy + 4, cx + 28, cy + 12, cx + 35, 62, 7, 10, 2, p.skinFar);
+      fillEllipse4(ctx, cx, cy, isBaby ? 16 : 20, isBaby ? 10 : 12, p.dorsal, { lightTop: true });
+      fillEllipse4(ctx, cx, cy + 10, 5, 8, p.skin);
+      return;
+    }
+
+    // Cổ vươn lên trên từ vai trước
+    const headY = isBaby ? 18 : 12;
+    const steps = 16;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const sy = (cy - 4) + (headY - (cy - 4)) * t;
+      const r = (isBaby ? 6.0 : 6.6) * (1 - t * 0.30);
+      fillEllipse4(ctx, cx, sy, r, r * 0.85, p.skinFar, { lightTop: true });
+      if (isMale && !isBaby && t > 0.1 && t < 0.9 && i % 3 === 0) {
+        px(ctx, cx - 1, sy - 1, 2, 3, p.crest.base);
+        px(ctx, cx - 1, sy - 2, 2, 1, p.crest.rim);
+      }
+    }
+    fillEllipse4(ctx, cx, headY, isBaby ? 7.5 : 8.5, isBaby ? 5.5 : 6, p.dorsalFar, { lightTop: true });
+    if (isMale && !isBaby) {
+      px(ctx, cx - 2, headY - 7, 4, 3, p.crest.base);
+      px(ctx, cx - 1, headY - 8, 2, 1, p.crest.rim);
+    }
+
+    // 2 vây mái chèo trước (ở xa hơn góc nhìn sau)
+    drawPaddleFlipper(ctx, cx - 14, cy + 3, cx - 26, cy + 11, cx - 32 + fFar.x, 62, 7.5, 10, 2.2, p.skinFar);
+    drawPaddleFlipper(ctx, cx + 14, cy + 3, cx + 26, cy + 11, cx + 32 - fFar.x, 62, 7.5, 10, 2.2, p.skinFar);
+
+    // 2 vây mái chèo sau chạm chuẩn y = 64 -> footGap = 0
+    drawPaddleFlipper(ctx, cx - 13, cy + 6, cx - 24, cy + 15, cx - 28 + fNear.x, 64, 8, 11, 2.5, p.skin, p.crest.mid);
+    drawPaddleFlipper(ctx, cx + 13, cy + 6, cx + 24, cy + 15, cx + 28 - fNear.x, 64, 8, 11, 2.5, p.skin, p.crest.mid);
+
+    // Lưng rộng 4 sắc độ (khoảng trống giữa lưng đặt yên)
+    fillEllipse4(ctx, cx, cy, isBaby ? 15 : 19, isBaby ? 10 : 12, p.skin, { lightTop: true });
+    fillEllipse4(ctx, cx, cy - 1, isBaby ? 13 : 16, isBaby ? 7 : 9, p.dorsal, { lightTop: true });
+    px(ctx, cx - 8, cy - 3, 2, 2, p.glow);
+    px(ctx, cx + 6, cy - 3, 2, 2, p.glow);
+    px(ctx, cx - 6, cy + 3, 2, 2, p.glow);
+    px(ctx, cx + 4, cy + 3, 2, 2, p.glow);
+
+    // Sống lưng & đuôi bánh lái chỉ xuống
+    if (isMale && !isBaby) {
+      px(ctx, cx - 1, cy - 8, 2, 4, p.crest.base);
+      px(ctx, cx - 1, cy + 5, 2, 4, p.crest.base);
+    }
+    drawPaddleFlipper(ctx, cx, cy + 8, cx, cy + 16, cx, 64, 7, 5, 2, p.skin, p.crest.rim);
+  }
+
+  function renderPlesiosaurPose(ctx, dir, pose, pal) {
+    const p = resolvePalette(pal);
+    ctx.save();
     if (dir === 'left') {
       ctx.translate(CELL_W, 0);
       ctx.scale(-1, 1);
-    }
-
-    const rF = Math.round(rowF * 1.4);
-    const rR = Math.round(rowR * 1.4);
-    const bobY = Math.round(breathY * 0.55 - str * 0.4 + ant * 0.4);
-    // Cuộn cổ lùi lấy đà khi Anticipation, quất lao cổ dài & đớp mạnh khi Strike!
-    const neckX = Math.round(str * 5.0 - ant * 2.5 + rec * 0.8 + n1.dx * 0.7 + glanceX * 0.5);
-    const neckY = Math.round(str * 3.0 - ant * 1.5 + rec * 0.5 + n1.dy * 0.6 + glanceY * 0.5);
-    const tailWave0 = Math.round(t0.dy * 0.8);
-    const tailWave1 = Math.round(t1.dy * 1.4);
-
-    // 4a. ĐUÔI BÁNH LÁI NHỌN BÊN TRÁI (uốn lệch pha 2 đốt)
-    drawVRect(ctx, 1, 29 + bobY + tailWave1, 9, 5, skinTones, { rimTop: false });
-    px(ctx, 1, 27 + bobY + tailWave1, 5, 3, aquaD);
-    drawVRect(ctx, 7, 27 + bobY + tailWave0, 7, 7, skinTones, { rimTop: true });
-
-    // 4b. CẶP VÂY MÁI CHÈO BÊN XA (tối hơn 20% tạo chiều sâu 2.5D)
-    drawVRect(ctx, 12, 34 + bobY - Math.round(rR * 0.6), 9, 7, skinTones, { far: true, rimTop: false });
-    drawVRect(ctx, 25, 34 + bobY + Math.round(rF * 0.6), 11, 8, skinTones, { far: true, rimTop: false });
-
-    // 4c. THÂN THUÔN TRÒN LƯỚT NƯỚC 3 SẮC ĐỘ + BỤNG XANH BĂNG SÁNG + ĐỐM BIỂN SÂU
-    drawVEllipse(ctx, 23, 30 + bobY, 12, 6, skinTones, { rimTop: true });
-    px(ctx, 14, 33 + bobY, 19, 4, aqua);
-    px(ctx, 16, 27 + bobY, 3, 2, aqua);
-    px(ctx, 23, 26 + bobY, 3, 2, aqua);
-    if (isMale) {
-      // Sống gai lưng thấp nổi bật
-      px(ctx, 15, 21 + bobY, 3, 2, aqua);
-      px(ctx, 21, 21 + bobY, 3, 2, aqua);
-      px(ctx, 27, 21 + bobY, 3, 2, aqua);
-    }
-
-    // 4d. CẶP VÂY MÁI CHÈO (PADDLE FLIPPERS) BÊN GẦN — QUẠT NƯỚC NGƯỢC PHA!
-    // Vây sau
-    drawVRect(ctx, 11, 33 + bobY - rR, 9, 6, skinTones, { rimTop: true });
-    drawVRect(ctx, 8, 38 + bobY - rR, 8, 6, skinTones, { rimTop: false });
-    // Vây trước lớn hơn
-    drawVRect(ctx, 23, 32 + bobY + rF, 10, 7, skinTones, { rimTop: true });
-    drawVRect(ctx, 21, 38 + bobY + rF, 9, 7, skinTones, { rimTop: false });
-
-    // 4e. CHIẾC CỔ RẮN BIỂN SIÊU DÀI UỐN CHỮ S 3 ĐỐT (+15% ĐIỂM NHẤN — BIỂU TƯỢNG PLESIOSAUR!)
-    const nOff0 = Math.round(n0.dx * 0.5);
-    drawVRect(ctx, 30 + nOff0, 19 + bobY + Math.round(neckY * 0.3), 8, 12, skinTones, { rimTop: true });
-    drawVRect(ctx, 33 + Math.round(neckX * 0.25), 12 + bobY + Math.round(neckY * 0.6), 8 + Math.max(0, Math.round(neckX * 0.25)), 12, skinTones, { rimTop: true });
-    drawVRect(ctx, 36 + Math.round(neckX * 0.45), 8 + bobY + neckY, 7 + Math.max(0, Math.round(neckX * 0.35)), 9, skinTones, { rimTop: true });
-    // Dải bụng xanh băng chạy dọc mặt trước cổ
-    px(ctx, 36 + nOff0, 22 + bobY + Math.round(neckY * 0.3), 3, 8, aqua);
-    px(ctx, 39 + Math.round(neckX * 0.3), 14 + bobY + Math.round(neckY * 0.6), 3, 8, aqua);
-    if (isMale) {
-      // Vây mào xanh băng dọc sau gáy cổ rắn biển
-      px(ctx, 31 + Math.round(neckX * 0.15), 13 + bobY + Math.round(neckY * 0.6), 3, 4, aqua);
-      px(ctx, 34 + Math.round(neckX * 0.35), 8 + bobY + neckY, 3, 4, aqua);
-      px(ctx, 38 + Math.round(neckX * 0.55), 5 + bobY + neckY, 4, 3, tooth);
-    }
-
-    // 4f. ĐẦU NHỎ & HÀM RĂNG KIM SẮC BÉN BÊN PHẢI
-    const hx = Math.min(CELL_W - 14, 39 + neckX);
-    const hy = 9 + bobY + neckY;
-    drawVRect(ctx, hx, hy, 12, 7, skinTones, { rimTop: true });
-
-    // Mắt sáng + 1px specular glint
-    if (isBlink) {
-      px(ctx, hx + 4, hy + 2, 3, 1, pal.eye);
+      renderSide(ctx, pose, p);
+    } else if (dir === 'down') {
+      renderDown(ctx, pose, p);
+    } else if (dir === 'up') {
+      renderUp(ctx, pose, p);
     } else {
-      px(ctx, hx + 4, hy + 1, 3, 3, pal.eyeWhite);
-      px(ctx, hx + 5, hy + 2, 2, 2, pal.eye);
-      px(ctx, hx + 5, hy + 1, 1, 1, '#ffffff');
+      renderSide(ctx, pose, p);
     }
-
-    // Miệng đầy răng kim sắc (há rộng 3 pha khi attack!)
-    if (strikePhase) {
-      px(ctx, hx + 5, hy + 5, 7, 5, mouthIn);
-      drawVRect(ctx, hx + 4, hy + 9, 8, 2, skinTones, { rimTop: false });
-      px(ctx, hx + 7, hy + 5, 1, 2, tooth);
-      px(ctx, hx + 10, hy + 5, 1, 2, tooth);
-      px(ctx, hx + 8, hy + 8, 1, 2, tooth);
-      // Vệt sáng đớp răng kim!
-      px(ctx, Math.min(CELL_W - 2, hx + 12), hy + 4, 2, 5, tooth);
-    } else {
-      px(ctx, hx + 5, hy + 5, 7, 2, skinTones.deep);
-      px(ctx, hx + 8, hy + 6, 1, 2, tooth);
-      px(ctx, hx + 11, hy + 6, 1, 2, tooth);
-    }
+    ctx.restore();
   }
 
-  /**
-   * Bọc viền đen 1px (4-hướng sắc nét) + Hit-Flash / Corpse tint trên Offscreen Scratch Canvas 56x56 tái sử dụng
-   * (Tuyệt đối không dùng ctx.shadowBlur hay getImageData)
-   */
   function blitLiveWithOutline(ctx, tf, pal, fAlpha) {
-    LIVE_MASK_CTX.globalCompositeOperation = 'source-over';
+    if (!LIVE_CELL_CTX || !LIVE_MASK_CTX || !LIVE_OUT_CTX) return;
+    const p = resolvePalette(pal);
+
+    // Tạo mặt nạ silhouette để viền 1px sắc nét không tốn shadowBlur
     LIVE_MASK_CTX.clearRect(0, 0, CELL_W, CELL_H);
     LIVE_MASK_CTX.drawImage(LIVE_CELL, 0, 0);
     LIVE_MASK_CTX.globalCompositeOperation = 'source-in';
-    LIVE_MASK_CTX.fillStyle = pal.outline || '#0e1118';
+    LIVE_MASK_CTX.fillStyle = p.outline;
     LIVE_MASK_CTX.fillRect(0, 0, CELL_W, CELL_H);
     LIVE_MASK_CTX.globalCompositeOperation = 'source-over';
 
-    LIVE_OUT_CTX.globalCompositeOperation = 'source-over';
     LIVE_OUT_CTX.clearRect(0, 0, CELL_W, CELL_H);
     LIVE_OUT_CTX.drawImage(LIVE_MASK, -1, 0);
-    LIVE_OUT_CTX.drawImage(LIVE_MASK, 1, 0);
-    LIVE_OUT_CTX.drawImage(LIVE_MASK, 0, -1);
-    LIVE_OUT_CTX.drawImage(LIVE_MASK, 0, 1);
+    LIVE_OUT_CTX.drawImage(LIVE_MASK,  1, 0);
+    LIVE_OUT_CTX.drawImage(LIVE_MASK,  0, -1);
+    LIVE_OUT_CTX.drawImage(LIVE_MASK,  0,  1);
     LIVE_OUT_CTX.drawImage(LIVE_CELL, 0, 0);
 
-    // Hit-flash trắng hoặc tint xác thú (isCorpse) sạch sắc nét không lem bóng
-    if (fAlpha > 0.01 || tf.isCorpse) {
-      LIVE_MASK_CTX.globalCompositeOperation = 'source-over';
+    if (fAlpha > 0.01) {
       LIVE_MASK_CTX.clearRect(0, 0, CELL_W, CELL_H);
-      LIVE_MASK_CTX.drawImage(LIVE_OUT, 0, 0);
+      LIVE_MASK_CTX.drawImage(LIVE_CELL, 0, 0);
       LIVE_MASK_CTX.globalCompositeOperation = 'source-in';
-      LIVE_MASK_CTX.fillStyle = tf.isCorpse ? '#090b10' : '#ffffff';
+      LIVE_MASK_CTX.fillStyle = 'rgba(255,255,255,' + clamp(fAlpha, 0, 1).toFixed(2) + ')';
       LIVE_MASK_CTX.fillRect(0, 0, CELL_W, CELL_H);
       LIVE_MASK_CTX.globalCompositeOperation = 'source-over';
-
-      LIVE_OUT_CTX.save();
-      LIVE_OUT_CTX.globalAlpha = tf.isCorpse ? 0.34 : Math.min(0.90, fAlpha);
       LIVE_OUT_CTX.drawImage(LIVE_MASK, 0, 0);
-      LIVE_OUT_CTX.restore();
     }
 
-    const yOff = (tf.inWater ? 6 : 4) * tf.totalScale;
-    ctx.drawImage(LIVE_OUT, 0, 0, CELL_W, CELL_H, -tf.drawW / 2, -tf.drawH + yOff, tf.drawW, tf.drawH);
+    const drawW = (tf && tf.drawW) || DISPLAY_W;
+    const drawH = (tf && tf.drawH) || DISPLAY_H;
+    const drawX = (tf && tf.drawX != null) ? tf.drawX : (-drawW * 0.5);
+    const drawY = (tf && tf.drawY != null) ? tf.drawY : (-drawH + 12);
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(LIVE_OUT, 0, 0, CELL_W, CELL_H, Math.round(drawX), Math.round(drawY), Math.round(drawW), Math.round(drawH));
+    ctx.restore();
   }
+
+  function toAnchor(pxX, pxY) {
+    return {
+      x: Math.round((((pxX / CELL_W) - 0.5) * DISPLAY_W) * 10) / 10,
+      y: Math.round((((pxY / CELL_H) - 1.0) * DISPLAY_H + 12) * 10) / 10
+    };
+  }
+
+  const HEAD_ANCHOR = {
+    down:  toAnchor(54, 14),
+    up:    toAnchor(54, 12),
+    left:  toAnchor(24, 14),
+    right: toAnchor(84, 14)
+  };
+  const SPINE_ANCHOR = {
+    down:  toAnchor(54, 34),
+    up:    toAnchor(54, 37),
+    left:  toAnchor(60, 32),
+    right: toAnchor(48, 32)
+  };
+  const MOUTH_ANCHOR = {
+    down:  toAnchor(54, 19),
+    up:    toAnchor(54, 9),
+    left:  toAnchor(15, 16),
+    right: toAnchor(93, 16)
+  };
 
   const PLESIOSAUR_MODEL = {
     id: 'plesiosaur',
-    name: 'Plesiosaur',
+    name: 'Rắn Biển Plesiosaurus',
     habitat: 'water',
     weightClass: 'heavy',
     limbCount: 4,
     frameW: CELL_W,
     frameH: CELL_H,
-    displayW: 84,
-    displayH: 84,
+    displayW: DISPLAY_W,
+    displayH: DISPLAY_H,
     frames: ['idle_a', 'idle_b', 'walk_a', 'walk_b', 'attack', 'ko_down'],
 
-    // Hỗ trợ cảm ứng Mobile (Tier 3 thân dài cổ cao, bán kính chạm rộng ~24%)
     touchRadius: 50,
-
-    // Tỷ lệ cắt Z-Order 4 hướng
     headOverlayRatio: 0.46,
     tailOverlayRatio: 0.36,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.9 + khóa cứng spineAnchor)
-    headAnchor: {
-      down:  { x: 0,   y: -44 },
-      up:    { x: 0,   y: -46 },
-      left:  { x: -24, y: -40 },
-      right: { x: 24,  y: -40 }
-    },
-    spineAnchor: {
-      down:  { x: 0,  y: -27 },
-      up:    { x: 0,  y: -27 },
-      left:  { x: 3,  y: -27 },
-      right: { x: -3, y: -27 }
-    },
-    saddleAnchor: {
-      down:  { x: 0,  y: -27 },
-      up:    { x: 0,  y: -27 },
-      left:  { x: 3,  y: -27 },
-      right: { x: -3, y: -27 }
-    },
-    mouthAnchor: {
-      down:  { x: 0,   y: -34 },
-      up:    { x: 0,   y: -45 },
-      left:  { x: -31, y: -35 },
-      right: { x: 31,  y: -35 }
-    },
-    // Khai báo muzzleAnchor đồng bộ cho game.js khi bắn chiêu đặc biệt / nguyên tố từ miệng
-    muzzleAnchor: {
-      down:  { x: 0,   y: -32 },
-      up:    { x: 0,   y: -47 },
-      left:  { x: -33, y: -35 },
-      right: { x: 33,  y: -35 }
-    },
+    headAnchor: HEAD_ANCHOR,
+    spineAnchor: SPINE_ANCHOR,
+    saddleAnchor: SPINE_ANCHOR,
+    mouthAnchor: MOUTH_ANCHOR,
+    muzzleAnchor: MOUTH_ANCHOR,
 
-    /**
-     * Bake 6 frame cốt lõi vào Sprite Sheet (dùng cho headOverlay/tailOverlay & tương thích ngược)
-     */
-    drawFrame(ctx, dir, frameName, pal, _px, helpers) {
-      const shading = (helpers && helpers.Shading) || (window.KNG && window.KNG.ModelEngine && window.KNG.ModelEngine.Shading);
-      const isBlink = frameName === 'idle_b';
-      const isSwimA = frameName === 'walk_a';
-      const isSwimB = frameName === 'walk_b';
-      const isAtk = frameName === 'attack';
-
+    drawFrame(ctx, dir, frameName, pal, shading, extra) {
       const pose = {
         isKO: frameName === 'ko_down',
-        isBlink,
-        isAtk,
+        isBlink: false,
+        isAtk: frameName === 'attack',
         anticipation: 0,
-        strike: isAtk ? 1 : 0,
+        strike: frameName === 'attack' ? 0.90 : 0,
         recoil: 0,
-        breathY: (isSwimA || isSwimB) ? -1 : (isBlink ? 1 : 0),
+        breathY: frameName === 'idle_b' ? -1.0 : 0,
         glanceX: 0,
         glanceY: 0,
-        rowF: isSwimA ? -2.2 : isSwimB ? 2.2 : 0,
-        rowR: isSwimA ? -2.0 : isSwimB ? 2.0 : 0,
-        neck0: { dx: 0, dy: 0 },
-        neck1: { dx: 0, dy: 0 },
-        tail0: { dx: isSwimA ? -1.0 : isSwimB ? 1.0 : 0, dy: isSwimA ? 1.0 : isSwimB ? -1.0 : 0 },
-        tail1: { dx: isSwimA ? -1.4 : isSwimB ? 1.4 : 0, dy: isSwimA ? 1.5 : isSwimB ? -1.5 : 0 }
+        neck0: frameName === 'walk_a' ? { dx: 1.0, dy: -1.0 } : (frameName === 'walk_b' ? { dx: -1.0, dy: 1.0 } : { dx: 0, dy: 0 }),
+        neck1: frameName === 'walk_a' ? { dx: 1.8, dy: -1.2 } : (frameName === 'walk_b' ? { dx: -1.8, dy: 1.2 } : { dx: 0, dy: 0 }),
+        tail0: frameName === 'walk_a' ? { dx: 1.2, dy: -1.2 } : (frameName === 'walk_b' ? { dx: -1.2, dy: 1.2 } : { dx: 0, dy: 0 }),
+        tail1: frameName === 'walk_a' ? { dx: 2.0, dy: -2.0 } : (frameName === 'walk_b' ? { dx: -2.0, dy: 2.0 } : { dx: 0, dy: 0 }),
+        legFar: frameName === 'walk_a' ? { x: -2.0, y: -1.6 } : (frameName === 'walk_b' ? { x: 2.0, y: 1.2 } : { x: 0, y: 0 }),
+        legNear: frameName === 'walk_a' ? { x: 2.0, y: 1.2 } : (frameName === 'walk_b' ? { x: -2.0, y: -1.6 } : { x: 0, y: 0 }),
+        isBaby: !!(extra && extra.isBaby),
+        sex: (extra && extra.sex) || (pal && pal.sex) || 'M'
       };
-      renderPlesiosaurPose(ctx, dir, pose, pal, shading);
+      renderPlesiosaurPose(ctx, dir || 'right', pose, pal, shading);
     },
 
-    /**
-     * Render sống động 120-240FPS+ với cổ dài chữ S uốn nhịp, 4 vây mái chèo quạt nước & đớp răng kim 3 pha (0% shadowBlur)
-     */
-    drawLive(ctx, tf, pal, Shading, _OrganicMotion, fAlpha) {
-      const org = tf.organic || {};
-      const limbs = (org.gait && org.gait.limbs) || [];
-      const neckSegs = org.neckSegments || [];
-      const tailSegs = org.tailSegments || [];
-      const atk = tf.atkTf || { anticipation: 0, strike: 0, recoil: 0 };
+    drawLive(ctx, tf, pal, Shading) {
+      if (!LIVE_CELL_CTX) return;
+      const org = (tf && tf.organic) || {};
+      const atk = (tf && tf.attackPhase) || {};
+      const limbs = (tf && tf.limbs) || [];
+      const neckSegs = (org.neck && org.neck.segments) || [];
+      const tailSegs = (org.tail && org.tail.segments) || [];
+      const fAlpha = (tf && tf.hitFlashAlpha) || 0;
 
       const pose = {
-        isKO: tf.isKO || tf.isCorpse,
+        isKO: !!(tf && (tf.isKO || tf.isCorpse)),
         isBlink: !!(org.blink && org.blink.isBlinking),
-        isAtk: tf.isAttacking,
+        isAtk: !!(tf && tf.isAttacking),
         anticipation: atk.anticipation || 0,
         strike: atk.strike || 0,
         recoil: atk.recoil || 0,
         breathY: (org.breath && org.breath.ribShiftY) || 0,
         glanceX: (org.glance && org.glance.yaw) || 0,
         glanceY: (org.glance && org.glance.pitch) || 0,
-        rowF: (limbs[0] && limbs[0].y) || 0,
-        rowR: (limbs[2] && limbs[2].y) || ((limbs[1] && limbs[1].y) || 0),
         neck0: neckSegs[0] || { dx: 0, dy: 0 },
         neck1: neckSegs[1] || neckSegs[0] || { dx: 0, dy: 0 },
         tail0: tailSegs[0] || { dx: 0, dy: 0 },
-        tail1: tailSegs[1] || tailSegs[0] || { dx: 0, dy: 0 }
+        tail1: tailSegs[1] || tailSegs[0] || { dx: 0, dy: 0 },
+        legFar: limbs[0] || { x: 0, y: 0 },
+        legNear: limbs[1] || { x: 0, y: 0 },
+        isBaby: !!(tf && (tf.isBaby || tf.isCuteForm || tf.formKey === 'juv')),
+        sex: (tf && tf.sex) || (pal && pal.sex) || 'M'
       };
 
       LIVE_CELL_CTX.clearRect(0, 0, CELL_W, CELL_H);
       LIVE_CELL_CTX.save();
-      renderPlesiosaurPose(LIVE_CELL_CTX, tf.dir, pose, pal, Shading);
+      renderPlesiosaurPose(LIVE_CELL_CTX, (tf && tf.dir) || 'right', pose, pal, Shading);
       LIVE_CELL_CTX.restore();
 
       blitLiveWithOutline(ctx, tf, pal, fAlpha);
     }
   };
 
-  window.CUSTOM_CREATURE_MODELS[PLESIOSAUR_MODEL.id] = PLESIOSAUR_MODEL;
-})();
-
-
-
+  global.CUSTOM_CREATURE_MODELS[PLESIOSAUR_MODEL.id] = PLESIOSAUR_MODEL;
+})(typeof window !== 'undefined' ? window : globalThis);

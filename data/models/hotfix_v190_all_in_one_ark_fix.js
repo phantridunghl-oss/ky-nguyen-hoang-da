@@ -987,19 +987,24 @@
     const fw = (sheetEntry && sheetEntry.fw) || tf.model.frameW || 64;
     const fh = (sheetEntry && sheetEntry.fh) || tf.model.frameH || 64;
 
+    const isRoc = mid === 'roc';
     const spineMap = tf.model.spineAnchor || tf.model.saddleAnchor;
     const rawSp = (spineMap && (spineMap[dir] || spineMap.right)) || { x: 0, y: -24 };
     const dispW = Math.max(1, tf.model.displayW || fw);
-    const normX = (dir === 'up' || dir === 'down')
-      ? 0.5
-      : clamp(0.5 + (rawSp.x / dispW), 0.25, 0.75);
-    const centerCol = clamp(Math.round(normX * fw), 2, fw - 3);
+    const normX = isRoc
+      ? ((dir === 'up' || dir === 'down') ? 0.5 : clamp(0.5 + (rawSp.x / dispW) * 0.25, 0.45, 0.55))
+      : ((dir === 'up' || dir === 'down') ? 0.5 : clamp(0.5 + (rawSp.x / dispW), 0.25, 0.75));
+    const centerCol = isRoc
+      ? clamp(Math.round(normX * fw), Math.floor(fw * 0.42), Math.ceil(fw * 0.58))
+      : clamp(Math.round(normX * fw), 2, fw - 3);
+    const colHalfSpan = isRoc ? 2 : 3;
+    const rocMinBackRow = isRoc ? Math.floor(fh * 0.30) : 0;
 
-    // Nguồn 1: `topRowByDir` đã quét sẵn từ sheetEntry
-    if ((dir === 'left' || dir === 'right') && sheetEntry && sheetEntry.topRowByDir && sheetEntry.topRowByDir[dir]) {
+    // Nguồn 1: `topRowByDir` đã quét sẵn từ sheetEntry (với `roc`, chỉ dùng khi không có sheet để quét sâu bỏ sải cánh cao)
+    if (!isRoc && (dir === 'left' || dir === 'right') && sheetEntry && sheetEntry.topRowByDir && sheetEntry.topRowByDir[dir]) {
       const arr = sheetEntry.topRowByDir[dir];
       const samples = [];
-      for (let dx = -3; dx <= 3; dx++) {
+      for (let dx = -colHalfSpan; dx <= colHalfSpan; dx++) {
         const c = clamp(centerCol + dx, 0, fw - 1);
         if (arr[c] >= 0 && arr[c] < fh - 2) samples.push(arr[c]);
       }
@@ -1027,10 +1032,10 @@
           const idata = buf.ctx.getImageData(0, 0, fw, fh).data;
           const samples = [];
           let maxBottom = -1;
-          for (let dx = -3; dx <= 3; dx++) {
+          for (let dx = -colHalfSpan; dx <= colHalfSpan; dx++) {
             const x = clamp(centerCol + dx, 0, fw - 1);
             let colTop = -1;
-            for (let y = 0; y < fh; y++) {
+            for (let y = rocMinBackRow; y < fh; y++) {
               const a = idata[(y * fw + x) * 4 + 3];
               if (a > 80) {
                 if (colTop < 0) colTop = y;
@@ -1042,14 +1047,35 @@
           if (samples.length > 0) {
             samples.sort((a, b) => a - b);
             const medRow = samples[Math.floor(samples.length * 0.5)];
+            const backRatio = isRoc ? clamp(medRow / fh, 0.34, 0.60) : (medRow / fh);
             const res = {
-              backRowRatio: medRow / fh,
+              backRowRatio: backRatio,
               bottomRowRatio: (maxBottom >= 0 ? maxBottom : (fh - 1)) / fh
             };
             _backPixelCache.set(cacheKey, res);
             return res;
           }
         } catch (_) {}
+      }
+    }
+
+    // Fallback cho `roc` nếu không quét được trực tiếp sheet: khóa vùng thân giữa trong topRowByDir
+    if (isRoc && (dir === 'left' || dir === 'right') && sheetEntry && sheetEntry.topRowByDir && sheetEntry.topRowByDir[dir]) {
+      const arr = sheetEntry.topRowByDir[dir];
+      const samples = [];
+      for (let dx = -colHalfSpan; dx <= colHalfSpan; dx++) {
+        const c = clamp(centerCol + dx, 0, fw - 1);
+        if (arr[c] >= rocMinBackRow && arr[c] < fh - 2) samples.push(arr[c]);
+      }
+      if (samples.length > 0) {
+        samples.sort((a, b) => a - b);
+        const medRow = samples[Math.floor(samples.length * 0.5)];
+        const bottomY = (sheetEntry.dirBounds && sheetEntry.dirBounds[dir])
+          ? sheetEntry.dirBounds[dir].bottomY
+          : (fh - 1);
+        const res = { backRowRatio: clamp(medRow / fh, 0.34, 0.60), bottomRowRatio: bottomY / fh };
+        _backPixelCache.set(cacheKey, res);
+        return res;
       }
     }
 
@@ -1063,12 +1089,28 @@
    */
   function snapSaddleToActualBack(tf) {
     if (!tf || !tf.saddle || tf._v190SaddleSnapped) return tf;
+    const origSaddleX = tf.saddle.x;
+    const origSaddleY = tf.saddle.y;
     const dir = tf.dir || 'right';
-    const ts = tf.totalScale || 1;
-    const ay = tf.aspectY || 1;
-    const drawH = tf.drawH || ((tf.model && tf.model.displayH) || 56) * ts * ay;
-    const yOff = (typeof tf.yOff === 'number') ? tf.yOff : ((tf.inWater ? 6 : 4) * ts);
-    const footCorr = (typeof tf.footCorr === 'number') ? tf.footCorr : 0;
+    const ts = (typeof tf.totalScale === 'number' && Number.isFinite(tf.totalScale) && tf.totalScale > 0) ? tf.totalScale : 1;
+    const ay = (typeof tf.aspectY === 'number' && Number.isFinite(tf.aspectY) && tf.aspectY > 0) ? tf.aspectY : 1;
+    const hasExplicitDrawH = tf.drawH !== undefined && tf.drawH !== null;
+    const drawH = hasExplicitDrawH ? tf.drawH : (((tf.model && tf.model.displayH) || 56) * ts * ay);
+
+    // Chặn NaN / Infinity trên drawH, pivotX, anchorY, saddle.x, saddle.y -> giữ nguyên tọa độ gốc
+    if (
+      !Number.isFinite(drawH) || drawH <= 0 ||
+      !Number.isFinite(tf.pivotX) ||
+      !Number.isFinite(tf.anchorY) ||
+      !Number.isFinite(origSaddleX) ||
+      !Number.isFinite(origSaddleY)
+    ) {
+      tf._v190SaddleSnapped = true;
+      return tf;
+    }
+
+    const yOff = (typeof tf.yOff === 'number' && Number.isFinite(tf.yOff)) ? tf.yOff : ((tf.inWater ? 6 : 4) * ts);
+    const footCorr = (typeof tf.footCorr === 'number' && Number.isFinite(tf.footCorr)) ? tf.footCorr : 0;
     const mid = tf.mid || (tf.model && tf.model.id) || '';
 
     const scan = getActualBackRowRatio(tf);
@@ -1076,7 +1118,7 @@
 
     let newLocalSpineY = null;
 
-    if (scan && typeof scan.backRowRatio === 'number') {
+    if (scan && typeof scan.backRowRatio === 'number' && Number.isFinite(scan.backRowRatio)) {
       if (dir === 'left' || dir === 'right') {
         newLocalSpineY = (-drawH + yOff) + (scan.backRowRatio * drawH) + sinkPx + footCorr;
       } else if (dir === 'up') {
@@ -1086,30 +1128,43 @@
         const frontRatio = scan.backRowRatio + (scan.bottomRowRatio - scan.backRowRatio) * 0.34;
         newLocalSpineY = (-drawH + yOff) + (frontRatio * drawH) + (2.5 * ts * ay) + footCorr;
       }
-    } else if (tf.spineAnchor && typeof tf.spineAnchor.localY === 'number') {
+    } else if (tf.spineAnchor && typeof tf.spineAnchor.localY === 'number' && Number.isFinite(tf.spineAnchor.localY)) {
       // Fallback: gỡ phần nâng thừa -12px của hotfix_v185 và ép xuống ôm sát lưng
       newLocalSpineY = tf.spineAnchor.localY + (9.5 + (SPECIES_SADDLE_SINK_EXTRA[mid] ? 1.5 : 0)) * ts * ay + footCorr;
     }
 
     if (newLocalSpineY !== null && Number.isFinite(newLocalSpineY)) {
-      const localSpineX = (tf.spineAnchor && typeof tf.spineAnchor.localX === 'number') ? tf.spineAnchor.localX : 0;
-      const sScaledX = localSpineX * (tf.scaleX || 1);
-      const sScaledY = newLocalSpineY * (tf.scaleY || 1);
-      const cs = Math.cos(tf.rot || 0);
-      const sn = Math.sin(tf.rot || 0);
+      let localSpineX = (tf.spineAnchor && typeof tf.spineAnchor.localX === 'number' && Number.isFinite(tf.spineAnchor.localX))
+        ? tf.spineAnchor.localX
+        : 0;
+      if (mid === 'roc') {
+        localSpineX = clamp(localSpineX, -3 * ts, 3 * ts);
+      }
+      const sx = (typeof tf.scaleX === 'number' && Number.isFinite(tf.scaleX)) ? tf.scaleX : 1;
+      const sy = (typeof tf.scaleY === 'number' && Number.isFinite(tf.scaleY)) ? tf.scaleY : 1;
+      const rot = (typeof tf.rot === 'number' && Number.isFinite(tf.rot)) ? tf.rot : 0;
+      const sScaledX = localSpineX * sx;
+      const sScaledY = newLocalSpineY * sy;
+      const cs = Math.cos(rot);
+      const sn = Math.sin(rot);
       const spineX = tf.pivotX + (sScaledX * cs - sScaledY * sn);
       const spineY = tf.anchorY + (sScaledX * sn + sScaledY * cs);
 
-      tf.spineAnchor = {
-        x: spineX,
-        y: spineY,
-        rot: tf.rot || 0,
-        localX: localSpineX,
-        localY: newLocalSpineY
-      };
-      tf.saddle.x = spineX;
-      tf.saddle.y = spineY;
-      tf.saddle.spineAnchor = tf.spineAnchor;
+      if (Number.isFinite(spineX) && Number.isFinite(spineY)) {
+        tf.spineAnchor = {
+          x: spineX,
+          y: spineY,
+          rot: rot,
+          localX: localSpineX,
+          localY: newLocalSpineY
+        };
+        tf.saddle.x = spineX;
+        tf.saddle.y = spineY;
+        tf.saddle.spineAnchor = tf.spineAnchor;
+      } else {
+        tf.saddle.x = origSaddleX;
+        tf.saddle.y = origSaddleY;
+      }
     }
 
     tf._v190SaddleSnapped = true;
