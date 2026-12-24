@@ -1,6 +1,6 @@
 ﻿/**
  * ============================================================================
- *  KỶ NGUYÊN HOANG DÃ — FRAME PACING & 240FPS+ OPTIMIZER (v1.8.7)
+ *  KỶ NGUYÊN HOANG DÃ — FRAME PACING & 240FPS+ OPTIMIZER (v1.8.9)
  *  File: data/models/frame_pacing_optimizer_v18.js
  * ============================================================================
  *  Module tối ưu hiệu năng độc lập — tự động hook/patch sạch vào:
@@ -20,14 +20,14 @@
   const KNG = root.KNG;
 
   // Chống nạp trùng
-  if (KNG.FramePacingOptimizer && KNG.FramePacingOptimizer._installed && KNG.FramePacingOptimizer.version === '1.8.7') {
+  if (KNG.FramePacingOptimizer && KNG.FramePacingOptimizer._installed && KNG.FramePacingOptimizer.version === '1.8.9') {
     return;
   }
 
   // ==========================================================================
   // 1. CẤU HÌNH HIỆU NĂNG 120-240FPS+
   // ==========================================================================
-  const VERSION = '1.8.7';
+  const VERSION = '1.8.9';
   const CULL_MARGIN_PX = 96;          // Biên an toàn Viewport Culling trước khi Y-Sort
   const MAX_DT_SEC = 0.05;            // Kẹp cứng dt tối đa 50ms chống nhảy vọt vị trí
   const EMA_DT_ALPHA = 0.16;          // Hệ số làm mượt EMA Delta-Time
@@ -811,3 +811,4 @@
   KNG.FramePacingOptimizer = FramePacingOptimizer;
   root.FramePacingOptimizer = FramePacingOptimizer;
 })(typeof window !== 'undefined' ? window : globalThis);
+

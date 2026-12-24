@@ -1,6 +1,6 @@
-/**
+﻿/**
  * ============================================================================
- * KỶ NGUYÊN HOANG DÃ — HOTFIX v1.8.7: CHUẨN HÓA PHÍM TẮT & CHIÊU THỨC CHUẨN ARK
+ * KỶ NGUYÊN HOANG DÃ — HOTFIX v1.8.9: CHUẨN HÓA PHÍM TẮT & CHIÊU THỨC CHUẨN ARK
  * Đường dẫn lưu file: data/models/hotfix_v187_keybind_skill_remap.js
  * ============================================================================
  * Module độc lập tự động hook sạch ở cuối index.html (sau js/game.js và
@@ -39,10 +39,10 @@
     return;
   }
 
-  const VERSION = '1.8.7';
+  const VERSION = '1.8.9';
   const KEYBIND_STORAGE_KEY = 'KNG_KEYBINDS';
 
-  // Bảng phím mặc định chuẩn hóa v1.8.7 (0% trùng lặp)
+  // Bảng phím mặc định chuẩn hóa v1.8.9 (0% trùng lặp)
   const REMAP_DEFAULTS = {
     up: 'KeyW',
     down: 'KeyS',
@@ -314,7 +314,7 @@
     const SA = KNG.SkillAim;
     if (!SA || SA._v187RemapHooked) return;
 
-    // 1. Điều hướng commit của Hold-to-Aim theo sơ đồ v1.8.7:
+    // 1. Điều hướng commit của Hold-to-Aim theo sơ đồ v1.8.9:
     //    - slot 'skillQ' khi đang cưỡi -> Đòn 3 (triggerMountSpecial) thay vì Đòn 2 bị trùng!
     //    - slot 'skillQ' khi đi bộ     -> giữ nguyên Chiêu Q của Tướng!
     //    - slot 'skillC' (phím R khi cưỡi) -> Đòn 4 (triggerMountBioSkill) trực tiếp!
@@ -702,7 +702,7 @@
       }
     }
 
-    // Chèn bảng tóm tắt sơ đồ chuẩn ARK v1.8.7 ngay dưới keybind-grid (chỉ chèn 1 lần)
+    // Chèn bảng tóm tắt sơ đồ chuẩn ARK v1.8.9 ngay dưới keybind-grid (chỉ chèn 1 lần)
     if (!body.querySelector('.v187-kb-card')) {
       const kQ = fmtKey(getBind('skillQ'));
       const kR = fmtKey(getBind('mountSkill'));
@@ -717,7 +717,7 @@
       const card = document.createElement('div');
       card.className = 'v187-kb-card';
       card.innerHTML = `
-        <h5>🎮 Sơ Đồ Chuẩn ARK v1.8.7 (0% Trùng Phím — PC &amp; Mobile)</h5>
+        <h5>🎮 Sơ Đồ Chuẩn ARK v1.8.9 (0% Trùng Phím — PC &amp; Mobile)</h5>
         <div class="v187-kb-grid">
           <div><b>Đi bộ:</b> <span class="v187-kb-tag">LMB</span> Đánh • <span class="v187-kb-tag">${kQ}</span> Chiêu Tướng • <span class="v187-kb-tag">${kR}</span> Nạp Đạn</div>
           <div><b>Sinh tồn:</b> <span class="v187-kb-tag">${kC}</span> Chỉ Lặn/Nổi • <span class="v187-kb-tag">${kB}</span> Chỉ Số • <span class="v187-kb-tag">${kX}</span> Đổi Đạn</div>

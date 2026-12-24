@@ -2,8 +2,8 @@
  * Đường dẫn lưu file: data/models/model_swamp_spider.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #24 (Đợt 5 — Đầm Lầy & Thủy Sinh Cận Bờ)
  * Loài: Nhện Đầm Lầy (id: 'swamp_spider') — Hệ Nước/Đầm Lầy | Tier 1 (Bắn Độc Tầm Xa RANGED #8aff42, ⚥)
- * Chuẩn v1.8.7 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.7: grid 44x44 chuẩn gốc, weightClass 'light',
+ * Chuẩn v1.8.9 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.9: grid 44x44 chuẩn gốc, weightClass 'light',
  *   limbCount 8 (8 chân khớp nhọn bước so le 4+4), Pre-baked Sheet (6 frame) + drawLive qua Offscreen Canvas 44x44 tái sử dụng.
  * - Giải phẫu đặc trưng: Bụng nhện căng tròn mang hoa văn đồng hồ cát dạ quang xanh độc (+15% điểm nhấn, #9eff42)
  *   trên nền vỏ kitin tím thẫm (#4f3859) 3 sắc độ thể tích, 8 chân khớp gập khuỷu sắc nét (4 chân bên xa tối hơn 20%),
@@ -387,7 +387,7 @@
     headOverlayRatio: 0.40,
     tailOverlayRatio: 0.42,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.7 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.9 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -24 },
       up:    { x: 0,   y: -29 },
@@ -494,5 +494,6 @@
 
   window.CUSTOM_CREATURE_MODELS[SWAMP_SPIDER_MODEL.id] = SWAMP_SPIDER_MODEL;
 })();
+
 
 

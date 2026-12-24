@@ -1,13 +1,13 @@
 ﻿/**
  * ============================================================================
- * KỶ NGUYÊN HOANG DÃ — HOTFIX v1.8.7: ZERO-FLICKER, GROUND-LOCKED FLORA &
+ * KỶ NGUYÊN HOANG DÃ — HOTFIX v1.8.9: ZERO-FLICKER, GROUND-LOCKED FLORA &
  * ORGANIC HD PIXEL-ART TERRAIN ENGINE (PC ZERO-STUTTER + SEAMLESS 512PX)
  * File: data/models/hotfix_v186_terrain_flora_flicker.js
  * ============================================================================
  * Cách tích hợp:
  *   Nhúng 1 thẻ <script> duy nhất ở CUỐI cùng trong index.html (sau js/game.js,
  *   frame_pacing_optimizer_v18.js và hotfix_v185_render_saddle.js):
- *     <script src="data/models/hotfix_v186_terrain_flora_flicker.js?v=1.8.7"></script>
+ *     <script src="data/models/hotfix_v186_terrain_flora_flicker.js?v=1.8.9"></script>
  *
  * Giải quyết triệt để các lỗi hiển thị & giật khung hình (0% ctx.shadowBlur,
  * imageSmoothingEnabled = false, ổn định 120–240FPS+ Desktop & Mobile):
@@ -57,7 +57,7 @@
   // ==========================================================================
   // 0. HẰNG SỐ CẤU HÌNH & TIỆN ÍCH TOÁN HỌC / LUT / MÀU SẮC (ZERO-GC)
   // ==========================================================================
-  const VERSION = '1.8.7';
+  const VERSION = '1.8.9';
   const CHUNK_WORLD_PX = 512;       // Kích thước mỗi Terrain Chunk trong World Space
   const CHUNK_CANVAS_PX = 512;      // Độ phân giải HD 1:1 (512x512px) cho mỗi Chunk
   const HD_TEXEL = 2;               // Kích thước hạt pixel art HD (2x2px sắc nét)
@@ -276,7 +276,7 @@
           configurable: true,
           enumerable: false,
           get: function () { return null; },
-          set: function () { /* Chuyển quyền render chunk sang HD Zero-Flicker v1.8.7 */ }
+          set: function () { /* Chuyển quyền render chunk sang HD Zero-Flicker v1.8.9 */ }
         });
         canvas._v186NeutralizedV185 = true;
       } catch (_e) {
@@ -2430,3 +2430,4 @@
   KNG.HotfixV186 = HotfixV186;
   root.HotfixV186 = HotfixV186;
 })(typeof window !== 'undefined' ? window : globalThis);
+

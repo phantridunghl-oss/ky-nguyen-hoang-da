@@ -1243,7 +1243,7 @@
   };
 
   const API = {
-    version: '1.8.7',
+    version: '1.8.9',
     HOTBAR_SIZE,
     HOTBAR_KEYS,
     Hotbar10Controller,
@@ -1268,6 +1268,7 @@
   global.KNG.ArkHudOverhaul = API;
   global.KNHD_ARK_OVERHAUL_V151 = API;
 })(typeof window !== 'undefined' ? window : globalThis);
+
 
 
 

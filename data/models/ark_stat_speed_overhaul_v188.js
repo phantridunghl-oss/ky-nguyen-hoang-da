@@ -1,6 +1,6 @@
-/**
+﻿/**
  * ============================================================================
- * KỶ NGUYÊN HOANG DÃ — ARK STAT, LEVEL & SPEED OVERHAUL v1.8.8
+ * KỶ NGUYÊN HOANG DÃ — ARK STAT, LEVEL & SPEED OVERHAUL v1.8.9
  * File: data/models/ark_stat_speed_overhaul_v188.js
  * Load order: Nhúng ở cuối index.html (sau expansion_mythic_sauropods_v188.js,
  *             js/taming.js, knhd_patch_ark_weight_stats.js, ark_balance_engine.js
@@ -37,10 +37,10 @@
   }
 
   // ============================================================================
-  // 1. HẰNG SỐ CẤU HÌNH CHUẨN ARK v1.8.8
+  // 1. HẰNG SỐ CẤU HÌNH CHUẨN ARK v1.8.9
   // ============================================================================
   const CONFIG = {
-    VERSION: '1.8.8',
+    VERSION: '1.8.9',
 
     // Cấp độ người chơi
     BASE_MAX_LEVEL: 300,
@@ -920,7 +920,7 @@
       box.className = 'card active';
       box.style.marginTop = '8px';
       box.innerHTML =
-        `<div class="card-title">⚡ ARK Overhaul v1.8.8 (Lv.500 / Pet +300 / Wild Cap)</div>` +
+        `<div class="card-title">⚡ ARK Overhaul v1.8.9 (Lv.500 / Pet +300 / Wild Cap)</div>` +
         `<div class="stat-row"><span>Trần Thú Hoang: <b id="v188-gm-wcap-lbl">Lv.${curCap}</b></span>` +
         `<div style="display:flex;gap:4px;flex-wrap:wrap">` +
         CONFIG.WILD_LEVEL_PRESETS.map(v =>

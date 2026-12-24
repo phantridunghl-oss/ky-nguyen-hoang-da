@@ -2,8 +2,8 @@
  * Đường dẫn lưu file: data/models/model_boss_leviathan.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #50 (Chốt Đợt 10 — Siêu Boss 5/5 — Hoàn Thiện Trọn Bộ 50/50!)
  * Siêu Boss: Leviathan Kraken (id: 'boss_leviathan') — Hệ Nước/Vực Thẳm | Thủy Thần Lv.95 (Nguyên tố Băng Ice)
- * Chuẩn v1.8.7 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.7: grid 64x64 (Siêu Boss Vực Thẳm, displayW/H = 124x124),
+ * Chuẩn v1.8.9 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.9: grid 64x64 (Siêu Boss Vực Thẳm, displayW/H = 124x124),
  *   weightClass 'colossal', limbCount 6 (6 xúc tu khổng lồ uốn lượn + đôi vây cánh vực thẳm), Pre-baked Sheet (6 frame)
  *   + drawLive qua Offscreen Canvas 64x64 tái sử dụng (0 cấp phát mỗi frame, 0% shadowBlur).
  * - Giải phẫu đặc trưng: Vòm đầu Thủy Thần Kraken khổng lồ 3 sắc độ thể tích (#1b3b6f) đội vương miện 3 gai băng & đôi vây
@@ -375,7 +375,7 @@
     // Hỗ trợ cảm ứng Mobile (Siêu Boss Thủy Thần 6 xúc tu xòe rộng, bán kính chạm lớn ~24%)
     touchRadius: 74,
 
-    // Tỷ lệ tách lớp Z-Order 4 hướng chuẩn v1.8.7 (vòm đầu / xúc tu che đúng lớp khi kỵ sĩ cưỡi hoặc bơi sau vật cản)
+    // Tỷ lệ tách lớp Z-Order 4 hướng chuẩn v1.8.9 (vòm đầu / xúc tu che đúng lớp khi kỵ sĩ cưỡi hoặc bơi sau vật cản)
     headOverlayRatio: 0.46,
     tailOverlayRatio: 0.36,
 
@@ -413,7 +413,7 @@
     },
 
     /**
-     * Vẽ 1 frame tĩnh vào cell 64x64 cho Pre-baked Sprite Sheet 6 frame (tương thích 100% v1.8.7 & v1.8.7)
+     * Vẽ 1 frame tĩnh vào cell 64x64 cho Pre-baked Sprite Sheet 6 frame (tương thích 100% v1.8.9 & v1.8.9)
      */
     drawFrame(ctx, dir, frameName, pal) {
       const Engine = window.KNG && window.KNG.ModelEngine;
@@ -545,5 +545,6 @@
 
   window.CUSTOM_CREATURE_MODELS['boss_leviathan'] = BOSS_LEVIATHAN_MODEL;
 })();
+
 
 

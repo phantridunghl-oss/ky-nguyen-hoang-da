@@ -1,6 +1,6 @@
 ﻿/**
  * ============================================================================
- * KỶ NGUYÊN HOANG DÃ — SELF-PATCHING HOTFIX MODULE v1.8.7
+ * KỶ NGUYÊN HOANG DÃ — SELF-PATCHING HOTFIX MODULE v1.8.9
  * File: data/models/hotfix_v185_render_saddle.js
  * ============================================================================
  * Cơ chế: Module Vá Nóng Tự Động Hook (nhúng thẻ <script> vào index.html ngay
@@ -57,7 +57,7 @@
   // ==========================================================================
   // 0. HẰNG SỐ CẤU HÌNH HIỆU NĂNG & ĐỒNG HỒ CHÍNH XÁC
   // ==========================================================================
-  const VERSION = '1.8.7';
+  const VERSION = '1.8.9';
   const ZONE_GRID_LRU_MAX = 24;        // Lưu lưới địa hình toán học tối đa 24 vùng gần nhất
   const MAX_SPRITE_BAKES_PER_FRAME = 1;// Tối đa 1 sprite phụ bake mới mỗi frame khi vào vùng mới
   const BANNER_DURATION_MS = 2600;     // Thời gian hiển thị Banner khu vực mới: 2.6s
@@ -1251,3 +1251,4 @@
     SPECIES_SADDLE_PROFILES: SPECIES_SADDLE_PROFILES
   };
 })(typeof window !== 'undefined' ? window : globalThis);
+

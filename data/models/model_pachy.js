@@ -2,8 +2,8 @@
  * Đường dẫn lưu file: data/models/model_pachy.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #07 (Đợt 2 — Thú Săn Mồi & Thảo Nguyên)
  * Loài: Pachy / Pachycephalosaurus (id: 'pachy') — Hệ Cạn | Tier 1 | Ăn cỏ húc sọ vòm (spd 118)
- * Chuẩn v1.8.7 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.7: weightClass 'light', limbCount 2,
+ * Chuẩn v1.8.9 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.9: weightClass 'light', limbCount 2,
  *   Pre-baked Sheet (6 frame cốt lõi) + drawLive siêu tốc qua Offscreen Scratch Canvas tái sử dụng.
  * - Giải phẫu đặc trưng: Vòm sọ xương kem ngà khổng lồ (#f5dfb8) bóng loáng đỉnh vòm + vành gai xương
  *   quanh gáy (+15% tỷ lệ điểm nhấn; con Đực vòm sọ cao & gai ngoài sắc nhọn), thân 2 chân mập chắc
@@ -429,7 +429,7 @@
     headOverlayRatio: 0.45,
     tailOverlayRatio: 0.42,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.7 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.9 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -27 },
       up:    { x: 0,   y: -27 },
@@ -523,5 +523,6 @@
 
   window.CUSTOM_CREATURE_MODELS[PACHY_MODEL.id] = PACHY_MODEL;
 })();
+
 
 

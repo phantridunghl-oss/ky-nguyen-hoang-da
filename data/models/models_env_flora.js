@@ -1,6 +1,6 @@
 ﻿/* ==========================================================================
  * KỶ NGUYÊN HOANG DÃ — ENV FLORA & TREES 2.5D (12 BIOMES + CAMP + 6 HANG ĐỘNG)
- * Đường dẫn: data/models/models_env_flora.js (v1.8.7 HD 2.5D)
+ * Đường dẫn: data/models/models_env_flora.js (v1.8.9 HD 2.5D)
  * --------------------------------------------------------------------------
  * Chuẩn HD Pixel Art 2.5D Tự Nhiên & Sống Động (120–240FPS+, 0% shadowBlur):
  *  - Đa dạng dáng cây theo đúng 12 vùng sinh thái + Camp + 6 hang động:
@@ -28,7 +28,7 @@
   'use strict';
 
   const KNG = (global.KNG = global.KNG || {});
-  const VERSION = '1.8.7';
+  const VERSION = '1.8.9';
   const OUTLINE = [15, 20, 18, 255];
 
   const _canopyCache = new Map();
@@ -855,7 +855,7 @@
   }
 
   // ------------------------------------------------------------------------
-  // 10. PUBLIC API — KNG.EnvFlora (v1.8.7)
+  // 10. PUBLIC API — KNG.EnvFlora (v1.8.9)
   // ------------------------------------------------------------------------
   const EnvFlora = {
     VERSION: VERSION,
@@ -1074,4 +1074,5 @@
 
   KNG.EnvFlora = EnvFlora;
 })(typeof window !== 'undefined' ? window : globalThis);
+
 

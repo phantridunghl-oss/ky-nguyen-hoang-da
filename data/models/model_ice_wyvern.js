@@ -2,8 +2,8 @@
  * Đường dẫn lưu file: data/models/model_ice_wyvern.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #37 (Đợt 8 — Rồng Nguyên Tố & Cơ Khí Tiền Sử)
  * Loài: Băng Long (id: 'ice_wyvern') — Hệ Không | Tier 3 (Rồng Băng Phun Hơi Thở Đóng Băng RANGED #5be8ff)
- * Chuẩn v1.8.7 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.7: grid 56x56 (Tier 3 Elemental Dragon), weightClass 'colossal',
+ * Chuẩn v1.8.9 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.9: grid 56x56 (Tier 3 Elemental Dragon), weightClass 'colossal',
  *   limbCount 2 (đôi cánh Wyvern viền nhũ băng toàn biên độ + chân vuốt băng), Pre-baked Sheet (6 frame) + drawLive qua Offscreen Canvas 56x56 tái sử dụng.
  * - Giải phẫu đặc trưng: Vương miện gai băng phân nhánh nhiều đỉnh (+15% điểm nhấn) tinh thể băng (#d6f8ff),
  *   đôi cánh Wyvern viền răng cưa nhũ băng khung vảy xanh sông băng 3 sắc độ thể tích (#3899cc) căng màng băng phát sáng (#5be8ff),
@@ -464,7 +464,7 @@
     headOverlayRatio: 0.44,
     tailOverlayRatio: 0.38,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.7 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.9 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -38 },
       up:    { x: 0,   y: -44 },
@@ -566,5 +566,6 @@
 
   window.CUSTOM_CREATURE_MODELS[ICE_WYVERN_MODEL.id] = ICE_WYVERN_MODEL;
 })();
+
 
 

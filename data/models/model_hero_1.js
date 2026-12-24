@@ -1,5 +1,5 @@
 ﻿/* ==========================================================================
- * KỶ NGUYÊN HOANG DÃ — HERO #1: THỢ SĂN RỪNG SÂU (`hunter`) — v1.8.7 HD 2.5D
+ * KỶ NGUYÊN HOANG DÃ — HERO #1: THỢ SĂN RỪNG SÂU (`hunter`) — v1.8.9 HD 2.5D
  * Đường dẫn: data/models/model_hero_1.js
  * --------------------------------------------------------------------------
  * Chuẩn HD Pixel Art 2.5D Tự Nhiên & Sống Động (120–240FPS+):
@@ -330,5 +330,6 @@
     }
   });
 })(typeof window !== 'undefined' ? window : globalThis);
+
 
 

@@ -1,8 +1,8 @@
 ﻿/* ==========================================================================
- * KỶ NGUYÊN HOANG DÃ — HERO RENDER HOOK & MODULAR EQUIP SYNC (v1.8.7)
+ * KỶ NGUYÊN HOANG DÃ — HERO RENDER HOOK & MODULAR EQUIP SYNC (v1.8.9)
  * Đường dẫn: data/models/hero_render_hook.js
  * --------------------------------------------------------------------------
- * Kết nối trực tiếp KNG.HeroEngine v1.8.7 vào KNG.Render:
+ * Kết nối trực tiếp KNG.HeroEngine v1.8.9 vào KNG.Render:
  *  - Đồng bộ hóa slot `legs` trong player.equipSlots để hỗ trợ đủ 6 slot rời
  *    (head, chest, hands, legs, feet, offhand) theo chuẩn ARK Mix & Match.
  *  - Tương thích ngược 100% với armorId chuỗi cũ khi các ô slot đang trống.
@@ -56,10 +56,10 @@
     const R = KNG.Render;
     const Engine = KNG.HeroEngine;
     if (!R || !Engine) return false;
-    if (R._heroHookInstalled && R._heroHookVersion === '1.8.7') return true;
+    if (R._heroHookInstalled && R._heroHookVersion === '1.8.9') return true;
 
     R._heroHookInstalled = true;
-    R._heroHookVersion = '1.8.7';
+    R._heroHookVersion = '1.8.9';
     R._liveState = R._liveState || null;
 
     detachLegacySpriteKeys(Engine);
@@ -162,5 +162,6 @@
     installHeroRenderHook();
   }
 })(typeof window !== 'undefined' ? window : globalThis);
+
 
 

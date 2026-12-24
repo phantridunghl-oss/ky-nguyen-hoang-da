@@ -1,8 +1,8 @@
 ﻿/**
- * Kỷ Nguyên Hoang Dã: Ký Ức Thép — HD Pixel Art 2.5D Creature Model Engine (v1.8.7 — Hình Thái Kép)
+ * Kỷ Nguyên Hoang Dã: Ký Ức Thép — HD Pixel Art 2.5D Creature Model Engine (v1.8.9 — Hình Thái Kép)
  * Đặt file tại: data/models/creature_model_engine.js (load TRƯỚC các file model_<id>.js và js/render.js)
  *
- * Kiến trúc v1.8.7 — Hình Thái Kép (Cute Juvenile vs. Sleek Adult) & 120-240FPS+:
+ * Kiến trúc v1.8.9 — Hình Thái Kép (Cute Juvenile vs. Sleek Adult) & 120-240FPS+:
  * 0. Hệ Hình Thái Kép (Dual-Form Morphology):
  *    - Thú Trưởng Thành (!isBaby & loài trung/lớn/săn mồi/rồng/mecha/boss): Tỷ lệ trường mình thanh thoát
  *      (left/right aspectX ~ 1.18–1.30, up/down thu gọn hông săn chắc aspectX ~ 0.86–0.92), đổ bóng thể tích 4 sắc độ oai vệ.
@@ -18,11 +18,11 @@
  * 2. Bộ hỗ trợ đổ bóng 2.5D Thể tích (Volumetric 2.5D Shading):
  *    - 3 sắc độ chuẩn thể tích: Base (thân chính) -> Mid-Shadow (bóng dưới bụng) -> Rim Highlight (viền sáng sống lưng).
  *    - Tách chiều sâu chân/cánh/sừng phía xa tối hơn 18-22% (mặc định 20%) kèm dịch lạnh nhẹ tạo khối 2.5D rõ nét.
- * 3. Kỷ luật 120-240FPS+ & Tương thích ngược 100% v1.8.7:
+ * 3. Kỷ luật 120-240FPS+ & Tương thích ngược 100% v1.8.9:
  *    - 0% shadowBlur: Toàn bộ sprite, bóng đổ 2.5D, yên cưỡi & hiệu ứng flash dùng Offscreen Canvas / Pre-baked Cache.
  *    - Giữ chuẩn Bottom-Center Foot Anchor, khóa cứng Yên cưỡi vào spineAnchor và Z-Order 4 hướng
  *      (khi quay down: đầu/cổ/sừng/cánh trước đè lên mũi yên; khi quay up: đuôi/cánh sau đè lên lưng người cưỡi).
- *    - Tương thích ngược 100% với mọi file model_*.js v1.8.7 cũ chưa nâng cấp và mọi điểm gọi trong js/render.js.
+ *    - Tương thích ngược 100% với mọi file model_*.js v1.8.9 cũ chưa nâng cấp và mọi điểm gọi trong js/render.js.
  */
 (function () {
   'use strict';
@@ -30,7 +30,7 @@
   window.KNG = window.KNG || {};
   window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
 
-  const ENGINE_VERSION = '1.8.7';
+  const ENGINE_VERSION = '1.8.9';
 
   // Danh sách loài nhỏ đáng yêu giữ Hình Thái Cute ngay cả khi trưởng thành (không kéo dài thân săn mồi)
   const CUTE_SMALL_SPECIES = new Set([
@@ -46,7 +46,7 @@
   ];
 
   /**
-   * Bộ giải Hình Thái Kép v1.8.7 (Cute Juvenile vs. Sleek Adult)
+   * Bộ giải Hình Thái Kép v1.8.9 (Cute Juvenile vs. Sleek Adult)
    * Trả về tỷ lệ aspectX/aspectY theo đúng hướng nhìn 4 chiều + cờ đổ bóng/biểu cảm.
    */
   function resolveMorphProfile(spec, entity, dir) {
@@ -329,7 +329,7 @@
 
   /**
    * Hậu xử lý tự động tăng khối 3 sắc độ cho các model có gắn cờ `volumetricAutoShade: true`
-   * (Không can thiệp vào pixel art thủ công của model v1.8.7 cũ để giữ nguyên 100% thẩm mỹ gốc).
+   * (Không can thiệp vào pixel art thủ công của model v1.8.9 cũ để giữ nguyên 100% thẩm mỹ gốc).
    */
   function applyVolumetricPostPass(canvas, palette) {
     const w = canvas.width;
@@ -392,7 +392,7 @@
 
   /**
    * Tạo bảng màu động theo biến thể (Tự nhiên / Đột biến / Nguyên tố Hỏa-Băng-Lôi-Độc / Tinh Anh / Giới tính)
-   * Tương thích 100% khóa v1.8.7 + bổ sung bộ 3 sắc độ 2.5D Thể tích & chi xa tối hơn 20%.
+   * Tương thích 100% khóa v1.8.9 + bổ sung bộ 3 sắc độ 2.5D Thể tích & chi xa tối hơn 20%.
    */
   function resolvePalette(spec, entity) {
     let base = (entity && entity.mutationColor) || (spec && spec.color) || '#8f9ea8';
@@ -443,7 +443,7 @@
       base = shadeHex(base, 0.96);
     }
 
-    // Hình Thái Kép v1.8.7: Thú Non / Thú Nhỏ tươi dịu hơn ~12% vs Thú Trưởng Thành tương phản 4 sắc độ oai vệ
+    // Hình Thái Kép v1.8.9: Thú Non / Thú Nhỏ tươi dịu hơn ~12% vs Thú Trưởng Thành tương phản 4 sắc độ oai vệ
     const morph = resolveMorphProfile(spec, entity, 'right');
     const isCuteForm = morph.isCuteForm;
     const isSleekAdult = morph.isSleekAdult;
@@ -491,7 +491,7 @@
       outline: '#0b0d12',
       eye: eyeCol,
       eyeWhite: isElite ? '#fff2a6' : '#f8fafc',
-      // v1.8.7 Volumetric 4-Tone 2.5D & Dual-Form Morphology
+      // v1.8.9 Volumetric 4-Tone 2.5D & Dual-Form Morphology
       midShadow,
       rimHighlight,
       farBase,
@@ -1083,7 +1083,7 @@
   }
 
   /**
-   * Lazy Offscreen Sprite Sheet Cache (LRU) — giữ nguyên chữ ký v1.8.7 + truyền thêm helpers v1.8.7 ở tham số thứ 6
+   * Lazy Offscreen Sprite Sheet Cache (LRU) — giữ nguyên chữ ký v1.8.9 + truyền thêm helpers v1.8.9 ở tham số thứ 6
    */
   function getOrBuildSheet(modelDef, palette) {
     const cacheKey = `${modelDef.id}::${palette.key}`;
@@ -1138,7 +1138,7 @@
         const frameName = frames[c];
         cctx.clearRect(0, 0, fw, fh);
         cctx.save();
-        // Tương thích 100% model v1.8.7 (5 tham số) và model v1.8.7 (6 tham số có bakeHelpers)
+        // Tương thích 100% model v1.8.9 (5 tham số) và model v1.8.9 (6 tham số có bakeHelpers)
         modelDef.drawFrame(cctx, dir, frameName, palette, px, bakeHelpers);
         cctx.restore();
         if (modelDef.volumetricAutoShade) applyVolumetricPostPass(cell, palette);
@@ -1567,7 +1567,7 @@
 
     /**
      * Tính ma trận biến đổi cơ thể + khóa cứng spineAnchor & Yên cưỡi (Single Source of Truth)
-     * Giữ chuẩn Bottom-Center Foot Anchor, tương thích ngược 100% v1.8.7.
+     * Giữ chuẩn Bottom-Center Foot Anchor, tương thích ngược 100% v1.8.9.
      */
     computeBodyTransform(entity, opts) {
       opts = opts || {};
@@ -1606,7 +1606,7 @@
       const babyScale = isBaby ? 0.70 : 1.0;
       const totalScale = baseScale * eliteScale * babyScale;
 
-      // Hình Thái Kép v1.8.7: Nhân đồng bộ aspectX / aspectY vào drawW, drawH, spineAnchor, head/mouthAnchor & Shadow
+      // Hình Thái Kép v1.8.9: Nhân đồng bộ aspectX / aspectY vào drawW, drawH, spineAnchor, head/mouthAnchor & Shadow
       const morph = resolveMorphProfile(spec, entity, dir);
       const aspectX = morph.aspectX;
       const aspectY = morph.aspectY;
@@ -1615,7 +1615,7 @@
       const drawW = Math.round((model.displayW || 56) * totalScale * aspectX);
       const drawH = Math.round((model.displayH || 56) * totalScale * aspectY);
 
-      // Giải chuyển động sinh học v1.8.7 (thở lồng ngực, liếc đầu, sóng cột sống/đuôi/cổ, bước chạy lon ton Cute, hitRecoil)
+      // Giải chuyển động sinh học v1.8.9 (thở lồng ngực, liếc đầu, sóng cột sống/đuôi/cổ, bước chạy lon ton Cute, hitRecoil)
       const organic = solveOrganicPose(entity, spec, model, {
         t, seed, dir, isCorpse, isKO, isMoving, isAttacking, isRoaring, isAlert, isFly, inWater, isCuteForm, isSleekAdult
       });
@@ -1884,7 +1884,7 @@
         ctx.drawImage(sh.canvas, Math.round(cx - sh.cx), Math.round(baseY + 12 * aySc - sh.cy));
       }
 
-      // 2. Chọn Frame cốt lõi từ Lazy Offscreen Sprite Sheet (hoặc hook drawLive cho model v1.8.7 nâng cao)
+      // 2. Chọn Frame cốt lõi từ Lazy Offscreen Sprite Sheet (hoặc hook drawLive cho model v1.8.9 nâng cao)
       const palette = tf.palette || resolvePalette(spec, entity);
       const sheetEntry = tf.sheetEntry || getOrBuildSheet(model, palette);
       const frameIdx = resolveFrameIndex(sheetEntry, tf);
@@ -2135,3 +2135,4 @@
   window.KNG.ModelEngine = Engine;
   window.KNG.getAnatomicalTransform = Engine.getAnatomicalTransform;
 })();
+

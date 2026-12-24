@@ -2,8 +2,8 @@
  * Đường dẫn lưu file: data/models/model_electric_ray.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #28 (Đợt 6 — Thủy Quái & Đại Dương Cổ Đại)
  * Loài: Cá Đuối Điện (id: 'electric_ray') — Hệ Nước/Đại Dương | Tier 2 (Bắn Điện Tầm Xa RANGED #ffe545)
- * Chuẩn v1.8.7 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.7: grid 48x48 chuẩn gốc, weightClass 'medium',
+ * Chuẩn v1.8.9 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.9: grid 48x48 chuẩn gốc, weightClass 'medium',
  *   limbCount 2 (đôi cánh vây hình thoi vỗ lượn dưới nước), Pre-baked Sheet (6 frame) + drawLive qua Offscreen Canvas 48x48 tái sử dụng.
  * - Giải phẫu đặc trưng: Đôi cánh vây hình thoi sải rộng uyển chuyển (+15% điểm nhấn) xanh lam đại dương (#2875a8)
  *   3 sắc độ thể tích (cánh bên xa tối hơn 20%), dải cơ quan phát điện vàng cao thế (#ffe545), cặp sừng đầu (cephalic fins)
@@ -376,7 +376,7 @@
     headOverlayRatio: 0.42,
     tailOverlayRatio: 0.38,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.7 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.9 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -24 },
       up:    { x: 0,   y: -30 },
@@ -475,5 +475,6 @@
 
   window.CUSTOM_CREATURE_MODELS[ELECTRIC_RAY_MODEL.id] = ELECTRIC_RAY_MODEL;
 })();
+
 
 

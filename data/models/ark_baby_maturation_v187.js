@@ -1,6 +1,6 @@
-/**
+﻿/**
  * ============================================================================
- * KỶ NGUYÊN HOANG DÃ — ARK BABY & MATURATION SYSTEM v1.8.7
+ * KỶ NGUYÊN HOANG DÃ — ARK BABY & MATURATION SYSTEM v1.8.9
  * Đường dẫn lưu file: data/models/ark_baby_maturation_v187.js
  * ============================================================================
  * Module độc lập tự động hook sạch vào window.KNG, KNG.Taming, KNG.Render,
@@ -53,7 +53,7 @@
     return;
   }
 
-  const VERSION = '1.8.7';
+  const VERSION = '1.8.9';
 
   // ==========================================================================
   // 1. HẰNG SỐ & BẢNG GIAI ĐOẠN TRƯỞNG THÀNH CHUẨN ARK

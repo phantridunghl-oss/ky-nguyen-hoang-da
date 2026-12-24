@@ -2,8 +2,8 @@
  * Đường dẫn lưu file: data/models/model_boss_wendigo.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #47 (Đợt 10 — 5 Siêu Boss Huyền Thoại)
  * Siêu Boss: Cự Viên Wendigo Titan (id: 'boss_wendigo') — Hệ Cạn | Siêu Boss Băng Đỉnh (Nguyên tố Băng Ice)
- * Chuẩn v1.8.7 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.7: grid 64x64 (Siêu Boss Huyền Thoại, displayW/H = 116x116),
+ * Chuẩn v1.8.9 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.9: grid 64x64 (Siêu Boss Huyền Thoại, displayW/H = 116x116),
  *   weightClass 'colossal', limbCount 4 (đôi tay cự viên bọc băng + 2 chân cột khổng lồ), Pre-baked Sheet (6 frame)
  *   + drawLive qua Offscreen Canvas 64x64 tái sử dụng (0 cấp phát mỗi frame, 0% shadowBlur).
  * - Giải phẫu đặc trưng: Cặp gạc sừng Wendigo phân nhánh khổng lồ bọc pha lê băng phát sáng (#b8f7ff, +15% điểm nhấn)
@@ -397,7 +397,7 @@
     headOverlayRatio: 0.48,
     tailOverlayRatio: 0.34,
 
-    // Điểm neo chuẩn 4 hướng cho Boss (giữ khớp 100% v1.8.7 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng cho Boss (giữ khớp 100% v1.8.9 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -74 },
       up:    { x: 0,   y: -76 },
@@ -494,5 +494,6 @@
 
   window.CUSTOM_CREATURE_MODELS[BOSS_WENDIGO_MODEL.id] = BOSS_WENDIGO_MODEL;
 })();
+
 
 

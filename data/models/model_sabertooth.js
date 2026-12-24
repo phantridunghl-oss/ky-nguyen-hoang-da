@@ -2,8 +2,8 @@
  * Đường dẫn lưu file: data/models/model_sabertooth.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #06 (Mở Đầu Đợt 2 — Thú Săn Mồi & Thảo Nguyên)
  * Loài: Sói Răng Kiếm / Smilodon (id: 'sabertooth') — Hệ Cạn | Tier 2 (Cưỡi nhanh spd 150, canRoar)
- * Chuẩn v1.8.7 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.7: weightClass 'medium', limbCount 4,
+ * Chuẩn v1.8.9 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.9: weightClass 'medium', limbCount 4,
  *   Pre-baked Sheet (6 frame cốt lõi) + drawLive siêu tốc qua Offscreen Scratch Canvas tái sử dụng.
  * - Giải phẫu đặc trưng: Dáng Smilodon vai ngực cơ bắp cao rộng hơn hông sau, bộ lông vàng hổ phách (#e69b3a)
  *   có vằn sẫm ngang lưng, CẶP RĂNG NANH KIẾM NGÀ DÀI uốn cong nhô rõ quá cằm (+15% điểm nhấn,
@@ -462,7 +462,7 @@
     headOverlayRatio: 0.45,
     tailOverlayRatio: 0.36,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.7 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.9 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -31 },
       up:    { x: 0,   y: -31 },
@@ -561,5 +561,6 @@
 
   window.CUSTOM_CREATURE_MODELS[SABERTOOTH_MODEL.id] = SABERTOOTH_MODEL;
 })();
+
 
 

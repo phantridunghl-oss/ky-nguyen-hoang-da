@@ -2,8 +2,8 @@
  * Đường dẫn lưu file: data/models/model_parasaur.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #08 (Đợt 2 — Thú Săn Mồi & Thảo Nguyên)
  * Loài: Parasaurolophus (id: 'parasaur') — Hệ Cạn | Tier 2 (Cưỡi được, spd 126) | Ăn cỏ Mỏ Vịt
- * Chuẩn v1.8.7 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.7: weightClass 'medium', limbCount 4,
+ * Chuẩn v1.8.9 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.9: weightClass 'medium', limbCount 4,
  *   Pre-baked Sheet (6 frame cốt lõi) + drawLive siêu tốc qua Offscreen Scratch Canvas tái sử dụng.
  * - Giải phẫu đặc trưng: Mào ống cộng hưởng vàng hổ phách (#f0b84d) vuốt dài về sau (+15% điểm nhấn;
  *   con Đực mào dài cong rực rỡ có đầu mút sáng), mõm mỏ vịt (Hadrosaur) bo tròn trên cổ cong chữ S 2 đốt,
@@ -437,7 +437,7 @@
     headOverlayRatio: 0.48,
     tailOverlayRatio: 0.44,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.7 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.9 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -36 },
       up:    { x: 0,   y: -36 },
@@ -539,5 +539,6 @@
 
   window.CUSTOM_CREATURE_MODELS[PARASAUR_MODEL.id] = PARASAUR_MODEL;
 })();
+
 
 

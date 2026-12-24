@@ -1,5 +1,5 @@
-/**
- * KỶ NGUYÊN HOANG DÃ — EXPANSION MODULE v1.8.8
+﻿/**
+ * KỶ NGUYÊN HOANG DÃ — EXPANSION MODULE v1.8.9
  * File: data/models/expansion_mythic_sauropods_v188.js
  * Load order: Nhúng ngay sau data/zones.js (hoặc sau data/creatures.js) và trước js/render.js, js/game.js
  *
@@ -26,7 +26,7 @@
   const DEG = Math.PI / 180;
 
   // ============================================================================
-  // 1. GROWTH PRESETS (Đồng bộ chuẩn ARK v1.8.5+ của data/creatures.js)
+  // 1. GROWTH PRESETS (Đồng bộ chuẩn ARK v1.8.9+ của data/creatures.js)
   // ============================================================================
   const EXPANSION_WILD_GROWTH = {
     medium: { hp: 0.070, atk: 0.045, sta: 0.050, weight: 0.030 },
@@ -1044,7 +1044,7 @@
   // 8. CƠ CHẾ NỘI TẠI & TIỆN ÍCH ĐẶC THÙ CỦA 14 LOÀI MỚI
   // ============================================================================
   const ExpansionV188 = {
-    version: '1.8.8',
+    version: '1.8.9',
     creatures: EXPANSION_CREATURES,
     idSet: EXPANSION_ID_SET,
     zoneDistribution: EXPANSION_ZONE_DISTRIBUTION,

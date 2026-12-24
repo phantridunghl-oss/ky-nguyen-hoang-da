@@ -2,8 +2,8 @@
  * Đường dẫn lưu file: data/models/model_emperor_scorp.js
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #11 (Mở Đầu Đợt 3 — Rừng Sâu & Băng Tuyết)
  * Loài: Bò Cạp Đế Vương (id: 'emperor_scorp') — Hệ Cạn | Tier 2 | Giáp Chitin & Đuôi Độc (⚥, spd 112)
- * Chuẩn v1.8.7 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.7: weightClass 'medium', limbCount 6,
+ * Chuẩn v1.8.9 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
+ * - Khai thác đầy đủ creature_model_engine.js v1.8.9: weightClass 'medium', limbCount 6,
  *   Pre-baked Sheet (6 frame cốt lõi) + drawLive siêu tốc qua Offscreen Scratch Canvas tái sử dụng.
  * - Giải phẫu đặc trưng: Mai giáp chitin phân đốt nâu gụ (#783b26) bóng sắc 3 sắc độ thể tích,
  *   cặp càng kẹp giáp khổng lồ (+15% điểm nhấn; càng xa tối hơn 20% tách chiều sâu 2.5D),
@@ -411,7 +411,7 @@
     headOverlayRatio: 0.44,
     tailOverlayRatio: 0.48,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.7 + khóa cứng spineAnchor)
+    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.9 + khóa cứng spineAnchor)
     headAnchor: {
       down:  { x: 0,   y: -26 },
       up:    { x: 0,   y: -28 },
@@ -509,5 +509,6 @@
 
   window.CUSTOM_CREATURE_MODELS[EMPEROR_SCORP_MODEL.id] = EMPEROR_SCORP_MODEL;
 })();
+
 
 
