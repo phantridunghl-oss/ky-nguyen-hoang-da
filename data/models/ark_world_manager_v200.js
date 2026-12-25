@@ -50,6 +50,26 @@
     return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   }
 
+  function sanitizeFilenameSlug(name) {
+    const raw = String(name || 'the_gioi')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[đĐ]/g, 'd')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 40);
+    return raw || 'the_gioi';
+  }
+
+  function formatBackupDate(dateObj) {
+    const d = dateObj || new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}${m}${day}`;
+  }
+
   function escHtml(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;')
@@ -336,6 +356,119 @@
       safeStorageRemove(ls, target.saveKey + '_bak');
     }
     return true;
+  }
+
+  function exportWorldBackup(username, worldId) {
+    const clean = cleanUsername(username);
+    const list = loadWorlds(clean);
+    const world = list.find(x => x.id === worldId);
+    if (!world) {
+      showMiniToast('Không tìm thấy thế giới để sao lưu.', 'bad');
+      return { ok: false, msg: 'Không tìm thấy thế giới.' };
+    }
+    const ls = typeof localStorage !== 'undefined' ? localStorage : null;
+    const raw = safeStorageGet(ls, world.saveKey) || safeStorageGet(ls, world.saveKey + '_bak');
+    let saveData = null;
+    if (raw) {
+      try {
+        saveData = JSON.parse(raw);
+      } catch (_) {
+        saveData = null;
+      }
+    }
+    const payload = {
+      schema: 'knhd_world_backup_v1',
+      exportedAt: new Date().toISOString(),
+      worldMeta: {
+        name: world.name,
+        mode: world.mode,
+        roomCode: world.roomCode || '',
+        preset: world.preset || 'normal',
+        rates: Object.assign({ exp: 1, harvest: 1, tame: 1 }, world.rates || {}),
+        createdAt: world.createdAt || Date.now(),
+        lastPlayedAt: world.lastPlayedAt || 0
+      },
+      saveData
+    };
+    const jsonText = JSON.stringify(payload, null, 2);
+    const fileName = `knhd_${sanitizeFilenameSlug(world.name)}_${formatBackupDate()}.json`;
+    if (typeof document !== 'undefined' && typeof Blob !== 'undefined' && typeof URL !== 'undefined' && URL.createObjectURL) {
+      const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        a.remove();
+        URL.revokeObjectURL(url);
+      }, 200);
+    }
+    showMiniToast(`💾 Đã xuất bản sao lưu thế giới "${world.name}"!`, 'good');
+    return { ok: true, fileName, payload };
+  }
+
+  function importWorldBackup(username, jsonText) {
+    const clean = cleanUsername(username);
+    let parsed = null;
+    try {
+      parsed = JSON.parse(String(jsonText || ''));
+    } catch (_) {
+      return { ok: false, msg: 'File không phải định dạng dữ liệu hợp lệ.' };
+    }
+    if (
+      !parsed ||
+      typeof parsed !== 'object' ||
+      parsed.schema !== 'knhd_world_backup_v1' ||
+      !parsed.worldMeta ||
+      typeof parsed.worldMeta !== 'object' ||
+      !('saveData' in parsed)
+    ) {
+      return { ok: false, msg: 'File sao lưu không đúng cấu trúc thế giới của trò chơi.' };
+    }
+
+    const ls = typeof localStorage !== 'undefined' ? localStorage : null;
+    const meta = parsed.worldMeta;
+    const preset = getPresetDef(meta.preset);
+    const newId = genWorldId();
+    const isHost = meta.mode === 'multi_host';
+    const newSaveKey = isHost ? `kng_save_${clean}__mp_${newId}` : `kng_save_${clean}__sp_${newId}`;
+    const baseName = String(meta.name || 'Thế Giới Khôi Phục').trim() || 'Thế Giới Khôi Phục';
+
+    if (parsed.saveData != null) {
+      const serialized = typeof parsed.saveData === 'string'
+        ? parsed.saveData
+        : JSON.stringify(parsed.saveData);
+      const wroteMain = safeStorageSet(ls, newSaveKey, serialized);
+      if (!wroteMain) {
+        return { ok: false, msg: 'Không thể lưu dữ liệu vào bộ nhớ máy (có thể bộ nhớ đã đầy).' };
+      }
+      safeStorageSet(ls, newSaveKey + '_bak', serialized);
+    }
+
+    const ratesSrc = (meta.rates && typeof meta.rates === 'object') ? meta.rates : preset.rates;
+    const world = {
+      id: newId,
+      name: `${baseName} (Khôi Phục)`.slice(0, 52),
+      mode: isHost ? 'multi_host' : 'single',
+      saveKey: newSaveKey,
+      roomCode: isHost ? genRoomCode() : '',
+      preset: preset.id,
+      rates: {
+        exp: Number(ratesSrc.exp) > 0 ? Number(ratesSrc.exp) : preset.rates.exp,
+        harvest: Number(ratesSrc.harvest) > 0 ? Number(ratesSrc.harvest) : preset.rates.harvest,
+        tame: Number(ratesSrc.tame) > 0 ? Number(ratesSrc.tame) : preset.rates.tame
+      },
+      createdAt: Date.now(),
+      lastPlayedAt: Number(meta.lastPlayedAt) || 0
+    };
+
+    const list = loadWorlds(clean);
+    list.unshift(world);
+    saveWorlds(clean, list);
+    return { ok: true, world };
   }
 
   function launchWorld(account, world) {
@@ -788,6 +921,7 @@
         <div class="v200-actions">
           <button type="button" class="v200-btn play" data-wact="play" data-wid="${escHtml(w.id)}">▶ Vào Chơi</button>
           <button type="button" class="v200-btn" data-wact="rename" data-wid="${escHtml(w.id)}">✏️ Đổi Tên</button>
+          <button type="button" class="v200-btn cyan" data-wact="backup" data-wid="${escHtml(w.id)}">💾 Sao Lưu</button>
           <button type="button" class="v200-btn cyan" data-wact="clone" data-wid="${escHtml(w.id)}">📋 Nhân Bản</button>
           <button type="button" class="v200-btn danger" data-wact="delete" data-wid="${escHtml(w.id)}">🗑️ Xóa</button>
         </div>
@@ -814,6 +948,7 @@
         <div class="v200-actions">
           <button type="button" class="v200-btn play" data-wact="play" data-wid="${escHtml(w.id)}">${isHost ? '🚀 Mở Phòng' : '🔗 Vào Phòng'}</button>
           <button type="button" class="v200-btn gold" data-wact="copy" data-code="${escHtml(w.roomCode)}">📋 Copy Mã</button>
+          ${isHost ? `<button type="button" class="v200-btn cyan" data-wact="backup" data-wid="${escHtml(w.id)}">💾 Sao Lưu</button>` : ''}
           <button type="button" class="v200-btn" data-wact="rename" data-wid="${escHtml(w.id)}">✏️ Đổi Tên</button>
           <button type="button" class="v200-btn danger" data-wact="delete" data-wid="${escHtml(w.id)}">🗑️ Xóa</button>
         </div>
@@ -880,7 +1015,11 @@
             <h2>🌍 QUẢN LÝ THẾ GIỚI — KỶ NGUYÊN HOANG DÃ</h2>
             <div class="v200-acc-sub">Tài khoản: <b>${escHtml(dispName)}</b> • Mỗi thế giới có kho đồ, thú và doanh trại độc lập</div>
           </div>
-          <button type="button" id="v200-logout-btn" class="v200-btn danger">🚪 Đăng Xuất / Đổi Tài Khoản</button>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+            <button type="button" id="v200-restore-btn" class="v200-btn gold">📂 Khôi Phục Từ File (.json)</button>
+            <input type="file" id="v200-restore-input" accept=".json,application/json" style="display:none">
+            <button type="button" id="v200-logout-btn" class="v200-btn danger">🚪 Đăng Xuất / Đổi Tài Khoản</button>
+          </div>
         </div>
         <div class="v200-tabs">
           <button type="button" class="v200-tab ${_activeTab === 'single' ? 'active' : ''}" data-v200-tab="single">🏕️ CHƠI ĐƠN (Offline)</button>
@@ -903,6 +1042,36 @@
         renderWorldOverlay(account);
       };
     });
+
+    // Khôi phục thế giới từ file sao lưu (.json)
+    const btnRestore = ov.querySelector('#v200-restore-btn');
+    const inpRestore = ov.querySelector('#v200-restore-input');
+    if (btnRestore && inpRestore) {
+      btnRestore.onclick = () => {
+        inpRestore.value = '';
+        inpRestore.click();
+      };
+      inpRestore.onchange = () => {
+        const file = inpRestore.files && inpRestore.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const res = importWorldBackup(account.username, reader.result);
+          if (!res.ok) {
+            showMiniToast(`⚠️ ${res.msg || 'Không thể khôi phục thế giới.'}`, 'bad');
+            return;
+          }
+          if (res.world.mode === 'multi_host') _activeTab = 'multi';
+          else _activeTab = 'single';
+          showMiniToast(`✅ Đã khôi phục thành công thế giới mới "${res.world.name}"!`, 'good');
+          renderWorldOverlay(account);
+        };
+        reader.onerror = () => {
+          showMiniToast('⚠️ Lỗi đọc file sao lưu.', 'bad');
+        };
+        reader.readAsText(file);
+      };
+    }
 
     // Đăng xuất / Đổi tài khoản
     const btnLogout = ov.querySelector('#v200-logout-btn');
@@ -986,6 +1155,8 @@
 
         if (act === 'play') {
           launchWorld(account, target);
+        } else if (act === 'backup') {
+          exportWorldBackup(account.username, wid);
         } else if (act === 'rename') {
           const next = typeof prompt === 'function' ? prompt('Nhập tên mới cho thế giới:', target.name) : null;
           if (next && next.trim()) {
@@ -1206,6 +1377,8 @@
     renameWorld,
     cloneSingleWorld,
     deleteWorld,
+    exportWorldBackup,
+    importWorldBackup,
     launchWorld,
     openWorldMenu: (acc) => renderWorldOverlay(acc || _currentAccount || (_origGetSavedSession && _origGetSavedSession()))
   };
