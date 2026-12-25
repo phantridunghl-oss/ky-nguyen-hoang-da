@@ -3,10 +3,10 @@
  * KỶ NGUYÊN HOANG DÃ — MOBILE-FIRST UI & TOUCH POLISH v2.0.6
  * File: data/models/ark_mobile_ui_polish_v206.js
  * ============================================================================
- * Module độc lập (KHÔNG sửa js/game.js, KHÔNG tạo vòng lặp requestAnimationFrame).
+ * Module độc lập (KHÔNG sửa js/game.js, KHÔNG tạo vòng lặp requestAnimationFrame chạy liên tục).
  * Nạp SAU: style.css, ark_inventory_ux_v194.js, ark_world_manager_v200.js.
  *
- * 4 nhóm tối ưu Mobile-First (cả màn hình ngang lẫn dọc):
+ * Các nhóm tối ưu Mobile-First (cả màn hình ngang lẫn dọc):
  *  1. Đưa #v200-world-hud-badge lên cạnh trên gọn gàng, không bao giờ đè Hotbar;
  *     tự động ẩn khi #modal-overlay đang mở.
  *  2. Sắp xếp lại cụm nút chiến đấu cảm ứng góc phải dưới thành 2 vành bán nguyệt
@@ -17,6 +17,12 @@
  *  4. Tối ưu Modal Túi đồ / Chế tạo / Kho Thú trên điện thoại ngang (max-height: 540px):
  *     mỗi cột .ark-col tự cuộn độc lập, thu gọn gợi ý chạm Inspector trên cảm ứng
  *     và phóng to nút đóng ✕ (38px × 38px) dễ chạm.
+ *  5. Chống bấm đúp (900ms) & chống kẹt khi Dịch Chuyển ([data-tpz], [data-wptp],
+ *     đặt state.tpPassThroughTimer = 0.8), mở rộng nút dịch chuyển dễ bấm (>= 36px).
+ *  6. Đồng bộ đúng icon & nhãn nút E (#btn-interact) theo từng công trình Doanh Trại
+ *     (teleporter, beacon_tower, tent, heroes, enhance, cryo_depot, mecha_foundry,
+ *     bio_hatchery) và hỗ trợ bấm nhanh 🌀 Dịch Chuyển ngay cả khi cưỡi thú lớn.
+ *  7. Gộp gọn chỉ dùng 1 MutationObserver duy nhất debounce bằng 1-shot requestAnimationFrame.
  * ============================================================================
  */
 (function initArkMobileUiPolishV206(root) {
@@ -29,14 +35,30 @@
 
   var KNG = (window.KNG = window.KNG || {});
   var STYLE_ID = 'ark-mobile-ui-polish-v206-style';
+  var QUICK_TP_BTN_ID = 'v206-quick-tp-btn';
   var MOBILE_INSPECTOR_HINT = 'Chạm: Xem • Chạm đúp: Chuyển nhanh • Nhấn giữ: Kéo thả';
+  var TP_LOCK_MS = 900;
 
-  var _modalAttrObserver = null;
-  var _modalBodyObserver = null;
-  var _debounceTimer = null;
+  var CAMP_STRUCT_LABELS = {
+    teleporter:    { icon: '🌀', label: 'Dịch Chuyển' },
+    beacon_tower:  { icon: '🗼', label: 'Tháp Radar' },
+    tent:          { icon: '⛺', label: 'Nâng Cấp' },
+    heroes:        { icon: '⚔️', label: 'Đổi Tướng' },
+    enhance:       { icon: '✨', label: 'Nâng Chỉ Số' },
+    cryo_depot:    { icon: '❄️', label: 'Kho Cryo' },
+    mecha_foundry: { icon: '⚡', label: 'Xưởng Aether' },
+    bio_hatchery:  { icon: '🧬', label: 'Lò Lai Tạo' }
+  };
+
+  var _modalObserver = null;
+  var _modalSyncRafId = 0;
+  var _tpLockUntil = 0;
+  var _liveState = null;
+  var _lastInteractSyncMs = 0;
+  var _quickTpTarget = null;
 
   // ==========================================================================
-  // 1. KIỂM TRA THIẾT BỊ CẢM ỨNG & TRẠNG THÁI MODAL
+  // 1. KIỂM TRA THIẾT BỊ CẢM ỨNG, TRẠNG THÁI MODAL & STATE
   // ==========================================================================
   function isCoarseTouchDevice() {
     try {
@@ -57,6 +79,20 @@
     if (ov.classList.contains('hidden')) return false;
     if (ov.style && ov.style.display === 'none') return false;
     return true;
+  }
+
+  function getLiveState() {
+    if (_liveState && typeof _liveState === 'object') return _liveState;
+    if (KNG.state && typeof KNG.state === 'object') return KNG.state;
+    if (KNG.GameState && typeof KNG.GameState === 'object') return KNG.GameState;
+    if (window.state && typeof window.state === 'object') return window.state;
+    return null;
+  }
+
+  function nowMs() {
+    return (typeof performance !== 'undefined' && typeof performance.now === 'function')
+      ? performance.now()
+      : Date.now();
   }
 
   // ==========================================================================
@@ -104,7 +140,8 @@
     '.action-arc .arc-btn,',
     '.action-arc.action-arc-minimal .arc-btn,',
     '.util-stack .round-util-btn,',
-    '.mount-controls .round-util-btn {',
+    '.mount-controls .round-util-btn,',
+    '#' + QUICK_TP_BTN_ID + ' {',
     '  pointer-events: auto;',
     '  touch-action: none !important;',
     '  -webkit-tap-highlight-color: transparent !important;',
@@ -210,6 +247,35 @@
     '  min-height: 44px !important;',
     '}',
 
+    /* Nút bấm nhanh 🌀 Dịch Chuyển khi cưỡi thú lớn gần Trạm Dịch Chuyển */
+    '#' + QUICK_TP_BTN_ID + ' {',
+    '  position: absolute !important;',
+    '  right: 10px !important;',
+    '  bottom: 208px !important;',
+    '  z-index: 8 !important;',
+    '  display: inline-flex !important;',
+    '  align-items: center !important;',
+    '  justify-content: center !important;',
+    '  gap: 5px !important;',
+    '  min-height: 36px !important;',
+    '  padding: 6px 11px !important;',
+    '  border-radius: 999px !important;',
+    '  border: 2px solid #59e8ff !important;',
+    '  background: linear-gradient(180deg, rgba(20, 76, 108, 0.95), rgba(10, 34, 54, 0.96)) !important;',
+    '  color: #e6fbff !important;',
+    '  font-size: 11px !important;',
+    '  font-weight: 800 !important;',
+    '  white-space: nowrap !important;',
+    '  cursor: pointer !important;',
+    '  box-shadow: 0 3px 12px rgba(0, 210, 255, 0.4) !important;',
+    '}',
+    '#' + QUICK_TP_BTN_ID + '.hidden {',
+    '  display: none !important;',
+    '}',
+    '#' + QUICK_TP_BTN_ID + ':active {',
+    '  transform: scale(0.95) !important;',
+    '}',
+
     /* Safe-area & tránh đè Hotbar trên màn hình nhỏ */
     '@media (orientation: portrait) {',
     '  #hud-bottom-right {',
@@ -282,6 +348,24 @@
     '  max-width: 100% !important;',
     '  overflow: hidden !important;',
     '  text-overflow: ellipsis !important;',
+    '}',
+
+    /* Mở rộng vùng chạm & trạng thái đang dịch chuyển cho [data-tpz], [data-wptp] */
+    '#modal-content [data-tpz],',
+    '#modal-content [data-wptp] {',
+    '  min-height: 36px !important;',
+    '  padding: 6px 12px !important;',
+    '  font-size: 11.5px !important;',
+    '  font-weight: 800 !important;',
+    '  touch-action: manipulation !important;',
+    '  transition: opacity 0.14s ease, transform 0.1s ease !important;',
+    '}',
+    '#modal-content [data-tpz].v206-tp-busy,',
+    '#modal-content [data-wptp].v206-tp-busy {',
+    '  opacity: 0.76 !important;',
+    '  pointer-events: none !important;',
+    '  border-color: #7ef2ff !important;',
+    '  filter: brightness(1.15) !important;',
     '}',
 
     /* 4. Tối ưu Modal Túi đồ / Chế tạo / Kho Thú trên điện thoại ngang (max-height: 540px) */
@@ -407,7 +491,231 @@
   }
 
   // ==========================================================================
-  // 3. ĐỒNG BỘ DOCK CỤM TIỆN ÍCH THÚ CƯỠI (.mount-controls -> #hud-bottom-right)
+  // 3. BẢO VỆ DỊCH CHUYỂN (CHỐNG BẤM ĐÚP 900MS & CHỐNG KẸT tpPassThroughTimer)
+  // ==========================================================================
+  function installTeleportClickGuard() {
+    var content = document.getElementById('modal-content');
+    if (!content || content.__v206TpGuardBound) return;
+
+    content.addEventListener('click', function onModalTeleportCapture(ev) {
+      var target = ev.target;
+      var tpBtn = target && typeof target.closest === 'function'
+        ? target.closest('[data-tpz], [data-wptp]')
+        : null;
+      if (!tpBtn || tpBtn.disabled) return;
+
+      var now = Date.now();
+      if (now < _tpLockUntil) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (typeof ev.stopImmediatePropagation === 'function') {
+          ev.stopImmediatePropagation();
+        }
+        return;
+      }
+
+      _tpLockUntil = now + TP_LOCK_MS;
+
+      // Đặt miễn va chạm 0.8s trước khi chuyển khu để người chơi & thú cưỡi không kẹt vào cây/đá tại điểm hạ cánh
+      var st = getLiveState();
+      if (st) {
+        st.tpPassThroughTimer = Math.max(Number(st.tpPassThroughTimer) || 0, 0.8);
+      }
+
+      // Phản hồi trực quan trạng thái đang dịch chuyển trên nút vừa bấm
+      var origLabel = tpBtn.getAttribute('data-v206-orig-label') || tpBtn.textContent || 'Dịch Chuyển';
+      tpBtn.setAttribute('data-v206-orig-label', origLabel);
+      tpBtn.classList.add('v206-tp-busy');
+      tpBtn.textContent = '🌀 Đang dịch chuyển...';
+
+      setTimeout(function () {
+        if (tpBtn && tpBtn.isConnected) {
+          tpBtn.classList.remove('v206-tp-busy');
+          var saved = tpBtn.getAttribute('data-v206-orig-label');
+          if (saved) tpBtn.textContent = saved;
+        }
+      }, TP_LOCK_MS);
+    }, true);
+
+    content.__v206TpGuardBound = true;
+  }
+
+  // ==========================================================================
+  // 4. ĐỒNG BỘ NHÃN NÚT E (#btn-interact) CHO CÔNG TRÌNH DOANH TRẠI & NÚT DỊCH CHUYỂN NHANH
+  // ==========================================================================
+  function lookupCampStructLabel(st) {
+    if (!st) return null;
+    var key = String(st.interact || st.type || '').toLowerCase();
+    return CAMP_STRUCT_LABELS[key] || null;
+  }
+
+  function wrapFindBestInteractTarget() {
+    if (typeof KNG.findBestInteractTarget !== 'function' || KNG.findBestInteractTarget.__v206Wrapped) return;
+    var origFind = KNG.findBestInteractTarget;
+    var wrappedFind = function v206FindBestInteractTarget() {
+      var best = origFind.apply(this, arguments);
+      if (best && best.kind === 'structure' && best.ref) {
+        var mapped = lookupCampStructLabel(best.ref);
+        if (mapped) {
+          best.icon = mapped.icon;
+          best.label = mapped.label;
+        }
+      }
+      return best;
+    };
+    wrappedFind.__v206Wrapped = true;
+    wrappedFind._orig = origFind;
+    KNG.findBestInteractTarget = wrappedFind;
+  }
+
+  function ensureQuickTeleportBtn() {
+    var rightHud = document.getElementById('hud-bottom-right');
+    if (!rightHud) return null;
+    var btn = document.getElementById(QUICK_TP_BTN_ID);
+    if (btn) return btn;
+
+    btn = document.createElement('button');
+    btn.id = QUICK_TP_BTN_ID;
+    btn.type = 'button';
+    btn.className = 'hidden';
+    btn.title = 'Mở Trạm Dịch Chuyển nhanh khi đang cưỡi thú';
+    btn.textContent = '🌀 Dịch Chuyển';
+
+    btn.addEventListener('click', function onQuickTpClick(ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+
+      var now = Date.now();
+      if (now < _tpLockUntil) return;
+
+      var st = getLiveState();
+      if (typeof KNG.openModal === 'function') {
+        KNG.openModal('teleporter');
+        return;
+      }
+
+      // Khi đang cưỡi thú lớn gần Trạm Dịch Chuyển: xuống thú mượt rồi tự động mở ngay Trạm Dịch Chuyển
+      var interactBtn = document.getElementById('btn-interact');
+      if (!interactBtn) return;
+
+      if (st && st.mounted) {
+        interactBtn.click();
+        setTimeout(function () {
+          var live = getLiveState();
+          if (live && live.player && _quickTpTarget && !live.mounted) {
+            var dx = live.player.x - _quickTpTarget.x;
+            var dy = live.player.y - _quickTpTarget.y;
+            var dist = Math.hypot(dx, dy);
+            // Nếu thú quá to khiến vị trí xuống yên hơi xa (> 95px), dịch nhẹ người chơi về rìa cổng để bấm E trúng ngay
+            if (dist > 95 && dist < 240) {
+              var ratio = 76 / dist;
+              live.player.x = _quickTpTarget.x + dx * ratio;
+              live.player.y = _quickTpTarget.y + dy * ratio;
+            }
+          }
+          var ib = document.getElementById('btn-interact');
+          if (ib && !isModalOpen()) ib.click();
+        }, 55);
+      } else {
+        interactBtn.click();
+      }
+    });
+
+    rightHud.appendChild(btn);
+    return btn;
+  }
+
+  function syncCampInteractLabel(state) {
+    var quickBtn = document.getElementById(QUICK_TP_BTN_ID);
+    if (!state || !state.player || isModalOpen()) {
+      _quickTpTarget = null;
+      if (quickBtn) quickBtn.classList.add('hidden');
+      return;
+    }
+
+    var campZone = KNG.ZONES && KNG.ZONES.camp;
+    var curZone = KNG.ZONES && KNG.ZONES[state.zoneId];
+    var structs = state.zoneId === 'camp'
+      ? (campZone && campZone.structures)
+      : (curZone && curZone.structures);
+
+    if (!Array.isArray(structs) || !structs.length) {
+      _quickTpTarget = null;
+      if (quickBtn) quickBtn.classList.add('hidden');
+      return;
+    }
+
+    var px = Number(state.player.x) || 0;
+    var py = Number(state.player.y) || 0;
+    var nearestMapped = null;
+    var nearestDist = Infinity;
+    var nearestTp = null;
+    var nearestTpDist = Infinity;
+
+    for (var i = 0; i < structs.length; i++) {
+      var st = structs[i];
+      if (!st) continue;
+      var d = Math.hypot(px - (Number(st.x) || 0), py - (Number(st.y) || 0));
+      var mapped = lookupCampStructLabel(st);
+      if (mapped && d < nearestDist) {
+        nearestDist = d;
+        nearestMapped = { struct: st, mapped: mapped };
+      }
+      var stKey = String(st.interact || st.type || '').toLowerCase();
+      if ((stKey === 'teleporter' || stKey === 'waypoint') && d < nearestTpDist) {
+        nearestTpDist = d;
+        nearestTp = st;
+      }
+    }
+
+    // Hỗ trợ nút bấm nhanh 🌀 Dịch Chuyển khi đang cưỡi thú lớn gần Trạm Dịch Chuyển (bán kính 175px)
+    if (state.mounted && nearestTp && nearestTpDist <= 175) {
+      _quickTpTarget = nearestTp;
+      var qb = ensureQuickTeleportBtn();
+      if (qb) qb.classList.remove('hidden');
+    } else {
+      _quickTpTarget = null;
+      if (quickBtn) quickBtn.classList.add('hidden');
+    }
+
+    // Khi đi bộ gần công trình Doanh Trại: sửa ngay nhãn/icon nếu js/game.js đang hiện nhầm 'Bàn Rèn'
+    if (!state.mounted && state.zoneId === 'camp' && nearestMapped && nearestDist <= 120) {
+      var icEl = document.getElementById('interact-icon');
+      var lbEl = document.getElementById('interact-label');
+      var curLb = lbEl ? (lbEl.textContent || '').trim() : '';
+      var curIc = icEl ? (icEl.textContent || '').trim() : '';
+      if (curLb === 'Bàn Rèn' || curIc === '⚒') {
+        if (icEl && icEl.textContent !== nearestMapped.mapped.icon) {
+          icEl.textContent = nearestMapped.mapped.icon;
+        }
+        if (lbEl && lbEl.textContent !== nearestMapped.mapped.label) {
+          lbEl.textContent = nearestMapped.mapped.label;
+        }
+      }
+    }
+  }
+
+  function hookStateUpdateLight() {
+    var pfx = KNG.PixelFxVFX || (root && root.PixelFxVFX);
+    if (!pfx || typeof pfx.update !== 'function' || pfx._v206Hooked) return;
+
+    var origUpdate = pfx.update;
+    pfx.update = function v206LightUpdate(dt, state) {
+      if (state) {
+        _liveState = state;
+        var t = nowMs();
+        if (t - _lastInteractSyncMs >= 100) {
+          _lastInteractSyncMs = t;
+          syncCampInteractLabel(state);
+        }
+      }
+      return origUpdate.apply(this, arguments);
+    };
+    pfx._v206Hooked = true;
+  }
+
+  // ==========================================================================
+  // 5. ĐỒNG BỘ DOCK CỤM TIỆN ÍCH THÚ CƯỠI (.mount-controls -> #hud-bottom-right)
   // ==========================================================================
   function dockMountControlsToRight() {
     var rightHud = document.getElementById('hud-bottom-right');
@@ -423,12 +731,16 @@
   }
 
   // ==========================================================================
-  // 4. ĐỒNG BỘ ẨN BADGE KHI MỞ MODAL & RÚT GỌN GỢI Ý INSPECTOR CHO CẢM ỨNG
+  // 6. 1 MUTATIONOBSERVER DUY NHẤT (DEBOUNCE 1-SHOT requestAnimationFrame)
   // ==========================================================================
   function syncModalBadgeVisibility() {
     if (!document.body) return;
     var open = isModalOpen();
     document.body.classList.toggle('v206-modal-open', open);
+    if (open) {
+      var qb = document.getElementById(QUICK_TP_BTN_ID);
+      if (qb) qb.classList.add('hidden');
+    }
   }
 
   function compactMobileInspectorHint() {
@@ -446,48 +758,61 @@
   }
 
   function scheduleModalDomSync() {
-    if (_debounceTimer) clearTimeout(_debounceTimer);
-    _debounceTimer = setTimeout(function () {
-      _debounceTimer = null;
+    if (_modalSyncRafId) return;
+    var raf = typeof window.requestAnimationFrame === 'function'
+      ? window.requestAnimationFrame
+      : function (fn) { return setTimeout(fn, 16); };
+    _modalSyncRafId = raf(function () {
+      _modalSyncRafId = 0;
       syncModalBadgeVisibility();
-      compactMobileInspectorHint();
-    }, 40);
+      if (isModalOpen()) {
+        compactMobileInspectorHint();
+      }
+    });
   }
 
-  function installLightweightObservers() {
-    if (typeof MutationObserver === 'undefined') return;
-
+  function installUnifiedModalObserver() {
+    if (typeof MutationObserver === 'undefined' || _modalObserver) return;
     var overlay = document.getElementById('modal-overlay');
-    if (overlay && !_modalAttrObserver) {
-      _modalAttrObserver = new MutationObserver(scheduleModalDomSync);
-      _modalAttrObserver.observe(overlay, {
-        attributes: true,
-        attributeFilter: ['class', 'style']
-      });
-    }
+    if (!overlay) return;
 
-    var content = document.getElementById('modal-content');
-    if (content && !_modalBodyObserver) {
-      _modalBodyObserver = new MutationObserver(function () {
-        if (!isModalOpen()) return;
-        scheduleModalDomSync();
-      });
-      _modalBodyObserver.observe(content, {
-        childList: true,
-        subtree: true
-      });
-    }
+    _modalObserver = new MutationObserver(function onModalMutation(mutations) {
+      var modalOpenNow = isModalOpen();
+      for (var i = 0; i < mutations.length; i++) {
+        var m = mutations[i];
+        // Luôn xử lý khi #modal-overlay đổi class/style (đóng/mở modal);
+        // chỉ xử lý thay đổi nội dung con khi modal đang mở để giảm tải tối đa.
+        if (m.type === 'attributes' && m.target === overlay) {
+          scheduleModalDomSync();
+          return;
+        }
+        if (modalOpenNow && m.type === 'childList') {
+          scheduleModalDomSync();
+          return;
+        }
+      }
+    });
+
+    _modalObserver.observe(overlay, {
+      attributes: true,
+      attributeFilter: ['class', 'style'],
+      childList: true,
+      subtree: true
+    });
   }
 
   // ==========================================================================
-  // 5. KHỞI CHẠY & API CÔNG KHAI
+  // 7. KHỞI CHẠY & API CÔNG KHAI
   // ==========================================================================
   function installAll() {
     injectStyles();
     dockMountControlsToRight();
+    installTeleportClickGuard();
+    wrapFindBestInteractTarget();
+    hookStateUpdateLight();
     syncModalBadgeVisibility();
     compactMobileInspectorHint();
-    installLightweightObservers();
+    installUnifiedModalObserver();
   }
 
   installAll();
@@ -505,6 +830,8 @@
     version: VERSION,
     styleId: STYLE_ID,
     mobileInspectorHint: MOBILE_INSPECTOR_HINT,
+    campStructLabels: CAMP_STRUCT_LABELS,
+    tpLockMs: TP_LOCK_MS,
     isCoarseTouchDevice: isCoarseTouchDevice,
     reapply: installAll
   };
