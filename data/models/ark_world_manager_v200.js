@@ -193,7 +193,8 @@
           list = parsed
             .filter(w => w && w.id && w.saveKey)
             .map(w => Object.assign({}, w, {
-              worldAdmins: Array.isArray(w.worldAdmins) ? w.worldAdmins.filter(x => typeof x === 'string' && x.trim()).slice(0, 30) : []
+              worldAdmins: Array.isArray(w.worldAdmins) ? w.worldAdmins.filter(x => typeof x === 'string' && x.trim()).slice(0, 30) : [],
+              respawnDelaySec: normalizeRespawnDelay(w.respawnDelaySec, w.mode === 'single' ? 0 : 5)
             }));
         }
       }
@@ -217,6 +218,7 @@
           preset: 'normal',
           rates: { exp: 1, harvest: 1, tame: 1 },
           worldAdmins: [],
+          respawnDelaySec: 0,
           createdAt: meta.savedAt || Date.now(),
           lastPlayedAt: meta.savedAt || Date.now()
         });
@@ -247,6 +249,7 @@
       preset: preset.id,
       rates: Object.assign({}, preset.rates),
       worldAdmins: [],
+      respawnDelaySec: 0,
       createdAt: Date.now(),
       lastPlayedAt: 0
     };
@@ -255,7 +258,13 @@
     return world;
   }
 
-  function createMultiHostWorld(username, name, roomCodeInput, presetId) {
+  function normalizeRespawnDelay(val, fallback) {
+    const n = Number(val);
+    if (n === 0 || n === 5 || n === 10) return n;
+    return fallback;
+  }
+
+  function createMultiHostWorld(username, name, roomCodeInput, presetId, respawnDelaySec) {
     const clean = cleanUsername(username);
     const list = loadWorlds(clean);
     const preset = getPresetDef(presetId);
@@ -271,6 +280,7 @@
       preset: preset.id,
       rates: Object.assign({}, preset.rates),
       worldAdmins: [],
+      respawnDelaySec: normalizeRespawnDelay(respawnDelaySec, 5),
       createdAt: Date.now(),
       lastPlayedAt: 0
     };
@@ -355,6 +365,28 @@
     return cleanedAdmins;
   }
 
+  function getWorldRespawnDelay(username, worldId) {
+    const list = loadWorlds(username);
+    const w = list.find(x => x.id === worldId);
+    if (!w) return 0;
+    return normalizeRespawnDelay(w.respawnDelaySec, w.mode === 'single' ? 0 : 5);
+  }
+
+  function setWorldRespawnDelay(username, worldId, sec) {
+    const clean = cleanUsername(username);
+    const val = normalizeRespawnDelay(sec, 5);
+    const list = loadWorlds(clean);
+    const w = list.find(x => x.id === worldId);
+    if (w) {
+      w.respawnDelaySec = val;
+      saveWorlds(clean, list);
+    }
+    if (KNG.ActiveWorld && KNG.ActiveWorld.id === worldId) {
+      KNG.ActiveWorld.respawnDelaySec = val;
+    }
+    return val;
+  }
+
   function cloneSingleWorld(username, worldId) {
     const clean = cleanUsername(username);
     const ls = typeof localStorage !== 'undefined' ? localStorage : null;
@@ -432,6 +464,7 @@
         preset: world.preset || 'normal',
         rates: Object.assign({ exp: 1, harvest: 1, tame: 1 }, world.rates || {}),
         worldAdmins: sanitizeAdminList(world.worldAdmins),
+        respawnDelaySec: normalizeRespawnDelay(world.respawnDelaySec, world.mode === 'single' ? 0 : 5),
         createdAt: world.createdAt || Date.now(),
         lastPlayedAt: world.lastPlayedAt || 0
       },
@@ -509,6 +542,7 @@
         tame: Number(ratesSrc.tame) > 0 ? Number(ratesSrc.tame) : preset.rates.tame
       },
       worldAdmins: sanitizeAdminList(meta.worldAdmins),
+      respawnDelaySec: normalizeRespawnDelay(meta.respawnDelaySec, isHost ? 5 : 0),
       createdAt: Date.now(),
       lastPlayedAt: Number(meta.lastPlayedAt) || 0
     };
@@ -1037,6 +1071,11 @@
             <option value="casual">Thư Giãn 2x</option>
             <option value="hardcore">Hardcore 0.8x</option>
           </select>
+          <select id="v200-mp-respawn" class="v200-select" title="Thời gian chờ hồi sinh">
+            <option value="0">Chờ hồi sinh: Tức thì (0s)</option>
+            <option value="5" selected>Chờ hồi sinh: 5 giây</option>
+            <option value="10">Chờ hồi sinh: 10 giây</option>
+          </select>
           <button type="button" id="v200-mp-host" class="v200-btn play">🚀 Mở Phòng &amp; Vào Game</button>
         </div>
       </div>
@@ -1162,12 +1201,14 @@
         const nameEl = ov.querySelector('#v200-mp-name');
         const codeEl = ov.querySelector('#v200-mp-code');
         const preEl = ov.querySelector('#v200-mp-preset');
+        const rspEl = ov.querySelector('#v200-mp-respawn');
         const rawCode = cleanRoomCode(codeEl ? codeEl.value : '');
         if (codeEl && codeEl.value.trim() && rawCode.length !== 6) {
           showMiniToast('Mã phòng phải gồm đúng 6 ký tự chữ/số (hoặc để trống tự sinh)!', 'bad');
           return;
         }
-        const w = createMultiHostWorld(account.username, nameEl ? nameEl.value : '', rawCode, preEl ? preEl.value : 'normal');
+        const respawnDelaySec = rspEl ? Number(rspEl.value) : 5;
+        const w = createMultiHostWorld(account.username, nameEl ? nameEl.value : '', rawCode, preEl ? preEl.value : 'normal', respawnDelaySec);
         launchWorld(account, w);
       };
     }
@@ -1425,6 +1466,8 @@
     renameWorld,
     getWorldAdmins,
     setWorldAdmins,
+    getWorldRespawnDelay,
+    setWorldRespawnDelay,
     cloneSingleWorld,
     deleteWorld,
     exportWorldBackup,

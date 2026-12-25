@@ -4445,6 +4445,10 @@
     if (state.gmGodMode) { cleansePlayerStatuses({ refill: true, shield: 0 }); return; }
     if (state.respawnTimer > 0) return;
     cleansePlayerStatuses({ refill: false, shield: 0 });
+    if (window.KNG.ArkRespawnV212 && typeof window.KNG.ArkRespawnV212.openDeathSelector === 'function') {
+      window.KNG.ArkRespawnV212.openDeathSelector({ state, enterZone, cleansePlayerStatuses, collidesAt, toast, logChat });
+      return;
+    }
     state.respawnTimer = 5;
     document.getElementById('respawn-overlay').classList.remove('hidden');
     document.getElementById('respawn-sec').textContent = '5';
@@ -5342,6 +5346,10 @@
     state.attackHold = attackHold;
 
     if (state.respawnTimer > 0) {
+      if (window.KNG.ArkRespawnV212 && window.KNG.ArkRespawnV212.isActive && window.KNG.ArkRespawnV212.isActive()) {
+        window.KNG.ArkRespawnV212.tick(dt, state);
+        return;
+      }
       state.respawnTimer -= dt;
       document.getElementById('respawn-sec').textContent = String(Math.max(1, Math.ceil(state.respawnTimer)));
       if (state.respawnTimer <= 0) {
