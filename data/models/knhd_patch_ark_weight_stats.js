@@ -14,13 +14,13 @@
     GLOBAL_BONUS_DOMESTIC_CAP: 0,
 
     CREATURE_WEIGHT_REDUCTION: {
-      ankylo:       { metal: 0.15, iron: 0.15, flint: 0.25, crystal: 0.25, stone: 0.5 },
+      ankylo:       { metal: 0.25, iron: 0.25, gold: 0.25, stone: 0.25, flint: 0.25, limestone: 0.25, granite: 0.25, lava_stone: 0.25, crystal: 0.25, obsidian: 0.25, sulfur: 0.25, alloy: 0.25 },
       doedicurus:   { stone: 0.15, sand: 0.25 },
-      castoroides:  { wood: 0.2, thatch: 0.5, fiber: 0.5 },
-      giant_beaver: { wood: 0.2, thatch: 0.5, fiber: 0.5 },
-      mammoth:      { wood: 0.25, thatch: 0.5 },
-      argentavis:   { metal: 0.5, iron: 0.5, obsidian: 0.5, crystal: 0.5, stone: 0.5, polymer: 0.5, alloy: 0.5 },
-      quetzal:      { metal: 0.5, iron: 0.5, obsidian: 0.5, crystal: 0.5, stone: 0.5, alloy: 0.5 },
+      castoroides:  { wood: 0.25, thatch: 0.25, bamboo: 0.25, resin: 0.25, fiber: 0.5 },
+      giant_beaver: { wood: 0.25, thatch: 0.25, bamboo: 0.25, resin: 0.25, fiber: 0.5 },
+      mammoth:      { wood: 0.25, thatch: 0.25, bamboo: 0.25, resin: 0.25, stone: 0.5 },
+      argentavis:   { stone: 0.5, flint: 0.5, limestone: 0.5, granite: 0.5, lava_stone: 0.5, metal: 0.5, iron: 0.5, gold: 0.5, alloy: 0.5, crystal: 0.5, obsidian: 0.5, sulfur: 0.5 },
+      quetzal:      { stone: 0.5, flint: 0.5, limestone: 0.5, granite: 0.5, lava_stone: 0.5, metal: 0.5, iron: 0.5, gold: 0.5, alloy: 0.5, crystal: 0.5, obsidian: 0.5, sulfur: 0.5 },
       dunkleosteus: { metal: 0.25, iron: 0.25, oil: 0.25, stone: 0.5, crystal: 0.5, obsidian: 0.5 },
       therizino:    { wood: 0.5, fiber: 0.5 }
     },
@@ -341,6 +341,10 @@
 
   function getInvWeightWithRules(inv, creature) {
     const T = global.KNG && global.KNG.Taming;
+    if (T && typeof T.getInvWeight === 'function') {
+      const cid = creature ? (creature.creatureId || creature.speciesId || creature.id) : null;
+      return T.getInvWeight(inv, cid);
+    }
     let total = 0;
     Object.entries(inv || {}).forEach(([id, q]) => {
       if (q <= 0) return;

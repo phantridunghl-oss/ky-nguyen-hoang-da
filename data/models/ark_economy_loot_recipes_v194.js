@@ -790,14 +790,14 @@
       name: 'Yên Cổ Dài & Siêu Thú',
       icon: '🦕',
       cat: 'saddle',
-      weight: 9.0,
+      weight: 5.5,
       desc: 'Yên khung thép gia cường dành cho siêu thú Cổ Dài (Bronto, Brachio, Diplo), Giga & Mosasaurus.'
     },
     saddle_mythic: {
       name: 'Yên Thần Thú Aether',
       icon: '🦅',
       cat: 'saddle',
-      weight: 6.5,
+      weight: 4.5,
       desc: 'Yên cộng hưởng nguyên tố dành cho Thần Thú (Griffin, Phoenix, Kỳ Lân, Kirin, Roc, Cerberus, Rock Drake).'
     }
   };

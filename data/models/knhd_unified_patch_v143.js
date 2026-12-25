@@ -175,18 +175,18 @@
   // 5. GIẢM TẢI THÚ THỒ CHUẨN ARK (50% - 75%)
   // ==========================================================================
   const PET_WEIGHT_REDUCTIONS = {
-    ankylosaurus: { factor: 0.25, items: ['iron_ore', 'iron_ingot', 'gold_ore', 'crystal', 'red_crystal', 'blue_crystal', 'obsidian', 'sulfur'] },
-    giant_beaver: { factor: 0.25, items: ['wood', 'ancient_wood', 'bamboo', 'thatch', 'fiber', 'stone'] },
+    ankylosaurus: { factor: 0.25, items: ['stone', 'flint', 'limestone', 'granite', 'lava_stone', 'iron_ore', 'iron_ingot', 'gold_ore', 'alloy', 'crystal', 'red_crystal', 'blue_crystal', 'ice_crystal', 'element_crystal', 'obsidian', 'sulfur'] },
+    giant_beaver: { factor: 0.25, items: ['wood', 'ancient_wood', 'bamboo', 'thatch', 'resin', 'fiber', 'stone'] },
     mammoth: { rules: [
-      { factor: 0.25, items: ['wood', 'ancient_wood', 'bamboo'] },
+      { factor: 0.25, items: ['wood', 'ancient_wood', 'bamboo', 'thatch', 'resin'] },
       { factor: 0.50, items: ['stone', 'berry'] }
     ]},
     woolly_rhino: { factor: 0.50, items: ['stone', 'granite', 'limestone', 'berry', 'wood'] },
     triceratops:  { factor: 0.50, items: ['stone', 'granite', 'limestone', 'berry', 'wood'] },
     stego:        { factor: 0.50, items: ['stone', 'granite', 'limestone', 'berry', 'wood'] },
     giant_turtle: { factor: 0.50, items: ['stone', 'granite', 'limestone', 'berry', 'wood'] },
-    argentavis:   { factor: 0.50, items: ['iron_ore', 'iron_ingot', 'stone', 'crystal', 'obsidian', 'alloy', 'black_pearl'] },
-    quetzal:      { factor: 0.50, items: ['iron_ore', 'iron_ingot', 'stone', 'crystal', 'obsidian', 'alloy', 'black_pearl'] },
+    argentavis:   { factor: 0.50, items: ['stone', 'flint', 'limestone', 'granite', 'lava_stone', 'iron_ore', 'iron_ingot', 'gold_ore', 'alloy', 'tech_scrap', 'crystal', 'red_crystal', 'blue_crystal', 'ice_crystal', 'obsidian', 'sulfur', 'black_pearl'] },
+    quetzal:      { factor: 0.50, items: ['stone', 'flint', 'limestone', 'granite', 'lava_stone', 'iron_ore', 'iron_ingot', 'gold_ore', 'alloy', 'tech_scrap', 'crystal', 'red_crystal', 'blue_crystal', 'ice_crystal', 'obsidian', 'sulfur', 'black_pearl'] },
     mecha_stego:  { factor: 0.50, items: ['alloy', 'tech_scrap', 'energy_core', 'iron_ingot'] },
     aether_trike: { factor: 0.50, items: ['alloy', 'tech_scrap', 'energy_core', 'iron_ingot'] },
     mecha_spino:  { factor: 0.50, items: ['alloy', 'tech_scrap', 'energy_core', 'iron_ingot'] },

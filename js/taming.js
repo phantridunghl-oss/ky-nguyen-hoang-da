@@ -158,8 +158,29 @@ window.KNG = window.KNG || {};
     return 0.6;
   };
 
+  const CORE_HAULER_REDUCTIONS = {
+    ankylosaurus: { factor: 0.25, items: new Set(['stone', 'flint', 'limestone', 'granite', 'lava_stone', 'iron_ore', 'iron_ingot', 'gold_ore', 'alloy', 'crystal', 'red_crystal', 'blue_crystal', 'ice_crystal', 'element_crystal', 'obsidian', 'sulfur']) },
+    giant_beaver: { factor: 0.25, items: new Set(['wood', 'ancient_wood', 'bamboo', 'thatch', 'resin', 'fiber', 'stone']) },
+    mammoth: { rules: [
+      { factor: 0.25, items: new Set(['wood', 'ancient_wood', 'bamboo', 'thatch', 'resin']) },
+      { factor: 0.50, items: new Set(['stone', 'berry']) }
+    ]},
+    argentavis: { factor: 0.50, items: new Set(['stone', 'flint', 'limestone', 'granite', 'lava_stone', 'iron_ore', 'iron_ingot', 'gold_ore', 'alloy', 'tech_scrap', 'crystal', 'red_crystal', 'blue_crystal', 'ice_crystal', 'obsidian', 'sulfur', 'black_pearl']) },
+    quetzal: { factor: 0.50, items: new Set(['stone', 'flint', 'limestone', 'granite', 'lava_stone', 'iron_ore', 'iron_ingot', 'gold_ore', 'alloy', 'tech_scrap', 'crystal', 'red_crystal', 'blue_crystal', 'ice_crystal', 'obsidian', 'sulfur', 'black_pearl']) }
+  };
+
   T.getWeightReductionFactor = function(creatureId, itemId) {
     let f = 1.0;
+    const core = creatureId && CORE_HAULER_REDUCTIONS[creatureId];
+    if (core && itemId) {
+      if (Array.isArray(core.rules)) {
+        for (let i = 0; i < core.rules.length; i++) {
+          if (core.rules[i].items.has(itemId)) { f = Math.min(f, core.rules[i].factor); break; }
+        }
+      } else if (core.items && core.items.has(itemId)) {
+        f = Math.min(f, core.factor);
+      }
+    }
     const U = window.KNG.UnifiedV143;
     if (creatureId && U && U.getPetWeightFactor) f = Math.min(f, U.getPetWeightFactor(creatureId, itemId));
     if (creatureId && window.KNG.getCreatureHarvestProfile && window.KNG.CREATURE_MAP) {

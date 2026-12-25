@@ -117,6 +117,14 @@
     return Number.isInteger(r) ? String(r) : r.toFixed(1);
   }
 
+  function fmtUnitWeight(v) {
+    const n = Number(v) || 0;
+    if (n <= 0) return '0';
+    const r = Math.round(n * 100) / 100;
+    if (Number.isInteger(r)) return String(r);
+    return r.toFixed(2).replace(/\.?0+$/, '');
+  }
+
   function isTextInputTarget(el) {
     if (!el) return false;
     const tag = (el.tagName || '').toUpperCase();
@@ -1354,8 +1362,8 @@
         : '<span class="v194-src-pill is-player">Balo Người</span>');
 
     const wtText = detail.qty > 1
-      ? `⚖️ 1 cái: <b>${fmtNum(detail.unitWeight)} kg</b> • Cả stack (x${detail.qty}): <b>${fmtNum(detail.stackWeight)} kg</b>`
-      : `⚖️ Trọng lượng: <b>${fmtNum(detail.unitWeight)} kg</b>`;
+      ? `⚖️ 1 cái: <b>${fmtUnitWeight(detail.unitWeight)} kg</b> • Cả stack (x${detail.qty}): <b>${detail.stackWeight < 1 ? fmtUnitWeight(detail.stackWeight) : fmtNum(detail.stackWeight)} kg</b>`
+      : `⚖️ Trọng lượng: <b>${fmtUnitWeight(detail.unitWeight)} kg</b>`;
     const redBadge = detail.weightRedPct > 0
       ? ` <span class="v194-wt-red">-${detail.weightRedPct}% thú</span>`
       : '';
