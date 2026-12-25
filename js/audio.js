@@ -259,6 +259,42 @@ window.KNG = window.KNG || {};
         case 'emote':
           tone('sine', 520, 780, 0.09, 0.11);
           break;
+        case 'giant_step': {
+          const ac = ensureCtx();
+          if (!ac) return;
+          const prox = Math.max(0, Math.min(1, typeof opts === 'number' ? opts : (opts && opts.prox !== undefined ? Number(opts.prox) : 0.5)));
+          if (prox <= 0.02) return;
+          try {
+            const t0 = ac.currentTime;
+            const flt = ac.createBiquadFilter();
+            flt.type = 'lowpass';
+            flt.frequency.setValueAtTime(180, t0);
+            const g = ac.createGain();
+            const peak = Math.max(0.0005, Math.min(0.32, 0.32 * prox) * prefs.sfxVol * prefs.masterVol);
+            g.gain.setValueAtTime(0.0001, t0);
+            g.gain.linearRampToValueAtTime(peak, t0 + 0.015);
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.17);
+            const o1 = ac.createOscillator();
+            o1.type = 'sine';
+            o1.frequency.setValueAtTime(92, t0);
+            o1.frequency.exponentialRampToValueAtTime(34, t0 + 0.17);
+            const o2 = ac.createOscillator();
+            o2.type = 'triangle';
+            o2.frequency.setValueAtTime(84, t0);
+            o2.frequency.exponentialRampToValueAtTime(32, t0 + 0.17);
+            const g2 = ac.createGain();
+            g2.gain.value = 0.45;
+            o1.connect(flt);
+            o2.connect(g2);
+            g2.connect(flt);
+            flt.connect(g);
+            g.connect(ac.destination);
+            o1.start(t0); o2.start(t0);
+            o1.stop(t0 + 0.19); o2.stop(t0 + 0.19);
+            noise('lowpass', 155, 0.14, 0.08 * prox);
+          } catch (_) {}
+          break;
+        }
         case 'ui':
           tone('sine', 660, 880, 0.038, 0.07);
           break;

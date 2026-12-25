@@ -46,7 +46,28 @@
   let activeEnhTab = 'upgrade', selectedEnhKey = 'w:fists';
   let adminUnlocked = false, currentModal = null, gmTab = 'player';
   let statAllocMult = 1, showResetConfirm = false;
-  const GAME_VERSION = '2.2.3';
+  const GAME_VERSION = '2.2.4';
+  const GIANT_STEP_PREF_KEY = 'KNG_GIANT_STEP_SHAKE';
+  const GIANT_LAND_SPECIES = new Set([
+    'giganotosaurus', 'trex', 'spinosaurus', 'mammoth', 'aether_rex',
+    'mecha_spino', 'therizinosaurus', 'woolly_rhino', 'cerberus',
+    'aether_trike', 'mecha_stego', 'triceratops', 'stego'
+  ]);
+  const GIANT_HEAVY_SPECIES = new Set([
+    'giganotosaurus', 'trex', 'spinosaurus', 'mammoth', 'aether_rex', 'mecha_spino'
+  ]);
+  function loadGiantStepPref() {
+    try {
+      const v = typeof localStorage !== 'undefined' && localStorage.getItem(GIANT_STEP_PREF_KEY);
+      if (v === '0' || v === 'false') return false;
+    } catch (_) {}
+    return true;
+  }
+  function saveGiantStepPref(val) {
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(GIANT_STEP_PREF_KEY, val ? '1' : '0');
+    } catch (_) {}
+  }
   const MAX_DEPLOYED_PETS = 20;
   const CHEST_RESPAWN_MS = 15 * 60 * 1000;
   const ELITE_SEAL_MAP = {
@@ -379,7 +400,7 @@
       vaultStorage: {},
       builds: {}, openedChests: {}, bestiary: {}, redeemedCodes: [],
       attendance: { day: 0, lastClaim: '' }, dailyQuests: null,
-      settings: { quality: 'high', fps30: false, fpsMode: 'max', showFps: true }
+      settings: { quality: 'high', fps30: false, fpsMode: 'max', showFps: true, giantStepShake: loadGiantStepPref() }
     };
   }
 
@@ -2935,7 +2956,7 @@
     const minY = nb.north ? 120 : m + 40;
     const maxY = nb.south ? zone.height - 120 : zone.height - m - 40;
     const areaScale = (zone.width * zone.height) / (5000 * 5000);
-    const targetCount = opts.targetCount || (zone.isCave ? 20 : zone.id === 'camp' ? 22 : Math.min(90, Math.max(45, Math.round(42 * areaScale))));
+    const targetCount = opts.targetCount || (zone.isCave ? 30 : zone.id === 'camp' ? 36 : Math.min(220, Math.max(140, Math.round(140 * areaScale))));
     let seed = (zone.id.split('').reduce((a, c) => a + c.charCodeAt(0), 0) * 193 + (opts.seedOffset || 17)) >>> 0;
     const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
     const existing = props.filter(pr => pr && pr.kind === 'loose_stone');
@@ -2943,7 +2964,7 @@
     const isValid = (lx, ly) => {
       if (lx < minX || lx > maxX || ly < minY || ly > maxY) return false;
       if (terrain.isWater(lx, ly) || terrain.isSkyVoid(lx, ly)) return false;
-      if (zone.id === 'camp' && Math.hypot(lx - 1100, ly - 1100) < 420) return false;
+      if (zone.id === 'camp' && Math.hypot(lx - 1100, ly - 1100) < 280) return false;
       if ((zone.portals || []).some(pt => Math.hypot(pt.x - lx, pt.y - ly) < 140)) return false;
       if ((zone.structures || []).some(st => Math.hypot(st.x - lx, st.y - ly) < 90)) return false;
       return true;
@@ -2952,7 +2973,7 @@
       const members = 2 + Math.floor(rand() * 2); // cụm 2–3 viên tự nhiên
       for (let i = 0; i < members && placed < targetCount; i++) {
         const ang = rand() * Math.PI * 2;
-        const rad = i === 0 ? 0 : (22 + rand() * 30);
+        const rad = i === 0 ? 0 : (22 + rand() * 32);
         const lx = cx + Math.cos(ang) * rad;
         const ly = cy + Math.sin(ang) * rad;
         if (!isValid(lx, ly)) continue;
@@ -2964,16 +2985,18 @@
       }
     };
     if (opts.nearPlayer && state && state.player) {
-      let nearClusters = 0, nearTries = 0;
-      while (nearClusters < 4 && nearTries < 60 && placed < targetCount) {
+      let nearPlaced = 0, nearTries = 0;
+      const nearGoal = opts.nearGoal || 6;
+      while (nearPlaced < nearGoal && nearTries < 80 && placed < targetCount) {
         nearTries++;
         const a = rand() * Math.PI * 2;
-        const d = 180 + rand() * 370;
+        const d = 140 + rand() * 240;
         const cx = state.player.x + Math.cos(a) * d;
         const cy = state.player.y + Math.sin(a) * d;
         if (!isValid(cx, cy)) continue;
+        const before = placed;
         pushCluster(cx, cy);
-        nearClusters++;
+        nearPlaced += (placed - before);
       }
     }
     const maxTries = targetCount * 8;
@@ -2982,7 +3005,7 @@
       const cx = minX + rand() * Math.max(100, maxX - minX);
       const cy = minY + rand() * Math.max(100, maxY - minY);
       if (!isValid(cx, cy)) continue;
-      if (existing.some(pt => Math.hypot(pt.x - cx, pt.y - cy) < 110)) continue;
+      if (existing.some(pt => Math.hypot(pt.x - cx, pt.y - cy) < 72)) continue;
       pushCluster(cx, cy);
     }
     return placed;
@@ -2993,13 +3016,22 @@
     const zone = window.KNG.ZONES[state.zoneId];
     if (!zone || zone.isSky || zone.id === 'deep_ocean') return 0;
     if (!Array.isArray(state.props)) state.props = [];
-    const curCount = state.props.filter(pr => pr && pr.kind === 'loose_stone').length;
-    if (curCount >= 12) return 0;
     const terrain = state.terrain || (window.KNG.Render && window.KNG.Render.buildZoneTerrain && window.KNG.Render.buildZoneTerrain(zone));
     if (!terrain) return 0;
     const areaScale = (zone.width * zone.height) / (5000 * 5000);
-    const desired = zone.isCave ? 20 : zone.id === 'camp' ? 22 : Math.min(90, Math.max(45, Math.round(42 * areaScale)));
-    return spawnLooseStonesForZone(zone, state.props, terrain, { targetCount: Math.max(12, desired - curCount), nearPlayer: true, seedOffset: 97 });
+    const desired = zone.isCave ? 30 : zone.id === 'camp' ? 36 : Math.min(220, Math.max(140, Math.round(140 * areaScale)));
+    const curCount = state.props.filter(pr => pr && pr.kind === 'loose_stone').length;
+    let added = 0;
+    if (curCount < Math.round(desired * 0.65)) {
+      added += spawnLooseStonesForZone(zone, state.props, terrain, { targetCount: Math.max(6, desired - curCount), nearPlayer: true, nearGoal: 6, seedOffset: 97 });
+    }
+    if (state.player) {
+      const nearNow = state.props.filter(pr => pr && pr.kind === 'loose_stone' && Math.hypot(pr.x - state.player.x, pr.y - state.player.y) <= 380).length;
+      if (nearNow < 5) {
+        added += spawnLooseStonesForZone(zone, state.props, terrain, { targetCount: 6 - nearNow, nearPlayer: true, nearGoal: 6 - nearNow, seedOffset: 211 });
+      }
+    }
+    return added;
   }
 
   function buildPropsForZone(zone) {
@@ -3050,6 +3082,18 @@
         const y = Math.max(minY, Math.min(maxY, cy + Math.sin(a) * r));
         if (terrain.isWater(x, y) || terrain.isSkyVoid(x, y)) continue;
         props.push({ x, y, kind: baseKind, hp: 60, maxHp: 60 });
+      }
+      // Rải thêm 1–2 viên đá vụn tự nhiên quanh rìa các cụm đá tảng (45–95px)
+      if (!zone.isSky && (baseKind === 'rock' || baseKind === 'vine_rock')) {
+        const extraStones = 1 + Math.floor(rand() * 2);
+        for (let es = 0; es < extraStones; es++) {
+          const sa = rand() * Math.PI * 2, sr = 45 + rand() * 50;
+          const sx = Math.max(minX, Math.min(maxX, cx + Math.cos(sa) * sr));
+          const sy = Math.max(minY, Math.min(maxY, cy + Math.sin(sa) * sr));
+          if (terrain.isWater(sx, sy) || terrain.isSkyVoid(sx, sy)) continue;
+          if (zone.id === 'camp' && Math.hypot(sx - 1100, sy - 1100) < 280) continue;
+          props.push({ x: sx, y: sy, kind: 'loose_stone', hp: 10, maxHp: 10, seed: Math.floor(rand() * 10000) });
+        }
       }
       // Lush ecological accents around groves (bush, mossy logs, glowing mushrooms, tall grass)
       if (!zone.isOcean && !zone.isSky && rand() < 0.72) {
@@ -5613,6 +5657,82 @@
     }
   }
 
+  function tickGiantFootsteps(dt) {
+    if (!state || !state.player || !dt || dt <= 0) return;
+    if (state.giantStepShake) {
+      state.giantStepShake.life -= dt;
+      if (state.giantStepShake.life <= 0) state.giantStepShake = null;
+    }
+    const shakeOn = state.settings.giantStepShake !== false && state.settings.screenShake !== false;
+    if (!shakeOn) state.giantStepShake = null;
+
+    const p = state.player;
+    const zone = window.KNG.ZONES[state.zoneId];
+    const calcSpeed = (actor) => {
+      if (actor._gsPrevX === undefined) {
+        actor._gsPrevX = actor.x;
+        actor._gsPrevY = actor.y;
+        return 0;
+      }
+      const d = Math.hypot(actor.x - actor._gsPrevX, actor.y - actor._gsPrevY);
+      actor._gsPrevX = actor.x;
+      actor._gsPrevY = actor.y;
+      return d / dt;
+    };
+
+    let best = null;
+    let bestDist = Infinity;
+    const consider = (actor, isBoss, isPet, cid) => {
+      if (!actor || actor.dead || actor.sleeping || (actor.snaredTimer || 0) > 0) return;
+      const spd = calcSpeed(actor);
+      if (spd < 18) return;
+      const isRidingThis = !!(isPet && state.mounted && state.activePet && state.activePet.uid === actor.uid);
+      if (isRidingThis && state.flying) return;
+      const hab = actor.habitat || (actor.spec && actor.spec.habitat) || 'land';
+      if (hab === 'air' || hab === 'water') return;
+      if (zone && isInWater(zone, actor.x, actor.y)) return;
+      const maxRange = isBoss ? 620 : 480;
+      const dist = isRidingThis ? 0 : Math.hypot(actor.x - p.x, actor.y - p.y);
+      if (dist > maxRange) return;
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = { actor, isBoss, isPet, isRidingThis, cid, dist, maxRange };
+      }
+    };
+
+    const ents = state.entities || [];
+    for (let i = 0; i < ents.length; i++) {
+      const e = ents[i];
+      if (!e || (!e.isBoss && !GIANT_LAND_SPECIES.has(e.creatureId))) continue;
+      consider(e, !!e.isBoss, false, e.creatureId);
+    }
+    const pets = state.pets || [];
+    for (let i = 0; i < pets.length; i++) {
+      const pt = pets[i];
+      if (!pt || pt.zoneId !== state.zoneId || pt.hp <= 0 || !GIANT_LAND_SPECIES.has(pt.creatureId)) continue;
+      consider(pt, false, true, pt.creatureId);
+    }
+
+    state.giantStepCd = Math.max(0, (state.giantStepCd || 0) - dt);
+    if (!best || state.giantStepCd > 0) return;
+
+    const prox = Math.pow(Math.max(0, 1 - best.dist / best.maxRange), 1.6);
+    const mult = best.isPet ? (best.isRidingThis ? 0.24 : 0.35) : 1.0;
+    const isHeavy = best.isBoss || GIANT_HEAVY_SPECIES.has(best.cid);
+    const interval = best.isBoss ? 0.75 : (isHeavy ? 0.88 : 0.74);
+    state.giantStepCd = interval;
+
+    const effProx = prox * mult;
+    if (effProx >= 0.04 && window.KNG.Audio) {
+      window.KNG.Audio.play('giant_step', { prox: effProx });
+    }
+    if (shakeOn && effProx >= 0.03) {
+      const baseAmp = best.isBoss ? 3.4 : (isHeavy ? 2.2 : 1.35);
+      const dur = best.isBoss ? 0.16 : 0.14;
+      state.giantStepShake = { amp: baseAmp * effProx, life: dur, maxLife: dur };
+    }
+  }
+
   function step(dt) {
     tickCorpses();
     if (window.KNG.PixelFxVFX) window.KNG.PixelFxVFX.update(dt, state);
@@ -5621,6 +5741,7 @@
     if (state.ignoreMountCollisionTimer > 0) state.ignoreMountCollisionTimer = Math.max(0, state.ignoreMountCollisionTimer - dt);
     state.time += dt;
     state.playTimeSeconds = (Number(state.playTimeSeconds) || 0) + dt;
+    tickGiantFootsteps(dt);
     if (window.KNG.ArkCreatureSkillsV222) window.KNG.ArkCreatureSkillsV222.tick(dt, state, getSkillV222Api());
     state._chestSyncCd = (state._chestSyncCd || 0) - dt;
     if (state._chestSyncCd <= 0) {
@@ -8578,6 +8699,7 @@
           <div class="stat-row"><span>Hiện bộ đếm FPS góc trên</span><button class="pixel-btn ${state.settings.showFps!==false?'green':''}" id="sfps">${state.settings.showFps!==false?'BẬT':'TẮT'}</button></div>
           <div class="stat-row"><span>Chất lượng hiệu ứng</span><button class="pixel-btn" id="sq">${qLabel[state.settings.quality]||'Cao (HD)'}</button></div>
           <div class="stat-row"><span>Rung màn hình khi đòn mạnh</span><button class="pixel-btn ${state.settings.screenShake!==false?'green':''}" id="sshk">${state.settings.screenShake!==false?'BẬT':'TẮT'}</button></div>
+          <div class="stat-row"><span>Rung bước chân quái khổng lồ</span><button class="pixel-btn ${state.settings.giantStepShake!==false?'green':''}" id="sgiants">${state.settings.giantStepShake!==false?'BẬT':'TẮT'}</button></div>
           <div class="stat-row"><span>Kích thước nút Mobile (${hudPct}%)</span><input type="range" id="shud" min="80" max="120" value="${hudPct}"></div>
           <div class="stat-row"><span>Toàn màn hình &amp; Xoay ngang</span><button class="pixel-btn gold" id="sfs">⛶ Toàn Màn Hình</button></div>
           <div class="stat-row"><span>Hiện Joystick cảm ứng trên PC</span><button class="pixel-btn" id="sj">Bật/Tắt</button></div>`;
@@ -8644,6 +8766,7 @@
       const sfpsEl = body.querySelector('#sfps'); if (sfpsEl) sfpsEl.onclick = () => { state.settings.showFps = state.settings.showFps === false; saveGame(true); openModal('settings'); };
       const sqEl = body.querySelector('#sq'); if (sqEl) sqEl.onclick = () => { const ord = ['low','medium','high']; state.settings.quality = ord[(ord.indexOf(state.settings.quality)+1)%3]; saveGame(true); openModal('settings'); };
       const sshkEl = body.querySelector('#sshk'); if (sshkEl) sshkEl.onclick = () => { state.settings.screenShake = state.settings.screenShake === false; saveGame(true); openModal('settings'); };
+      const sgsEl = body.querySelector('#sgiants'); if (sgsEl) sgsEl.onclick = () => { state.settings.giantStepShake = state.settings.giantStepShake === false; saveGiantStepPref(state.settings.giantStepShake); saveGame(true); openModal('settings'); };
       const shudEl = body.querySelector('#shud'); if (shudEl) shudEl.oninput = e => { state.settings.hudScale = Number(e.target.value) / 100; applyHudScale(); saveGame(true); };
       const sfsEl = body.querySelector('#sfs'); if (sfsEl) sfsEl.onclick = () => { try { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{}); } catch(_){} };
       const sjEl = body.querySelector('#sj'); if (sjEl) sjEl.onclick = () => { document.body.classList.toggle('force-touch'); };

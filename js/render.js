@@ -1024,27 +1024,29 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           px(ctx, 9, 26, 3, 2, '#3d5940'); px(ctx, 22, 26, 2, 2, '#3d5940');
         }
       } else if (kind === 'loose_stone') {
-        // Cụm 3 viên cuội xám-nâu nhặt tay chuẩn ARK (0% shadowBlur, cache offscreen)
-        // Bóng tiếp đất sắc nét dưới từng viên cuội
-        px(ctx, 6, 25, 9, 3, '#2d3238');
-        px(ctx, 15, 24, 11, 3, '#2d3238');
-        px(ctx, 12, 27, 7, 2, '#2d3238');
-        // Viên cuội trái (xám nâu vừa)
-        px(ctx, 7, 20, 7, 6, '#525a66');
-        px(ctx, 8, 19, 5, 4, '#6b645c');
-        px(ctx, 8, 19, 3, 2, '#a8a299');
-        px(ctx, 9, 19, 1, 1, '#cfd6e0');
-        // Viên cuội phải (lớn hơn, xám sáng)
-        px(ctx, 15, 18, 10, 7, '#4f5761');
-        px(ctx, 16, 16, 8, 6, '#6e7682');
-        px(ctx, 17, 16, 5, 3, '#8a8178');
-        px(ctx, 17, 16, 3, 2, '#b8b2a8');
-        px(ctx, 18, 16, 2, 1, '#cfd6e0');
-        px(ctx, 21, 21, 2, 2, '#3e444d');
-        // Viên cuội nhỏ phía trước (nâu xám ấm)
-        px(ctx, 12, 23, 6, 4, '#595048');
-        px(ctx, 13, 22, 4, 3, '#7d7267');
-        px(ctx, 13, 22, 2, 1, '#c4bdb2');
+        // Cụm 3 viên cuội xám sáng viền tối sắc nét chuẩn ARK (0% shadowBlur, cache offscreen)
+        // Bóng tiếp đất rõ gọn dưới cụm đá
+        px(ctx, 4, 25, 24, 4, '#242b35');
+        px(ctx, 7, 27, 18, 2, '#1b212a');
+        // Viên trái (viền #1b212a, thân xám sáng -> trắng đỉnh)
+        px(ctx, 5, 18, 10, 9, '#1b212a');
+        px(ctx, 6, 19, 8, 7, '#6d7787');
+        px(ctx, 6, 19, 7, 5, '#8c96a6');
+        px(ctx, 7, 19, 5, 3, '#c4cedc');
+        px(ctx, 8, 19, 3, 2, '#eef4fc');
+        // Viên phải (lớn hơn, nổi bật)
+        px(ctx, 14, 14, 13, 12, '#1b212a');
+        px(ctx, 15, 15, 11, 10, '#6d7787');
+        px(ctx, 15, 15, 10, 7, '#8c96a6');
+        px(ctx, 16, 15, 8, 5, '#a8b3c4');
+        px(ctx, 16, 15, 6, 3, '#c4cedc');
+        px(ctx, 17, 15, 4, 2, '#eef4fc');
+        px(ctx, 22, 21, 3, 3, '#576170');
+        // Viên nhỏ phía trước
+        px(ctx, 10, 21, 9, 7, '#1b212a');
+        px(ctx, 11, 22, 7, 5, '#8c96a6');
+        px(ctx, 11, 22, 6, 3, '#c4cedc');
+        px(ctx, 12, 22, 3, 1, '#eef4fc');
       } else if (kind === 'tall_grass') {
         px(ctx, 9, 21, 2, 7, '#2f7a3c'); px(ctx, 13, 16, 2, 12, '#3fa34d'); px(ctx, 17, 18, 2, 10, '#4bb858'); px(ctx, 21, 22, 2, 6, '#368c43');
         px(ctx, 12, 15, 2, 2, '#73d970'); px(ctx, 18, 17, 1, 2, '#73d970');
@@ -1807,8 +1809,14 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
 
     const zoom = state.camZoom || 1.0;
     const effVw = vw / zoom, effVh = vh / zoom;
-    const shkX = state.camShake > 0 ? (Math.random() - 0.5) * 14 * Math.min(1, state.camShake * 3) : 0;
-    const shkY = state.camShake > 0 ? (Math.random() - 0.5) * 14 * Math.min(1, state.camShake * 3) : 0;
+    const gs = state.giantStepShake;
+    const gsK = (gs && gs.life > 0 && gs.maxLife > 0) ? Math.max(0, Math.min(1, gs.life / gs.maxLife)) : 0;
+    const gsAmp = gsK > 0 ? (gs.amp || 0) : 0;
+    const gsPulse = gsK > 0 ? Math.sin(gsK * Math.PI) : 0;
+    const gsX = gsAmp > 0 ? (Math.sin(t * 78) * 0.2 * gsAmp * gsK) : 0;
+    const gsY = gsAmp > 0 ? (gsPulse * gsAmp) : 0;
+    const shkX = (state.camShake > 0 ? (Math.random() - 0.5) * 14 * Math.min(1, state.camShake * 3) : 0) + gsX;
+    const shkY = (state.camShake > 0 ? (Math.random() - 0.5) * 14 * Math.min(1, state.camShake * 3) : 0) + gsY;
     ctx.save();
     ctx.translate(Math.round(vw / 2 + shkX), Math.round(vh / 2 + shkY));
     if (zoom !== 1.0) ctx.scale(zoom, zoom);
@@ -2300,8 +2308,8 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           }
         } else {
           const isSmall = _smallPropSet.has(pr.kind);
-          const sz = pr.kind === 'loose_stone' ? 34 : pr.kind === 'tall_grass' ? 38 : pr.kind === 'bush' ? 44 : isSmall ? 52 : 74;
-          if (pr.kind === 'loose_stone') drawShadow(ctx, pr.x, pr.y + 1, 13, 5, 0.30);
+          const sz = pr.kind === 'loose_stone' ? 44 : pr.kind === 'tall_grass' ? 38 : pr.kind === 'bush' ? 44 : isSmall ? 52 : 74;
+          if (pr.kind === 'loose_stone') drawShadow(ctx, pr.x, pr.y + 1, 16, 6, 0.32);
           else if (pr.kind !== 'tall_grass') drawShadow(ctx, pr.x, pr.y, isSmall ? 20 : 22, 8, 0.34);
           const sprKind = (pr.kind === 'bush' && zone.terrainStyle === 'snow') ? 'bush_snow' : pr.kind;
           ctx.drawImage(R.bakeTree(sprKind), Math.round(pr.x + shakeX - sz / 2), Math.round(pr.y - sz + 8), sz, sz);
