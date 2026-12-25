@@ -1877,6 +1877,7 @@
     // PointerDown: bắt đầu theo dõi tap / double-tap / kéo (>8px)
     document.addEventListener('pointerdown', (ev) => {
       if (ev.button === 2) return;
+      if (!isModalOpen() && ev.target && ev.target.closest && ev.target.closest('#knhd-hotbar-root, .knhd-hb-bar, .hotbar-slot')) return;
       const srcEl = ev.target && ev.target.closest
         ? ev.target.closest('[data-v194-cell], .ark-eq-slot.is-filled, .knhd-hb-slot.has-item')
         : null;

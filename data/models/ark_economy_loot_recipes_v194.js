@@ -862,6 +862,7 @@
     // ===== BẬC 1: NGUYÊN THỦY (PRIMITIVE) =====
     'weapon:stone_axe':      { era: 1, qty: 1, craftTime: 2.0, cost: { wood: 4, thatch: 3, stone: 3 } },
     'weapon:stone_pick':     { era: 1, qty: 1, craftTime: 2.0, cost: { wood: 4, thatch: 3, stone: 3 } },
+    'item:bola':             { era: 1, qty: 2, craftTime: 2.2, cost: { wood: 3, stone: 3, fiber: 6, hide: 2 } },
     'weapon:bone_spear':     { era: 1, qty: 1, craftTime: 2.5, cost: { wood: 6, fiber: 4, bone: 2 } },
     'weapon:spiked_club':    { era: 1, qty: 1, craftTime: 2.5, cost: { wood: 7, fiber: 4, flint: 3 } },
     'weapon:bow':            { era: 1, qty: 1, craftTime: 3.0, cost: { wood: 9, fiber: 8, hide: 3 } },
@@ -901,6 +902,7 @@
     'item:stun_grenade':     { era: 2, qty: 2, craftTime: 3.5, cost: { sulfur: 3, iron_ingot: 3, oil: 2 } },
     'item:flare':            { era: 2, qty: 5, craftTime: 2.0, cost: { sulfur: 1, fiber: 3, resin: 1 } },
     'item:tame_booster':     { era: 2, qty: 1, craftTime: 4.0, cost: { berry: 8, amber: 2, narcotic: 2 } },
+    'item:net_medium':       { era: 2, qty: 2, craftTime: 3.5, cost: { iron_ingot: 2, fiber: 14, hide: 6 } },
 
     // ===== BẬC 3: CÔNG NGHỆ / MECHA (TECH & MECHA) =====
     'weapon:rifle':          { era: 3, qty: 1, craftTime: 7.5, cost: { iron_ingot: 10, alloy: 6, oil: 3, sulfur: 3 } },
@@ -921,6 +923,7 @@
     'item:pet_exp_potion':   { era: 3, qty: 1, craftTime: 4.5, cost: { prime_meat: 3, element_crystal: 2, berry: 5 } },
     'item:mindwipe_tonic':   { era: 3, qty: 1, craftTime: 5.0, cost: { element_crystal: 3, venom: 3, amber: 2 } },
     'item:protect_charm':    { era: 3, qty: 1, craftTime: 5.5, cost: { crystal: 6, element_crystal: 3, black_pearl: 1 } },
+    'item:net_large':        { era: 3, qty: 2, craftTime: 4.5, cost: { alloy: 4, fiber: 18, chitin: 8, optic_wire: 2 } },
     'pet:recon_drone':       { era: 3, qty: 1, craftTime: 9.0, cost: { alloy: 10, chip: 4, optic_wire: 3, energy_core: 1 } },
     'pet:chrono_raptor':     { era: 3, qty: 1, craftTime: 10.5, cost: { alloy: 14, chip: 6, element_crystal: 4, energy_core: 2 } },
     'pet:aether_trike':      { era: 3, qty: 1, craftTime: 11.5, cost: { alloy: 16, obsidian: 5, chip: 6, energy_core: 2 } },

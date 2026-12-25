@@ -62,6 +62,7 @@ window.KNG.ITEMS = {
   fish: { name: 'Cá Tươi', icon: '🐟', type: 'food', heal: 10, foodRestore: 18, staRestore: 0, tamePower: 26, effKeep: 0.78, weight: 0.2, maxStack: 40 },
   cooked_meat: { name: 'Thịt/Cá Nướng', icon: '🍖', type: 'food', heal: 32, foodRestore: 45, staRestore: 6, tamePower: 42, effKeep: 0.88, weight: 0.2, maxStack: 40 },
   prime_meat: { name: 'Thịt Đùi Thượng Hạng', icon: '🍗', type: 'food', heal: 55, foodRestore: 65, staRestore: 10, tamePower: 72, effKeep: 0.96, weight: 0.35, maxStack: 20 },
+  cooked_prime: { name: 'Thịt Đùi Nướng', icon: '🍖', type: 'food', heal: 72, foodRestore: 82, staRestore: 16, tamePower: 84, effKeep: 0.98, weight: 0.25, maxStack: 20 },
   kibble: { name: 'Bánh Dinh Dưỡng (Kibble)', icon: '🧁', type: 'food', heal: 75, foodRestore: 80, staRestore: 20, tamePower: 98, effKeep: 1.0, weight: 0.1, maxStack: 50 },
   // 4 Unfertilized Eggs (food & Kibble ingredients)
   egg_small: { name: 'Trứng Nhỏ (Chưa thụ tinh)', icon: '🥚', type: 'food', heal: 12, foodRestore: 28, staRestore: 12, tamePower: 26, effKeep: 0.8, weight: 0.25, maxStack: 40 },
@@ -87,6 +88,9 @@ window.KNG.ITEMS = {
   cryopod: { name: 'Viên Nang Đông Lạnh Cryopod', icon: '❄️', type: 'utility', weight: 0.5, maxStack: 10, desc: 'Thu gọn thú cưng cất vào Balo mang đi xa rồi thả ra bất cứ đâu.' },
   smoke_bomb: { name: 'Bom Khói', icon: '💨', type: 'util', weight: 0.3, maxStack: 20, desc: 'Tạo màn khói khiến quái mất mục tiêu 5 giây.' },
   stun_grenade: { name: 'Lựu Đạn Choáng', icon: '💣', type: 'util', weight: 0.35, maxStack: 20, desc: 'Làm choáng mọi quái xung quanh trong 4 giây.' },
+  bola: { name: 'Bola Trói Chân', icon: '🪢', type: 'snare', snareTier: 1, snareDur: 15, weight: 0.5, maxStack: 20, desc: 'Ném trói chân sinh vật cỡ nhỏ trong 15 giây (Boss miễn nhiễm).' },
+  net_medium: { name: 'Lưới Bắt Cỡ Vừa', icon: '🕸️', type: 'snare', snareTier: 2, snareDur: 14, weight: 1.0, maxStack: 15, desc: 'Bắn lưới trói sinh vật cỡ nhỏ & vừa trong 14 giây (Boss miễn nhiễm).' },
+  net_large: { name: 'Lưới Cáp Khổng Lồ', icon: '🥅', type: 'snare', snareTier: 3, snareDur: 12, weight: 1.8, maxStack: 10, desc: 'Bắn lưới cáp trói mọi sinh vật kể cả cỡ lớn trong 12 giây (Boss miễn nhiễm).' },
   spyglass: { name: 'Ống Nhòm (Spyglass)', icon: '🔭', type: 'tool', weight: 0.6, maxStack: 1 },
   flippers: { name: 'Chân Vịt Da Cá (Bơi 100%)', icon: '🤿', type: 'gear', weight: 1.2, maxStack: 1, desc: 'Xóa phạt làm chậm 55% khi bơi dưới nước.' },
   grappling_hook: { name: 'Dây Móc Leo Núi', icon: '🪝', type: 'tool', weight: 1.0, maxStack: 5 },
@@ -286,7 +290,7 @@ window.KNG.TECH_NODES = [
 
 // 5-Step Beginner Tutorial Chain (shown at top of Quest Tracker)
 window.KNG.TUTORIAL_STEPS = [
-  { id: 'tut_tools', title: '1. Chế tạo Rìu hoặc Cuốc Đá', desc: 'Đấm cây/đá lấy Gỗ & Đá rồi mở Chế Tạo [K].', rewardExp: 120, rewardItems: { cooked_meat: 3, fiber: 6 } },
+  { id: 'tut_tools', title: '1. Chế tạo Rìu hoặc Cuốc Đá', desc: 'Nhặt Đá vụn [E] & đấm cây lấy Gỗ rồi mở Chế Tạo [K].', rewardExp: 120, rewardItems: { cooked_meat: 3, fiber: 6 } },
   { id: 'tut_cook', title: '2. Đặt Lửa Trại & Nấu Thịt', desc: 'Bấm 🔥 đặt Lửa Trại, nhấn E để nướng thịt.', rewardExp: 160, rewardItems: { tranq_dart: 10, berry: 8 } },
   { id: 'tut_tame', title: '3. Thuần hóa sinh vật đầu tiên', desc: 'Dùng Ống thổi mê (hoặc bắt con non) thuần hóa 1 thú.', rewardExp: 260, rewardItems: { hide: 8, wood: 10, capsule: 2 } },
   { id: 'tut_ride', title: '4. Chế tạo Yên & Cưỡi Thú (R)', desc: 'Mở học Yên Da Thô [T], gắn yên và bấm R cưỡi thú.', rewardExp: 320, rewardItems: { kibble: 2, spyglass: 1 } },
@@ -298,6 +302,9 @@ window.KNG.RECIPES = [
   // Weapons
   { outWeapon: 'stone_axe', techNode: 'w_stone_tools', craftExp: 14, cost: { wood: 3, stone: 2 } },
   { outWeapon: 'stone_pick', techNode: 'w_stone_tools', craftExp: 14, cost: { wood: 3, stone: 3 } },
+  { out: 'bola', qty: 2, techNode: 'w_stone_tools', craftExp: 14, cost: { wood: 3, stone: 3, fiber: 6, hide: 2 } },
+  { out: 'net_medium', qty: 2, techNode: 'w_iron_tools', craftExp: 36, cost: { iron_ingot: 2, fiber: 14, hide: 6 } },
+  { out: 'net_large', qty: 2, techNode: 'tm_tranq_rifle', craftExp: 72, cost: { alloy: 4, fiber: 18, chitin: 8, optic_wire: 2 } },
   { outWeapon: 'bone_spear', techNode: 'w_spear', craftExp: 18, cost: { wood: 4, bone: 2 } },
   { outWeapon: 'spiked_club', techNode: 'w_spear', craftExp: 18, cost: { wood: 4, fiber: 3 } },
   { outWeapon: 'bow', techNode: 'w_bow', craftExp: 24, cost: { wood: 5, fiber: 4 } },

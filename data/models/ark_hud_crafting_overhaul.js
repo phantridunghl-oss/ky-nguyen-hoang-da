@@ -513,16 +513,33 @@
         const cancelHold = () => {
           if (this._holdTimers[i]) { clearTimeout(this._holdTimers[i]); this._holdTimers[i] = null; }
         };
+        slotEl.classList.add('hotbar-slot');
         slotEl.addEventListener('pointerdown', (ev) => {
           if (ev.button === 2) return;
           startHold();
         });
+        slotEl.addEventListener('touchstart', (ev) => {
+          ev.stopPropagation();
+          ev.preventDefault();
+          slotEl._lastTouchTs = performance.now();
+          startHold();
+          if (performance.now() < (global.KNG._justDraggedUntil || 0)) return;
+          if (holdFired) { holdFired = false; return; }
+          if (typeof this.callbacks.onSlotClick === 'function') {
+            this.callbacks.onSlotClick(i, sl);
+          } else {
+            this.selectSlot(i);
+          }
+        }, { passive: false });
+        slotEl.addEventListener('touchend', cancelHold, { passive: true });
+        slotEl.addEventListener('touchcancel', cancelHold, { passive: true });
         slotEl.addEventListener('pointerup', cancelHold);
         slotEl.addEventListener('pointerleave', cancelHold);
         slotEl.addEventListener('pointercancel', cancelHold);
         slotEl.addEventListener('click', (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
+          if (slotEl._lastTouchTs && performance.now() - slotEl._lastTouchTs < 350) return;
           if (performance.now() < (global.KNG._justDraggedUntil || 0)) return;
           if (holdFired) { holdFired = false; return; }
           if (typeof this.callbacks.onSlotClick === 'function') {
@@ -539,12 +556,19 @@
       const bagBtn = document.createElement('button');
       bagBtn.type = 'button';
       bagBtn.id = 'knhd-hb-bag-btn';
-      bagBtn.className = 'knhd-hb-slot knhd-hb-bag-btn' + (bagOpen ? ' is-active' : '');
+      bagBtn.className = 'knhd-hb-slot hotbar-slot knhd-hb-bag-btn' + (bagOpen ? ' is-active' : '');
       bagBtn.title = 'Mở / Đóng Balo (I)';
       bagBtn.innerHTML = '<span class="hb-ic">🎒</span>';
+      bagBtn.addEventListener('touchstart', (ev) => {
+        ev.stopPropagation();
+        ev.preventDefault();
+        bagBtn._lastTouchTs = performance.now();
+        if (typeof this.callbacks.onToggleBag === 'function') this.callbacks.onToggleBag();
+      }, { passive: false });
       bagBtn.addEventListener('click', (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
+        if (bagBtn._lastTouchTs && performance.now() - bagBtn._lastTouchTs < 350) return;
         if (typeof this.callbacks.onToggleBag === 'function') this.callbacks.onToggleBag();
       });
       this.barEl.appendChild(bagBtn);

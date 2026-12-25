@@ -2526,7 +2526,39 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         const wakeFmt = e.sleeping
           ? ((arkCore && arkCore.formatTorporTime) ? arkCore.formatTorporTime(wakeSec) : `${String(Math.floor(wakeSec / 60)).padStart(2, '0')}:${String(Math.floor(wakeSec % 60)).padStart(2, '0')}`)
           : '';
-        const stText = (e.trapped > 0 ? '⛩ BỊ BẪY' : e.sleeping ? `💤 Tỉnh: ${wakeFmt}` : e.hackable ? '⚡ EMP (E)' : e.fleeTimer > 0 ? '🏃 Chạy!' : e.isBaby ? '🍼 [Non]' : (e.element ? window.KNG.ELEMENTS[e.element].icon : '')) + (dotStr ? ' ' + dotStr : '');
+        if (e.snaredTimer > 0) {
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          const isBola = e.snareKind === 'bola';
+          const col = isBola ? '#d9b57e' : (e.snareKind === 'net_large' ? '#7ef2ff' : '#c7d2e0');
+          ctx.strokeStyle = col;
+          ctx.lineWidth = isBola ? 2.5 : 2;
+          if (isBola) {
+            ctx.beginPath();
+            ctx.ellipse(ex, ey - 8, 18 * sc, 7 * sc, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.fillStyle = '#5a6370';
+            ctx.fillRect(Math.round(ex - 20 * sc), Math.round(ey - 10), 5, 5);
+            ctx.fillRect(Math.round(ex + 16 * sc), Math.round(ey - 10), 5, 5);
+          } else {
+            const nw = Math.round(22 * sc), nh = Math.round(18 * sc);
+            ctx.strokeRect(Math.round(ex - nw), Math.round(ey - nh * 1.4), nw * 2, nh * 1.4);
+            for (let gx = -1; gx <= 1; gx++) {
+              ctx.beginPath();
+              ctx.moveTo(ex + gx * nw * 0.55, ey - nh * 1.4);
+              ctx.lineTo(ex + gx * nw * 0.55, ey);
+              ctx.stroke();
+            }
+            for (let gy = 1; gy <= 2; gy++) {
+              ctx.beginPath();
+              ctx.moveTo(ex - nw, ey - gy * nh * 0.46);
+              ctx.lineTo(ex + nw, ey - gy * nh * 0.46);
+              ctx.stroke();
+            }
+          }
+          ctx.restore();
+        }
+        const stText = (e.snaredTimer > 0 ? `🪢 TRÓI ${Math.ceil(e.snaredTimer)}s ` : '') + (e.trapped > 0 ? '⛩ BỊ BẪY' : e.sleeping ? `💤 Tỉnh: ${wakeFmt}` : e.hackable ? '⚡ EMP (E)' : e.fleeTimer > 0 ? '🏃 Chạy!' : e.isBaby ? '🍼 [Non]' : (e.element ? window.KNG.ELEMENTS[e.element].icon : '')) + (dotStr ? ' ' + dotStr : '');
         drawNameplate(ctx, ex, ey - sz * 0.8 + bob, e.lv, e.name, e.hp, e.maxHp, {
           prefix: e.isElite ? '★ TINH ANH' : '',
           wide: e.isBoss || e.isElite, gender: e.gender, mateBoost: e.mateBoost,
@@ -2869,6 +2901,36 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
     // PixelFxVFX sprite projectiles (fallback to legacy shapes)
     const pfx = window.KNG.PixelFxVFX;
     (state.projectiles || []).forEach(pr => {
+      if (pr.snareId) {
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        if (pr.snareId === 'bola') {
+          const rot = t * 18;
+          ctx.translate(pr.x, pr.y);
+          ctx.rotate(rot);
+          ctx.strokeStyle = '#d9b57e';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(-10, 0); ctx.lineTo(10, 0);
+          ctx.moveTo(0, -10); ctx.lineTo(0, 10);
+          ctx.stroke();
+          ctx.fillStyle = '#606b7a';
+          ctx.fillRect(-12, -2, 4, 4);
+          ctx.fillRect(8, -2, 4, 4);
+          ctx.fillRect(-2, -12, 4, 4);
+        } else {
+          const isLg = pr.snareId === 'net_large';
+          ctx.strokeStyle = isLg ? '#7ef2ff' : '#dce6f2';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(Math.round(pr.x - 10), Math.round(pr.y - 10), 20, 20);
+          ctx.beginPath();
+          ctx.moveTo(pr.x - 10, pr.y); ctx.lineTo(pr.x + 10, pr.y);
+          ctx.moveTo(pr.x, pr.y - 10); ctx.lineTo(pr.x, pr.y + 10);
+          ctx.stroke();
+        }
+        ctx.restore();
+        return;
+      }
       if (pfx && pfx.drawProjectileSprite(ctx, pr, t)) return;
       if (pr.parabolic) {
         const zH = pr.zHeight || 0;

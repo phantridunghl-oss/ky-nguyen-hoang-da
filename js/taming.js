@@ -445,14 +445,132 @@ window.KNG = window.KNG || {};
     };
   };
 
-  T.feedSleeping = function(entity, foodId, state, api) {
-    const it = window.KNG.ITEMS[foodId];
-    if (!it || (state.inv[foodId] || 0) <= 0) return;
-    state.inv[foodId] -= 1;
-    if (foodId === 'narcotic') {
+  const BOLA_SPECIES = new Set([
+    'dodo', 'compy', 'dilo', 'raptor', 'deinonychus', 'pachy', 'parasaur',
+    'terror_bird', 'pteranodon', 'sabertooth', 'giant_frog', 'swamp_spider',
+    'giant_beaver', 'elk', 'chrono_raptor'
+  ]);
+  const NET_MED_SPECIES = new Set([
+    'triceratops', 'stego', 'ankylosaurus', 'carno', 'allosaurus', 'sarco',
+    'cave_bear', 'woolly_rhino', 'argentavis', 'griffin', 'rock_drake',
+    'unicorn', 'therizinosaurus', 'mecha_stego', 'aether_trike', 'cyber_ptera',
+    'megalodon', 'plesiosaur', 'cerberus'
+  ]);
+  const NET_LARGE_SPECIES = new Set([
+    'trex', 'spinosaurus', 'mammoth', 'quetzal', 'fire_drake', 'ice_wyvern',
+    'phoenix', 'giganotosaurus', 'mosasaurus', 'tusoteuthis', 'mecha_spino',
+    'aether_rex', 'mecha_megalodon'
+  ]);
+
+  window.KNG.getSnareRequirement = function(spec) {
+    if (!spec) return { tier: 1, id: 'bola', label: 'Bola', icon: '🪢' };
+    if (spec.isBoss || (spec.id && spec.id.indexOf('boss_') === 0)) {
+      return { tier: 99, id: 'immune', label: 'Boss miễn nhiễm', icon: '🛡️' };
+    }
+    const id = spec.id || spec.creatureId || '';
+    if (BOLA_SPECIES.has(id)) return { tier: 1, id: 'bola', label: 'Bola', icon: '🪢' };
+    if (NET_MED_SPECIES.has(id)) return { tier: 2, id: 'net_medium', label: 'Lưới Vừa', icon: '🕸️' };
+    if (NET_LARGE_SPECIES.has(id)) return { tier: 3, id: 'net_large', label: 'Lưới Lớn', icon: '🥅' };
+    const st = spec.sizeTier || 2;
+    if (st <= 1) return { tier: 1, id: 'bola', label: 'Bola', icon: '🪢' };
+    if (st === 2) return { tier: 2, id: 'net_medium', label: 'Lưới Vừa', icon: '🕸️' };
+    return { tier: 3, id: 'net_large', label: 'Lưới Lớn', icon: '🥅' };
+  };
+
+  T.getSpeciesTamingFoods = function(spec) {
+    const items = window.KNG.ITEMS || {};
+    if (!spec) return [];
+    const id = spec.id || spec.creatureId || '';
+    let rawList = [];
+    if (id === 'unicorn') {
+      rawList = [
+        { id: 'kibble_exceptional', mult: 8.0, effKeep: 1.0 },
+        { id: 'kibble_superior', mult: 4.5, effKeep: 0.98 },
+        { id: 'berry', mult: 1.0, effKeep: 0.78 }
+      ];
+    } else if (id === 'tusoteuthis' || id === 'mosasaurus') {
+      rawList = [
+        { id: 'kibble_exceptional', mult: 7.5, effKeep: 1.0 },
+        { id: 'black_pearl', mult: 5.5, effKeep: 0.99 },
+        { id: 'prime_meat', mult: 2.6, effKeep: 0.94 },
+        { id: 'meat', mult: 1.0, effKeep: 0.78 }
+      ];
+    } else if (id === 'fire_drake' || id === 'ice_wyvern' || id === 'phoenix' || id === 'cerberus') {
+      rawList = [
+        { id: 'kibble_exceptional', mult: 7.5, effKeep: 1.0 },
+        { id: 'element_crystal', mult: 4.5, effKeep: 0.97 },
+        { id: 'prime_meat', mult: 2.8, effKeep: 0.95 },
+        { id: 'meat', mult: 1.0, effKeep: 0.78 }
+      ];
+    } else if (id === 'cave_bear' || id === 'giant_beaver' || id === 'therizinosaurus') {
+      rawList = [
+        { id: 'kibble_exceptional', mult: 7.5, effKeep: 1.0 },
+        { id: 'kibble_superior', mult: 5.4, effKeep: 0.99 },
+        { id: 'kibble', mult: 5.2, effKeep: 0.99 },
+        { id: 'kibble_regular', mult: 3.6, effKeep: 0.97 },
+        { id: 'kibble_basic', mult: 2.6, effKeep: 0.95 },
+        { id: 'prime_meat', mult: 2.8, effKeep: 0.94 },
+        { id: 'cooked_prime', mult: 3.0, effKeep: 0.95 },
+        { id: 'berry', mult: 1.3, effKeep: 0.85 },
+        { id: 'meat', mult: 1.0, effKeep: 0.78 }
+      ];
+    } else if (spec.diet === 'herb' || spec.diet === 'passive') {
+      rawList = [
+        { id: 'kibble_exceptional', mult: 7.5, effKeep: 1.0 },
+        { id: 'kibble_superior', mult: 5.2, effKeep: 0.99 },
+        { id: 'kibble', mult: 5.2, effKeep: 0.99 },
+        { id: 'kibble_regular', mult: 3.6, effKeep: 0.97 },
+        { id: 'kibble_basic', mult: 2.6, effKeep: 0.95 },
+        { id: 'honey', mult: 2.0, effKeep: 0.92 },
+        { id: 'rare_flower', mult: 2.0, effKeep: 0.92 },
+        { id: 'berry', mult: 1.0, effKeep: 0.78 }
+      ];
+    } else {
+      rawList = [
+        { id: 'kibble_exceptional', mult: 7.5, effKeep: 1.0 },
+        { id: 'kibble_superior', mult: 5.5, effKeep: 0.99 },
+        { id: 'kibble', mult: 5.5, effKeep: 0.99 },
+        { id: 'kibble_regular', mult: 3.6, effKeep: 0.97 },
+        { id: 'cooked_prime', mult: 3.2, effKeep: 0.96 },
+        { id: 'prime_meat', mult: 2.8, effKeep: 0.95 },
+        { id: 'cooked_meat', mult: 1.35, effKeep: 0.86 },
+        { id: 'meat', mult: 1.0, effKeep: 0.78 }
+      ];
+    }
+    return rawList.filter(x => !!items[x.id]).sort((a, b) => b.mult - a.mult);
+  };
+
+  T.getBestTamingFood = function(spec) {
+    const list = T.getSpeciesTamingFoods(spec);
+    return list.length ? list[0] : null;
+  };
+
+  T.tickSleepingTameInv = function(entity, dt, state, api) {
+    if (!entity || !entity.sleeping || !entity.tameInv) return;
+    entity._tameEatCd = (entity._tameEatCd === undefined ? 1.2 : entity._tameEatCd) - dt;
+    if (entity._tameEatCd > 0) return;
+    entity._tameEatCd = 1.6;
+    const foods = T.getSpeciesTamingFoods(entity.spec);
+    const best = foods.find(f => (entity.tameInv[f.id] || 0) > 0);
+    if (!best) return;
+    entity.tameInv[best.id] -= 1;
+    if (entity.tameInv[best.id] <= 0) delete entity.tameInv[best.id];
+    T.feedSleeping(entity, best.id, state, api, { fromTameInv: true, multObj: best });
+  };
+
+  T.feedSleeping = function(entity, foodId, state, api, opts) {
+    opts = opts || {};
+    const resolvedId = (foodId === 'raw_meat' && window.KNG.ITEMS.meat) ? 'meat' : foodId;
+    const it = window.KNG.ITEMS[resolvedId];
+    if (!it) return;
+    if (!opts.fromTameInv) {
+      if ((state.inv[resolvedId] || 0) <= 0) return;
+      state.inv[resolvedId] -= 1;
+    }
+    if (resolvedId === 'narcotic') {
       const arkWS = window.KNG && window.KNG.ArkWeightStats;
       if (arkWS && arkWS.feedNarcoticToSleeping) {
-        const res = arkWS.feedNarcoticToSleeping(entity, foodId);
+        const res = arkWS.feedNarcoticToSleeping(entity, resolvedId);
         const fmt = arkWS.formatTorporTime ? arkWS.formatTorporTime(res.wakeupSec) : `${res.wakeupSec}s`;
         api.toast(`🧪 Đã bơm Thuốc Gây Mê (+${res.added || it.torporFill} Torpor • Tỉnh sau ${fmt})!`, 'info');
       } else {
@@ -462,21 +580,26 @@ window.KNG = window.KNG || {};
       }
       return;
     }
-    const isKibble = !!it.kibbleTier || foodId === 'kibble';
-    const isPref = isKibble || entity.spec.preferredFood === foodId;
+    const foodList = T.getSpeciesTamingFoods(entity.spec);
+    const matched = opts.multObj || foodList.find(f => f.id === resolvedId);
+    const tierMult = matched ? matched.mult : (it.kibbleTier ? 3.5 : 0.75);
+    const effKeep = matched ? matched.effKeep : (it.effKeep || 0.70);
     const auraBonus = state.tameAuraTimer > 0 ? 1.25 : 1.0;
     const boostBonus = state.tameBoostTimer > 0 ? 2.0 : 1.0;
     const statBonus = 1 + (state.player.stats.tame || 0) * 0.04;
-    const kibbleMult = isKibble ? 2.0 : 1.0;
-    const progAdd = Math.round((it.tamePower || 25) * (isPref ? 1.45 : 0.8) * kibbleMult * auraBonus * boostBonus * statBonus);
-    if (!isPref) entity.tameEff = Math.max(25, (entity.tameEff || 100) - Math.round((1 - (it.effKeep || 0.75)) * 28));
+    const baseGain = matched ? 16 : 9;
+    const progAdd = Math.max(4, Math.round(baseGain * tierMult * auraBonus * boostBonus * statBonus));
+    if (effKeep < 0.96) {
+      entity.tameEff = Math.max(25, (entity.tameEff || 100) - Math.round((1 - effKeep) * 26));
+    }
     entity.tameProg = Math.min(100, (entity.tameProg || 0) + progAdd);
     entity.eatT = 0.65;
-    api.floater(entity.x, entity.y - 28, `+${progAdd}% (${isKibble ? 'Kibble x2!' : isPref ? 'Ưa thích!' : 'Thường'})`, isKibble ? '#ffe066' : '#8cff9d');
+    const lbl = matched ? `${tierMult}x` : 'Không hợp';
+    api.floater(entity.x, entity.y - 28, `+${progAdd}% (${lbl})`, tierMult >= 4.5 ? '#ffe066' : '#8cff9d');
     if (entity.tameProg >= 100) {
       entity.dead = true; api.closeModal();
       const effPct = (entity.tameEff || 100);
-      const bonusLv = isKibble ? Math.round(entity.lv * 0.5) : Math.round(entity.lv * 0.25 * (effPct / 100));
+      const bonusLv = Math.round(entity.lv * 0.5 * (effPct / 100));
       api.addTamedPet(entity.spec, entity.lv + Math.min(60, bonusLv), entity.element, `Thuần hóa (${effPct}% HQ)`, effPct / 100, false, { gender: entity.gender });
     }
   };

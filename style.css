@@ -106,7 +106,7 @@ html, body {
 
 #toast-container {
   position: fixed;
-  top: 72px;
+  top: 94px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 75;
@@ -114,7 +114,7 @@ html, body {
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  pointer-events: none;
+  pointer-events: none !important;
 }
 .toast {
   background: rgba(15, 20, 30, 0.92);
@@ -125,13 +125,43 @@ html, body {
   font-weight: 700;
   color: #fff6d1;
   box-shadow: 0 3px 8px rgba(0,0,0,0.5);
-  animation: toastIn 0.2s ease, toastOut 0.35s ease 2.65s forwards;
+  pointer-events: none !important;
+  animation: toastIn 0.18s ease;
+  transition: opacity 0.22s ease, transform 0.22s ease;
 }
+.toast.is-fading { opacity: 0; transform: translateY(-8px); }
 .toast.good { border-color: var(--green); color: #ccffda; }
 .toast.bad { border-color: var(--red); color: #ffd1d1; }
 .toast.info { border-color: var(--cyan); color: #d6fbff; }
 @keyframes toastIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes toastOut { to { opacity: 0; transform: translateY(-10px); } }
+.quick-whistle-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 4px;
+  background: rgba(12, 20, 34, 0.92);
+  border: 1.5px solid var(--gold-dim);
+  border-radius: 6px;
+  pointer-events: auto;
+}
+.quick-whistle-bar.hidden { display: none !important; }
+.quick-whistle-bar .qw-btn {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 4px 7px;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+.tracker-header #tracker-arrow {
+  display: inline-block;
+  min-width: 16px;
+  text-align: center;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: rgba(245, 185, 66, 0.18);
+  color: var(--gold);
+}
 
 #spyglass-hud {
   position: fixed;
@@ -342,7 +372,7 @@ html, body {
 .zone-banner { padding: 2px 9px; font-size: 9.5px; font-weight: 800; color: #fff2c2; display: flex; align-items: center; gap: 5px; background: rgba(18,22,32,0.84); }
 .zone-banner .sep { color: #66738e; }
 .fps-tag { color: var(--green); font-size: 8.5px; }
-.event-pill { padding: 1px 8px; font-size: 8.5px; font-weight: 800; border-radius: 99px; background: rgba(110,40,150,0.9); border: 1px solid #df9eff; color: #fff; }
+.event-pill { margin-top: 26px; padding: 2px 9px; font-size: 9px; font-weight: 800; border-radius: 99px; background: rgba(110,40,150,0.92); border: 1px solid #df9eff; color: #fff; }
 /* Ultra-slim Pinned Spyglass Target Bar */
 #pinned-target-hud {
   width: 220px; max-width: 38vw; padding: 3px 6px;

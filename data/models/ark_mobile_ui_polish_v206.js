@@ -120,6 +120,13 @@
     '  opacity: 0 !important;',
     '  pointer-events: none !important;',
     '}',
+    '#hud-event-banner {',
+    '  margin-top: 26px !important;',
+    '  z-index: 6 !important;',
+    '}',
+    '#toast-container, #toast-container .toast {',
+    '  pointer-events: none !important;',
+    '}',
 
     /* 2. Cụm nút chiến đấu cảm ứng góc phải dưới: 2 vành bán nguyệt thoáng (gap >= 10px) */
     '#hud-bottom-right {',
