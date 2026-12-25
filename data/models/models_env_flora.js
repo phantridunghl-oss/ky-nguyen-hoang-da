@@ -1,35 +1,41 @@
-﻿/* ==========================================================================
+/* ==========================================================================
  * KỶ NGUYÊN HOANG DÃ — ENV FLORA & TREES 2.5D (12 BIOMES + CAMP + 6 HANG ĐỘNG)
- * Đường dẫn: data/models/models_env_flora.js (v1.8.9 HD 2.5D)
+ * Đường dẫn: data/models/models_env_flora.js (v1.9.0 HD 2.5D — ARK Scale)
  * --------------------------------------------------------------------------
  * Chuẩn HD Pixel Art 2.5D Tự Nhiên & Sống Động (120–240FPS+, 0% shadowBlur):
  *  - Đa dạng dáng cây theo đúng 12 vùng sinh thái + Camp + 6 hang động:
- *      + Cổ thụ tán rộng rễ chùm (camp, forest, cave_mountain)
+ *      + Cổ thụ tán rộng rễ chùm & cây Đa cổ thụ rễ buông (camp, forest, swamp, tropical_islands)
+ *      + Anh Đào tán hồng nhiều tầng (camp, forest, sky_islands)
+ *      + Cây Phong lá đỏ cam / vàng rực mùa thu (camp, forest, rocky_mountains)
  *      + Tre trúc nhiều đốt (fresh_valley)
  *      + Đước rễ chùm & liễu rủ (swamp)
- *      + Cây gỗ đỏ, bao báp & xương rồng sa mạc (redwood_steppe / desert)
+ *      + Cây Gỗ Đỏ khổng lồ vỏ sọc, bao báp & xương rồng (redwood_steppe, desert, rocky_mountains)
  *      + Thông đá núi cao & thông tuyết nhiều tầng (rocky_mountains, snow_peaks)
  *      + Dừa / cọ bờ biển có buồng quả (beach, tropical_islands)
  *      + San hô quạt & tảo bẹ biển sâu (deep_ocean, cave_coral)
  *      + Cây cháy mạch than dung nham (volcano_ash, cave_core)
- *      + Cây mạng tinh thể cơ khí & cây Aether đảo bay (steel_ruins, sky_islands)
+ *      + Cây mạng cơ khí, cây Aether & cây Tinh Thể pha lê (steel_ruins, sky_islands, cave_core, cave_ice)
  *      + Nấm khổng lồ phát quang hang ngầm (cave_moss, cave_poison)
- *  - 5 bậc kích thước tự nhiên theo seed:
- *      0: Small (0.65x), 1: Compact (0.85x), 2: Medium (1.00x),
- *      3: Large (1.35x), 4: Giant/Colossal (1.75x)
+ *  - 5 bậc kích thước chuẩn tỷ lệ sinh tồn ARK theo seed:
+ *      0: Small (0.95x), 1: Compact (1.20x), 2: Medium (1.48x),
+ *      3: Large (1.88x), 4: Giant/Colossal (2.40x)
  *  - Lật ngang flipX & lệch nhẹ sắc độ (-1/0/+1) theo seed từng node
  *  - Đồng bộ bán kính gốc va chạm theo kích thước (chỉ chặn gốc thân, không chặn tán)
- *  - Tự động làm mờ tán cây (alpha = 0.45) khi người chơi / thú cưỡi đi khuất sau tán Large/Giant
+ *  - Tự động làm mờ tán cây (alpha = 0.42) khi người chơi / thú cưỡi đi khuất sau tán Medium/Large/Giant
  *  - Đung đưa gió lệch pha theo seed, rung nảy khi chặt, vết đẽo theo % HP & gốc cây cụt khi chặt xong
- *  - Bụi quả Berry 4 màu (đỏ/xanh/vàng/tím — ẩn hạt khi vừa hái) + dương xỉ, lau sậy, tre nhỏ, cỏ hoa
- *  - Offscreen Canvas Cache theo (zoneId | style | variant | shadeShift), 0% ctx.shadowBlur
+ *  - Bụi quả Berry 48x38 dày 3 lớp, 4 màu quả nổi bật (ẩn hạt khi vừa hái)
+ *  - Thảm thực vật mặt đất 34x34: dương xỉ lớn, cụm hoa dại, cụm nấm nhỏ, bụi rêu/cỏ rậm, lau sậy, tre nhỏ
+ *  - Offscreen Canvas Cache có giới hạn sạch theo (zoneId | style | variant | shadeShift), 0% ctx.shadowBlur
  * ========================================================================== */
 (function (global) {
   'use strict';
 
   const KNG = (global.KNG = global.KNG || {});
-  const VERSION = '1.8.9';
+  const VERSION = '1.9.0';
   const OUTLINE = [15, 20, 18, 255];
+
+  const MAX_CACHE_TREE = 512;
+  const MAX_CACHE_SMALL = 384;
 
   const _canopyCache = new Map();
   const _trunkCache = new Map();
@@ -37,15 +43,23 @@
   const _bushCache = new Map();
   const _decoCache = new Map();
 
+  function setCacheBounded(cache, key, value, limit) {
+    if (cache.size >= limit) {
+      const oldestKey = cache.keys().next().value;
+      if (oldestKey !== undefined) cache.delete(oldestKey);
+    }
+    cache.set(key, value);
+  }
+
   // ------------------------------------------------------------------------
-  // 1. 5 BẬC KÍCH THƯỚC TỰ NHIÊN & ĐỒNG BỘ BÁN KÍNH VA CHẠM GỐC THÂN
+  // 1. 5 BẬC KÍCH THƯỚC CHUẨN TỶ LỆ SINH TỒN ARK & BÁN KÍNH VA CHẠM GỐC THÂN
   // ------------------------------------------------------------------------
   const SIZE_TIERS = [
-    { id: 'small',   scale: 0.65, trunkR: 7,  canopyFade: false },
-    { id: 'compact', scale: 0.85, trunkR: 9,  canopyFade: false },
-    { id: 'medium',  scale: 1.00, trunkR: 11, canopyFade: false },
-    { id: 'large',   scale: 1.35, trunkR: 15, canopyFade: true  },
-    { id: 'giant',   scale: 1.75, trunkR: 19, canopyFade: true  }
+    { id: 'small',   scale: 0.95, trunkR: 8,  canopyFade: false },
+    { id: 'compact', scale: 1.20, trunkR: 10, canopyFade: false },
+    { id: 'medium',  scale: 1.48, trunkR: 13, canopyFade: true  },
+    { id: 'large',   scale: 1.88, trunkR: 16, canopyFade: true  },
+    { id: 'giant',   scale: 2.40, trunkR: 20, canopyFade: true  }
   ];
 
   // Phân bố tự nhiên: Medium phổ biến nhất, Small/Large vừa, Giant hiếm nổi bật
@@ -56,44 +70,44 @@
   // ------------------------------------------------------------------------
   const BIOME_PALETTES = {
     camp: {
-      styles: ['ancient_oak', 'broadleaf', 'ancient_oak', 'broadleaf'],
+      styles: ['ancient_oak', 'broadleaf', 'sakura', 'autumn_maple', 'ancient_oak'],
       trunk: ['#9c6b43', '#6e472b', '#422917'],
       leaf: ['#74c668', '#3c8d40', '#1f5426'],
       berryColors: ['#f43f5e', '#fbbf24', '#38bdf8', '#c084fc'],
       grass: ['#86efac', '#22c55e'],
-      decoKinds: ['grass', 'flower', 'fern', 'grass']
+      decoKinds: ['grass', 'wildflower_patch', 'giant_fern', 'flower', 'moss_shrub']
     },
     forest: {
-      styles: ['ancient_oak', 'broadleaf', 'pine', 'ancient_oak'],
+      styles: ['ancient_oak', 'broadleaf', 'pine', 'sakura', 'autumn_maple', 'banyan'],
       trunk: ['#8c5f3c', '#5c3b23', '#362011'],
       leaf: ['#6bc962', '#2e7d32', '#17421c'],
       berryColors: ['#e11d48', '#38bdf8', '#facc15', '#a855f7'],
       grass: ['#4ade80', '#166534'],
-      decoKinds: ['fern', 'grass', 'flower', 'fern']
+      decoKinds: ['giant_fern', 'fern', 'wildflower_patch', 'mushroom_cluster', 'moss_shrub', 'grass']
     },
     fresh_valley: {
-      styles: ['bamboo', 'bamboo', 'broadleaf', 'willow'],
+      styles: ['bamboo', 'bamboo', 'broadleaf', 'willow', 'banyan'],
       trunk: ['#a3e635', '#65a30d', '#365314'],
       leaf: ['#bbf7d0', '#4ade80', '#15803d'],
       berryColors: ['#38bdf8', '#f43f5e', '#fde047', '#c084fc'],
       grass: ['#86efac', '#16a34a'],
-      decoKinds: ['bamboo_shoot', 'reed', 'flower', 'fern']
+      decoKinds: ['bamboo_shoot', 'reed', 'wildflower_patch', 'giant_fern', 'moss_shrub', 'flower']
     },
     swamp: {
-      styles: ['mangrove', 'willow', 'mangrove', 'willow'],
+      styles: ['mangrove', 'willow', 'banyan', 'mangrove', 'willow'],
       trunk: ['#6e604b', '#473e30', '#29231a'],
       leaf: ['#a3b15e', '#657a34', '#39471b'],
       berryColors: ['#c084fc', '#a3e635', '#f43f5e', '#38bdf8'],
       grass: ['#bef264', '#4d7c0f'],
-      decoKinds: ['reed', 'fern', 'reed', 'grass']
+      decoKinds: ['reed', 'giant_fern', 'mushroom_cluster', 'moss_shrub', 'fern']
     },
     redwood_steppe: {
-      styles: ['redwood', 'baobab', 'cactus', 'redwood'],
+      styles: ['giant_redwood', 'redwood', 'giant_redwood', 'baobab', 'cactus'],
       trunk: ['#b85c38', '#80381e', '#4a1d0d'],
       leaf: ['#86b049', '#4f7328', '#2a4014'],
       berryColors: ['#fb923c', '#facc15', '#f43f5e', '#c084fc'],
       grass: ['#d9f99d', '#65a30d'],
-      decoKinds: ['grass', 'flower', 'reed', 'grass']
+      decoKinds: ['grass', 'wildflower_patch', 'giant_fern', 'reed', 'moss_shrub']
     },
     desert: {
       styles: ['cactus', 'baobab', 'cactus', 'palm'],
@@ -101,15 +115,15 @@
       leaf: ['#84cc16', '#4d7c0f', '#274207'],
       berryColors: ['#facc15', '#fb7185', '#fb923c', '#c084fc'],
       grass: ['#fde68a', '#ca8a04'],
-      decoKinds: ['grass', 'flower', 'grass', 'reed']
+      decoKinds: ['grass', 'flower', 'wildflower_patch', 'reed']
     },
     rocky_mountains: {
-      styles: ['pine', 'pine', 'ancient_oak', 'pine'],
+      styles: ['pine', 'giant_redwood', 'autumn_maple', 'pine', 'ancient_oak'],
       trunk: ['#826854', '#574436', '#33271e'],
       leaf: ['#709e8f', '#3d695b', '#203d34'],
       berryColors: ['#facc15', '#38bdf8', '#f43f5e', '#a855f7'],
       grass: ['#a8a29e', '#57534e'],
-      decoKinds: ['fern', 'grass', 'flower', 'grass']
+      decoKinds: ['giant_fern', 'moss_shrub', 'wildflower_patch', 'mushroom_cluster', 'grass']
     },
     beach: {
       styles: ['palm', 'palm', 'palm', 'broadleaf'],
@@ -117,15 +131,15 @@
       leaf: ['#84cc16', '#4d7c0f', '#274207'],
       berryColors: ['#fbbf24', '#fb7185', '#38bdf8', '#c084fc'],
       grass: ['#fde68a', '#84cc16'],
-      decoKinds: ['reed', 'grass', 'flower', 'fern']
+      decoKinds: ['reed', 'grass', 'wildflower_patch', 'giant_fern', 'flower']
     },
     tropical_islands: {
-      styles: ['palm', 'palm', 'ancient_oak', 'bamboo'],
+      styles: ['palm', 'palm', 'banyan', 'ancient_oak', 'bamboo'],
       trunk: ['#c68f5e', '#946238', '#5c391c'],
       leaf: ['#4ade80', '#16a34a', '#0c5928'],
       berryColors: ['#fb7185', '#facc15', '#38bdf8', '#c084fc'],
       grass: ['#86efac', '#15803d'],
-      decoKinds: ['fern', 'flower', 'bamboo_shoot', 'reed']
+      decoKinds: ['giant_fern', 'wildflower_patch', 'bamboo_shoot', 'moss_shrub', 'reed', 'flower']
     },
     deep_ocean: {
       styles: ['coral', 'kelp', 'coral', 'kelp'],
@@ -133,7 +147,7 @@
       leaf: ['#5eead4', '#0891b2', '#083344'],
       berryColors: ['#f472b6', '#38bdf8', '#fde047', '#c084fc'],
       grass: ['#67e8f9', '#0e7490'],
-      decoKinds: ['reed', 'fern', 'flower', 'reed']
+      decoKinds: ['reed', 'giant_fern', 'moss_shrub', 'flower', 'fern']
     },
     snow_peaks: {
       styles: ['snow_pine', 'snow_pine', 'snow_pine', 'pine'],
@@ -141,7 +155,7 @@
       leaf: ['#f0f9ff', '#7dd3fc', '#1e4e6e'],
       berryColors: ['#60a5fa', '#e0f2fe', '#c084fc', '#f43f5e'],
       grass: ['#e0f2fe', '#94a3b8'],
-      decoKinds: ['fern', 'grass', 'flower', 'grass']
+      decoKinds: ['fern', 'moss_shrub', 'grass', 'wildflower_patch', 'mushroom_cluster']
     },
     volcano_ash: {
       styles: ['charred', 'charred', 'charred', 'baobab'],
@@ -149,23 +163,23 @@
       leaf: ['#fb923c', '#9a3412', '#431407'],
       berryColors: ['#fde047', '#fb923c', '#f43f5e', '#c084fc'],
       grass: ['#78716c', '#ea580c'],
-      decoKinds: ['grass', 'fern', 'grass', 'reed']
+      decoKinds: ['grass', 'fern', 'mushroom_cluster', 'moss_shrub', 'reed']
     },
     steel_ruins: {
-      styles: ['cyber', 'cyber', 'charred', 'cyber'],
+      styles: ['cyber', 'crystal_tree', 'cyber', 'charred'],
       trunk: ['#94a3b8', '#475569', '#1e293b'],
       leaf: ['#5ef2ff', '#0284c7', '#082f49'],
       berryColors: ['#00f7ff', '#facc15', '#c084fc', '#f43f5e'],
       grass: ['#64748b', '#0ea5e9'],
-      decoKinds: ['grass', 'reed', 'flower', 'grass']
+      decoKinds: ['grass', 'reed', 'moss_shrub', 'wildflower_patch', 'fern']
     },
     sky_islands: {
-      styles: ['aether', 'aether', 'ancient_oak', 'aether'],
+      styles: ['aether', 'crystal_tree', 'sakura', 'aether', 'ancient_oak'],
       trunk: ['#fef08a', '#b45309', '#5e2a07'],
       leaf: ['#e0e7ff', '#818cf8', '#312e81'],
       berryColors: ['#00f7ff', '#f5d0fe', '#fde047', '#38bdf8'],
       grass: ['#c7d2fe', '#6366f1'],
-      decoKinds: ['flower', 'fern', 'grass', 'flower']
+      decoKinds: ['wildflower_patch', 'giant_fern', 'flower', 'moss_shrub', 'grass']
     },
     // 6 Hang động
     cave_moss: {
@@ -174,7 +188,7 @@
       leaf: ['#4ade80', '#16a34a', '#064e3b'],
       berryColors: ['#86efac', '#38bdf8', '#fde047', '#c084fc'],
       grass: ['#4ade80', '#065f46'],
-      decoKinds: ['fern', 'grass', 'flower', 'fern']
+      decoKinds: ['mushroom_cluster', 'moss_shrub', 'giant_fern', 'fern', 'flower']
     },
     cave_poison: {
       styles: ['mushroom', 'mushroom', 'mangrove', 'mushroom'],
@@ -182,7 +196,7 @@
       leaf: ['#d8b4fe', '#9333ea', '#3b0764'],
       berryColors: ['#a3e635', '#c084fc', '#38bdf8', '#f43f5e'],
       grass: ['#c084fc', '#4d7c0f'],
-      decoKinds: ['fern', 'reed', 'flower', 'fern']
+      decoKinds: ['mushroom_cluster', 'giant_fern', 'moss_shrub', 'reed', 'flower']
     },
     cave_mountain: {
       styles: ['mushroom', 'pine', 'ancient_oak', 'mushroom'],
@@ -190,7 +204,7 @@
       leaf: ['#94a3b8', '#475569', '#1e293b'],
       berryColors: ['#facc15', '#38bdf8', '#fb923c', '#c084fc'],
       grass: ['#94a3b8', '#334155'],
-      decoKinds: ['fern', 'grass', 'grass', 'fern']
+      decoKinds: ['mushroom_cluster', 'moss_shrub', 'fern', 'grass']
     },
     cave_coral: {
       styles: ['coral', 'mushroom', 'kelp', 'coral'],
@@ -198,23 +212,23 @@
       leaf: ['#67e8f9', '#0284c7', '#0c4a6e'],
       berryColors: ['#f472b6', '#38bdf8', '#fde047', '#c084fc'],
       grass: ['#f472b6', '#0e7490'],
-      decoKinds: ['fern', 'flower', 'reed', 'fern']
+      decoKinds: ['giant_fern', 'mushroom_cluster', 'wildflower_patch', 'moss_shrub', 'reed']
     },
     cave_ice: {
-      styles: ['snow_pine', 'mushroom', 'snow_pine', 'mushroom'],
+      styles: ['snow_pine', 'crystal_tree', 'mushroom', 'snow_pine'],
       trunk: ['#bae6fd', '#0284c7', '#0c4a6e'],
       leaf: ['#ffffff', '#38bdf8', '#0369a1'],
       berryColors: ['#e0f2fe', '#38bdf8', '#c084fc', '#facc15'],
       grass: ['#bae6fd', '#0369a1'],
-      decoKinds: ['fern', 'grass', 'flower', 'grass']
+      decoKinds: ['moss_shrub', 'mushroom_cluster', 'fern', 'grass', 'flower']
     },
     cave_core: {
-      styles: ['charred', 'mushroom', 'charred', 'cyber'],
+      styles: ['charred', 'crystal_tree', 'mushroom', 'cyber'],
       trunk: ['#57534e', '#292524', '#0c0a09'],
       leaf: ['#fde047', '#ea580c', '#7c2d12'],
       berryColors: ['#fde047', '#00f7ff', '#fb923c', '#f43f5e'],
       grass: ['#fb923c', '#7c2d12'],
-      decoKinds: ['grass', 'fern', 'grass', 'reed']
+      decoKinds: ['mushroom_cluster', 'moss_shrub', 'grass', 'fern', 'reed']
     }
   };
 
@@ -264,7 +278,10 @@
     const shadeShift = (node && typeof node.shadeShift === 'number')
       ? Math.max(-1, Math.min(1, Math.round(node.shadeShift)))
       : (((h >>> 10) % 3) - 1);
-    const style = (node && node.treeStyle) || pal.styles[variant % pal.styles.length];
+    const styleIdx = (node && typeof node.variant === 'number')
+      ? (Math.abs(Math.floor(node.variant)) % pal.styles.length)
+      : ((h >>> 4) % pal.styles.length);
+    const style = (node && node.treeStyle) || pal.styles[styleIdx];
     const extraScale = (node && typeof node.scale === 'number' && node.scale > 0)
       ? node.scale
       : 1.0;
@@ -367,8 +384,21 @@
     ctx.fill();
   }
 
+  function getCrystalColors(zoneId, shadeShift) {
+    if (zoneId === 'cave_core') {
+      return shiftTriple(['#fef08a', '#fb923c', '#9a3412'], shadeShift || 0);
+    }
+    if (zoneId === 'cave_ice') {
+      return shiftTriple(['#ffffff', '#7dd3fc', '#0284c7'], shadeShift || 0);
+    }
+    if (zoneId === 'steel_ruins') {
+      return shiftTriple(['#a5f3fc', '#06b6d4', '#155e75'], shadeShift || 0);
+    }
+    return shiftTriple(['#f5d0fe', '#a855f7', '#581c87'], shadeShift || 0);
+  }
+
   // ------------------------------------------------------------------------
-  // 4. BAKE THÂN CÂY (48x64) — ĐA DẠNG RỄ CHÙM, DỪA CONG, BAO BÁP, XƯƠNG RỒNG, ĐƯỚC, TRE
+  // 4. BAKE THÂN CÂY (48x64) — ĐA DẠNG RỄ CHÙM, ANH ĐÀO, PHONG, ĐA, GỖ ĐỎ, TINH THỂ
   // ------------------------------------------------------------------------
   function bakeTrunk(zoneId, style, variant, shadeShift) {
     const key = zoneId + '|tr|' + style + '|' + (variant % 4) + '|' + (shadeShift || 0);
@@ -449,6 +479,77 @@
       poly(ctx, [[22, 46], [17, 62], [20, 62], [24, 48]], tr[0]);
       poly(ctx, [[26, 46], [29, 62], [32, 62], [27, 48]], tr[2]);
       poly(ctx, [[28, 44], [38, 61], [35, 61], [26, 48]], tr[2]);
+    } else if (style === 'banyan') {
+      // Cây Đa Cổ Thụ thân rộng đồ sộ + rễ phụ buông rủ từ tán xuống chạm đất
+      poly(ctx, [[7, 62], [14, 48], [15, 18], [33, 18], [34, 48], [41, 62]], tr[1]);
+      poly(ctx, [[10, 62], [16, 48], [17, 18], [23, 18], [21, 56], [15, 62]], tr[0]);
+      poly(ctx, [[27, 18], [33, 18], [35, 49], [41, 62], [32, 62], [28, 50]], tr[2]);
+      // Cành lớn vươn ngang đỡ tán
+      poly(ctx, [[16, 24], [5, 16], [8, 13], [19, 20]], tr[1]);
+      poly(ctx, [[32, 24], [43, 16], [40, 13], [29, 20]], tr[2]);
+      // Rễ phụ buông rủ từ cành xuống đất (đặc trưng cây Đa)
+      rect(ctx, 8, 17, 2, 43, tr[2]);
+      rect(ctx, 8, 17, 1, 39, tr[0]);
+      rect(ctx, 12, 20, 2, 41, tr[1]);
+      rect(ctx, 35, 20, 2, 41, tr[2]);
+      rect(ctx, 39, 17, 2, 43, tr[1]);
+      rect(ctx, 39, 17, 1, 38, tr[0]);
+      // Gân vỏ & hốc rễ giữa
+      rect(ctx, 22, 30, 2, 20, tr[2]);
+      rect(ctx, 27, 36, 1, 16, tr[2]);
+    } else if (style === 'giant_redwood') {
+      // Cây Gỗ Đỏ siêu cao đồ sộ, vỏ sọc dọc đỏ nâu
+      const rw = shiftTriple(['#c86a42', '#8f3f21', '#4d1e0d'], shadeShift || 0);
+      poly(ctx, [[8, 62], [14, 48], [15, 10], [33, 10], [34, 48], [40, 62]], rw[1]);
+      poly(ctx, [[11, 62], [16, 48], [16, 10], [22, 10], [21, 58], [15, 62]], rw[0]);
+      poly(ctx, [[28, 10], [33, 10], [35, 49], [40, 62], [33, 62], [29, 50]], rw[2]);
+      // Sọc vỏ dọc đặc trưng cây gỗ đỏ cổ đại
+      rect(ctx, 18, 14, 1, 44, rw[2]);
+      rect(ctx, 22, 12, 2, 46, rw[2]);
+      rect(ctx, 26, 15, 1, 43, rw[0]);
+      rect(ctx, 30, 16, 1, 42, rw[2]);
+      // Rễ bạnh giữa
+      poly(ctx, [[21, 52], [24, 62], [27, 62], [26, 52]], rw[2]);
+      rect(ctx, 22, 53, 2, 7, rw[0]);
+    } else if (style === 'sakura') {
+      // Thân Anh Đào nâu sẫm uốn duyên dáng + cành vươn mềm mại
+      const sk = shiftTriple(['#8c6252', '#5c3c31', '#36211b'], shadeShift || 0);
+      const lean = v % 2 === 0 ? -1 : 1;
+      poly(ctx, [[15, 61], [19, 46], [20 + lean, 22], [28 + lean, 22], [29, 46], [33, 61]], sk[1]);
+      poly(ctx, [[17, 60], [20, 45], [21 + lean, 22], [24 + lean, 22], [23, 56]], sk[0]);
+      poly(ctx, [[26 + lean, 22], [28 + lean, 22], [30, 47], [33, 61], [27, 61]], sk[2]);
+      // Cành chia nhánh tỏa
+      poly(ctx, [[21 + lean, 28], [11, 18], [14, 16], [23 + lean, 24]], sk[1]);
+      poly(ctx, [[27 + lean, 27], [37, 17], [34, 15], [25 + lean, 23]], sk[2]);
+      // Vài cánh hoa anh đào rơi quanh gốc
+      rect(ctx, 10, 59, 2, 2, '#f9a8d4');
+      rect(ctx, 35, 58, 2, 2, '#fbcfe8');
+      rect(ctx, 22, 60, 2, 1, '#f472b6');
+    } else if (style === 'autumn_maple') {
+      // Thân cây Phong vỏ nâu xám thẳng khỏe, rễ nổi
+      const mp = shiftTriple(['#8c725e', '#5e493b', '#382a21'], shadeShift || 0);
+      poly(ctx, [[12, 61], [17, 49], [18, 20], [30, 20], [31, 49], [36, 61]], mp[1]);
+      poly(ctx, [[14, 61], [18, 49], [19, 20], [23, 20], [22, 58]], mp[0]);
+      poly(ctx, [[27, 20], [30, 20], [32, 50], [36, 61], [29, 61]], mp[2]);
+      poly(ctx, [[19, 26], [11, 17], [14, 16], [21, 23]], mp[1]);
+      poly(ctx, [[29, 26], [37, 17], [34, 16], [27, 23]], mp[2]);
+      rect(ctx, 23, 30, 1, 18, mp[2]);
+      // Lá phong rụng dưới gốc
+      rect(ctx, 9, 59, 3, 2, '#ea580c');
+      rect(ctx, 36, 58, 3, 2, '#f59e0b');
+    } else if (style === 'crystal_tree') {
+      // Thân Tinh Thể Aether / Pha Lê góc cạnh phát sáng bằng pixel màu
+      const cr = getCrystalColors(zoneId, shadeShift || 0);
+      poly(ctx, [[14, 61], [18, 46], [19, 20], [29, 20], [30, 46], [34, 61]], cr[2]);
+      poly(ctx, [[17, 60], [20, 45], [20, 20], [25, 20], [24, 58]], cr[1]);
+      poly(ctx, [[21, 56], [22, 22], [24, 22], [23, 56]], cr[0]);
+      // Nhánh pha lê góc cạnh đâm chéo
+      poly(ctx, [[19, 38], [10, 26], [13, 24], [20, 34]], cr[1]);
+      poly(ctx, [[29, 36], [38, 24], [35, 22], [28, 32]], cr[2]);
+      // Chóp tinh thể nhỏ ở chân gốc
+      poly(ctx, [[10, 61], [13, 50], [16, 61]], cr[1]);
+      poly(ctx, [[32, 61], [35, 51], [38, 61]], cr[0]);
+      rect(ctx, 23, 28, 2, 16, '#ffffff');
     } else if (style === 'coral') {
       // Đế san hô đá vôi phân nhánh
       poly(ctx, [[16, 61], [20, 44], [28, 44], [32, 61]], tr[2]);
@@ -506,12 +607,12 @@
     }
 
     const outlined = applyOutline(src, w, h);
-    _trunkCache.set(key, outlined);
+    setCacheBounded(_trunkCache, key, outlined, MAX_CACHE_TREE);
     return outlined;
   }
 
   // ------------------------------------------------------------------------
-  // 5. BAKE TÁN LÁ XẾP TẦNG 3 SẮC ĐỘ (64x56) — TÁCH RIÊNG ĐỂ ĐUNG ĐƯA & FADE 0.45
+  // 5. BAKE TÁN LÁ XẾP TẦNG 3 SẮC ĐỘ (64x56) — TÁCH RIÊNG ĐỂ ĐUNG ĐƯA & FADE 0.42
   // ------------------------------------------------------------------------
   function bakeCanopy(zoneId, style, variant, shadeShift) {
     const key = zoneId + '|cp|' + style + '|' + (variant % 4) + '|' + (shadeShift || 0);
@@ -525,6 +626,7 @@
 
     const pal = getPalette(zoneId);
     const lf = shiftTriple(pal.leaf, shadeShift || 0);
+    const tr = shiftTriple(pal.trunk, shadeShift || 0);
     const v = variant % 4;
     const berryCol = pal.berryColors[v % pal.berryColors.length];
 
@@ -545,6 +647,90 @@
           poly(ctx, [[32, ti.y - ti.th], [32 + Math.round(ti.halfW * 0.55), ti.y - Math.round(ti.th * 0.35)], [32 - Math.round(ti.halfW * 0.65), ti.y - Math.round(ti.th * 0.32)]], '#f8fafc');
         }
       }
+    } else if (style === 'giant_redwood') {
+      // Tán thông chóp 5 tầng siêu cao & rậm cho cây Gỗ Đỏ khổng lồ
+      const rwLeaf = shiftTriple(['#7ab34b', '#3f6d26', '#1e3a12'], shadeShift || 0);
+      const tiers = [
+        { y: 52, halfW: 27, th: 14 },
+        { y: 42, halfW: 24, th: 14 },
+        { y: 32, halfW: 20, th: 14 },
+        { y: 22, halfW: 15, th: 13 },
+        { y: 12, halfW: 9,  th: 10 }
+      ];
+      for (let i = 0; i < tiers.length; i++) {
+        const ti = tiers[i];
+        poly(ctx, [[32, ti.y - ti.th], [32 + ti.halfW, ti.y], [32 - ti.halfW, ti.y]], rwLeaf[2]);
+        poly(ctx, [[32, ti.y - ti.th], [32 + ti.halfW - 4, ti.y - 2], [32 - ti.halfW + 2, ti.y - 1]], rwLeaf[1]);
+        poly(ctx, [[32, ti.y - ti.th], [32 - ti.halfW + 3, ti.y - 2], [31, ti.y - 3]], rwLeaf[0]);
+      }
+    } else if (style === 'sakura') {
+      // Cây Anh Đào tán hồng nhiều tầng, điểm cánh hoa sáng
+      const skLeaf = shiftTriple(['#fbcfe8', '#f472b6', '#be185d'], shadeShift || 0);
+      const shiftX = (v - 1.5) * 1.5;
+      puff(ctx, 14 + shiftX, 32, 13, 10, skLeaf);
+      puff(ctx, 50 + shiftX, 31, 13, 10, skLeaf);
+      puff(ctx, 32, 34, 17, 11, skLeaf);
+      puff(ctx, 21 + shiftX, 20, 14, 10, skLeaf);
+      puff(ctx, 43 + shiftX, 20, 14, 10, skLeaf);
+      puff(ctx, 32, 13, 13, 9, skLeaf);
+      // Điểm cụm cánh hoa sáng & cánh rơi nhẹ
+      const petals = [[15, 26], [24, 15], [34, 10], [44, 17], [49, 28], [29, 27], [19, 34], [40, 32]];
+      for (let i = 0; i < petals.length; i++) {
+        rect(ctx, petals[i][0], petals[i][1], 2, 2, i % 2 === 0 ? '#ffffff' : '#fff1f2');
+      }
+      rect(ctx, 11, 44, 2, 2, '#fbcfe8');
+      rect(ctx, 51, 43, 2, 2, '#f9a8d4');
+      rect(ctx, 26, 47, 2, 1, '#fff1f2');
+    } else if (style === 'autumn_maple') {
+      // Cây Phong lá đỏ cam / vàng rực nhiều tầng
+      const mpLeaf = (v % 2 === 0)
+        ? shiftTriple(['#fdba74', '#ea580c', '#9a3412'], shadeShift || 0)
+        : shiftTriple(['#fef08a', '#f59e0b', '#b45309'], shadeShift || 0);
+      const accent = (v % 2 === 0) ? '#fde047' : '#ef4444';
+      puff(ctx, 14, 33, 13, 10, mpLeaf);
+      puff(ctx, 50, 33, 13, 10, mpLeaf);
+      puff(ctx, 32, 35, 16, 11, mpLeaf);
+      puff(ctx, 22, 21, 14, 10, mpLeaf);
+      puff(ctx, 42, 21, 14, 10, mpLeaf);
+      puff(ctx, 32, 13, 13, 9, mpLeaf);
+      // Chóp lá phong sáng nổi bật
+      rect(ctx, 18, 17, 3, 2, accent);
+      rect(ctx, 32, 9, 3, 2, accent);
+      rect(ctx, 45, 22, 3, 2, accent);
+      rect(ctx, 26, 28, 3, 2, accent);
+      rect(ctx, 13, 31, 2, 2, '#fef08a');
+      rect(ctx, 48, 34, 2, 2, '#fef08a');
+    } else if (style === 'banyan') {
+      // Tán Đa Cổ Thụ cực rộng nhiều tầng + rễ phụ buông rủ dưới mép tán
+      // Vẽ rễ phụ buông xuống trước để nằm ngay dưới mép tán
+      const roots = [[10, 36, 16], [16, 38, 15], [46, 38, 15], [52, 36, 16]];
+      for (let i = 0; i < roots.length; i++) {
+        rect(ctx, roots[i][0], roots[i][1], 2, roots[i][2], tr[2]);
+        rect(ctx, roots[i][0], roots[i][1], 1, roots[i][2] - 2, tr[0]);
+      }
+      puff(ctx, 12, 31, 13, 10, lf);
+      puff(ctx, 52, 31, 13, 10, lf);
+      puff(ctx, 24, 34, 15, 11, lf);
+      puff(ctx, 40, 34, 15, 11, lf);
+      puff(ctx, 20, 20, 15, 11, lf);
+      puff(ctx, 44, 20, 15, 11, lf);
+      puff(ctx, 32, 14, 16, 10, lf);
+    } else if (style === 'crystal_tree') {
+      // Tán Tinh Thể Aether / Pha Lê phân nhánh phát sáng nhẹ bằng pixel màu (0% shadowBlur)
+      const cr = getCrystalColors(zoneId, shadeShift || 0);
+      // Cụm tinh thể trái, phải, giữa & 2 nhánh phụ
+      poly(ctx, [[32, 42], [6, 22], [16, 14], [30, 30]], cr[2]);
+      poly(ctx, [[32, 42], [58, 22], [48, 14], [34, 30]], cr[2]);
+      poly(ctx, [[32, 44], [14, 16], [24, 8], [32, 28]], cr[1]);
+      poly(ctx, [[32, 44], [50, 16], [40, 8], [32, 28]], cr[1]);
+      poly(ctx, [[32, 44], [24, 22], [32, 4], [40, 22]], cr[0]);
+      // Mặt vát sáng lõi pha lê
+      poly(ctx, [[32, 36], [28, 22], [32, 8], [35, 22]], '#ffffff');
+      rect(ctx, 14, 18, 3, 3, '#ffffff');
+      rect(ctx, 47, 18, 3, 3, '#ffffff');
+      rect(ctx, 22, 12, 2, 2, '#e0f2fe');
+      rect(ctx, 40, 12, 2, 2, '#e0f2fe');
+      rect(ctx, 31, 5, 2, 3, '#ffffff');
     } else if (style === 'palm') {
       // Tán dừa/cọ 7 tàu lá cong tỏa + chùm quả dừa dưới tán
       const fronds = [
@@ -647,7 +833,7 @@
       rect(ctx, 12, 22, 5, 2, lf[0]);
       rect(ctx, 47, 20, 5, 2, lf[0]);
     } else if (style === 'ancient_oak') {
-      // Tán cổ thụ siêu rộng 5 cụm xếp tầng
+      // Tán cổ thụ siêu rộng 6 cụm xếp tầng
       puff(ctx, 14, 32, 14, 11, lf);
       puff(ctx, 50, 32, 14, 11, lf);
       puff(ctx, 32, 34, 17, 12, lf);
@@ -671,7 +857,7 @@
     }
 
     const outlined = applyOutline(src, w, h);
-    _canopyCache.set(key, outlined);
+    setCacheBounded(_canopyCache, key, outlined, MAX_CACHE_TREE);
     return outlined;
   }
 
@@ -711,19 +897,19 @@
     rect(ctx, 32, 18, 3, 2, '#c89b6e');
 
     const outlined = applyOutline(src, w, h);
-    _stumpCache.set(key, outlined);
+    setCacheBounded(_stumpCache, key, outlined, MAX_CACHE_SMALL);
     return outlined;
   }
 
   // ------------------------------------------------------------------------
-  // 7. BAKE BỤI QUẢ BERRY (36x28) — 4 MÀU QUẢ, ẨN HẠT KHI VỪA HÁI
+  // 7. BAKE BỤI QUẢ BERRY (48x38) — TÁN DÀY 3 LỚP, 4 MÀU QUẢ NỔI BẬT
   // ------------------------------------------------------------------------
   function bakeBush(zoneId, hasBerry, variant, shadeShift) {
     const v = (variant || 0) % 4;
     const key = zoneId + '|bush|' + (hasBerry ? '1' : '0') + '|' + v + '|' + (shadeShift || 0);
     if (_bushCache.has(key)) return _bushCache.get(key);
 
-    const w = 36, h = 28;
+    const w = 48, h = 38;
     const src = createCanvas(w, h);
     if (!src) return null;
     const ctx = src.getContext('2d');
@@ -732,86 +918,193 @@
     const pal = getPalette(zoneId);
     const lf = shiftTriple(pal.leaf, shadeShift || 0);
     const berryCol = pal.berryColors[v % pal.berryColors.length];
+    const berryAlt = pal.berryColors[(v + 1) % pal.berryColors.length];
 
-    puff(ctx, 11, 18, 8, 6, lf);
-    puff(ctx, 25, 18, 8, 6, lf);
-    puff(ctx, 18, 13, 10, 7, lf);
-    if (v === 2) puff(ctx, 18, 9, 6, 4, lf);
+    // Lớp 1 (đáy rộng tạo khối chiều sâu)
+    puff(ctx, 13, 26, 11, 8, lf);
+    puff(ctx, 35, 26, 11, 8, lf);
+    puff(ctx, 24, 28, 13, 7, lf);
+    // Lớp 2 (thân tán dày dặn)
+    puff(ctx, 16, 20, 10, 8, lf);
+    puff(ctx, 32, 20, 10, 8, lf);
+    puff(ctx, 24, 19, 13, 9, lf);
+    // Lớp 3 (chỏm lá sáng trên đỉnh)
+    puff(ctx, 24, 12, 9, 6, lf);
+    if (v === 1) puff(ctx, 17, 14, 7, 5, lf);
+    else if (v === 2) puff(ctx, 24, 9, 7, 5, lf);
+    else if (v === 3) puff(ctx, 31, 14, 7, 5, lf);
 
     if (hasBerry) {
-      const spots = [[10, 15], [16, 10], [23, 14], [14, 19], [20, 18], [26, 18]];
+      const spots = [
+        [10, 22], [17, 15], [23, 11], [30, 16],
+        [36, 22], [14, 27], [22, 23], [29, 26]
+      ];
       for (let i = 0; i < spots.length; i++) {
         const sp = spots[i];
-        rect(ctx, sp[0], sp[1], 3, 3, berryCol);
+        const col = (i % 3 === 0) ? berryAlt : berryCol;
+        rect(ctx, sp[0] - 1, sp[1], 4, 4, lf[2]);
+        rect(ctx, sp[0], sp[1], 3, 3, col);
         rect(ctx, sp[0], sp[1], 1, 1, '#ffffff');
       }
     }
 
     const outlined = applyOutline(src, w, h);
-    _bushCache.set(key, outlined);
+    setCacheBounded(_bushCache, key, outlined, MAX_CACHE_SMALL);
     return outlined;
   }
 
   // ------------------------------------------------------------------------
-  // 8. BAKE THẢM CỎ, DƯƠNG XỈ, LAU SẬY, TRE NHỎ & CỎ HOA (24x24)
+  // 8. BAKE THẢM CỎ, DƯƠNG XỈ LỚN, HOA DẠI, CỤM NẤM, BỤI RÊU & LAU SẬY (34x34)
   // ------------------------------------------------------------------------
   function bakeGroundDeco(zoneId, kind, variant, shadeShift) {
     const v = (variant || 0) % 4;
     const key = zoneId + '|deco|' + kind + '|' + v + '|' + (shadeShift || 0);
     if (_decoCache.has(key)) return _decoCache.get(key);
 
-    const w = 24, h = 24;
+    const w = 34, h = 34;
     const src = createCanvas(w, h);
     if (!src) return null;
     const ctx = src.getContext('2d');
     ctx.imageSmoothingEnabled = false;
 
     const pal = getPalette(zoneId);
+    const lf = shiftTriple(pal.leaf, shadeShift || 0);
     const g0 = shiftHex(pal.grass[0], shadeShift || 0);
     const g1 = shiftHex(pal.grass[1], shadeShift || 0);
     const flowerCol = pal.berryColors[v % pal.berryColors.length];
+    const flowerCol2 = pal.berryColors[(v + 1) % pal.berryColors.length];
+    const flowerCol3 = pal.berryColors[(v + 2) % pal.berryColors.length];
 
-    if (kind === 'fern') {
+    if (kind === 'giant_fern') {
+      // Bụi dương xỉ tán xòe lớn nhiều tầng lá
+      poly(ctx, [[17, 30], [2, 18], [7, 15], [17, 25]], g1);
+      poly(ctx, [[17, 30], [32, 18], [27, 15], [17, 25]], g1);
+      poly(ctx, [[17, 30], [4, 11], [10, 10], [17, 23]], g1);
+      poly(ctx, [[17, 30], [30, 11], [24, 10], [17, 23]], g1);
+      poly(ctx, [[17, 29], [9, 6], [14, 6], [17, 21]], g0);
+      poly(ctx, [[17, 29], [25, 6], [20, 6], [17, 21]], g0);
+      poly(ctx, [[17, 29], [15, 4], [19, 4], [17, 22]], g0);
+      // Gân sáng giữa các tàu dương xỉ
+      rect(ctx, 16, 10, 2, 18, lf[0]);
+      rect(ctx, 10, 15, 2, 2, lf[0]);
+      rect(ctx, 22, 15, 2, 2, lf[0]);
+    } else if (kind === 'wildflower_patch') {
+      // Cụm hoa dại nhiều màu sắc trên thảm lá dày
+      rect(ctx, 7, 21, 2, 9, g1);
+      rect(ctx, 11, 17, 2, 13, g0);
+      rect(ctx, 16, 14, 2, 16, g1);
+      rect(ctx, 21, 18, 2, 12, g0);
+      rect(ctx, 25, 20, 2, 10, g1);
+      rect(ctx, 9, 25, 16, 5, g1);
+      // 5 bông hoa 3 màu rực rỡ
+      const blooms = [
+        [5, 18, flowerCol],
+        [10, 14, flowerCol2],
+        [15, 10, flowerCol3],
+        [20, 15, flowerCol],
+        [24, 18, flowerCol2]
+      ];
+      for (let i = 0; i < blooms.length; i++) {
+        const b = blooms[i];
+        rect(ctx, b[0], b[1], 5, 4, b[2]);
+        rect(ctx, b[0] + 1, b[1] - 1, 3, 6, b[2]);
+        rect(ctx, b[0] + 2, b[1] + 1, 1, 2, '#ffffff');
+      }
+    } else if (kind === 'mushroom_cluster') {
+      // Cụm nấm nhỏ 3–4 mũ nhiều cỡ
+      const capMain = flowerCol;
+      const capSub = flowerCol2;
+      const stem0 = '#f5f5f4';
+      const stem1 = '#a8a29e';
+      // Nấm lớn giữa
+      rect(ctx, 15, 18, 4, 12, stem1);
+      rect(ctx, 15, 18, 2, 11, stem0);
+      ctx.fillStyle = capMain;
+      ctx.beginPath();
+      ctx.ellipse(17, 17, 8, 5, 0, Math.PI, 0);
+      ctx.fill();
+      rect(ctx, 10, 17, 14, 2, capMain);
+      rect(ctx, 14, 14, 2, 2, '#ffffff');
+      rect(ctx, 19, 15, 2, 1, '#ffffff');
+      // Nấm vừa bên trái
+      rect(ctx, 7, 23, 3, 7, stem1);
+      rect(ctx, 7, 23, 1, 6, stem0);
+      ctx.fillStyle = capSub;
+      ctx.beginPath();
+      ctx.ellipse(8, 22, 5, 3.5, 0, Math.PI, 0);
+      ctx.fill();
+      rect(ctx, 4, 22, 9, 2, capSub);
+      rect(ctx, 7, 20, 2, 1, '#ffffff');
+      // Nấm vừa bên phải
+      rect(ctx, 23, 21, 3, 9, stem1);
+      rect(ctx, 23, 21, 1, 8, stem0);
+      ctx.fillStyle = capMain;
+      ctx.beginPath();
+      ctx.ellipse(24, 21, 6, 4, 0, Math.PI, 0);
+      ctx.fill();
+      rect(ctx, 19, 21, 11, 2, capMain);
+      rect(ctx, 24, 19, 2, 1, '#ffffff');
+      // Nấm nhỏ chân gốc
+      rect(ctx, 19, 26, 2, 4, stem0);
+      rect(ctx, 17, 25, 6, 2, capSub);
+    } else if (kind === 'moss_shrub') {
+      // Bụi rêu / cỏ rậm thấp nhiều lớp tròn mềm
+      puff(ctx, 10, 24, 7, 5, lf);
+      puff(ctx, 24, 24, 7, 5, lf);
+      puff(ctx, 17, 22, 9, 6, lf);
+      puff(ctx, 14, 18, 6, 4, lf);
+      puff(ctx, 21, 19, 5, 4, lf);
+      // Chồi rêu sáng ở đỉnh
+      rect(ctx, 11, 16, 2, 2, g0);
+      rect(ctx, 17, 15, 2, 2, g0);
+      rect(ctx, 23, 18, 2, 2, g0);
+    } else if (kind === 'fern') {
       // Dương xỉ tỏa lá đối xứng
-      poly(ctx, [[12, 20], [3, 11], [7, 10], [12, 17]], g1);
-      poly(ctx, [[12, 20], [21, 11], [17, 10], [12, 17]], g1);
-      poly(ctx, [[12, 20], [6, 7], [10, 7], [12, 16]], g0);
-      poly(ctx, [[12, 20], [18, 7], [14, 7], [12, 16]], g0);
-      rect(ctx, 11, 9, 2, 11, g0);
+      poly(ctx, [[17, 30], [4, 17], [9, 15], [17, 25]], g1);
+      poly(ctx, [[17, 30], [30, 17], [25, 15], [17, 25]], g1);
+      poly(ctx, [[17, 30], [8, 10], [13, 10], [17, 23]], g0);
+      poly(ctx, [[17, 30], [26, 10], [21, 10], [17, 23]], g0);
+      rect(ctx, 16, 12, 2, 17, g0);
     } else if (kind === 'reed') {
       // Lau sậy cao có bông nâu
-      rect(ctx, 8, 8, 2, 13, g1);
-      rect(ctx, 12, 5, 2, 16, g0);
-      rect(ctx, 16, 10, 2, 11, g1);
-      rect(ctx, 11, 3, 4, 4, '#92400e');
-      rect(ctx, 12, 3, 1, 3, '#d97706');
+      rect(ctx, 10, 12, 2, 19, g1);
+      rect(ctx, 15, 8, 3, 23, g0);
+      rect(ctx, 21, 13, 2, 18, g1);
+      rect(ctx, 25, 17, 2, 14, g0);
+      rect(ctx, 14, 4, 5, 6, '#92400e');
+      rect(ctx, 15, 4, 2, 4, '#d97706');
+      rect(ctx, 9, 9, 4, 4, '#78350f');
     } else if (kind === 'bamboo_shoot') {
       // Cụm măng/trúc nhỏ ven bờ
-      rect(ctx, 9, 10, 3, 11, g1);
-      rect(ctx, 9, 10, 1, 11, g0);
-      rect(ctx, 14, 7, 3, 14, g1);
-      rect(ctx, 14, 7, 1, 14, g0);
-      rect(ctx, 8, 15, 5, 1, '#365314');
-      rect(ctx, 13, 12, 5, 1, '#365314');
-      rect(ctx, 17, 8, 4, 2, g0);
+      rect(ctx, 11, 14, 4, 16, g1);
+      rect(ctx, 11, 14, 2, 16, g0);
+      rect(ctx, 18, 9, 4, 21, g1);
+      rect(ctx, 18, 9, 2, 21, g0);
+      rect(ctx, 10, 21, 6, 2, '#365314');
+      rect(ctx, 17, 16, 6, 2, '#365314');
+      rect(ctx, 17, 23, 6, 2, '#365314');
+      rect(ctx, 22, 11, 6, 3, g0);
+      rect(ctx, 6, 16, 5, 2, g0);
     } else if (kind === 'flower') {
-      rect(ctx, 7, 14, 2, 7, g1);
-      rect(ctx, 12, 11, 2, 10, g0);
-      rect(ctx, 16, 15, 2, 6, g1);
-      rect(ctx, 6, 12, 4, 3, flowerCol);
-      rect(ctx, 11, 9, 4, 3, flowerCol);
-      rect(ctx, 12, 10, 2, 1, '#ffffff');
-      rect(ctx, 15, 13, 3, 3, '#fde047');
+      rect(ctx, 9, 20, 2, 10, g1);
+      rect(ctx, 16, 15, 2, 15, g0);
+      rect(ctx, 23, 21, 2, 9, g1);
+      rect(ctx, 7, 17, 6, 4, flowerCol);
+      rect(ctx, 14, 12, 6, 4, flowerCol);
+      rect(ctx, 16, 13, 2, 2, '#ffffff');
+      rect(ctx, 21, 18, 5, 4, '#fde047');
+      rect(ctx, 23, 19, 1, 2, '#ffffff');
     } else {
-      // Bụi cỏ mặt đất
-      rect(ctx, 7, 15, 2, 6, g1);
-      rect(ctx, 10, 12, 2, 9, g0);
-      rect(ctx, 13, 14, 2, 7, g1);
-      rect(ctx, 16, 16, 2, 5, g0);
+      // Bụi cỏ mặt đất dày dặn
+      rect(ctx, 8, 21, 2, 9, g1);
+      rect(ctx, 12, 16, 3, 14, g0);
+      rect(ctx, 16, 19, 3, 11, g1);
+      rect(ctx, 20, 15, 3, 15, g0);
+      rect(ctx, 24, 21, 2, 9, g1);
     }
 
     const outlined = applyOutline(src, w, h);
-    _decoCache.set(key, outlined);
+    setCacheBounded(_decoCache, key, outlined, MAX_CACHE_SMALL);
     return outlined;
   }
 
@@ -838,7 +1131,7 @@
     ctx.fillRect(Math.round(x - nw * 0.5), ny + 1, Math.max(2, nw - 2), Math.max(1, nh - 2));
   }
 
-  // Kiểm tra người chơi / thú cưỡi có đi khuất phía sau tán cây lớn không
+  // Kiểm tra người chơi / thú cưỡi có đi khuất phía sau tán cây từ bậc medium trở lên không
   function shouldFadeCanopy(node, traits, actorOrState) {
     if (!traits.tier.canopyFade) return false;
     if (!actorOrState) return false;
@@ -855,7 +1148,7 @@
   }
 
   // ------------------------------------------------------------------------
-  // 10. PUBLIC API — KNG.EnvFlora (v1.8.9)
+  // 10. PUBLIC API — KNG.EnvFlora (v1.9.0)
   // ------------------------------------------------------------------------
   const EnvFlora = {
     VERSION: VERSION,
@@ -943,7 +1236,11 @@
       const time = t || 0;
       const seedPhase = (traits.hash % 628) * 0.01;
       const shakeVal = node.shakeT > 0 ? Math.sin(time * 58) * Math.min(1, node.shakeT * 5) * 4.2 : 0;
-      const windAmp = (traits.style === 'cactus' || traits.style === 'baobab') ? 0.6 : (2.4 * Math.min(1.4, scale));
+      const windAmp = (traits.style === 'cactus' || traits.style === 'baobab' || traits.style === 'crystal_tree')
+        ? 0.55
+        : ((traits.style === 'giant_redwood' || traits.style === 'banyan')
+          ? 1.65 * Math.min(1.6, scale)
+          : 2.4 * Math.min(1.6, scale));
       const windSway = Math.sin(time * 1.85 + seedPhase) * windAmp;
 
       const tr = bakeTrunk(z, traits.style, traits.variant, traits.shadeShift);
@@ -979,12 +1276,12 @@
       // Vết đẽo khi bị chặt theo % HP
       if (dmgStage > 0) drawChopNotch(ctx, sx, y, scale, dmgStage);
 
-      // Vẽ tán lá đung đưa gió lệch pha theo seed (làm mờ alpha 0.45 khi bị khuất)
+      // Vẽ tán lá đung đưa gió lệch pha theo seed (làm mờ alpha 0.42 khi bị khuất từ bậc medium+)
       const cw = Math.round(64 * scale);
       const ch = Math.round(56 * scale);
       const cx = Math.round(sx + windSway);
       ctx.save();
-      if (fadeCanopy) ctx.globalAlpha = 0.45;
+      if (fadeCanopy) ctx.globalAlpha = 0.42;
       if (traits.flipX) {
         ctx.translate(cx, 0);
         ctx.scale(-1, 1);
@@ -1010,24 +1307,24 @@
       const seedPhase = (traits.hash % 628) * 0.01;
       const shake = node.shakeT > 0 ? Math.sin(time * 52) * 3 : 0;
       const sway = Math.sin(time * 2.4 + seedPhase) * 1.2;
-      const scale = Math.max(0.75, Math.min(1.45, traits.scale * 1.05));
+      const scale = Math.max(0.90, Math.min(1.55, traits.scale * 0.80));
       const x = Math.round((node.x || 0) + shake + sway);
       const y = Math.round(node.y || 0);
-      const bw = Math.round(36 * scale);
-      const bh = Math.round(28 * scale);
+      const bw = Math.round(48 * scale);
+      const bh = Math.round(38 * scale);
 
       ctx.save();
       ctx.imageSmoothingEnabled = false;
       ctx.fillStyle = 'rgba(10, 14, 22, 0.24)';
       ctx.beginPath();
-      ctx.ellipse(Math.round(node.x || 0), y + 2, Math.round(14 * scale), Math.round(5 * scale), 0, 0, Math.PI * 2);
+      ctx.ellipse(Math.round(node.x || 0), y + 2, Math.round(19 * scale), Math.round(6.5 * scale), 0, 0, Math.PI * 2);
       ctx.fill();
       if (traits.flipX) {
         ctx.translate(x, 0);
         ctx.scale(-1, 1);
-        ctx.drawImage(spr, -Math.round(bw / 2), Math.round(y - 24 * scale), bw, bh);
+        ctx.drawImage(spr, -Math.round(bw / 2), Math.round(y - 32 * scale), bw, bh);
       } else {
-        ctx.drawImage(spr, Math.round(x - bw / 2), Math.round(y - 24 * scale), bw, bh);
+        ctx.drawImage(spr, Math.round(x - bw / 2), Math.round(y - 32 * scale), bw, bh);
       }
       ctx.restore();
       return true;
@@ -1037,27 +1334,33 @@
       if (!ctx || !deco) return false;
       const z = zoneId || deco.zoneId || 'forest';
       const traits = resolveNodeTraits(deco, z);
-      const kind = deco.kind || (deco.hasFlower ? 'flower' : traits.pal.decoKinds[traits.variant % traits.pal.decoKinds.length]);
+      const decoIdx = (typeof deco.variant === 'number')
+        ? (Math.abs(Math.floor(deco.variant)) % traits.pal.decoKinds.length)
+        : ((traits.hash >>> 6) % traits.pal.decoKinds.length);
+      const kind = deco.kind || (deco.hasFlower ? 'flower' : traits.pal.decoKinds[decoIdx]);
       const spr = bakeGroundDeco(z, kind, traits.variant, traits.shadeShift);
       if (!spr) return false;
 
       const time = t || 0;
       const seedPhase = (traits.hash % 628) * 0.01;
       const sway = Math.round(Math.sin(time * 2.7 + seedPhase) * 1.4);
-      const scale = Math.max(0.75, Math.min(1.35, deco.scale || 1.0));
+      const baseScale = (typeof deco.scale === 'number' && deco.scale > 0)
+        ? deco.scale
+        : (0.95 + ((traits.hash >>> 12) % 55) * 0.01);
+      const scale = Math.max(0.90, Math.min(1.55, baseScale));
       const x = Math.round((deco.x || 0) + sway);
       const y = Math.round(deco.y || 0);
-      const dw = Math.round(24 * scale);
-      const dh = Math.round(24 * scale);
+      const dw = Math.round(34 * scale);
+      const dh = Math.round(34 * scale);
 
       ctx.save();
       ctx.imageSmoothingEnabled = false;
       if (traits.flipX) {
         ctx.translate(x, 0);
         ctx.scale(-1, 1);
-        ctx.drawImage(spr, -Math.round(dw / 2), Math.round(y - dh + 3), dw, dh);
+        ctx.drawImage(spr, -Math.round(dw / 2), Math.round(y - dh + 4), dw, dh);
       } else {
-        ctx.drawImage(spr, Math.round(x - dw / 2), Math.round(y - dh + 3), dw, dh);
+        ctx.drawImage(spr, Math.round(x - dw / 2), Math.round(y - dh + 4), dw, dh);
       }
       ctx.restore();
       return true;
@@ -1074,5 +1377,3 @@
 
   KNG.EnvFlora = EnvFlora;
 })(typeof window !== 'undefined' ? window : globalThis);
-
-
