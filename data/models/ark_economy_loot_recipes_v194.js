@@ -270,9 +270,44 @@
    * - Đầu game (T0–T1) giàu Gỗ, Rơm, Đá, Đá Lửa, Sợi, Quả.
    * - Quặng Sắt, Lưu Huỳnh, Pha Lê, Hắc Diện Thạch, Aether tăng tiến rõ rệt từ Sắt -> Thép -> Aether.
    */
+  var NODE_SIZE_MULT_MAP = {
+    small: 0.65,
+    compact: 0.85,
+    medium: 1.00,
+    large: 1.65,
+    giant: 2.45,
+    colossal: 2.45
+  };
+
+  /**
+   * Chuẩn hóa hệ số kích thước tài nguyên (hỗ trợ cả chuỗi 'small'|'compact'|'medium'|'large'|'giant'|'colossal' lẫn số).
+   */
+  function resolveNodeSizeMult(nodeSize) {
+    if (nodeSize === null || nodeSize === undefined || nodeSize === '' || typeof nodeSize === 'boolean') {
+      return 1.00;
+    }
+    if (typeof nodeSize === 'string') {
+      var key = nodeSize.trim().toLowerCase();
+      if (NODE_SIZE_MULT_MAP[key] !== undefined) {
+        return NODE_SIZE_MULT_MAP[key];
+      }
+      if (!key) return 1.00;
+      var parsed = Number(key);
+      if (!isNaN(parsed) && isFinite(parsed)) {
+        return clamp(parsed, 0.65, 2.5);
+      }
+      return 1.00;
+    }
+    var num = Number(nodeSize);
+    if (!isNaN(num) && isFinite(num)) {
+      return clamp(num, 0.65, 2.5);
+    }
+    return 1.00;
+  }
+
   function buildNodeDropsV194(propKind, tool, petSpec, nodeSize) {
     var kind = normalizePropKind(propKind);
-    var sizeMult = clamp(Number(nodeSize) || 1.0, 0.7, 2.5);
+    var sizeMult = resolveNodeSizeMult(nodeSize);
     var petId = petSpec && (petSpec.creatureId || petSpec.id) ? String(petSpec.creatureId || petSpec.id) : '';
     var spec = petId ? PET_HARVEST_SPECIALISTS_V194[petId] : null;
 
@@ -301,6 +336,11 @@
       if (q > 0) out[itemId] = (out[itemId] || 0) + q;
     }
 
+    // Nhân tỉ lệ rơi nguyên liệu hiếm theo sizeMult: cây/mỏ large & giant rơi hiếm cao hơn hẳn small
+    function rareChance(baseProb) {
+      return clamp(baseProb * sizeMult, 0.02, 0.95);
+    }
+
     if (kind === 'tree') {
       // Đủ gỗ & rơm ngay từ đầu game; Rìu ưu tiên Gỗ, Cuốc ưu tiên Rơm
       var woodMult = isAxe ? 1.65 : isPick ? 0.72 : (petId === 'mammoth' || petId === 'giant_beaver' || petId === 'brachiosaurus' ? 1.45 : 1.0);
@@ -308,9 +348,9 @@
       add('wood', Math.max(2, 4.2 * baseScale * woodMult));
       add('thatch', Math.max(1, 3.0 * baseScale * thatchMult));
       if (effTier >= 1 || petId === 'giant_beaver' || petId === 'therizinosaurus') {
-        if (Math.random() < (0.28 + effTier * 0.08)) add('resin', Math.max(1, 0.9 * baseScale));
+        if (Math.random() < rareChance(0.28 + effTier * 0.08)) add('resin', Math.max(1, 0.9 * baseScale));
       }
-      if (effTier >= 2 && (Math.random() < 0.22 || petId === 'mammoth' || petId === 'brachiosaurus')) {
+      if (effTier >= 2 && (Math.random() < rareChance(0.22) || petId === 'mammoth' || petId === 'brachiosaurus')) {
         add('ancient_wood', Math.max(1, 0.7 * baseScale));
       }
       return out;
@@ -321,8 +361,8 @@
       var fiberMult = (petId === 'therizinosaurus' || petId === 'cave_bear' || isAxe) ? 1.5 : 1.0;
       add('fiber', Math.max(2, 4.4 * baseScale * fiberMult));
       add('berry', Math.max(2, 4.0 * baseScale));
-      if (Math.random() < 0.38) add('seed', Math.max(1, 1.2 * baseScale));
-      if (effTier >= 1 && Math.random() < 0.20) add('thatch', Math.max(1, 1.4 * baseScale));
+      if (Math.random() < rareChance(0.38)) add('seed', Math.max(1, 1.2 * baseScale));
+      if (effTier >= 1 && Math.random() < rareChance(0.20)) add('thatch', Math.max(1, 1.4 * baseScale));
       return out;
     }
 
@@ -333,11 +373,11 @@
       add('stone', Math.max(2, 4.5 * baseScale * stoneMult));
       add('flint', Math.max(1, 2.8 * baseScale * flintMult));
       if (effTier >= 1 && (isPick || petId === 'ankylosaurus')) {
-        if (Math.random() < (0.28 + effTier * 0.12)) {
+        if (Math.random() < rareChance(0.28 + effTier * 0.12)) {
           add('iron_ore', Math.max(1, 0.85 * baseScale));
         }
       }
-      if (effTier >= 2 && Math.random() < 0.20) {
+      if (effTier >= 2 && Math.random() < rareChance(0.20)) {
         add('limestone', Math.max(1, 0.75 * baseScale));
       }
       return out;
@@ -354,10 +394,10 @@
       var t1Cap = effTier === 1 ? 0.65 : 1.0;
       add('iron_ore', Math.max(1, 3.0 * baseScale * oreRole * t1Cap));
       add('stone', Math.max(1, 2.2 * baseScale * (isAxe ? 1.3 : 0.75)));
-      if (effTier >= 2 && Math.random() < 0.25) {
+      if (effTier >= 2 && Math.random() < rareChance(0.25)) {
         add('flint', Math.max(1, 1.1 * baseScale));
       }
-      if (effTier >= 3 && Math.random() < 0.18) {
+      if (effTier >= 3 && Math.random() < rareChance(0.18)) {
         add('gold_ore', Math.max(1, 0.55 * baseScale));
       }
       return out;
@@ -385,11 +425,11 @@
       var cryRole = (isPick || petId === 'ankylosaurus' || petId === 'aether_trike') ? 1.45 : 0.92;
       add('crystal', Math.max(1, 2.2 * baseScale * cryRole));
       add('stone', Math.max(1, 1.1 * baseScale));
-      if (effTier >= 3 && Math.random() < 0.24) {
+      if (effTier >= 3 && Math.random() < rareChance(0.24)) {
         add(Math.random() < 0.5 ? 'blue_crystal' : 'red_crystal', Math.max(1, 0.55 * baseScale));
       }
-      if (effTier >= 2 && Math.random() < 0.14) {
-        add('amber', 1);
+      if (effTier >= 2 && Math.random() < rareChance(0.14)) {
+        add('amber', Math.max(1, Math.round(0.65 * sizeMult)));
       }
       return out;
     }
@@ -405,7 +445,7 @@
       var t2Gate = effTier === 2 ? 0.58 : 1.0;
       add('obsidian', Math.max(1, 1.9 * baseScale * obsRole * t2Gate));
       add('stone', Math.max(1, 1.2 * baseScale));
-      if (effTier >= 3 && Math.random() < 0.20) {
+      if (effTier >= 3 && Math.random() < rareChance(0.20)) {
         add('iron_ore', Math.max(1, 0.9 * baseScale));
       }
       return out;
@@ -417,8 +457,8 @@
         return out;
       }
       add('lava_stone', Math.max(1, 2.2 * baseScale * (isPick ? 1.35 : 1.0)));
-      if (Math.random() < 0.45) add('sulfur', Math.max(1, 1.1 * baseScale));
-      if (effTier >= 3 && Math.random() < 0.28) add('obsidian', Math.max(1, 0.65 * baseScale));
+      if (Math.random() < rareChance(0.45)) add('sulfur', Math.max(1, 1.1 * baseScale));
+      if (effTier >= 3 && Math.random() < rareChance(0.28)) add('obsidian', Math.max(1, 0.65 * baseScale));
       return out;
     }
 
@@ -428,14 +468,14 @@
         return out;
       }
       add('ice_crystal', Math.max(1, 2.3 * baseScale * (isPick ? 1.35 : 1.0)));
-      if (effTier >= 3 && Math.random() < 0.25) add('blue_crystal', Math.max(1, 0.65 * baseScale));
+      if (effTier >= 3 && Math.random() < rareChance(0.25)) add('blue_crystal', Math.max(1, 0.65 * baseScale));
       return out;
     }
 
     if (kind === 'coral') {
       add('shell', Math.max(1, 2.2 * baseScale));
       if (effTier >= 1) add('pearl', Math.max(1, 1.1 * baseScale));
-      if (effTier >= 3 && Math.random() < 0.22) add('black_pearl', Math.max(1, 0.45 * baseScale));
+      if (effTier >= 3 && Math.random() < rareChance(0.22)) add('black_pearl', Math.max(1, 0.45 * baseScale));
       return out;
     }
 
@@ -445,9 +485,9 @@
         return out;
       }
       add('tech_scrap', Math.max(1, 2.4 * baseScale));
-      if (Math.random() < 0.55) add('alloy', Math.max(1, 0.95 * baseScale));
-      if (effTier >= 3 && Math.random() < 0.35) add('chip', Math.max(1, 0.65 * baseScale));
-      if (effTier >= 3 && Math.random() < 0.25) add('optic_wire', Math.max(1, 0.55 * baseScale));
+      if (Math.random() < rareChance(0.55)) add('alloy', Math.max(1, 0.95 * baseScale));
+      if (effTier >= 3 && Math.random() < rareChance(0.35)) add('chip', Math.max(1, 0.65 * baseScale));
+      if (effTier >= 3 && Math.random() < rareChance(0.25)) add('optic_wire', Math.max(1, 0.55 * baseScale));
       return out;
     }
 
@@ -465,8 +505,8 @@
       add('element_crystal', Math.max(1, 1.45 * baseScale * aetherRole));
       add('crystal', Math.max(1, 1.5 * baseScale));
       // Lõi Năng Lượng hiếm và có giá trị cao: chỉ rơi ở T4 hoặc Anky/Aether Trike với tỉ lệ hợp lý
-      if (effTier >= 4 && Math.random() < 0.30) {
-        add('energy_core', 1);
+      if (effTier >= 4 && Math.random() < rareChance(0.30)) {
+        add('energy_core', sizeMult >= 2.0 ? 2 : 1);
       }
       return out;
     }
@@ -594,7 +634,7 @@
     var petMult = (petData && petData.mult && petData.mult.corpse) ? petData.mult.corpse : (petId ? 1.35 : 1.0);
     var lvMult = 1 + Math.min(0.65, (lv - 1) * 0.008);
     var rankMult = isBoss ? 1.55 : isElite ? 1.45 : 1.0;
-    var sizeFactor = clamp(Number(nodeSize) || 1.0, 0.7, 2.2);
+    var sizeFactor = clamp(resolveNodeSizeMult(nodeSize), 0.65, 2.2);
 
     var out = {};
     var hasPrime = Boolean(baseDrops.prime_meat);
@@ -1142,11 +1182,18 @@
   }
 
   function applyHarvestMatrixAndCorpseHooks() {
+    var HEAVY_ORE_KINDS = {
+      iron: true, sulfur: true, crystal: true, obsidian: true,
+      lava: true, ice: true, tech: true, aether: true
+    };
+    var ROCK_HAND_DMG_KINDS = { rock: true, coral: true };
+
     var computeHarvestResultV194 = function (opts) {
       var o = opts || {};
       var tool = classifyToolV194(o.weapon);
       var petSpec = o.mountSpec || o.pet || null;
       var propKind = normalizePropKind(o.propKind || 'tree');
+      var resolvedSizeMult = resolveNodeSizeMult(o.nodeSize);
       var drops;
 
       if (propKind === 'corpse') {
@@ -1167,10 +1214,34 @@
         drops = validDrops;
       }
 
+      // Tính tổng sản lượng & EXP thu hoạch theo sizeMult
+      var totalQty = 0;
+      var finalKeys = Object.keys(drops);
+      for (var j = 0; j < finalKeys.length; j++) {
+        var qVal = Number(drops[finalKeys[j]]) || 0;
+        if (qVal > 0) totalQty += qVal;
+      }
+      var computedExp = totalQty > 0 ? Math.max(2, Math.round(totalQty * 1.4 * resolvedSizeMult)) : 0;
+
+      // Sát thương nhẹ khi đấm tay không vào đá/quặng nặng chuẩn ARK (0 khi dùng công cụ hoặc thú cưỡi)
+      var selfDmg = 0;
+      if (!petSpec && tool.role === 'hands') {
+        if (HEAVY_ORE_KINDS[propKind]) {
+          selfDmg = 3;
+        } else if (ROCK_HAND_DMG_KINDS[propKind]) {
+          selfDmg = 2;
+        }
+      }
+
       return {
+        items: drops,
         drops: drops,
+        exp: computedExp,
+        blocked: false,
+        selfDamage: selfDmg,
         tool: tool,
         propKind: propKind,
+        sizeMult: resolvedSizeMult,
         petSpecialist: (petSpec && PET_HARVEST_SPECIALISTS_V194[petSpec.creatureId || petSpec.id]) || null
       };
     };
@@ -1179,6 +1250,7 @@
     KNG.ArkHarvestMatrix.TOOL_TIER_YIELD = TOOL_TIER_YIELD;
     KNG.ArkHarvestMatrix.PET_HARVEST_SPECIALISTS = PET_HARVEST_SPECIALISTS_V194;
     KNG.ArkHarvestMatrix.classifyTool = classifyToolV194;
+    KNG.ArkHarvestMatrix.resolveNodeSizeMult = resolveNodeSizeMult;
     KNG.ArkHarvestMatrix.computeHarvestResult = computeHarvestResultV194;
 
     if (KNG.ArkBalance) {
@@ -1256,6 +1328,7 @@
       RECIPE_BALANCE: RECIPE_BALANCE_V194,
       ARMOR_PART_WEIGHTS: ARMOR_PART_WEIGHTS,
       classifyTool: classifyToolV194,
+      resolveNodeSizeMult: resolveNodeSizeMult,
       getCampUpgradeCost: getCampUpgradeCostV194,
       getArmorPartCost: function (armorId, partKey) {
         var bal = RECIPE_BALANCE_V194['armor:' + armorId];

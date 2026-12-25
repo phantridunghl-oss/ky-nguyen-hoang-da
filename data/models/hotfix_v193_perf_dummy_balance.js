@@ -39,15 +39,15 @@
     // Chu kỳ kiểm tra DOM nặng khi modal đang mở (ms)
     MODAL_DOM_INTERVAL_MS: 150,
 
-    // Hệ số cộng điểm thú thuần chuẩn hóa cho trần +300 cấp (Id)
+    // Hệ số cộng điểm thú thuần chuẩn ARK cân bằng cho trần +300 cấp (Id)
     DOMESTIC_INC_PER_PT: {
-      hp: 0.032,
-      sta: 0.045,
-      oxy: 0.05,
-      food: 0.045,
-      weight: 0.025,
-      atk: 0.012,
-      spd: 0.006
+      hp: 0.054,
+      sta: 0.065,
+      oxy: 0.080,
+      food: 0.065,
+      weight: 0.045,
+      atk: 0.035,
+      spd: 0.015
     },
 
     // Chuẩn ARK Người chơi
@@ -244,6 +244,43 @@
   // ==========================================================================
   // 3. CÂN BẰNG CHỈ SỐ CHUẨN ARK (THÚ THUẦN +300 CẤP & NGƯỜI CHƠI Lv.1–500)
   // ==========================================================================
+  function computePetMaxTorpor(pet, spec) {
+    if (!pet) return 100;
+    const sp = spec || (KNG.CREATURE_MAP && KNG.CREATURE_MAP[pet.creatureId]) || {};
+    if (pet.mecha || sp.mecha || sp.torporImmune) {
+      return 0;
+    }
+    const sizeTier = Math.max(1, Number(sp.sizeTier) || 2);
+    const lv = Math.max(1, Number(pet.lv || pet.level) || 1);
+    return Math.round((120 + sizeTier * 90) * (1 + Math.max(0, lv - 1) * 0.05));
+  }
+
+  function syncPetTorporAndMinAtk(pet, spec) {
+    if (!pet) return;
+    const sp = spec || (KNG.CREATURE_MAP && KNG.CREATURE_MAP[pet.creatureId]) || {};
+
+    // Đảm bảo tối thiểu +2 ST mỗi điểm cộng vào ATK (tránh thú ATK nền thấp chỉ được +1 ST/điểm)
+    const atkPts = (pet.arkLevelUps && Number(pet.arkLevelUps.atk)) || 0;
+    const baseAtk = (pet.arkBaseStats && Number(pet.arkBaseStats.atk)) || 0;
+    if (atkPts > 0 && baseAtk > 0) {
+      const minAtk = Math.round(baseAtk) + atkPts * 2;
+      if ((Number(pet.atk) || 0) < minAtk) {
+        pet.atk = minAtk;
+      }
+    }
+
+    // Đồng bộ maxTorpor chuẩn theo kích thước & cấp độ (cơ khí / torporImmune = 0)
+    const targetMaxTorpor = computePetMaxTorpor(pet, sp);
+    pet.maxTorpor = targetMaxTorpor;
+    if (targetMaxTorpor <= 0) {
+      pet.torpor = 0;
+    } else if (pet.torpor == null || !Number.isFinite(Number(pet.torpor))) {
+      pet.torpor = 0;
+    } else {
+      pet.torpor = clamp(Number(pet.torpor), 0, targetMaxTorpor);
+    }
+  }
+
   function patchDomesticPetStatCoefficients() {
     const inc = CONFIG.DOMESTIC_INC_PER_PT;
 
@@ -253,6 +290,34 @@
     if (V188 && V188.CONFIG && V188.CONFIG.DOMESTIC_INC_PER_PT) {
       Object.assign(V188.CONFIG.DOMESTIC_INC_PER_PT, inc);
       V188.CONFIG.PLAYER_MAX_SPEED_PCT = CONFIG.PLAYER_MAX_SPEED_PCT;
+    }
+
+    // 3A-2. Bọc nhẹ recalculatePetStats để mọi thú mới thuần hoặc mới lên cấp đều tự cập nhật maxTorpor & sàn +2 ST/điểm
+    if (V188 && typeof V188.recalculatePetStats === 'function' && !V188.recalculatePetStats._v204TorporWrapped) {
+      const origRecalc = V188.recalculatePetStats;
+      const wrappedRecalc = function v204RecalculatePetStats(pet, spec) {
+        const res = origRecalc.apply(this, arguments);
+        syncPetTorporAndMinAtk(pet, spec);
+        return res;
+      };
+      wrappedRecalc._v204TorporWrapped = true;
+      wrappedRecalc._orig = origRecalc;
+      V188.recalculatePetStats = wrappedRecalc;
+    }
+
+    // 3A-3. Đồng bộ previewPetStatGain cho chỉ số ATK tối thiểu +2 ST/điểm
+    if (V188 && typeof V188.previewPetStatGain === 'function' && !V188.previewPetStatGain._v204AtkFloorWrapped) {
+      const origPreview = V188.previewPetStatGain;
+      const wrappedPreview = function v204PreviewPetStatGain(pet, stat, spec) {
+        const gain = origPreview.apply(this, arguments);
+        if (stat === 'atk' && typeof gain === 'number' && Number.isFinite(gain)) {
+          return Math.max(2, gain);
+        }
+        return gain;
+      };
+      wrappedPreview._v204AtkFloorWrapped = true;
+      wrappedPreview._orig = origPreview;
+      V188.previewPetStatGain = wrappedPreview;
     }
 
     // 3B. Đồng bộ luôn KNG.ArkWeightStats.ARK_BALANCE.PER_LEVEL_GAIN_PCT
@@ -269,15 +334,16 @@
 
     for (let i = 0; i < state.pets.length; i++) {
       const pet = state.pets[i];
-      if (!pet || pet._v193PetRebalanced) continue;
+      if (!pet || pet._v204PetRebalanced) continue;
       const hpRatio = pet.maxHp > 0 ? clamp((pet.hp != null ? pet.hp : pet.maxHp) / pet.maxHp, 0, 1) : 1;
       const staRatio = pet.maxSta > 0 ? clamp((pet.sta != null ? pet.sta : pet.maxSta) / pet.maxSta, 0, 1) : 1;
       try {
         V188.recalculatePetStats(pet);
+        syncPetTorporAndMinAtk(pet);
         if (pet.maxHp > 0) pet.hp = Math.min(pet.maxHp, Math.max(pet.hp > 0 ? 1 : 0, Math.round(pet.maxHp * hpRatio)));
         if (pet.maxSta > 0) pet.sta = Math.min(pet.maxSta, Math.round(pet.maxSta * staRatio));
       } catch (_err) {}
-      pet._v193PetRebalanced = true;
+      pet._v204PetRebalanced = true;
     }
   }
 
