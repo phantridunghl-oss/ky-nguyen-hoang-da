@@ -304,6 +304,9 @@ window.KNG = window.KNG || {};
       if (onToast) onToast('Đã kết nối với thành viên Bộ Lạc!', 'good');
       if (onChat) onChat('[Bộ Lạc] Kết nối P2P thành công!', 'peer');
       if (MP.isHost && state.tribe) conn.send({ type: 'tribe_sync', tribe: state.tribe });
+      if (MP.isHost && typeof window.KNG.onWorldAdminPeerConnected === 'function') {
+        try { window.KNG.onWorldAdminPeerConnected(conn, state); } catch (e) {}
+      }
       if (MP.onTribeUpdated) MP.onTribeUpdated();
     });
     conn.on('data', data => {
@@ -413,6 +416,22 @@ window.KNG = window.KNG || {};
           state.tribe = Object.assign({}, cleanTribe, { isFounder: keepFounder });
           if (isFirstJoin && onToast) onToast(`🏰 Đã gia nhập Bộ Lạc [${cleanTribe.tag}] ${cleanTribe.name}!`, 'good');
           if (MP.onTribeUpdated) MP.onTribeUpdated();
+        }
+      } else if (type === 'world_admin_sync') {
+        if (MP.isHost) return;
+        const ownerName = cleanStr(data.ownerName, 32, 'Chủ Phòng');
+        const admins = Array.isArray(data.admins)
+          ? data.admins.slice(0, 30).map(x => cleanStr(x, 32, '')).filter(Boolean)
+          : [];
+        if (typeof window.KNG.onWorldAdminSync === 'function') {
+          window.KNG.onWorldAdminSync({ ownerName, admins }, state);
+        }
+      } else if (type === 'world_rules_sync') {
+        if (MP.isHost) return;
+        const rawDelay = Number(data.respawnDelaySec);
+        const respawnDelaySec = [0, 5, 10].includes(rawDelay) ? rawDelay : 5;
+        if (typeof window.KNG.onWorldRulesSync === 'function') {
+          window.KNG.onWorldRulesSync({ respawnDelaySec }, state);
         }
       } else if (type.startsWith('trade_')) {
         const targetPeer = typeof data.targetPeer === 'string' ? cleanStr(data.targetPeer, 64, '') : '';
@@ -588,6 +607,35 @@ window.KNG = window.KNG || {};
     if (!m) return;
     m.role = ROLES[(ROLES.indexOf(m.role) + 1) % ROLES.length];
     MP.addTribeLog(state, `Cập nhật chức vụ ${m.name} → ${m.role}.`);
+  };
+
+  MP.sendWorldAdminSync = function(ownerName, admins, targetConn) {
+    if (!MP.isHost) return;
+    const msg = {
+      type: 'world_admin_sync',
+      ownerName: cleanStr(ownerName, 32, 'Chủ Phòng'),
+      admins: Array.isArray(admins) ? admins.slice(0, 30).map(x => cleanStr(x, 32, '')).filter(Boolean) : []
+    };
+    if (targetConn && targetConn.open) {
+      targetConn.send(msg);
+    } else {
+      MP.broadcast(msg);
+    }
+  };
+
+  MP.sendWorldRulesSync = function(rules, targetConn) {
+    if (!MP.isHost) return;
+    const rawDelay = rules && Number(rules.respawnDelaySec);
+    const respawnDelaySec = [0, 5, 10].includes(rawDelay) ? rawDelay : 5;
+    const msg = {
+      type: 'world_rules_sync',
+      respawnDelaySec
+    };
+    if (targetConn && targetConn.open) {
+      targetConn.send(msg);
+    } else {
+      MP.broadcast(msg);
+    }
   };
 
   MP.tick = function(dt, state) {

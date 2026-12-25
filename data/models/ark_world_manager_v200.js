@@ -189,7 +189,13 @@
       const raw = safeStorageGet(ls, listKey);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) list = parsed.filter(w => w && w.id && w.saveKey);
+        if (Array.isArray(parsed)) {
+          list = parsed
+            .filter(w => w && w.id && w.saveKey)
+            .map(w => Object.assign({}, w, {
+              worldAdmins: Array.isArray(w.worldAdmins) ? w.worldAdmins.filter(x => typeof x === 'string' && x.trim()).slice(0, 30) : []
+            }));
+        }
       }
     } catch (_) {
       list = [];
@@ -210,6 +216,7 @@
           roomCode: '',
           preset: 'normal',
           rates: { exp: 1, harvest: 1, tame: 1 },
+          worldAdmins: [],
           createdAt: meta.savedAt || Date.now(),
           lastPlayedAt: meta.savedAt || Date.now()
         });
@@ -239,6 +246,7 @@
       roomCode: '',
       preset: preset.id,
       rates: Object.assign({}, preset.rates),
+      worldAdmins: [],
       createdAt: Date.now(),
       lastPlayedAt: 0
     };
@@ -262,6 +270,7 @@
       roomCode: finalCode,
       preset: preset.id,
       rates: Object.assign({}, preset.rates),
+      worldAdmins: [],
       createdAt: Date.now(),
       lastPlayedAt: 0
     };
@@ -307,6 +316,43 @@
     w.name = trimmed.slice(0, 48);
     saveWorlds(username, list);
     return true;
+  }
+
+  function sanitizeAdminList(arr) {
+    if (!Array.isArray(arr)) return [];
+    const seen = new Set();
+    const out = [];
+    for (let i = 0; i < arr.length; i++) {
+      const name = String(arr[i] || '').trim().slice(0, 32);
+      if (!name) continue;
+      const key = name.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(name);
+      if (out.length >= 30) break;
+    }
+    return out;
+  }
+
+  function getWorldAdmins(username, worldId) {
+    const list = loadWorlds(username);
+    const w = list.find(x => x.id === worldId);
+    return w ? sanitizeAdminList(w.worldAdmins) : [];
+  }
+
+  function setWorldAdmins(username, worldId, admins) {
+    const clean = cleanUsername(username);
+    const cleanedAdmins = sanitizeAdminList(admins);
+    const list = loadWorlds(clean);
+    const w = list.find(x => x.id === worldId);
+    if (w) {
+      w.worldAdmins = cleanedAdmins;
+      saveWorlds(clean, list);
+    }
+    if (KNG.ActiveWorld && KNG.ActiveWorld.id === worldId) {
+      KNG.ActiveWorld.worldAdmins = cleanedAdmins.slice();
+    }
+    return cleanedAdmins;
   }
 
   function cloneSingleWorld(username, worldId) {
@@ -385,6 +431,7 @@
         roomCode: world.roomCode || '',
         preset: world.preset || 'normal',
         rates: Object.assign({ exp: 1, harvest: 1, tame: 1 }, world.rates || {}),
+        worldAdmins: sanitizeAdminList(world.worldAdmins),
         createdAt: world.createdAt || Date.now(),
         lastPlayedAt: world.lastPlayedAt || 0
       },
@@ -461,6 +508,7 @@
         harvest: Number(ratesSrc.harvest) > 0 ? Number(ratesSrc.harvest) : preset.rates.harvest,
         tame: Number(ratesSrc.tame) > 0 ? Number(ratesSrc.tame) : preset.rates.tame
       },
+      worldAdmins: sanitizeAdminList(meta.worldAdmins),
       createdAt: Date.now(),
       lastPlayedAt: Number(meta.lastPlayedAt) || 0
     };
@@ -1375,6 +1423,8 @@
     createMultiHostWorld,
     upsertMultiJoinWorld,
     renameWorld,
+    getWorldAdmins,
+    setWorldAdmins,
     cloneSingleWorld,
     deleteWorld,
     exportWorldBackup,
