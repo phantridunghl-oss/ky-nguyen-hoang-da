@@ -40,7 +40,9 @@
   // ==========================================================================
   const DRAG_THRESHOLD_PX = 8;
   const DOUBLE_TAP_MS = 300;
-  const LIVE_SYNC_INTERVAL_MS = 160;
+  const TOUCH_LONG_PRESS_MS = 260;
+  const LIVE_SYNC_INTERVAL_MS = 600;
+  const MODAL_RENDER_THROTTLE_MS = 250;
 
   let _liveState = null;
   let _activePetRef = null;
@@ -55,7 +57,14 @@
   let _dragState = {
     pending: null,
     active: false,
-    ghostEl: null
+    ghostEl: null,
+    longPressTimer: null,
+    rafId: 0,
+    lastClientX: 0,
+    lastClientY: 0,
+    lastHoverZone: null,
+    lastHoverCell: null,
+    lastHoverClass: ''
   };
 
   let _modalObserver = null;
@@ -1108,46 +1117,64 @@
   // ==========================================================================
   // 6. ĐỒNG BỘ HIỂN THỊ CÂN NẶNG LIVE (TƯƠNG THÍCH 100% HOTFIX v190)
   // ==========================================================================
+  function setTextIfChanged(el, text) {
+    if (el && el.textContent !== text) el.textContent = text;
+  }
+
+  function setWidthIfChanged(el, widthStr) {
+    if (el && el.style.width !== widthStr) el.style.width = widthStr;
+  }
+
+  function setClassIfChanged(el, cls, active) {
+    if (!el) return;
+    const on = !!active;
+    if (on !== el.classList.contains(cls)) {
+      if (on) el.classList.add(cls);
+      else el.classList.remove(cls);
+    }
+  }
+
   function syncAllLiveWeights(body) {
     if (typeof document === 'undefined' || !isModalOpen() || !_liveState) return;
     const b = body || getModalBody();
     if (!b) return;
     const st = _liveState;
 
-    // 1. Thanh cân nặng Người (cột trái)
+    // 1. Thanh cân nặng Người (cột trái) — dirty-check tránh layout thrashing
     const pW = computePlayerWeightSafe(st);
+    const pPctStr = `${pW.pct}%`;
+    const pOver = pW.cur > pW.max || pW.pct >= 95;
+    const pLabel = `⚖️ ${fmtNum(pW.cur)}/${fmtNum(pW.max)} kg`;
+    const pShort = `${fmtNum(pW.cur)}/${fmtNum(pW.max)} kg`;
+
     const leftBar = b.querySelector('.ark-left-col .ark-weight-bar, [data-drop-zone="player"] .ark-weight-bar');
     if (leftBar) {
       const fill = leftBar.querySelector('.wfill');
       const sp = leftBar.querySelector('span');
-      if (fill) {
-        fill.style.width = `${pW.pct}%`;
-        fill.classList.toggle('over', pW.cur > pW.max || pW.pct >= 95);
-      }
-      if (sp) sp.textContent = `⚖️ ${fmtNum(pW.cur)}/${fmtNum(pW.max)} kg`;
+      setWidthIfChanged(fill, pPctStr);
+      setClassIfChanged(fill, 'over', pOver);
+      setTextIfChanged(sp, pLabel);
     }
-    const pStatVal = b.querySelector('[data-live-stat="weight"]');
-    if (pStatVal) pStatVal.textContent = `${fmtNum(pW.cur)}/${fmtNum(pW.max)} kg`;
-    const pStatFill = b.querySelector('[data-live-fill="weight"]');
-    if (pStatFill) pStatFill.style.width = `${pW.pct}%`;
+    setTextIfChanged(b.querySelector('[data-live-stat="weight"]'), pShort);
+    setWidthIfChanged(b.querySelector('[data-live-fill="weight"]'), pPctStr);
 
     // 2. Thanh cân nặng Thú & đồng bộ hotfix_v190 (cả #modal-content lẫn #modal-body)
     const pet = _activePetRef || st.activePet;
     if (pet) {
       const info = computePetWeightSafe(pet, st);
+      const petPctStr = `${info.pct}%`;
+      const petOver = info.overloaded || info.pct >= 95;
+      const petBarText = info.isRidingThis
+        ? `⚖️ ${fmtNum(info.totalWeight)}/${fmtNum(info.maxWeight)} kg (+Người ${fmtNum(info.riderWeight)}kg)`
+        : `⚖️ ${fmtNum(info.totalWeight)}/${fmtNum(info.maxWeight)} kg`;
+
       const rightBar = b.querySelector('[data-drop-zone="target"] .ark-weight-bar');
       if (rightBar) {
         const fill = rightBar.querySelector('.wfill');
         const sp = rightBar.querySelector('span');
-        if (fill) {
-          fill.style.width = `${info.pct}%`;
-          fill.classList.toggle('over', info.overloaded || info.pct >= 95);
-        }
-        if (sp) {
-          sp.textContent = info.isRidingThis
-            ? `⚖️ ${fmtNum(info.totalWeight)}/${fmtNum(info.maxWeight)} kg (+Người ${fmtNum(info.riderWeight)}kg)`
-            : `⚖️ ${fmtNum(info.totalWeight)}/${fmtNum(info.maxWeight)} kg`;
-        }
+        setWidthIfChanged(fill, petPctStr);
+        setClassIfChanged(fill, 'over', petOver);
+        setTextIfChanged(sp, petBarText);
       }
 
       const valEl = b.querySelector('[data-live-stat="pet_weight"]');
@@ -1157,13 +1184,10 @@
           ? `${valText}<span class="v190-rider-tag" title="Túi thú: ${fmtNum(info.petInvWeight)} kg + Người cưỡi: ${fmtNum(info.riderWeight)} kg">+Người ${fmtNum(info.riderWeight)}kg</span>`
           : valText;
         if (valEl.innerHTML !== desiredHtml) valEl.innerHTML = desiredHtml;
-        const fillEl = b.querySelector('[data-live-fill="pet_weight"]');
-        if (fillEl) fillEl.style.width = `${info.pct}%`;
+        setWidthIfChanged(b.querySelector('[data-live-fill="pet_weight"]'), petPctStr);
         const rowEl = valEl.closest('.ark-stat-row');
-        if (rowEl) {
-          rowEl.classList.toggle('v190-overweight', !!info.overloaded);
-          rowEl.classList.toggle('v190-heavy-warn', !info.overloaded && !!info.heavyWarn);
-        }
+        setClassIfChanged(rowEl, 'v190-overweight', !!info.overloaded);
+        setClassIfChanged(rowEl, 'v190-heavy-warn', !info.overloaded && !!info.heavyWarn);
       }
     }
 
@@ -1173,7 +1197,7 @@
       const ctx = detectModalContext(b);
       const cKey = _selected.src === 'target' ? (ctx.targetKey || 'target') : 'player';
       const spInfo = getSpoilInfo(_selected.id, cKey, ctx.modalType);
-      if (spoilEl.textContent !== spInfo.text) spoilEl.textContent = spInfo.text;
+      setTextIfChanged(spoilEl, spInfo.text);
     }
   }
 
@@ -1610,12 +1634,95 @@
     g.style.transform = `translate3d(${Math.round(x - 26)}px, ${Math.round(y - 26)}px, 0)`;
   }
 
+  function cancelLongPressTimer() {
+    if (_dragState.longPressTimer) {
+      clearTimeout(_dragState.longPressTimer);
+      _dragState.longPressTimer = null;
+    }
+  }
+
+  function cancelDragRaf() {
+    if (_dragState.rafId && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(_dragState.rafId);
+    }
+    _dragState.rafId = 0;
+  }
+
   function clearDragHighlights() {
-    document.querySelectorAll('.is-drag-over, .v194-drop-merge, .v194-drop-swap, .v194-drop-empty, .v194-dragging-src')
-      .forEach(el => el.classList.remove('is-drag-over', 'v194-drop-merge', 'v194-drop-swap', 'v194-drop-empty', 'v194-dragging-src'));
+    if (_dragState.lastHoverZone) {
+      _dragState.lastHoverZone.classList.remove('is-drag-over');
+      _dragState.lastHoverZone = null;
+    }
+    if (_dragState.lastHoverCell) {
+      if (_dragState.lastHoverClass) {
+        _dragState.lastHoverCell.classList.remove(_dragState.lastHoverClass);
+      } else {
+        _dragState.lastHoverCell.classList.remove('v194-drop-merge', 'v194-drop-swap', 'v194-drop-empty');
+      }
+      _dragState.lastHoverCell = null;
+      _dragState.lastHoverClass = '';
+    }
+    if (_dragState.pending && _dragState.pending.srcEl) {
+      _dragState.pending.srcEl.classList.remove('v194-dragging-src');
+    }
+  }
+
+  function updateDragHoverTarget(pd, clientX, clientY) {
+    moveDragGhost(clientX, clientY);
+    // #v194-drag-ghost đã có pointer-events: none nên elementFromPoint xuyên thẳng không cần tắt/bật display
+    const under = document.elementFromPoint(clientX, clientY);
+
+    const nextZone = (under && under.closest)
+      ? under.closest('[data-drop-zone], .knhd-hb-slot, .ark-eq-slot')
+      : null;
+    if (nextZone !== _dragState.lastHoverZone) {
+      if (_dragState.lastHoverZone) _dragState.lastHoverZone.classList.remove('is-drag-over');
+      if (nextZone) nextZone.classList.add('is-drag-over');
+      _dragState.lastHoverZone = nextZone;
+    }
+
+    let nextCell = null;
+    let nextClass = '';
+    const rawCell = (under && under.closest) ? under.closest('[data-v194-cell], [data-v194-empty]') : null;
+    if (rawCell && rawCell !== pd.srcEl) {
+      const dstSrc = rawCell.dataset.v194Src || '';
+      if (dstSrc === pd.src) {
+        nextCell = rawCell;
+        if (rawCell.hasAttribute('data-v194-empty')) {
+          nextClass = 'v194-drop-empty';
+        } else if (pd.kind === 'item' && rawCell.dataset.v194Kind === 'item' && rawCell.dataset.v194Id === pd.id) {
+          nextClass = 'v194-drop-merge';
+        } else {
+          nextClass = 'v194-drop-swap';
+        }
+      }
+    }
+
+    if (nextCell !== _dragState.lastHoverCell || nextClass !== _dragState.lastHoverClass) {
+      if (_dragState.lastHoverCell && _dragState.lastHoverClass) {
+        _dragState.lastHoverCell.classList.remove(_dragState.lastHoverClass);
+      }
+      if (nextCell && nextClass) {
+        nextCell.classList.add(nextClass);
+      }
+      _dragState.lastHoverCell = nextCell;
+      _dragState.lastHoverClass = nextClass;
+    }
+  }
+
+  function activateDrag(pd, clientX, clientY) {
+    if (!pd || _dragState.active || pd.isEq) return;
+    cancelLongPressTimer();
+    _dragState.active = true;
+    KNG.isDraggingItem = true;
+    if (pd.srcEl) pd.srcEl.classList.add('v194-dragging-src');
+    ensureDragGhost(pd.iconHtml, pd.xferQty);
+    updateDragHoverTarget(pd, clientX, clientY);
   }
 
   function cleanupDrag() {
+    cancelLongPressTimer();
+    cancelDragRaf();
     if (_dragState.ghostEl) _dragState.ghostEl.style.display = 'none';
     clearDragHighlights();
     _dragState.pending = null;
@@ -1790,10 +1897,16 @@
       const xferQty = splitHalf ? Math.max(1, Math.floor(rawQty / 2)) : rawQty;
       const icEl = srcEl.querySelector('.ic, .hb-ic, .eq-item-ic');
 
-      _dragState.pending = {
+      cancelLongPressTimer();
+      const isTouch = ev.pointerType === 'touch';
+      const pd = {
         pointerId: ev.pointerId,
+        pointerType: ev.pointerType || 'mouse',
+        isTouch,
         startX: ev.clientX,
         startY: ev.clientY,
+        curX: ev.clientX,
+        curY: ev.clientY,
         shiftKey: !!ev.shiftKey,
         isHb,
         isEq,
@@ -1810,49 +1923,58 @@
         iconHtml: icEl ? icEl.innerHTML : '📦',
         srcEl
       };
+      _dragState.pending = pd;
+
+      // Mobile Touch: chỉ bật chế độ kéo thả khi nhấn giữ tại chỗ ~260ms (vuốt ngay sẽ cuộn mượt 60 FPS)
+      if (isTouch && !isEq) {
+        _dragState.longPressTimer = setTimeout(() => {
+          _dragState.longPressTimer = null;
+          if (_dragState.pending === pd && !_dragState.active) {
+            activateDrag(pd, pd.curX, pd.curY);
+          }
+        }, TOUCH_LONG_PRESS_MS);
+      }
     }, true);
 
-    // PointerMove: chỉ kích hoạt kéo khi rê quá ngưỡng 8px
+    // Chặn cuộn trang CHỈ khi chế độ kéo thả bằng cảm ứng đã kích hoạt sau Long Press
+    document.addEventListener('touchmove', (ev) => {
+      if (_dragState.active && ev.cancelable) ev.preventDefault();
+    }, { passive: false, capture: true });
+
+    // PointerMove: Touch vuốt > 8px trước khi đủ 260ms sẽ hủy drag để cuộn mượt; Mouse > 8px kéo ngay
     document.addEventListener('pointermove', (ev) => {
       const pd = _dragState.pending;
       if (!pd || ev.pointerId !== pd.pointerId) return;
+      pd.curX = ev.clientX;
+      pd.curY = ev.clientY;
 
       if (!_dragState.active) {
         const dist = Math.hypot(ev.clientX - pd.startX, ev.clientY - pd.startY);
+        if (pd.isTouch) {
+          if (dist > DRAG_THRESHOLD_PX) {
+            // Người dùng đang vuốt cuộn danh sách -> hủy pending drag ngay để trình duyệt cuộn mượt phần cứng
+            cancelLongPressTimer();
+            _dragState.pending = null;
+          }
+          return;
+        }
         if (dist <= DRAG_THRESHOLD_PX) return;
         if (pd.isEq) return; // Ô trang bị dùng click/double-click để chọn/tháo
-        _dragState.active = true;
-        KNG.isDraggingItem = true;
-        if (pd.srcEl) pd.srcEl.classList.add('v194-dragging-src');
-        ensureDragGhost(pd.iconHtml, pd.xferQty);
+        activateDrag(pd, ev.clientX, ev.clientY);
       }
 
       if (ev.cancelable) ev.preventDefault();
-      moveDragGhost(ev.clientX, ev.clientY);
+      _dragState.lastClientX = ev.clientX;
+      _dragState.lastClientY = ev.clientY;
 
-      clearDragHighlights();
-      if (pd.srcEl) pd.srcEl.classList.add('v194-dragging-src');
-
-      if (_dragState.ghostEl) _dragState.ghostEl.style.display = 'none';
-      const under = document.elementFromPoint(ev.clientX, ev.clientY);
-      if (_dragState.ghostEl) _dragState.ghostEl.style.display = 'flex';
-      if (!under || !under.closest) return;
-
-      const dstZoneEl = under.closest('[data-drop-zone], .knhd-hb-slot, .ark-eq-slot');
-      if (dstZoneEl) dstZoneEl.classList.add('is-drag-over');
-
-      const dstCell = under.closest('[data-v194-cell], [data-v194-empty]');
-      if (dstCell && dstCell !== pd.srcEl) {
-        const dstSrc = dstCell.dataset.v194Src || '';
-        if (dstSrc === pd.src) {
-          if (dstCell.hasAttribute('data-v194-empty')) {
-            dstCell.classList.add('v194-drop-empty');
-          } else if (pd.kind === 'item' && dstCell.dataset.v194Kind === 'item' && dstCell.dataset.v194Id === pd.id) {
-            dstCell.classList.add('v194-drop-merge');
-          } else {
-            dstCell.classList.add('v194-drop-swap');
-          }
-        }
+      // Gom cập nhật ghost & elementFromPoint vào requestAnimationFrame (tối đa 1 lần/frame)
+      if (!_dragState.rafId) {
+        _dragState.rafId = requestAnimationFrame(() => {
+          _dragState.rafId = 0;
+          const activePd = _dragState.pending;
+          if (!_dragState.active || !activePd) return;
+          updateDragHoverTarget(activePd, _dragState.lastClientX, _dragState.lastClientY);
+        });
       }
     }, true);
 
@@ -2021,7 +2143,7 @@
     });
     _modalObserver.observe(body, { childList: true });
 
-    // Đồng bộ cân nặng live & đồng hồ spoil theo nhịp 160ms khi modal mở
+    // Đồng bộ cân nặng live & đồng hồ spoil theo nhịp 600ms (dirty-check) khi modal mở
     if (!_syncTimer) {
       _syncTimer = setInterval(() => {
         if (isModalOpen()) syncAllLiveWeights();
@@ -2065,8 +2187,13 @@
         border-color: #3df4ff !important;
         box-shadow: inset 0 0 14px rgba(61, 244, 255, 0.32), 0 0 10px rgba(61, 244, 255, 0.35) !important;
       }
+      .ark-item-grid, .ark-split-grid, #modal-content {
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain;
+        contain: layout style;
+      }
       [data-v194-cell] {
-        touch-action: none;
+        touch-action: pan-x pan-y;
         user-select: none;
         -webkit-user-select: none;
       }
@@ -2243,8 +2370,58 @@
   // ==========================================================================
   // 11. KHỞI ĐỘNG & XUẤT API CÔNG KHAI
   // ==========================================================================
+  // ==========================================================================
+  // 10B. GIẢM TẢI RENDER NỀN KHI MỞ MODAL (~4 FPS, BỎ QUA MINIMAP, 60 FPS NGAY KHI ĐÓNG)
+  // ==========================================================================
+  function isNonWorldmapModalOpen() {
+    if (typeof document === 'undefined') return false;
+    const ov = document.getElementById('modal-overlay');
+    if (!ov || ov.classList.contains('hidden')) return false;
+    const wm = ov.querySelector('#worldmap-canvas');
+    if (wm && !wm.classList.contains('hidden')) return false;
+    return true;
+  }
+
+  function hookModalRenderThrottle() {
+    const R = KNG.Render;
+    if (!R || R._v198ModalThrottle) return;
+    R._v198ModalThrottle = true;
+
+    let lastModalRenderAt = 0;
+    let wasThrottled = false;
+
+    if (typeof R.render === 'function') {
+      const origRender = R.render;
+      R.render = function () {
+        if (isNonWorldmapModalOpen()) {
+          const t = nowMs();
+          if (wasThrottled && (t - lastModalRenderAt) < MODAL_RENDER_THROTTLE_MS) {
+            return;
+          }
+          wasThrottled = true;
+          lastModalRenderAt = t;
+          return origRender.apply(this, arguments);
+        }
+        if (wasThrottled) {
+          wasThrottled = false;
+          lastModalRenderAt = 0;
+        }
+        return origRender.apply(this, arguments);
+      };
+    }
+
+    if (typeof R.renderMinimap === 'function') {
+      const origMinimap = R.renderMinimap;
+      R.renderMinimap = function () {
+        if (isNonWorldmapModalOpen()) return;
+        return origMinimap.apply(this, arguments);
+      };
+    }
+  }
+
   function installAll() {
     injectStyles();
+    hookModalRenderThrottle();
     hookArkHudOverhaul();
     hookPixelFxUpdateLoop();
     bindGlobalInteractionListeners();
