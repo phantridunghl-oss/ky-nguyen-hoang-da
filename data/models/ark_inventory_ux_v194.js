@@ -603,12 +603,20 @@
       const rar = getRarityObj((st.weaponRarities && st.weaponRarities[w.id]) || 'common');
       const unitW = Number(w.weight || 4.5);
       const isEquipped = !!(st.player && st.player.weaponId === w.id);
+      const dV = KNG.ArkDurabilityV226;
+      const durInfo = dV ? dV.getDurability('weapon', w.id, st) : null;
+      const repCtx = (KNG._durabilityHooks && KNG._durabilityHooks.getCurrentModal && KNG._durabilityHooks.getCurrentModal()) || 'bag';
+      const canRepHere = !!(dV && durInfo && !durInfo.infinite && durInfo.cur < durInfo.max && dV.canRepairHere('weapon', w.id, st, repCtx));
+      const repCost = (dV && durInfo && !durInfo.infinite && durInfo.cur < durInfo.max) ? dV.getRepairCost('weapon', w.id, st) : null;
+      const canAffRep = !!(dV && repCost && dV.canAffordRepair('weapon', w.id, st, repCtx));
       const stats = [];
       if (w.dmg || w.damage) stats.push(`⚔️ ST: ${w.dmg || w.damage}`);
       if (w.torpor || w.torporDamage) stats.push(`😴 Choáng: ${w.torpor || w.torporDamage}`);
       if (w.emp || w.empDamage) stats.push(`⚡ EMP: ${w.emp || w.empDamage}`);
       if (w.range) stats.push(`🎯 Tầm: ${w.range}`);
-      if (w.durability) stats.push(`🔧 Bền: ${w.durability}`);
+      if (durInfo && !durInfo.infinite) stats.push(`🔧 Độ bền: ${Math.ceil(durInfo.cur)}/${durInfo.max} (${durInfo.broken ? 'HỎNG 0%' : durInfo.pct + '%'})`);
+      else if (w.id === 'fists') stats.push('♾ Vô hạn');
+      else if (w.durability) stats.push(`🔧 Bền: ${w.durability}`);
       if (w.ammo) stats.push(`🔹 Đạn: ${(itemsMap[w.ammo] && itemsMap[w.ammo].name) || w.ammo}`);
       if (w.harvest) stats.push(`⛏ Thu hoạch: ${w.harvest}`);
       return {
@@ -622,7 +630,12 @@
         qty: 1,
         stats,
         desc: w.desc || (w.mode === 'melee' ? 'Vũ khí cận chiến / công cụ thu hoạch.' : 'Vũ khí tầm xa.'),
-        spoil: { perishable: false, text: '♾ Không hỏng' },
+        spoil: { perishable: false, text: (durInfo && !durInfo.infinite) ? (durInfo.broken ? '🔧 Đã hỏng' : `🔧 ${Math.ceil(durInfo.cur)}/${durInfo.max} (${durInfo.pct}%)`) : '♾ Không hỏng' },
+        durInfo,
+        repCost,
+        repCtx,
+        canRepHere,
+        canAffRep,
         isEquipped,
         canEat: false,
         canUse: false,
@@ -644,13 +657,20 @@
       const eq = (st.player && st.player.equipSlots) || {};
       const equippedSlotKey = sel.slotKey || Object.keys(eq).find(k => eq[k] === a.id) || null;
       const isEquipped = !!equippedSlotKey;
+      const dV = KNG.ArkDurabilityV226;
+      const durInfo = dV ? dV.getDurability('armor', a.id, st) : null;
+      const repCtx = (KNG._durabilityHooks && KNG._durabilityHooks.getCurrentModal && KNG._durabilityHooks.getCurrentModal()) || 'bag';
+      const canRepHere = !!(dV && durInfo && !durInfo.infinite && durInfo.cur < durInfo.max && dV.canRepairHere('armor', a.id, st, repCtx));
+      const repCost = (dV && durInfo && !durInfo.infinite && durInfo.cur < durInfo.max) ? dV.getRepairCost('armor', a.id, st) : null;
+      const canAffRep = !!(dV && repCost && dV.canAffordRepair('armor', a.id, st, repCtx));
       const stats = [];
-      if (a.def || a.armor) stats.push(`🛡️ Giáp: ${a.def || a.armor}`);
+      if (a.def || a.armor) stats.push(`🛡️ Giáp: ${durInfo && durInfo.broken ? '0 (HỎNG)' : (a.def || a.armor)}`);
       if (a.hp) stats.push(`❤️ +${a.hp} HP`);
       if (a.spd) stats.push(`🏃 Tốc: ${a.spd > 0 ? '+' : ''}${a.spd}`);
       if (a.coldResist) stats.push(`❄️ Lạnh: ${a.coldResist}`);
       if (a.heatResist) stats.push(`🔥 Nóng: ${a.heatResist}`);
-      if (a.durability) stats.push(`🔧 Bền: ${a.durability}`);
+      if (durInfo && !durInfo.infinite) stats.push(`🔧 Độ bền: ${Math.ceil(durInfo.cur)}/${durInfo.max} (${durInfo.broken ? 'HỎNG 0%' : durInfo.pct + '%'})`);
+      else if (a.durability) stats.push(`🔧 Bền: ${a.durability}`);
       const traits = [];
       if (a.poisonImmune) traits.push('Miễn nhiễm độc');
       if (a.frostImmune) traits.push('Miễn nhiễm băng');
@@ -667,7 +687,12 @@
         qty: 1,
         stats,
         desc: traits.length ? traits.join(' • ') : 'Giáp bảo hộ giảm sát thương nhận vào theo công thức ARK.',
-        spoil: { perishable: false, text: '♾ Không hỏng' },
+        spoil: { perishable: false, text: (durInfo && !durInfo.infinite) ? (durInfo.broken ? '🔧 Đã hỏng' : `🔧 ${Math.ceil(durInfo.cur)}/${durInfo.max} (${durInfo.pct}%)`) : '♾ Không hỏng' },
+        durInfo,
+        repCost,
+        repCtx,
+        canRepHere,
+        canAffRep,
         isEquipped,
         equippedSlotKey,
         canEat: false,
@@ -1301,7 +1326,10 @@
       const rarCls = s.rarity ? `rar-${s.rarity}` : '';
       const enhCls = s.enhLv >= 10 ? 'enh-glow' : '';
       const redTag = s.redPct > 0 ? ` (-${s.redPct}%)` : '';
-      out.push(`<div class="ark-item-cell has-item ${isSel ? 'sel v194-selected' : ''} ${rarCls} ${enhCls}"
+      const dV = KNG.ArkDurabilityV226;
+      const durHtml = (dV && (s.kind === 'weapon' || s.kind === 'armor')) ? dV.renderDurBarHtml(s.kind, s.id, _liveState) : '';
+      const brCls = (dV && (s.kind === 'weapon' || s.kind === 'armor') && dV.isBroken(s.kind, s.id, _liveState)) ? 'is-broken' : '';
+      out.push(`<div class="ark-item-cell has-item ${isSel ? 'sel v194-selected' : ''} ${rarCls} ${enhCls} ${brCls}"
         data-v194-cell="1"
         data-v194-src="${srcTag}"
         data-v194-token="${escHtml(s.token)}"
@@ -1321,6 +1349,7 @@
         ${s.qty > 1 ? `<span class="qt">x${s.qty}</span>` : ''}
         ${s.enhLv > 0 ? `<span class="en">+${s.enhLv}</span>` : ''}
         ${s.equipped ? '<span class="eq-dot" title="Đang cầm">●</span>' : ''}
+        ${durHtml}
       </div>`);
     }
     return out.join('');
@@ -1399,8 +1428,20 @@
     if (_selected.src === 'player' && _selected.token) {
       btns.push('<button type="button" class="pixel-btn v194-act-btn" data-v194-act="hotbar" title="Gắn nhanh ra Hotbar">＋HB</button>');
     }
+    if (detail.durInfo && !detail.durInfo.infinite && detail.durInfo.cur < detail.durInfo.max) {
+      btns.push(`<button type="button" class="pixel-btn ${detail.canRepHere && detail.canAffRep ? 'green' : ''} v194-act-btn" data-v194-act="repair" ${detail.canRepHere && detail.canAffRep ? '' : 'disabled'}>🔧 Sửa</button>`);
+    }
     if (detail.canDrop) {
       btns.push('<button type="button" class="pixel-btn danger v194-act-btn" data-v194-act="drop">🗑 Vứt bỏ (O)</button>');
+    }
+
+    let repairRowHtml = '';
+    if (detail.durInfo && !detail.durInfo.infinite && detail.durInfo.cur < detail.durInfo.max && KNG.ArkDurabilityV226) {
+      const cHtml = KNG.ArkDurabilityV226.formatRepairCostHtml(detail.repCost || {}, _liveState, detail.repCtx || 'bag');
+      const hint = detail.canRepHere
+        ? ''
+        : ' <span class="v226-cost-miss">(Cần Bàn Chế Tạo / Lò Rèn / Doanh Trại)</span>';
+      repairRowHtml = `<div class="v226-repair-row"><span>🔧 Sửa cần:</span> ${cHtml}${hint}</div>`;
     }
 
     host.innerHTML = `
@@ -1419,6 +1460,7 @@
           </div>
           <div class="v194-ins-desc">${escHtml(detail.desc)}</div>
           ${statsHtml}
+          ${repairRowHtml}
         </div>
       </div>
       <div class="v194-ins-actions">${btns.join('')}</div>
@@ -1456,6 +1498,13 @@
         } else if (act === 'hotbar') {
           if (typeof _capturedDropHandlers.onDropHotbar === 'function') {
             _capturedDropHandlers.onDropHotbar(-1, { src: 'player', id: _selected.id, token: _selected.token, qty: _selected.qty });
+          }
+        } else if (act === 'repair') {
+          if (KNG.ArkDurabilityV226 && (_selected.kind === 'weapon' || _selected.kind === 'armor')) {
+            const repCtx = (KNG._durabilityHooks && KNG._durabilityHooks.getCurrentModal && KNG._durabilityHooks.getCurrentModal()) || 'bag';
+            KNG.ArkDurabilityV226.repairItem(_selected.kind, _selected.id, _liveState, { context: repCtx });
+            upgradeModalDom(body);
+            renderInspectorPanel(body, detectModalContext(body));
           }
         } else if (act === 'drop') {
           executeDropItem(_selected, ev.shiftKey ? 1 : 'all', curCtx);
@@ -1533,6 +1582,30 @@
           const pSlots = buildSlotListForContainer('player', 'player', _liveState.inv, unified, null, filter, search);
           pGrid.innerHTML = renderGridCellsHtml(pSlots, 'player', minSlots, cols);
           pGrid.scrollTop = savedScroll;
+        }
+        const leftToolbar = leftCol.querySelector('.ark-compact-toolbar');
+        const dV = KNG.ArkDurabilityV226;
+        if (leftToolbar && dV) {
+          const oldRepBtn = leftToolbar.querySelector('#v226-bag-repair-all');
+          if (oldRepBtn) oldRepBtn.remove();
+          const repCtx = (KNG._durabilityHooks && KNG._durabilityHooks.getCurrentModal && KNG._durabilityHooks.getCurrentModal()) || 'bag';
+          const cnt = dV.countRepairableItems(_liveState, repCtx);
+          if (cnt.totalWorn > 0) {
+            const rBtn = document.createElement('button');
+            rBtn.type = 'button';
+            rBtn.id = 'v226-bag-repair-all';
+            rBtn.className = 'ark-sq-btn';
+            rBtn.title = `Sửa tất cả đồ đang mòn (${cnt.allowedCount}/${cnt.totalWorn} sửa được tại đây)`;
+            rBtn.textContent = '🔧';
+            if (cnt.allowedCount <= 0) rBtn.disabled = true;
+            rBtn.onclick = (ev) => {
+              ev.stopPropagation();
+              dV.repairAllBroken(_liveState, { context: repCtx });
+              upgradeModalDom(b);
+              renderInspectorPanel(b, detectModalContext(b));
+            };
+            leftToolbar.appendChild(rBtn);
+          }
         }
       }
 

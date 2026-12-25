@@ -241,7 +241,8 @@
 
     if (total <= 0 && player.armorId && Array.isArray(KNG.ARMORS)) {
       const a = KNG.ARMORS.find(x => x.id === player.armorId);
-      if (a) {
+      const aBroken = a && KNG.ArkDurabilityV226 && KNG.ArkDurabilityV226.isBroken('armor', a.id, state);
+      if (a && !aBroken) {
         const rarId = state && state.armorRarities ? state.armorRarities[a.id] : null;
         const rarObj = (KNG.RARITIES || []).find(r => r.id === rarId);
         const rarMult = rarObj ? rarObj.mult : 1.0;

@@ -88,9 +88,12 @@
       if (!Array.isArray(state.ownedWeapons) || !state.ownedWeapons.includes(id)) return null;
       const w = getWeaponObj(id);
       if (!w) return null;
-      const durPct = (state.weaponDur && typeof state.weaponDur[id] === 'number')
-        ? Math.max(0, Math.min(100, state.weaponDur[id]))
-        : 100;
+      const dV = global.KNG.ArkDurabilityV226;
+      const dInfo = dV ? dV.getDurability('weapon', w.id, state) : null;
+      const durPct = (dInfo && !dInfo.infinite)
+        ? dInfo.pct
+        : ((state.weaponDur && typeof state.weaponDur[id] === 'number') ? Math.max(0, Math.min(100, state.weaponDur[id])) : (w.durability > 0 ? 100 : null));
+      const durBroken = !!(dInfo && !dInfo.infinite && dInfo.broken);
       let ammoText = '';
       if (weaponCtrl && w.mode !== 'melee') {
         const hs = weaponCtrl.getHudState(w.id, w, ammoAdapterFn ? ammoAdapterFn(w) : null);
@@ -109,6 +112,7 @@
         qty: 1,
         ammoText,
         durPct,
+        durBroken,
         rarity: (state.weaponRarities && state.weaponRarities[w.id]) || null
       };
     }
@@ -117,9 +121,12 @@
       if (!Array.isArray(state.ownedArmors) || !state.ownedArmors.includes(id)) return null;
       const a = getArmorObj(id);
       if (!a) return null;
-      const durPct = (state.armorDur && typeof state.armorDur[id] === 'number')
-        ? Math.max(0, Math.min(100, state.armorDur[id]))
-        : 100;
+      const dV = global.KNG.ArkDurabilityV226;
+      const dInfo = dV ? dV.getDurability('armor', a.id, state) : null;
+      const durPct = (dInfo && !dInfo.infinite)
+        ? dInfo.pct
+        : ((state.armorDur && typeof state.armorDur[id] === 'number') ? Math.max(0, Math.min(100, state.armorDur[id])) : 100);
+      const durBroken = !!(dInfo && !dInfo.infinite && dInfo.broken);
       return {
         kind: 'armor',
         id: a.id,
@@ -128,6 +135,7 @@
         qty: 1,
         ammoText: '',
         durPct,
+        durBroken,
         rarity: (state.armorRarities && state.armorRarities[a.id]) || null
       };
     }
@@ -454,7 +462,8 @@
 
         slotEl.className = 'knhd-hb-slot' +
           (sl ? ' has-item' : ' is-empty') +
-          (isActive ? ' is-active' : '');
+          (isActive ? ' is-active' : '') +
+          (sl && sl.durBroken ? ' is-broken' : '');
         slotEl.title = sl ? `${sl.name} (Phím ${HOTBAR_KEYS[i]} • Nhấn giữ để tháo)` : `Ô trống ${HOTBAR_KEYS[i]}`;
 
         // Top-right key label (always shown)
@@ -489,9 +498,15 @@
             dur.className = 'hb-dur';
             const fill = document.createElement('i');
             fill.style.width = `${sl.durPct}%`;
-            fill.style.background = sl.durPct > 50 ? '#3ad1ff' : sl.durPct > 20 ? '#ffd859' : '#ff5e57';
+            fill.style.background = sl.durPct > 50 ? '#48e070' : sl.durPct >= 20 ? '#ffd859' : '#ff4d5a';
             dur.appendChild(fill);
             slotEl.appendChild(dur);
+          }
+          if (sl.durBroken) {
+            const br = document.createElement('span');
+            br.className = 'hb-broken-ic';
+            br.textContent = '🔧';
+            slotEl.appendChild(br);
           }
         }
 
@@ -598,15 +613,16 @@
   }
 
   // ===== 3-PANE ARK UI RENDERERS =====
-  function renderEquipmentSlotHtml(slotKey, label, silhouette, itemObj, isEmpty, enhLv, rarId, dropAttr) {
+  function renderEquipmentSlotHtml(slotKey, label, silhouette, itemObj, isEmpty, enhLv, rarId, dropAttr, durHtml, isBroken) {
     const emptyCls = isEmpty ? 'is-empty' : 'is-filled';
     const rarCls = (!isEmpty && rarId) ? `rar-${rarId}` : '';
     const enhCls = (!isEmpty && enhLv >= 10) ? 'enh-glow' : '';
+    const brCls = (!isEmpty && isBroken) ? 'is-broken' : '';
     const inner = isEmpty
       ? `<span class="eq-silhouette" aria-hidden="true">${silhouette}</span>`
-      : `<span class="eq-item-ic">${getIconHTML(itemObj.id, itemObj.icon || silhouette, 28, rarId)}</span>${enhLv > 0 ? `<span class="eq-enh">+${enhLv}</span>` : ''}`;
-    const title = isEmpty ? label : `${itemObj.name}${enhLv > 0 ? ' +' + enhLv : ''} (Chạm đúp để tháo)`;
-    return `<div class="ark-eq-slot ${emptyCls} ${rarCls} ${enhCls}" ${dropAttr}="${slotKey}" data-eq-slot="${slotKey}" data-drop-zone="equip:${slotKey}" title="${escHtml(title)}">${inner}</div>`;
+      : `<span class="eq-item-ic">${getIconHTML(itemObj.id, itemObj.icon || silhouette, 28, rarId)}</span>${enhLv > 0 ? `<span class="eq-enh">+${enhLv}</span>` : ''}${durHtml || ''}`;
+    const title = isEmpty ? label : `${itemObj.name}${enhLv > 0 ? ' +' + enhLv : ''}${isBroken ? ' [ĐÃ HỎNG]' : ''} (Chạm đúp để tháo)`;
+    return `<div class="ark-eq-slot ${emptyCls} ${rarCls} ${enhCls} ${brCls}" ${dropAttr}="${slotKey}" data-eq-slot="${slotKey}" data-drop-zone="equip:${slotKey}" title="${escHtml(title)}">${inner}</div>`;
   }
 
   function renderArkLeftPane(opts) {
@@ -643,12 +659,16 @@
         const sel = o.selectedToken === e.token ? 'sel' : '';
         const rarCls = e.rarity ? `rar-${e.rarity}` : '';
         const enhCls = e.enhLv >= 10 ? 'enh-glow' : '';
-        cells.push(`<div class="ark-item-cell has-item ${sel} ${rarCls} ${enhCls}" data-drag-src="player" data-drag-token="${escHtml(e.token)}" data-drag-id="${escHtml(e.id)}" data-drag-qty="${e.qty}" data-pcell="${escHtml(e.token)}" title="${escHtml(e.name)}${e.qty > 1 ? ' x' + e.qty : ''} (${e.wt}kg)">
+        const dV = global.KNG.ArkDurabilityV226;
+        const durHtml = (dV && (e.kind === 'weapon' || e.kind === 'armor')) ? dV.renderDurBarHtml(e.kind, e.id, state) : '';
+        const brCls = (dV && (e.kind === 'weapon' || e.kind === 'armor') && dV.isBroken(e.kind, e.id, state)) ? 'is-broken' : '';
+        cells.push(`<div class="ark-item-cell has-item ${sel} ${rarCls} ${enhCls} ${brCls}" data-drag-src="player" data-drag-token="${escHtml(e.token)}" data-drag-id="${escHtml(e.id)}" data-drag-qty="${e.qty}" data-pcell="${escHtml(e.token)}" title="${escHtml(e.name)}${e.qty > 1 ? ' x' + e.qty : ''} (${e.wt}kg)">
           <span class="wt">${e.wt > 0 ? e.wt + 'kg' : ''}</span>
           <span class="ic">${getIconHTML(e.id, e.icon, 26, e.rarity)}</span>
           ${e.qty > 1 ? `<span class="qt">x${e.qty}</span>` : ''}
           ${e.enhLv > 0 ? `<span class="en">+${e.enhLv}</span>` : ''}
           ${e.equipped ? '<span class="eq-dot" title="Đang cầm">●</span>' : ''}
+          ${durHtml}
         </div>`);
       }
 
@@ -860,7 +880,11 @@
     const renderOne = ([k, lb, sil]) => {
       const id = eq[k] || null;
       const obj = getSlotObj(id, k);
-      return renderEquipmentSlotHtml(k, lb, sil, obj, !obj, armEnh(id), armRar(id), 'data-unequip-slot');
+      const dV = global.KNG.ArkDurabilityV226;
+      const eqKind = (obj && k !== 'seal' && k !== 'offhand') ? 'armor' : (obj && k === 'offhand' && getWeaponObj(id) ? 'weapon' : null);
+      const durHtml = (dV && eqKind) ? dV.renderDurBarHtml(eqKind, id, state) : '';
+      const isBr = !!(dV && eqKind && dV.isBroken(eqKind, id, state));
+      return renderEquipmentSlotHtml(k, lb, sil, obj, !obj, armEnh(id), armRar(id), 'data-unequip-slot', durHtml, isBr);
     };
 
     const defBosses = Array.isArray(p.defeatedBosses) ? p.defeatedBosses.length : 0;

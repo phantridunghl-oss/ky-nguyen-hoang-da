@@ -39,7 +39,8 @@ Người chơi khai thác tài nguyên, chế tạo vũ khí – yên cưỡi �
 | **📖 Đồ Giám 64 Loài & 14 Thành Tựu** | Tự động ghi nhận **Đã Gặp / Đã Hạ / Đã Thuần / Cấp Cao Nhất** cho toàn bộ **64 loài** (59 sinh vật + 5 Siêu Boss) kèm tìm kiếm, lọc, khu vực sống, thức ăn ưa thích và điểm mạnh. **14 Thành Tựu** mở khóa **Danh Hiệu** đeo ngay cạnh tên nhân vật. |
 | **🌙 Ánh Sáng Ban Đêm, Thời Tiết & Rung** | Lớp bóng đêm & hang động dịu mắt dùng mặt nạ Offscreen (0% `shadowBlur`) với vòng sáng ấm quanh Lửa Trại, Đuốc Đứng, Trụ Dịch Chuyển, Tế Đàn Boss, Pha Lê & Thú Cơ Khí Aether. **Mưa** dập lửa nhanh & hồi nhẹ thể lực; **Bão Tuyết** & **Khí Nóng** cảnh báo và hao đói nhẹ nếu thiếu giáp phù hợp hoặc lửa ấm. **Rung phản hồi Mobile** (`navigator.vibrate`) có nút bật/tắt trong Cài Đặt. |
 | **🧲 QoL: Hút Từ Rương, Ghim Bản Đồ & Đột Biến** | Nút **🧲 Hút Từ Rương** kiểu ARK S+ trong bàn chế tạo tại Doanh Trại; cắm tối đa **3 ghim chỉ đường** trên Bản Đồ Thế Giới kèm la bàn hướng & khoảng cách; **Đột Biến ấp trứng (`2% → 15%`)** gắn nhãn *Bạch Kim / Hỏa Ngục / Lõi Aether*; sự kiện thế giới mỗi 12 phút (*Mưa Thiên Thạch Aether* / *Thú Tinh Anh Di Cư*). |
-| **🛡️ Offline-First PWA** | Service Worker (`sw.js` — `knhd-cache-v2.2.3`) lưu đệm đầy đủ mã nguồn & tài nguyên để chơi mượt cả khi ngoại tuyến. Hệ thống lưu kép bảo vệ tiến trình từng thế giới. |
+| **🔧 Độ Bền & Sửa Chữa (v2.2.7)** | Vũ khí/công cụ & giáp hao mòn khi chiến đấu và khai thác (hỏng **không** xóa đồ hay mất cường hóa `+1..+15`). Đồ **Thời Đá** sửa ngay trong **Balo** hoặc chạm lại ô **Hotbar**; đồ **Kim Khí/Hỏa Lực/Aether/Boss** sửa tại **Bàn Chế Tạo, Lò Rèn, Xưởng Lõi** (kéo nguyên liệu từ cả Balo + Rương Tổng tại Doanh Trại). |
+| **🛡️ Offline-First PWA** | Service Worker (`sw.js` — `knhd-cache-v2.2.7`) lưu đệm đầy đủ mã nguồn & tài nguyên để chơi mượt cả khi ngoại tuyến. Hệ thống lưu kép bảo vệ tiến trình từng thế giới. |
 
 ## 🌍 3. Quy Mô Thế Giới & Nội Dung Gameplay
 
@@ -109,6 +110,7 @@ ky-nguyen-hoang-da/
 │       ├── ark_respawn_selector_v212.js # Chọn điểm hồi sinh kiểu ARK & hẹn giờ 0/5/10s
 │       ├── ark_visual_terrain_v213.js   # Viền đỏ máu thấp, Rương/Trụ/5 Tế Đàn Boss HD 2.5D
 │       ├── ark_survival_expansion_v220.js # Dã chiến, Đồ Giám 64 loài, Thành Tựu, Đêm/Thời tiết & Rung
+│       ├── ark_durability_repair_v226.js  # Độ bền & sửa chữa trang bị chuẩn ARK (v2.2.7)
 │       └── hotfix_v186_terrain_flora_flicker.js # Địa hình 2.5D cao thấp, đỉnh núi & dải biên chuyển sắc
 └── js/
     ├── game.js                          # Game Loop, chiến đấu, dung nham, hồi sinh & cẩm nang
@@ -127,7 +129,7 @@ python3 -m http.server 8080
 # hoặc: npx serve -l 8080 .
 ```
 
-Mở **`http://localhost:8080`** (hoặc truy cập trực tiếp GitHub Pages). Trên trình duyệt, chọn **Cài đặt ứng dụng / Thêm vào màn hình chính** để chơi toàn màn hình và hỗ trợ **Offline 100%** qua Service Worker `knhd-cache-v2.2.3`.
+Mở **`http://localhost:8080`** (hoặc truy cập trực tiếp GitHub Pages). Trên trình duyệt, chọn **Cài đặt ứng dụng / Thêm vào màn hình chính** để chơi toàn màn hình và hỗ trợ **Offline 100%** qua Service Worker `knhd-cache-v2.2.7`.
 
 <div align="center">
 

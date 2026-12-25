@@ -389,6 +389,7 @@
       ownedArmors: [],
       weaponRarities: { fists: 'common' },
       armorRarities: {},
+      itemDurability: {}, // key: 'w:<id>' | 'a:<id>' -> current durability
       enhancements: {}, // key: 'w:<id>' | 'a:<id>' | 's:<id>' -> { lv: 0..15, substats: [] }
       inv: {}, // Empty-handed start! Punch trees/rocks to gather Wood, Fiber & Stone
       petStance: 'follow', // follow | stay | aggressive | passive
@@ -505,6 +506,7 @@
       merged.droppedItems = Array.isArray(parsed.droppedItems) ? parsed.droppedItems.filter(b => b && b.expiresAt > Date.now()) : [];
       merged.gmInstantCraft = !!parsed.gmInstantCraft;
       merged.mutationSerumCharges = Math.max(0, Math.floor(Number(parsed.mutationSerumCharges) || 0));
+      merged.itemDurability = (parsed.itemDurability && typeof parsed.itemDurability === 'object' && !Array.isArray(parsed.itemDurability)) ? Object.assign({}, parsed.itemDurability) : {};
       merged.enhancements = Object.assign({}, parsed.enhancements || {});
       merged.settings = Object.assign(base.settings, parsed.settings || {});
       merged.unlockedTech = Array.isArray(parsed.unlockedTech) ? parsed.unlockedTech : ['w_stone_tools', 'a_cloth', 'tm_blowpipe', 'tl_campfire'];
@@ -551,6 +553,7 @@
         corpses: state.corpses || [],
         gmInstantCraft: !!state.gmInstantCraft,
         mutationSerumCharges: Math.max(0, Math.floor(Number(state.mutationSerumCharges) || 0)),
+        itemDurability: state.itemDurability || {},
         enhancements: state.enhancements || {},
         builds: state.builds, openedChests: state.openedChests,
         bestiary: state.bestiary, redeemedCodes: state.redeemedCodes, attendance: state.attendance,
@@ -579,6 +582,29 @@
   function hasSub(key, subId) {
     return ((state.enhancements && state.enhancements[key] && state.enhancements[key].substats) || []).includes(subId);
   }
+  function wearEquippedArmor(rawDmg) {
+    if (!window.KNG.ArkDurabilityV226 || !state || !state.player) return;
+    if (isPlayerImmune() || state.gmGodMode || !rawDmg || rawDmg <= 0) return;
+    const p = state.player;
+    const eq = p.equipSlots || {};
+    const ids = new Set();
+    ['head', 'chest', 'hands', 'legs', 'feet'].forEach(k => { if (eq[k]) ids.add(eq[k]); });
+    if (p.armorId) ids.add(p.armorId);
+    if (!ids.size) return;
+    const loss = Math.max(1, Math.min(4, Math.ceil(rawDmg / 28)));
+    ids.forEach(armId => {
+      window.KNG.ArkDurabilityV226.damageItemDurability('armor', armId, loss, state, {
+        toast,
+        onBreak: () => { recalcStats(); updateHUD(); }
+      });
+    });
+  }
+
+  function wearWeaponDurability(w, amount) {
+    if (!window.KNG.ArkDurabilityV226 || !w || !w.id || w.id === 'fists') return;
+    window.KNG.ArkDurabilityV226.damageItemDurability('weapon', w.id, amount || 1, state, { toast });
+  }
+
   function getActiveSaddleKey() {
     if (!state.mounted || !state.activePet) return null;
     const h = state.activePet.habitat;
@@ -599,14 +625,16 @@
       const aObj = (window.KNG.ARMORS || []).find(a => a.id === aId);
       if (!aObj) return;
       hasAnyArmor = true;
+      const aBroken = window.KNG.ArkDurabilityV226 && window.KNG.ArkDurabilityV226.isBroken('armor', aObj.id, state);
       const aMult = getRarityObj((state.armorRarities || {})[aObj.id]).mult;
       const aEnh = 1 + getEnh('a:' + aObj.id).lv * 0.1;
       // Full set gives 100% stat split across 5 pieces (chest 30%, legs 22%, head 20%, hands 14%, feet 14%)
       const share = sk === 'chest' ? 0.30 : sk === 'legs' ? 0.22 : sk === 'head' ? 0.20 : 0.14;
       eqArmorHp += Math.round((aObj.hp || 0) * aMult * aEnh * share);
-      eqArmorDef += Math.round((aObj.def || 0) * aMult * aEnh * share);
+      if (!aBroken) eqArmorDef += Math.round((aObj.def || 0) * aMult * aEnh * share);
     });
     const legacyChest = (!hasAnyArmor && p.armorId) ? (window.KNG.ARMORS || []).find(a => a.id === p.armorId) : null;
+    const legacyBroken = !!(legacyChest && window.KNG.ArkDurabilityV226 && window.KNG.ArkDurabilityV226.isBroken('armor', legacyChest.id, state));
     const legMult = legacyChest ? getRarityObj((state.armorRarities || {})[legacyChest.id]).mult : 1;
     const legEnh = legacyChest ? (1 + getEnh('a:' + legacyChest.id).lv * 0.1) : 1;
     const chestObj = (window.KNG.ARMORS || []).find(a => a.id === (eq.chest || p.armorId));
@@ -618,7 +646,7 @@
     const hpPerPt = lvNow >= 200 ? 14 : lvNow >= 100 ? 12 : 10;
     const staPerPt = lvNow >= 100 ? 12 : 10;
     const totalArmHp = hasAnyArmor ? eqArmorHp : (legacyChest ? Math.round(legacyChest.hp * legMult * legEnh) : 0);
-    const totalArmDef = hasAnyArmor ? eqArmorDef : (legacyChest ? Math.round(legacyChest.def * legMult * legEnh) : 0);
+    const totalArmDef = hasAnyArmor ? eqArmorDef : ((legacyChest && !legacyBroken) ? Math.round(legacyChest.def * legMult * legEnh) : 0);
     p.maxHp = 100 + hero.baseBonus.hp + (p.stats.hp || 0) * hpPerPt + totalArmHp + sadLv * 18;
     p.maxSta = 100 + hero.baseBonus.sta + (p.stats.sta || 0) * staPerPt + bb.staBonus;
     p.maxOxy = 100 + (p.stats.oxy || 0) * 20;
@@ -1084,6 +1112,7 @@
         }
       } else if (tKind === 'player' && !isPlayerImmune()) {
         const p = state.player;
+        wearEquippedArmor(dmg);
         let finalD = computeArkMitigatedPlayerDmg(dmg);
         if (p.shield > 0) { const ab = Math.min(p.shield, finalD); p.shield -= ab; finalD -= ab; }
         p.hp -= finalD; p.hitFlash = 0.1; p.lastDamagedAt = state.time; state.playerHurtTimer = 6;
@@ -1592,6 +1621,7 @@
       if (!c || c.zoneId !== state.zoneId || c.corpseHp <= 0) continue;
       if (Math.hypot(c.x - p.x, c.y - p.y) <= (reach || 90)) {
         harvestCorpse(c, dmg, opts);
+        if (!(state.mounted && state.activePet)) wearWeaponDurability(getWeapon(), 1);
         return true;
       }
     }
@@ -1857,12 +1887,14 @@
       const minRarIdx = forgeLv >= 8 ? 2 : forgeLv >= 4 ? 1 : 0;
       if (!state.ownedWeapons.includes(r.outWeapon)) state.ownedWeapons.push(r.outWeapon);
       const rar = rollRarity(minRarIdx); state.weaponRarities[r.outWeapon] = rar.id;
+      if (window.KNG.ArkDurabilityV226) window.KNG.ArkDurabilityV226.setFullDurability('weapon', r.outWeapon, state);
       if (r.outWeapon === 'stone_axe' || r.outWeapon === 'stone_pick') advanceTutorial(0);
     } else if (r.outArmor) {
       const forgeLv = (state.campLevels && state.campLevels.forge) || 1;
       const minRarIdx = forgeLv >= 8 ? 2 : forgeLv >= 4 ? 1 : 0;
       if (!state.ownedArmors.includes(r.outArmor)) state.ownedArmors.push(r.outArmor);
       const rar = rollRarity(minRarIdx); state.armorRarities[r.outArmor] = rar.id;
+      if (window.KNG.ArkDurabilityV226) window.KNG.ArkDurabilityV226.setFullDurability('armor', r.outArmor, state);
     }
     progressQuest('craft', 1);
   }
@@ -3743,6 +3775,7 @@
             }
           }
           pickupLooseStone(pr);
+          if (!mountSpec && w && w.id !== 'fists') wearWeaponDurability(w, 1);
           return true;
         }
         // ===== v1.6.6: ARK STRICT HARVEST PROFILE LOCKING (0% resource for non-specialists!) =====
@@ -3811,6 +3844,7 @@
           }
           pr.hp -= dmg;
           pr.shakeT = 0.24;
+          if (!mountSpec) wearWeaponDurability(w, 1);
           if (hRes.selfDamage > 0 && !isPlayerImmune()) {
             state.player.hp = Math.max(1, state.player.hp - hRes.selfDamage);
             floater(state.player.x, state.player.y - 36, `-${hRes.selfDamage} Đấm tay`, '#ff9e7d');
@@ -3847,6 +3881,7 @@
         const mult = Math.max(1, Math.round(Math.max(trikeBoost, ankyloBoost) * toolMult));
         pr.hp -= dmg;
         pr.shakeT = 0.24;
+        if (!mountSpec) wearWeaponDurability(w, 1);
 
         let pCol = '#8d6e4c';
         const putH = (id, q) => routeLoot(id, q, harvestPet, pr.x, pr.y, true);
@@ -3975,6 +4010,11 @@
     }
 
     const w = getWeapon();
+    if (window.KNG.ArkDurabilityV226 && window.KNG.ArkDurabilityV226.isBroken('weapon', w.id, state)) {
+      window.KNG.ArkDurabilityV226.notifyBrokenUse('weapon', w.id, state, toast);
+      p.atkCd = 0.35;
+      return;
+    }
     const wk = 'w:' + w.id, wEnh = getEnh(wk), wEnhMult = 1 + wEnh.lv * 0.1;
     const cdMult = hasSub(wk, 'fire_rate') ? 0.85 : 1.0;
     if (weaponCtrl) {
@@ -4063,8 +4103,10 @@
           elem: 'ice', status: 'frost', pierce: true
         });
       }
+      if (hitEnemy) wearWeaponDurability(w, 1);
       if (!hitEnemy && !harvestNearestCorpse(88, 24)) harvestNearby(88, 22);
     } else if (w.mode === 'spread') {
+      wearWeaponDurability(w, (w.id === 'bow' || w.id === 'blowpipe') ? 0.8 : 1);
       p.recoil = state.sitting ? 0.65 : 1.0;
       const sprStep = state.sitting ? 0.14 * 0.65 : 0.14;
       const pellets = w.pellets || 5;
@@ -4083,6 +4125,7 @@
         });
       }
     } else if (w.id === 'boss_aether_railgun') {
+      wearWeaponDurability(w, 1);
       p.recoil = state.sitting ? 0.65 : 1.0;
       state.camShake = Math.max(state.camShake || 0, 0.2);
       const ex = p.x + Math.cos(ang) * w.range, ey = p.y - 10 + Math.sin(ang) * w.range;
@@ -4102,6 +4145,7 @@
         }
       });
     } else {
+      wearWeaponDurability(w, (w.id === 'bow' || w.id === 'blowpipe') ? 0.8 : 1);
       p.recoil = state.sitting ? 0.65 : 1.0;
       spawnParticles(p.x, p.y - 10, 'shell', 1, '#ffd24d');
       const rProf = (window.KNG.PixelFxVFX && window.KNG.PixelFxVFX.getWeaponAttackProfile) ? window.KNG.PixelFxVFX.getWeaponAttackProfile(w, cdMult) : null;
@@ -4747,6 +4791,7 @@
       }
       return;
     }
+    wearEquippedArmor(rawDmg);
     let dmg = computeArkMitigatedPlayerDmg(rawDmg);
     if (p.shield > 0) { const ab = Math.min(p.shield, dmg); p.shield -= ab; dmg -= ab; }
     if (dmg > 0) { p.hp -= dmg; p.hitFlash = 0.12; p.lastDamagedAt = state.time; state.playerHurtTimer = 6; }
@@ -6017,6 +6062,7 @@
           }
         } else if (!isPlayerImmune() && !state.gmGodMode) {
           const lDmg = Math.max(3, Math.round((p.maxHp || 100) * 0.035));
+          wearEquippedArmor(lDmg);
           p.hp = Math.max(0, p.hp - lDmg);
           p.hitFlash = 0.14;
           p.lastDamagedAt = state.time;
@@ -6055,6 +6101,7 @@
         if (Math.hypot(p.x - lw.x, p.y - lw.y) < lw.r && !isPlayerImmune()) {
           applyStatus(p, 'shock', 1);
           const dmg = isTargetWet(p.x, p.y) ? 38 : 24;
+          wearEquippedArmor(dmg);
           p.hp -= dmg; p.lastDamagedAt = state.time; floater(p.x, p.y - 40, `⚡SÉT -${dmg}`, '#ffe545');
           if (p.hp <= 0) triggerDeathRespawn();
         }
@@ -6698,6 +6745,7 @@
         }
         if (!cs.hitIds.includes('player') && Math.hypot(p.x - e.x, p.y - e.y) < 36 && !isPlayerImmune()) {
           cs.hitIds.push('player');
+          wearEquippedArmor(cs.dmg);
           const finalD = computeArkMitigatedPlayerDmg(cs.dmg);
           p.hp -= finalD; p.hitFlash = 0.14; p.lastDamagedAt = state.time; state.camShake = Math.max(state.camShake || 0, 0.22);
           p.x += Math.cos(cs.ang) * 44; p.y += Math.sin(cs.ang) * 32;
@@ -6914,10 +6962,11 @@
             if (pick === 0) {
               state.fx.push({ kind: 'roar', x: e.x, y: e.y, r: 280, color: '#36f5ff', life: 0.7, maxLife: 0.7 });
               const pa = Math.atan2(e.y - p.y, e.x - p.x); p.x += Math.cos(pa) * 95; p.y += Math.sin(pa) * 95;
+              wearEquippedArmor(boostAtk * 0.7);
               p.hp -= computeArkMitigatedPlayerDmg(boostAtk * 0.7); p.lastDamagedAt = state.time; floater(p.x, p.y - 42, '🌀 XOÁY NƯỚC!', '#36f5ff');
             } else if (pick === 1) {
               state.fx.push({ kind: 'slash', x: p.x, y: p.y, r: 68, ang: a, color: '#ff3b5c', lineW: 10, life: 0.35, maxLife: 0.35 });
-              applyStatus(p, 'bleed', 1); p.hp -= computeArkMitigatedPlayerDmg(boostAtk * 0.9); p.lastDamagedAt = state.time;
+              applyStatus(p, 'bleed', 1); wearEquippedArmor(boostAtk * 0.9); p.hp -= computeArkMitigatedPlayerDmg(boostAtk * 0.9); p.lastDamagedAt = state.time;
               floater(p.x, p.y - 42, '🐙 QUẤT XÚC TU!', '#ff3b5c');
             } else {
               state.fx.push({ x: p.x, y: p.y, r: 95, color: '#1b1026', lineW: 8, life: 0.8, maxLife: 0.8 });
@@ -7688,6 +7737,7 @@
           • <b>6 Công trình dã chiến:</b> Lửa Trại, Cổng Bẫy, Giường Dã Chiến (đặt điểm hồi sinh), Rương Gỗ Dã Chiến, Hàng Rào Gai (bẫy thú), Đuốc Đứng (thắp sáng &amp; giữ ấm).<br>
           • <b>Tiện ích &amp; Sinh tồn:</b> Nút <b>Hút Từ Rương</b> khi chế tạo tại Doanh Trại • <b>Chọn Điểm Hồi Sinh</b> khi ngã xuống • Cắm tối đa <b>3 ghim</b> trên Bản Đồ Thế Giới • Lội <b>Dung Nham</b> sẽ bị bỏng mất máu (miễn nhiễm thú hệ Lửa &amp; bay).<br>
           • <b>Ánh sáng &amp; Thời tiết:</b> Mưa dập lửa nhanh &amp; hồi thể lực; Bão Tuyết và Khí Nóng gây hao đói nếu thiếu giáp hoặc lửa ấm.<br>
+          • <b>Độ bền &amp; Sửa chữa:</b> Vũ khí/công cụ &amp; giáp hao mòn khi chiến đấu và khai thác (hỏng không mất đồ hay cường hóa). Đồ Thời Đá bấm <b>🔧 Sửa</b> ngay trong Balo hoặc chạm lại Hotbar; đồ Kim Khí/Hỏa Lực/Aether/Boss sửa tại <b>Bàn Chế Tạo, Lò Rèn, Xưởng Lõi</b> (kéo nguyên liệu từ cả Balo + Rương Tổng ở Doanh Trại).<br>
           • <b>5 Siêu Boss:</b> Arachne (Đầm Lầy), Wendigo (Đỉnh Tuyết), Ignis Rex (Núi Lửa), Leviathan (Biển Sâu), Chronos Prime (Tàn Tích Thép).</div>
       </div>`;
     } else if (type === 'tech') {
@@ -7845,6 +7895,7 @@
       body.innerHTML = `<p>Hiệu suất sửa chữa Thú Cơ Khí: <b style="color:var(--cyan)">100% HP/STA</b> • Chế tạo EMP, Đồ Lặn &amp; Bản Vẽ Di Vật Boss!</p>
         <div class="form-row">
           <button class="pixel-btn green" id="mf-repair">🔧 Sửa Chữa Full ${mechaPets.length} Thú Cơ Khí</button>
+          <button class="pixel-btn gold" id="mf-repair-gear">🔧 Sửa Tất Cả Đồ</button>
           <button class="pixel-btn cyan" id="mf-craft">⚒ Chế Đồ / EMP</button>
           <button class="pixel-btn gold" id="mf-tek">👑 Bản Vẽ Boss</button>
           <button class="pixel-btn" id="mf-up">⛺ Nâng Cấp Xưởng</button>
@@ -7853,6 +7904,10 @@
         mechaPets.forEach(pt => { pt.hp = pt.maxHp; pt.sta = pt.maxSta || 200; });
         toast(mechaPets.length ? `⚡ Đã sửa chữa & nạp đầy năng lượng cho ${mechaPets.length} Thú Cơ Khí!` : 'Chưa có Thú Cơ Khí nào.', mechaPets.length ? 'good' : 'info');
         saveGame(true);
+      };
+      const mfRepGear = body.querySelector('#mf-repair-gear');
+      if (mfRepGear) mfRepGear.onclick = () => {
+        if (window.KNG.ArkDurabilityV226) window.KNG.ArkDurabilityV226.repairAllBroken(state, { context: 'mecha_foundry', toast, recalcStats, saveGame, updateHUD });
       };
       body.querySelector('#mf-craft').onclick = () => openModal('craft');
       body.querySelector('#mf-tek').onclick = () => { activeTechTab = 'boss_tek'; openModal('tech'); };
@@ -8122,7 +8177,7 @@
         <div class="ark-col" data-drop-zone="target">
           <div class="ark-col-head"><span>📦 KHO TRẠM &amp; HÀNG ĐỢI</span><button class="ark-sort-btn" data-ark-sort="target">⇅</button></div>
           ${queueHtml}
-          <div class="ark-btn-row"><button class="ark-deposit-mat-btn" id="st-dep-mats">📥 Đổ NL</button><button class="pixel-btn cyan" id="st-take-all">« Lấy Hết</button></div>
+          <div class="ark-btn-row"><button class="ark-deposit-mat-btn" id="st-dep-mats">📥 Đổ NL</button><button class="pixel-btn cyan" id="st-take-all">« Lấy Hết</button><button class="pixel-btn gold" id="st-repair-all">🔧 Sửa Tất Cả</button></div>
           <div class="ark-item-grid">${renderInvCells(stInv, 'target', 'data-stget')}</div>
         </div>
       </div>`;
@@ -8140,12 +8195,20 @@
         toast(moved > 0 ? `📥 Đã đổ ${moved} nguyên liệu vào Kho Trạm!` : 'Không còn nguyên liệu trong túi.', moved > 0 ? 'good' : 'info');
         saveGame(true); openModal('craft', 'keep_tab');
       };
+      const stRepAll = body.querySelector('#st-repair-all');
+      if (stRepAll) stRepAll.onclick = () => {
+        if (window.KNG.ArkDurabilityV226) {
+          window.KNG.ArkDurabilityV226.repairAllBroken(state, { context: 'craft', toast, recalcStats, saveGame, updateHUD });
+          openModal('craft', 'keep_tab');
+        }
+      };
     } else if (type === 'enhance') {
       title.textContent = '✨ Bàn Nâng Cấp Chỉ Số (Cường Hóa +1→+15 • Tinh Luyện • Tiềm Năng)';
       const tabs = `<div class="tech-tabs">
         <button class="pixel-btn ${activeEnhTab==='upgrade'?'gold':''}" data-et="upgrade">⚒ Cường Hóa (+1→+15)</button>
         <button class="pixel-btn ${activeEnhTab==='reroll'?'gold':''}" data-et="reroll">💎 Tinh Luyện Dòng Phụ</button>
         <button class="pixel-btn ${activeEnhTab==='train'?'gold':''}" data-et="train">🔥 Rèn Tiềm Năng</button>
+        <button class="pixel-btn green" id="enh-repair-all">🔧 Sửa Tất Cả</button>
       </div>`;
       const equipList = [
         ...state.ownedWeapons.map(id => { const w = window.KNG.WEAPONS.find(x => x.id === id); return w ? { key: 'w:' + id, rawId: id, name: w.name, icon: w.icon, kind: 'Vũ khí/Công cụ' } : null; }),
@@ -8205,6 +8268,13 @@
       }
       body.innerHTML = tabs + content;
       body.querySelectorAll('[data-et]').forEach(b => b.onclick = () => { activeEnhTab = b.dataset.et; openModal('enhance'); });
+      const enhRepAll = body.querySelector('#enh-repair-all');
+      if (enhRepAll) enhRepAll.onclick = () => {
+        if (window.KNG.ArkDurabilityV226) {
+          window.KNG.ArkDurabilityV226.repairAllBroken(state, { context: 'enhance', toast, recalcStats, saveGame, updateHUD });
+          openModal('enhance');
+        }
+      };
       const sel = body.querySelector('#enh-sel'); if (sel) sel.onchange = () => { selectedEnhKey = sel.value; openModal('enhance'); };
       const chCb = body.querySelector('#enh-charm'); if (chCb) chCb.onchange = () => { enhUseCharm = chCb.checked; openModal('enhance'); };
       const ego = body.querySelector('#enh-go');
@@ -9408,6 +9478,10 @@
         executeWhistleAim(wx, wy);
       });
     }
+    window.KNG._durabilityHooks = {
+      toast, recalcStats, saveGame, updateHUD, openModal,
+      getCurrentModal: () => currentModal
+    };
     if (hotbarCtrl) {
       hotbarCtrl.init({
         onSlotClick: (idx, resolved) => {
@@ -9424,13 +9498,25 @@
           if (!sl) return;
           if (sl.kind === 'weapon') {
             if (!state.ownedWeapons.includes(sl.id)) { state.hotbar[idx] = null; updateHUD(); return; }
+            const dV = window.KNG.ArkDurabilityV226;
+            const wBroken = dV && dV.isBroken('weapon', sl.id, state);
             if (state.player.weaponId === sl.id) {
+              if (wBroken && dV.isStoneEra('weapon', sl.id) && dV.canAffordRepair('weapon', sl.id, state, 'hotbar')) {
+                dV.repairItem('weapon', sl.id, state, { context: 'hotbar', toast, recalcStats, saveGame, updateHUD });
+                return;
+              }
               state.player.weaponId = 'fists';
               hotbarCtrl.showItemToast('✊ Đã cất: Tay Không');
             } else {
               state.player.weaponId = sl.id;
               state.ghostPlaceId = null;
-              hotbarCtrl.showItemToast(`${sl.icon || '⚔'} ${sl.name}`);
+              if (wBroken && dV.isStoneEra('weapon', sl.id) && dV.canAffordRepair('weapon', sl.id, state, 'hotbar')) {
+                hotbarCtrl.showItemToast(`🔧 ${sl.name} đã hỏng — chạm lại để sửa nhanh!`);
+              } else if (wBroken) {
+                hotbarCtrl.showItemToast(`🔧 ${sl.name} đã hỏng!`);
+              } else {
+                hotbarCtrl.showItemToast(`${sl.icon || '⚔'} ${sl.name}`);
+              }
             }
             updateHUD();
           } else if (sl.kind === 'place') {
