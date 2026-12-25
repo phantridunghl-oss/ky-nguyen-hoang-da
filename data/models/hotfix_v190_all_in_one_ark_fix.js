@@ -1119,8 +1119,18 @@
     let newLocalSpineY = null;
 
     if (scan && typeof scan.backRowRatio === 'number' && Number.isFinite(scan.backRowRatio)) {
+      const isHighSailOrSpines = (
+        mid === 'mecha_spino' ||
+        mid === 'spinosaurus' ||
+        mid === 'stego' ||
+        mid === 'mecha_stego'
+      );
       if (dir === 'left' || dir === 'right') {
-        newLocalSpineY = (-drawH + yOff) + (scan.backRowRatio * drawH) + sinkPx + footCorr;
+        // Nhóm có buồm/gai lưng cao: chặn backRowRatio >= 0.48 để yên ngồi sát sống lưng ngay dưới gốc buồm
+        const effBackRowRatio = isHighSailOrSpines
+          ? Math.max(scan.backRowRatio, 0.48)
+          : scan.backRowRatio;
+        newLocalSpineY = (-drawH + yOff) + (effBackRowRatio * drawH) + sinkPx + footCorr;
       } else if (dir === 'up') {
         const midRatio = scan.backRowRatio + (scan.bottomRowRatio - scan.backRowRatio) * 0.42;
         newLocalSpineY = (-drawH + yOff) + (midRatio * drawH) + (2.0 * ts * ay) + footCorr;

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Kỷ Nguyên Hoang Dã: Ký Ức Thép — HD Pixel Art 2.5D Creature Model Engine (v1.8.9 — Hình Thái Kép)
  * Đặt file tại: data/models/creature_model_engine.js (load TRƯỚC các file model_<id>.js và js/render.js)
  *
@@ -1745,6 +1745,7 @@
         isBaby, isElite, isMecha, isFly, isMoving, inWater, isDizzy,
         isCuteForm, isSleekAdult, morph, aspectX, aspectY,
         baseScale, totalScale, drawW, drawH,
+        displayW: drawW, displayH: drawH, drawX: -drawW / 2, drawY: -drawH + yOff,
         baseX, baseY, cx, cy, pivotX, anchorY,
         totalLiftY, waterSinkY, bodyBobY, hopY, walkBounce, dropZ,
         scaleX, scaleY, rot, shakeX,
@@ -2135,4 +2136,3 @@
   window.KNG.ModelEngine = Engine;
   window.KNG.getAnatomicalTransform = Engine.getAnatomicalTransform;
 })();
-

@@ -1636,158 +1636,19 @@
   KNG.CampBuildingModels = Engine;
 
   // ------------------------------------------------------------------------
-  // 6. TỰ ĐỘNG HOOK SẠCH VÀO KNG.Render.render (ZERO-GC, Y-SORTING CHUẨN .fn)
+  // 6. ĐĂNG KÝ TRỰC TIẾP HÀM VẼ CÔNG TRÌNH CHO KNG.Render (KHÔNG PATCH sort / render)
   // ------------------------------------------------------------------------
-  const TALL_TYPES = {
-    tent: 1, main_house: 1, forge: 1, workbench: 1, vault: 1, incubator: 1,
-    bio_hatchery: 1, cryo_depot: 1, mecha_foundry: 1, beacon_tower: 1, stone_gate: 1
-  };
-
-  // Bộ đệm tái sử dụng cố định (0 cấp phát mảng/đối tượng mỗi frame)
-  const _keptStructs = [];
-  const _customStructs = [];
-  const _keptEntities = [];
-  const _dummyEntities = [];
-  const _poolItems = [];
-  for (let i = 0; i < 48; i++) {
-    _poolItems.push({ y: 0, fn: null, _st: null, _isDummy: false });
-  }
-
-  let _activeCtx = null;
-  let _activeState = null;
-  let _activeTime = 0;
-
-  function makePooledDrawer(slot) {
-    return function () {
-      const st = slot._st;
-      if (!st || !_activeCtx || !_activeState) return;
-      if (slot._isDummy) {
-        Engine.drawTrainingDummy(_activeCtx, st, _activeTime, _activeState.campLevels);
-        return;
-      }
-      const pl = _activeState.player;
-      const fade = !!(
-        pl &&
-        !_activeState.flying &&
-        TALL_TYPES[st.type] &&
-        pl.y < st.y &&
-        pl.y > st.y - 128 &&
-        Math.abs(pl.x - st.x) < 72
-      );
-      if (fade) {
-        _activeCtx.save();
-        _activeCtx.globalAlpha = 0.45;
-        Engine.drawBuilding(_activeCtx, st, _activeTime, _activeState.campLevels, _activeState);
-        _activeCtx.restore();
-      } else {
-        Engine.drawBuilding(_activeCtx, st, _activeTime, _activeState.campLevels, _activeState);
-      }
-    };
-  }
-  for (let i = 0; i < _poolItems.length; i++) {
-    _poolItems[i].fn = makePooledDrawer(_poolItems[i]);
-  }
-
   function installCampRenderHook() {
     const R = KNG.Render;
-    if (!R || typeof R.render !== 'function' || R._campV2HookInstalled) return false;
+    if (!R || R._campV2HookInstalled) return false;
     R._campV2HookInstalled = true;
     // Khóa wrapper cũ trong ui_world_icons_hook.js để tránh bọc chồng 2 lớp
     R._worldRenderWrapped180 = true;
 
-    const origRender = R.render;
+    // Chỉ giữ R.drawCampBuilding (cùng KNG.CampBuildingModels.drawTrainingDummy)
+    // để js/render.js vẽ trực tiếp trong Y-sort chuẩn mà không bao giờ làm lệch drawCount.
     R.drawCampBuilding = function (ctx, st, t, campLevels, state) {
       return Engine.drawBuilding(ctx, st, t, campLevels, state);
-    };
-
-    R.render = function (ctx, state, vw, vh) {
-      const zone = state && (state.zone || (state.zoneId && KNG.ZONES && KNG.ZONES[state.zoneId]));
-      if (!zone || state.diving) {
-        return origRender.call(this, ctx, state, vw, vh);
-      }
-
-      const camX = (state.cam && typeof state.cam.x === 'number') ? state.cam.x : (state.player ? state.player.x : 0);
-      const camY = (state.cam && typeof state.cam.y === 'number') ? state.cam.y : (state.player ? state.player.y : 0);
-      const cullX = (vw || 1280) * 0.72 + 140;
-      const cullY = (vh || 720) * 0.72 + 160;
-
-      const origStructs = zone.structures;
-      _keptStructs.length = 0;
-      _customStructs.length = 0;
-      if (Array.isArray(origStructs) && origStructs.length > 0) {
-        for (let i = 0; i < origStructs.length; i++) {
-          const st = origStructs[i];
-          if (st && BUILDINGS[st.type]) {
-            if (Math.abs(st.x - camX) <= cullX && Math.abs(st.y - camY) <= cullY) {
-              _customStructs.push(st);
-            }
-          } else {
-            _keptStructs.push(st);
-          }
-        }
-      }
-
-      const origEntities = state.entities;
-      _keptEntities.length = 0;
-      _dummyEntities.length = 0;
-      let swappedEntities = false;
-      if (Array.isArray(origEntities) && origEntities.length > 0) {
-        for (let i = 0; i < origEntities.length; i++) {
-          const ent = origEntities[i];
-          if (ent && ent.isDummy && !ent.dead) {
-            swappedEntities = true;
-            if (Math.abs(ent.x - camX) <= cullX && Math.abs(ent.y - camY) <= cullY) {
-              _dummyEntities.push(ent);
-            }
-          } else {
-            _keptEntities.push(ent);
-          }
-        }
-      }
-
-      if (_customStructs.length === 0 && !swappedEntities) {
-        return origRender.call(this, ctx, state, vw, vh);
-      }
-
-      if (Array.isArray(origStructs)) zone.structures = _keptStructs;
-      if (swappedEntities) state.entities = _keptEntities;
-
-      _activeCtx = ctx;
-      _activeState = state;
-      _activeTime = state.time || 0;
-
-      const origSort = Array.prototype.sort;
-      let injected = false;
-      try {
-        Array.prototype.sort = function (cmp) {
-          if (!injected && (this === R._drawList || (this.length > 0 && this[0] && typeof this[0].y === 'number' && typeof this[0].fn === 'function'))) {
-            injected = true;
-            let pIdx = 0;
-            for (let i = 0; i < _customStructs.length && pIdx < _poolItems.length; i++) {
-              const slot = _poolItems[pIdx++];
-              slot.y = _customStructs[i].y;
-              slot._st = _customStructs[i];
-              slot._isDummy = false;
-              this.push(slot);
-            }
-            for (let i = 0; i < _dummyEntities.length && pIdx < _poolItems.length; i++) {
-              const slot = _poolItems[pIdx++];
-              slot.y = _dummyEntities[i].y;
-              slot._st = _dummyEntities[i];
-              slot._isDummy = true;
-              this.push(slot);
-            }
-          }
-          return origSort.call(this, cmp);
-        };
-        return origRender.call(this, ctx, state, vw, vh);
-      } finally {
-        Array.prototype.sort = origSort;
-        if (Array.isArray(origStructs)) zone.structures = origStructs;
-        if (swappedEntities) state.entities = origEntities;
-        _activeCtx = null;
-        _activeState = null;
-      }
     };
     return true;
   }

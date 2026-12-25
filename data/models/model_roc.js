@@ -1,4 +1,4 @@
-﻿// ============================================================================
+// ============================================================================
 // KỶ NGUYÊN HOANG DÃ — HD PIXEL ART 2.5D CREATURE MODEL #61: ROC
 // File: data/models/model_roc.js
 // Tham chiếu giải phẫu Quái Điểu Khổng Lồ Roc (Chúa tể Đảo Bay sizeTier 4)
@@ -319,29 +319,171 @@
     px(ctx, clamp(j2x - 1, 2, CELL_W - 4), Math.max(2, j2y - 2), 4, 2, cRim);
   }
 
-  // ---- VẼ CHÂN VUỐT QUẮP SIÊU NẶNG CỦA QUÁI ĐIỂU ROC (CHẠM ĐẤT 0PX) ----
-  function drawTitanTalonLeg(ctx, hipX, hipY, footX, footY, plumTones, amberTones, clawColor, isFar) {
-    const cThigh = isFar ? plumTones.farMidShadow : plumTones.base;
+  // ---- VẼ CHÂN VUỐT QUẮP CHIM SĂN MỒI CỦA QUÁI ĐIỂU ROC (KHỚP GẤP TỰ NHIÊN / GẬP GỌN KHI BAY) ----
+  function drawTitanTalonLeg(ctx, hipX, hipY, footX, footY, plumTones, amberTones, clawColor, isFar, isFlying, viewMode) {
+    const cThigh = isFar ? plumTones.farBase : plumTones.base;
+    const cThighMid = isFar ? plumTones.farMidShadow : plumTones.midShadow;
+    const cThighDeep = isFar ? plumTones.farDeep : plumTones.deep;
     const cThighRim = isFar ? plumTones.farRim : plumTones.rimHighlight;
     const cShank = isFar ? amberTones.farBase : amberTones.base;
+    const cShankMid = isFar ? amberTones.farMidShadow : amberTones.midShadow;
     const cShankRim = isFar ? amberTones.farRim : amberTones.rimHighlight;
     const cClaw = isFar ? shadeHex(clawColor, 0.78) : clawColor;
+    const cClawTip = isFar ? cClaw : '#fff0cc';
+    const mode = viewMode || 'side';
 
-    // Đùi lông vũ dày vạm vỡ
-    px(ctx, hipX - 3, hipY, 8, 8, cThigh);
-    px(ctx, hipX - 2, hipY, 4, 2, cThighRim);
-    // Ống chân vảy vàng khổng lồ
-    const legTop = hipY + 7;
-    const legH = Math.max(5, footY - legTop);
-    px(ctx, footX - 2, legTop, 5, legH, cShank);
-    px(ctx, footX - 1, legTop, 2, legH - 1, cShankRim);
-    // Bàn chân & 4 vuốt quắp khổng lồ chạm sát footY (FOOT_Y = CELL_H - 2)
-    px(ctx, footX - 5, footY - 2, 11, 3, cShank);
-    px(ctx, footX - 7, footY - 1, 3, 2, cClaw); // Vuốt kẹp sau
-    px(ctx, footX + 4, footY - 1, 3, 2, cClaw); // Vuốt kẹp trước lớn
-    px(ctx, footX + 6, footY, 2, 1, isFar ? cClaw : '#fff0cc');
-    px(ctx, footX + 1, footY, 2, 1, cClaw);
-    px(ctx, footX - 3, footY, 2, 1, cClaw);
+    // === TRẠNG THÁI ĐANG BAY (KHÔNG LANDED): GẬP GỌN 2 CHÂN VUỐT RA SAU THÂN ===
+    if (isFlying) {
+      if (mode === 'side') {
+        // Đùi lông vũ kéo xuôi ra sau thân
+        px(ctx, hipX - 5, hipY - 1, 9, 5, cThigh);
+        px(ctx, hipX - 4, hipY - 1, 5, 2, cThighRim);
+        px(ctx, hipX - 7, hipY + 2, 7, 4, cThighMid);
+        // Khớp cổ chân gập gọn sát bụng sau
+        const hockX = hipX - 8;
+        const hockY = hipY + 5;
+        px(ctx, hockX - 1, hockY - 1, 4, 3, cShankMid);
+        px(ctx, hockX, hockY - 1, 2, 1, cShankRim);
+        // Ống chân ngắn ép ngang ra sau thân (không thõng thẳng xuống)
+        px(ctx, hockX - 6, hockY + 1, 7, 3, cShank);
+        px(ctx, hockX - 5, hockY + 1, 5, 1, cShankRim);
+        // 3 ngón trước + 1 ngón sau khép gọn ôm vuốt quắp về phía đuôi
+        const talonX = hockX - 7;
+        const talonY = hockY + 1;
+        px(ctx, talonX - 3, talonY, 4, 2, cShank);       // Ngón giữa khép sau
+        px(ctx, talonX - 5, talonY + 1, 3, 2, cClaw);    // Vuốt giữa cong
+        px(ctx, talonX - 2, talonY + 2, 3, 2, cShankMid);// Ngón ngoài khép gọn
+        px(ctx, talonX - 4, talonY + 3, 2, 2, cClaw);    // Vuốt ngoài
+        px(ctx, talonX - 1, talonY - 1, 3, 1, cShankRim);// Ngón trong
+        px(ctx, talonX - 3, talonY - 1, 2, 1, cClawTip);
+        px(ctx, talonX + 1, talonY + 3, 2, 2, cClaw);    // Ngón sau (hallux) gập khít
+        return;
+      }
+
+      // Góc trước / sau khi đang bay: gập sát gọn hai chân vuốt dưới bụng
+      const sideSign = footX < Math.floor(CELL_W * 0.5) ? -1 : 1;
+      px(ctx, hipX - 4, hipY - 1, 8, 5, cThigh);
+      px(ctx, hipX - 3, hipY - 1, 4, 2, cThighRim);
+      px(ctx, hipX - 3 + sideSign, hipY + 3, 6, 3, cThighMid);
+      const tuckX = hipX + sideSign;
+      const tuckY = hipY + 6;
+      px(ctx, tuckX - 3, tuckY, 6, 3, cShank);
+      px(ctx, tuckX - 2, tuckY, 3, 1, cShankRim);
+      // 3 ngón vuốt co gọn ôm vào bụng
+      px(ctx, tuckX - 4, tuckY + 2, 2, 2, cClaw);
+      px(ctx, tuckX - 1, tuckY + 3, 2, 2, cClaw);
+      px(ctx, tuckX + 2, tuckY + 2, 2, 2, cClaw);
+      px(ctx, tuckX - 1, tuckY + 2, 2, 1, cClawTip);
+      return;
+    }
+
+    // === TRẠNG THÁI ĐẬU / ĐỨNG ĐẤT (LANDED): ĐÙI PHỦ LÔNG + KHỚP CỔ CHÂN GẤP GÓC + 3 NGÓN TRƯỚC & 1 NGÓN SAU ===
+    const totalH = Math.max(10, footY - hipY);
+    const thighH = Math.max(6, Math.round(totalH * 0.52)); // Phủ lông đùi sâu giúp rút ngắn ống chân tự nhiên
+
+    if (mode === 'side') {
+      // 1. Khớp đùi phủ lông vũ dày kiểu "quần lông" chim săn mồi, nghiêng nhẹ ra sau về khớp cổ chân
+      const hockX = hipX - 3;
+      const hockY = hipY + thighH;
+      for (let i = 0; i <= thighH; i++) {
+        const f = i / Math.max(1, thighH);
+        const cx = Math.round(hipX + (hockX - hipX) * f);
+        const w = Math.max(4, Math.round(9 - f * 4));
+        const x0 = cx - Math.floor(w * 0.5);
+        px(ctx, x0, hipY + i, w, 1, f > 0.65 ? cThighMid : cThigh);
+        if (w >= 5) {
+          px(ctx, x0 + w - 2, hipY + i, 2, 1, cThighRim);
+          px(ctx, x0, hipY + i, 1, 1, cThighDeep);
+        }
+      }
+      // Viền chùm lông phủ cổ chân (tạo chuyển tiếp mềm từ đùi lông sang ống chân vảy)
+      px(ctx, hockX - 3, hockY - 2, 6, 2, cThighMid);
+      px(ctx, hockX - 2, hockY - 1, 4, 2, cThighDeep);
+
+      // 2. Khớp cổ chân (hock) gấp góc rõ nét & ống chân vảy vàng ngắn nghiêng chéo về trước
+      const ankleY = hockY + 1;
+      const footTopY = Math.max(ankleY + 2, footY - 2);
+      const shankSpan = Math.max(2, footTopY - ankleY);
+      // Củ khớp cổ chân gấp ra sau
+      px(ctx, hockX - 2, hockY, 4, 3, cShankMid);
+      px(ctx, hockX, hockY, 2, 2, cShank);
+      // Ống chân ngắn chéo từ (hockX, ankleY) tới (footX, footTopY)
+      for (let i = 0; i <= shankSpan; i++) {
+        const f = i / shankSpan;
+        const sx = Math.round(hockX + (footX - hockX) * f);
+        const sy = ankleY + i;
+        px(ctx, sx - 1, sy, 3, 1, cShank);
+        px(ctx, sx + 1, sy, 1, 1, cShankRim);
+        if (i % 2 === 1) px(ctx, sx - 1, sy, 1, 1, cShankMid); // Ngấn vảy chân chim săn mồi
+      }
+
+      // 3. Bàn chân & 4 ngón bám phẳng mặt đất (3 ngón trước tách rõ + 1 ngón sau hallux)
+      px(ctx, footX - 2, footY - 2, 5, 2, cShank);         // Đệm bàn chân
+      px(ctx, footX - 1, footY - 2, 3, 1, cShankRim);
+
+      // 1 ngón sau (hallux) vươn ngang ra sau bám phẳng mặt đất
+      px(ctx, footX - 6, footY - 1, 4, 2, cShankMid);
+      px(ctx, footX - 5, footY - 1, 3, 1, cShank);
+      px(ctx, footX - 8, footY - 1, 2, 2, cClaw);
+      px(ctx, footX - 9, footY, 1, 1, cClaw);
+
+      // 3 ngón trước tách bậc rõ rệt bám sát đường footY (FOOT_Y = CELL_H - 2)
+      // Ngón trong (hơi cao trên cùng)
+      px(ctx, footX + 2, footY - 2, 3, 1, cShankRim);
+      px(ctx, footX + 5, footY - 2, 2, 2, cClaw);
+      // Ngón giữa (dài nhất, vuốt cong sắc bén)
+      px(ctx, footX + 2, footY - 1, 5, 2, cShank);
+      px(ctx, footX + 3, footY - 1, 3, 1, cShankRim);
+      px(ctx, footX + 7, footY - 1, 3, 2, cClaw);
+      px(ctx, footX + 9, footY, 1, 1, cClawTip);
+      // Ngón ngoài (bám thấp sát nền)
+      px(ctx, footX + 1, footY, 4, 1, cShankMid);
+      px(ctx, footX + 5, footY, 2, 1, cClaw);
+      return;
+    }
+
+    // Góc trước / sau (front / back) khi đậu đất: đùi lông nở nhẹ ra ngoài, cổ chân gấp vào trong, 3 ngón trước xòe + 1 ngón sau
+    const sideSign = footX < Math.floor(CELL_W * 0.5) ? -1 : 1;
+    const hockX = hipX + sideSign * 2;
+    const hockY = hipY + thighH;
+
+    // 1. Đùi phủ lông vũ vạm vỡ thuôn xuống khớp cổ chân
+    for (let i = 0; i <= thighH; i++) {
+      const f = i / Math.max(1, thighH);
+      const cx = Math.round(hipX + (hockX - hipX) * f);
+      const w = Math.max(4, Math.round(8 - f * 3));
+      const x0 = cx - Math.floor(w * 0.5);
+      px(ctx, x0, hipY + i, w, 1, f > 0.65 ? cThighMid : cThigh);
+      if (w >= 5) px(ctx, x0 + 1, hipY + i, 2, 1, cThighRim);
+    }
+    px(ctx, hockX - 2, hockY - 1, 5, 2, cThighDeep);
+
+    // 2. Khớp cổ chân gấp góc tự nhiên & ống chân vảy vàng ngắn hướng vào bàn chân
+    const ankleY = hockY + 1;
+    const footTopY = Math.max(ankleY + 2, footY - 2);
+    const shankSpan = Math.max(2, footTopY - ankleY);
+    px(ctx, hockX - 2, hockY, 4, 2, cShankMid);
+    for (let i = 0; i <= shankSpan; i++) {
+      const f = i / shankSpan;
+      const sx = Math.round(hockX + (footX - hockX) * f);
+      const sy = ankleY + i;
+      px(ctx, sx - 1, sy, 3, 1, cShank);
+      px(ctx, sx, sy, 1, 1, cShankRim);
+    }
+
+    // 3. Bàn chân & 3 ngón trước xòe rộng + 1 ngón sau bám phẳng mặt đất
+    px(ctx, footX - 2, footY - 2, 5, 2, cShank);
+    // 1 ngón sau (hallux) chĩa vào trong/sau
+    px(ctx, footX - sideSign * 3, footY - 2, 2, 2, cShankMid);
+    px(ctx, footX - sideSign * 4, footY - 1, 2, 2, cClaw);
+    // 3 ngón trước xòe đối xứng chạm phẳng footY
+    px(ctx, footX - 5, footY - 1, 3, 2, cShank);
+    px(ctx, footX - 6, footY, 2, 1, cClaw);        // Ngón trái
+    px(ctx, footX - 1, footY - 1, 3, 2, cShankRim);
+    px(ctx, footX - 1, footY, 3, 1, cClaw);        // Ngón giữa
+    px(ctx, footX, footY, 1, 1, cClawTip);
+    px(ctx, footX + 2, footY - 1, 3, 2, cShank);
+    px(ctx, footX + 4, footY, 2, 1, cClaw);        // Ngón phải
   }
 
   function getPoseMotion(pose) {
@@ -401,7 +543,12 @@
     // 1. CÁNH PHÍA XA (FAR WING — tối hơn 21%, lệch +6px sang phải & cao hơn 2px)
     drawRocWingSide(ctx, 57 + lungeX, bodyY - 7, wingMode, plumTones, amberTones, elemGlow, isBaby, true);
 
-    // 2. CHÂN VUỐT PHÍA XA (FAR LEG — tối hơn 21%, lệch +6px)
+    // 2. CHÂN VUỐT PHÍA XA (FAR LEG — tối hơn 21%, lệch +6px; gập gọn khi bay)
+    const isFlying = (pal && typeof pal.landed === 'boolean')
+      ? !pal.landed
+      : (pal && typeof pal.isFly === 'boolean')
+        ? pal.isFly
+        : (wingMode === 'up' || wingMode === 'down' || wingMode === 'tempest');
     const stride = walkPhase * 5;
     const nearLegX = 48 + lungeX;
     const farLegX = nearLegX + 6;
@@ -409,7 +556,7 @@
     const nearLift = walkPhase < 0 ? 4 : 0;
     const atkLift = str > 0 ? 5 : 0;
 
-    drawTitanTalonLeg(ctx, farLegX, bodyY + 6, clamp(farLegX + stride + (str > 0 ? 5 : 0), 42, 70), FOOT_Y - farLift - atkLift, plumTones, amberTones, clawColor, true);
+    drawTitanTalonLeg(ctx, farLegX, bodyY + 6, clamp(farLegX + stride + (str > 0 ? 5 : 0), 42, 70), FOOT_Y - farLift - atkLift, plumTones, amberTones, clawColor, true, isFlying, 'side');
 
     // 3. ĐUÔI QUẠT BẢN RỘNG XẾP 5 LÔNG LÁI (Bên trái)
     const tailY = bodyY + 2 + walkPhase * 2 + (str > 0 ? -3 : 0);
@@ -432,8 +579,8 @@
       px(ctx, 52 + lungeX, cy, 3, 2, collarTones.base);
     }
 
-    // 5. CHÂN VUỐT PHÍA GẦN (NEAR TITAN TALON — chạm đất 0px)
-    drawTitanTalonLeg(ctx, nearLegX, bodyY + 6, clamp(nearLegX - stride + (str > 0 ? 6 : 0), 34, 65), FOOT_Y - nearLift - atkLift, plumTones, amberTones, clawColor, false);
+    // 5. CHÂN VUỐT PHÍA GẦN (NEAR TITAN TALON — chạm đất 0px khi đậu, gập gọn khi bay)
+    drawTitanTalonLeg(ctx, nearLegX, bodyY + 6, clamp(nearLegX - stride + (str > 0 ? 6 : 0), 34, 65), FOOT_Y - nearLift - atkLift, plumTones, amberTones, clawColor, false, isFlying, 'side');
 
     // 6. CÁNH PHÍA GẦN (NEAR 3-JOINT STORM WING — sắc nét nhất)
     drawRocWingSide(ctx, 51 + lungeX, bodyY - 5, wingMode, plumTones, amberTones, elemGlow, isBaby, false);
@@ -529,12 +676,17 @@
     drawVolumetricEllipse(ctx, cx, bodyY, isBaby ? 11 : 14, isBaby ? 11 : 13, plumTones, bellyColor, false);
     drawVolumetricEllipse(ctx, cx, bodyY - 3, isBaby ? 10 : 12, isBaby ? 7 : 8, collarTones, null, false);
 
-    // 3. Cặp chân vuốt quắp khổng lồ chạm đất 0px
+    // 3. Cặp chân vuốt quắp chim săn mồi chạm đất 0px khi đậu, gập gọn dưới bụng khi bay
+    const isFlying = (pal && typeof pal.landed === 'boolean')
+      ? !pal.landed
+      : (pal && typeof pal.isFly === 'boolean')
+        ? pal.isFly
+        : (wingMode === 'up' || wingMode === 'down' || wingMode === 'tempest');
     const leftLift = walkPhase > 0 ? 4 : 0;
     const rightLift = walkPhase < 0 ? 4 : 0;
     const atkLift = str > 0 ? 4 : 0;
-    drawTitanTalonLeg(ctx, cx - 8, bodyY + 7, cx - 8, FOOT_Y - leftLift - atkLift, plumTones, amberTones, clawColor, false);
-    drawTitanTalonLeg(ctx, cx + 8, bodyY + 7, cx + 8, FOOT_Y - rightLift - atkLift, plumTones, amberTones, clawColor, false);
+    drawTitanTalonLeg(ctx, cx - 8, bodyY + 7, cx - 9, FOOT_Y - leftLift - atkLift, plumTones, amberTones, clawColor, false, isFlying, 'front');
+    drawTitanTalonLeg(ctx, cx + 8, bodyY + 7, cx + 9, FOOT_Y - rightLift - atkLift, plumTones, amberTones, clawColor, false, isFlying, 'front');
 
     // 4. Đầu Quái Điểu Roc chính diện + mào kép + mỏ khoằm lớn
     const headY = Math.max(7, bodyY - (isBaby ? 17 : 21) + (str > 0 ? 3 : 0));
@@ -611,11 +763,16 @@
     drawVolumetricEllipse(ctx, cx, bodyY, isBaby ? 11 : 14, isBaby ? 11 : 13, plumTones, null, false);
     px(ctx, cx - 9, bodyY - 10, 18, 4, collarTones.base);
 
-    // 4. Hai chân vuốt chạm đất 0px
+    // 4. Hai chân vuốt chim săn mồi chạm đất 0px khi đậu, gập gọn khi bay
+    const isFlying = (pal && typeof pal.landed === 'boolean')
+      ? !pal.landed
+      : (pal && typeof pal.isFly === 'boolean')
+        ? pal.isFly
+        : (wingMode === 'up' || wingMode === 'down' || wingMode === 'tempest');
     const leftLift = walkPhase < 0 ? 4 : 0;
     const rightLift = walkPhase > 0 ? 4 : 0;
-    drawTitanTalonLeg(ctx, cx - 8, bodyY + 7, cx - 8, FOOT_Y - leftLift, plumTones, amberTones, clawColor, false);
-    drawTitanTalonLeg(ctx, cx + 8, bodyY + 7, cx + 8, FOOT_Y - rightLift, plumTones, amberTones, clawColor, false);
+    drawTitanTalonLeg(ctx, cx - 8, bodyY + 7, cx - 9, FOOT_Y - leftLift, plumTones, amberTones, clawColor, false, isFlying, 'back');
+    drawTitanTalonLeg(ctx, cx + 8, bodyY + 7, cx + 9, FOOT_Y - rightLift, plumTones, amberTones, clawColor, false, isFlying, 'back');
 
     // 5. Đuôi quạt bản rộng 5 lông lái xòe phía sau
     const swing = str > 0 ? 6 : (walkPhase * 3);
