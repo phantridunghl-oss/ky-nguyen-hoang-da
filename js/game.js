@@ -7733,15 +7733,29 @@
     if (type === 'bag' && extra !== 'force_player' && state.mounted && state.activePet) {
       type = 'pet_detail'; extra = state.activePet;
     }
+    const ov = document.getElementById('modal-overlay'), title = document.getElementById('modal-title'), body = document.getElementById('modal-content');
+    const isSameModal = (currentModal === type && !!ov && !ov.classList.contains('hidden'));
+    const prevBodyScroll = (isSameModal && body) ? (body.scrollTop || 0) : 0;
+    const prevBodyScrollLeft = (isSameModal && body) ? (body.scrollLeft || 0) : 0;
+    const prevIdScrolls = {};
+    const prevChildScrolls = [];
+    if (isSameModal && body && typeof body.querySelectorAll === 'function') {
+      body.querySelectorAll('*').forEach(el => {
+        if (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1 || el.scrollTop > 0 || el.scrollLeft > 0) {
+          if (el.id) prevIdScrolls[el.id] = { top: el.scrollTop || 0, left: el.scrollLeft || 0 };
+          else prevChildScrolls.push({ top: el.scrollTop || 0, left: el.scrollLeft || 0 });
+        }
+      });
+    }
     currentModal = type;
     const isArk3 = (type === 'pet_detail' || type === 'bag' || type === 'craft' || type === 'vault' || type === 'campfire');
     const mbEl = document.getElementById('modal-box');
     if (mbEl) mbEl.classList.toggle('ark-split-mode', isArk3);
-    const ov = document.getElementById('modal-overlay'), title = document.getElementById('modal-title'), body = document.getElementById('modal-content');
     ov.classList.remove('hidden');
     if (type === 'craft') arkLeftTab = 'craft';
     else if (type === 'bag' && extra !== 'keep_tab') arkLeftTab = 'inv';
 
+    try {
     if (type === 'menu') {
       title.textContent = '☰ Menu Tính Năng Mở Rộng';
       const items = [
@@ -9236,6 +9250,41 @@
         body.querySelector('#gm-weather').onchange = e => { state.weather = e.target.value; toast(`Thời tiết: ${state.weather}`, 'info'); };
         body.querySelector('#gm-dive-tp').onclick = () => { closeModal(); enterZone('deep_ocean', 2500, 2500); setTimeout(() => { state.diving = true; updateHUD(); }, 260); };
         body.querySelectorAll('[data-tp]').forEach(b => b.onclick = () => { closeModal(); enterZone(b.dataset.tp); });
+      }
+    }
+    } finally {
+      if (body && ov && !ov.classList.contains('hidden')) {
+        if (!isSameModal) {
+          body.scrollTop = 0;
+          body.scrollLeft = 0;
+        } else {
+          const applyModalScrollRestore = () => {
+            if (currentModal !== type || ov.classList.contains('hidden')) return;
+            body.scrollTop = prevBodyScroll;
+            body.scrollLeft = prevBodyScrollLeft;
+            Object.keys(prevIdScrolls).forEach(id => {
+              const targetEl = document.getElementById(id);
+              if (targetEl && body.contains(targetEl)) {
+                targetEl.scrollTop = prevIdScrolls[id].top;
+                targetEl.scrollLeft = prevIdScrolls[id].left;
+              }
+            });
+            if (prevChildScrolls.length && typeof body.querySelectorAll === 'function') {
+              let ci = 0;
+              body.querySelectorAll('*').forEach(el => {
+                if (el.id && prevIdScrolls[el.id]) return;
+                if (ci >= prevChildScrolls.length) return;
+                if (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1) {
+                  el.scrollTop = prevChildScrolls[ci].top;
+                  el.scrollLeft = prevChildScrolls[ci].left;
+                  ci++;
+                }
+              });
+            }
+          };
+          applyModalScrollRestore();
+          if (typeof requestAnimationFrame === 'function') requestAnimationFrame(applyModalScrollRestore);
+        }
       }
     }
   }
