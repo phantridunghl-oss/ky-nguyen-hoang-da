@@ -55,11 +55,11 @@
   // 1. 5 BẬC KÍCH THƯỚC CHUẨN TỶ LỆ SINH TỒN ARK & BÁN KÍNH VA CHẠM GỐC THÂN
   // ------------------------------------------------------------------------
   const SIZE_TIERS = [
-    { id: 'small',   scale: 0.95, trunkR: 8,  canopyFade: false },
-    { id: 'compact', scale: 1.20, trunkR: 10, canopyFade: false },
-    { id: 'medium',  scale: 1.48, trunkR: 13, canopyFade: true  },
-    { id: 'large',   scale: 1.88, trunkR: 16, canopyFade: true  },
-    { id: 'giant',   scale: 2.40, trunkR: 20, canopyFade: true  }
+    { id: 'small',   scale: 0.90, trunkR: 8,  canopyFade: false },
+    { id: 'compact', scale: 1.15, trunkR: 10, canopyFade: false },
+    { id: 'medium',  scale: 1.42, trunkR: 12, canopyFade: true  },
+    { id: 'large',   scale: 1.78, trunkR: 15, canopyFade: true  },
+    { id: 'giant',   scale: 2.25, trunkR: 19, canopyFade: true  }
   ];
 
   // Phân bố tự nhiên: Medium phổ biến nhất, Small/Large vừa, Giant hiếm nổi bật
@@ -429,10 +429,10 @@
       }
     } else if (style === 'palm') {
       const lean = v % 2 === 0 ? -1 : 1;
-      for (let i = 0; i < 11; i++) {
+      for (let i = 0; i < 13; i++) {
         const py = 58 - i * 4;
-        const px = 21 + Math.round(Math.sin(i * 0.34) * 6 * lean);
-        const bw = Math.max(5, 9 - Math.floor(i * 0.28));
+        const px = 21 + Math.round(Math.sin(i * 0.30) * 5 * lean);
+        const bw = Math.max(5, 9 - Math.floor(i * 0.25));
         rect(ctx, px, py, bw, 5, tr[1]);
         rect(ctx, px, py, 2, 4, tr[0]);
         rect(ctx, px + bw - 2, py, 2, 5, tr[2]);
@@ -441,13 +441,13 @@
       // Gốc rễ dừa bám cát
       poly(ctx, [[16, 61], [23, 55], [32, 61]], tr[2]);
     } else if (style === 'baobab') {
-      // Thân bao báp phình to, vỏ nứt ngang + rễ bạnh
-      poly(ctx, [[11, 61], [15, 48], [16, 26], [32, 26], [33, 48], [37, 61]], tr[1]);
-      poly(ctx, [[15, 58], [17, 26], [23, 26], [21, 58]], tr[0]);
-      poly(ctx, [[27, 26], [32, 26], [36, 61], [29, 61]], tr[2]);
+      // Thân bao báp phình to, vỏ nứt ngang + rễ bạnh (cắm sâu vào tán lá)
+      poly(ctx, [[11, 61], [15, 48], [16, 16], [32, 16], [33, 48], [37, 61]], tr[1]);
+      poly(ctx, [[15, 58], [17, 16], [23, 16], [21, 58]], tr[0]);
+      poly(ctx, [[27, 16], [32, 16], [36, 61], [29, 61]], tr[2]);
       // Cành tỏa chữ V đặc trưng
-      poly(ctx, [[18, 28], [11, 16], [15, 16], [21, 26]], tr[1]);
-      poly(ctx, [[29, 28], [36, 16], [32, 16], [26, 26]], tr[2]);
+      poly(ctx, [[18, 26], [11, 12], [15, 12], [21, 24]], tr[1]);
+      poly(ctx, [[29, 26], [36, 12], [32, 12], [26, 24]], tr[2]);
       rect(ctx, 20, 38, 2, 12, tr[2]);
       rect(ctx, 26, 42, 2, 10, tr[2]);
     } else if (style === 'cactus') {
@@ -470,10 +470,10 @@
       rect(ctx, 10, 23, 1, 1, '#fef08a');
       rect(ctx, 37, 27, 1, 1, '#fef08a');
     } else if (style === 'mangrove') {
-      // Đước đầm lầy: rễ chống chằng chịt nhô khỏi mặt bùn
-      rect(ctx, 19, 24, 10, 24, tr[1]);
-      rect(ctx, 20, 24, 3, 22, tr[0]);
-      rect(ctx, 26, 24, 3, 24, tr[2]);
+      // Đước đầm lầy: rễ chống chằng chịt nhô khỏi mặt bùn (cắm sâu vào tán)
+      rect(ctx, 19, 16, 10, 32, tr[1]);
+      rect(ctx, 20, 16, 3, 30, tr[0]);
+      rect(ctx, 26, 16, 3, 32, tr[2]);
       // 4 chân rễ chống
       poly(ctx, [[19, 44], [9, 61], [13, 61], [21, 48]], tr[1]);
       poly(ctx, [[22, 46], [17, 62], [20, 62], [24, 48]], tr[0]);
@@ -481,12 +481,12 @@
       poly(ctx, [[28, 44], [38, 61], [35, 61], [26, 48]], tr[2]);
     } else if (style === 'banyan') {
       // Cây Đa Cổ Thụ thân rộng đồ sộ + rễ phụ buông rủ từ tán xuống chạm đất
-      poly(ctx, [[7, 62], [14, 48], [15, 18], [33, 18], [34, 48], [41, 62]], tr[1]);
-      poly(ctx, [[10, 62], [16, 48], [17, 18], [23, 18], [21, 56], [15, 62]], tr[0]);
-      poly(ctx, [[27, 18], [33, 18], [35, 49], [41, 62], [32, 62], [28, 50]], tr[2]);
+      poly(ctx, [[7, 62], [14, 48], [15, 12], [33, 12], [34, 48], [41, 62]], tr[1]);
+      poly(ctx, [[10, 62], [16, 48], [17, 12], [23, 12], [21, 56], [15, 62]], tr[0]);
+      poly(ctx, [[27, 12], [33, 12], [35, 49], [41, 62], [32, 62], [28, 50]], tr[2]);
       // Cành lớn vươn ngang đỡ tán
-      poly(ctx, [[16, 24], [5, 16], [8, 13], [19, 20]], tr[1]);
-      poly(ctx, [[32, 24], [43, 16], [40, 13], [29, 20]], tr[2]);
+      poly(ctx, [[16, 22], [5, 14], [8, 11], [19, 18]], tr[1]);
+      poly(ctx, [[32, 22], [43, 14], [40, 11], [29, 18]], tr[2]);
       // Rễ phụ buông rủ từ cành xuống đất (đặc trưng cây Đa)
       rect(ctx, 8, 17, 2, 43, tr[2]);
       rect(ctx, 8, 17, 1, 39, tr[0]);
@@ -512,37 +512,37 @@
       poly(ctx, [[21, 52], [24, 62], [27, 62], [26, 52]], rw[2]);
       rect(ctx, 22, 53, 2, 7, rw[0]);
     } else if (style === 'sakura') {
-      // Thân Anh Đào nâu sẫm uốn duyên dáng + cành vươn mềm mại
+      // Thân Anh Đào nâu sẫm uốn duyên dáng + cành vươn mềm mại (cắm sâu vào tán)
       const sk = shiftTriple(['#8c6252', '#5c3c31', '#36211b'], shadeShift || 0);
       const lean = v % 2 === 0 ? -1 : 1;
-      poly(ctx, [[15, 61], [19, 46], [20 + lean, 22], [28 + lean, 22], [29, 46], [33, 61]], sk[1]);
-      poly(ctx, [[17, 60], [20, 45], [21 + lean, 22], [24 + lean, 22], [23, 56]], sk[0]);
-      poly(ctx, [[26 + lean, 22], [28 + lean, 22], [30, 47], [33, 61], [27, 61]], sk[2]);
+      poly(ctx, [[15, 61], [19, 46], [20 + lean, 14], [28 + lean, 14], [29, 46], [33, 61]], sk[1]);
+      poly(ctx, [[17, 60], [20, 45], [21 + lean, 14], [24 + lean, 14], [23, 56]], sk[0]);
+      poly(ctx, [[26 + lean, 14], [28 + lean, 14], [30, 47], [33, 61], [27, 61]], sk[2]);
       // Cành chia nhánh tỏa
-      poly(ctx, [[21 + lean, 28], [11, 18], [14, 16], [23 + lean, 24]], sk[1]);
-      poly(ctx, [[27 + lean, 27], [37, 17], [34, 15], [25 + lean, 23]], sk[2]);
+      poly(ctx, [[21 + lean, 26], [11, 16], [14, 14], [23 + lean, 22]], sk[1]);
+      poly(ctx, [[27 + lean, 25], [37, 15], [34, 13], [25 + lean, 21]], sk[2]);
       // Vài cánh hoa anh đào rơi quanh gốc
       rect(ctx, 10, 59, 2, 2, '#f9a8d4');
       rect(ctx, 35, 58, 2, 2, '#fbcfe8');
       rect(ctx, 22, 60, 2, 1, '#f472b6');
     } else if (style === 'autumn_maple') {
-      // Thân cây Phong vỏ nâu xám thẳng khỏe, rễ nổi
+      // Thân cây Phong vỏ nâu xám thẳng khỏe, rễ nổi (cắm sâu vào tán)
       const mp = shiftTriple(['#8c725e', '#5e493b', '#382a21'], shadeShift || 0);
-      poly(ctx, [[12, 61], [17, 49], [18, 20], [30, 20], [31, 49], [36, 61]], mp[1]);
-      poly(ctx, [[14, 61], [18, 49], [19, 20], [23, 20], [22, 58]], mp[0]);
-      poly(ctx, [[27, 20], [30, 20], [32, 50], [36, 61], [29, 61]], mp[2]);
-      poly(ctx, [[19, 26], [11, 17], [14, 16], [21, 23]], mp[1]);
-      poly(ctx, [[29, 26], [37, 17], [34, 16], [27, 23]], mp[2]);
+      poly(ctx, [[12, 61], [17, 49], [18, 14], [30, 14], [31, 49], [36, 61]], mp[1]);
+      poly(ctx, [[14, 61], [18, 49], [19, 14], [23, 14], [22, 58]], mp[0]);
+      poly(ctx, [[27, 14], [30, 14], [32, 50], [36, 61], [29, 61]], mp[2]);
+      poly(ctx, [[19, 24], [11, 15], [14, 14], [21, 21]], mp[1]);
+      poly(ctx, [[29, 24], [37, 15], [34, 14], [27, 21]], mp[2]);
       rect(ctx, 23, 30, 1, 18, mp[2]);
       // Lá phong rụng dưới gốc
       rect(ctx, 9, 59, 3, 2, '#ea580c');
       rect(ctx, 36, 58, 3, 2, '#f59e0b');
     } else if (style === 'crystal_tree') {
-      // Thân Tinh Thể Aether / Pha Lê góc cạnh phát sáng bằng pixel màu
+      // Thân Tinh Thể Aether / Pha Lê góc cạnh phát sáng bằng pixel màu (cắm sâu vào tán)
       const cr = getCrystalColors(zoneId, shadeShift || 0);
-      poly(ctx, [[14, 61], [18, 46], [19, 20], [29, 20], [30, 46], [34, 61]], cr[2]);
-      poly(ctx, [[17, 60], [20, 45], [20, 20], [25, 20], [24, 58]], cr[1]);
-      poly(ctx, [[21, 56], [22, 22], [24, 22], [23, 56]], cr[0]);
+      poly(ctx, [[14, 61], [18, 46], [19, 12], [29, 12], [30, 46], [34, 61]], cr[2]);
+      poly(ctx, [[17, 60], [20, 45], [20, 12], [25, 12], [24, 58]], cr[1]);
+      poly(ctx, [[21, 56], [22, 14], [24, 14], [23, 56]], cr[0]);
       // Nhánh pha lê góc cạnh đâm chéo
       poly(ctx, [[19, 38], [10, 26], [13, 24], [20, 34]], cr[1]);
       poly(ctx, [[29, 36], [38, 24], [35, 22], [28, 32]], cr[2]);
@@ -564,17 +564,17 @@
         rect(ctx, px, py, 2, 4, tr[0]);
       }
     } else if (style === 'mushroom') {
-      poly(ctx, [[16, 60], [19, 34], [29, 34], [32, 60]], tr[1]);
-      poly(ctx, [[18, 59], [20, 34], [24, 34], [23, 59]], tr[0]);
-      poly(ctx, [[26, 34], [29, 34], [32, 60], [28, 60]], tr[2]);
+      poly(ctx, [[16, 60], [19, 24], [29, 24], [32, 60]], tr[1]);
+      poly(ctx, [[18, 59], [20, 24], [24, 24], [23, 59]], tr[0]);
+      poly(ctx, [[26, 24], [29, 24], [32, 60], [28, 60]], tr[2]);
       // Vòng bào tử trên thân nấm
-      rect(ctx, 18, 44, 12, 2, tr[2]);
-      rect(ctx, 19, 43, 10, 1, tr[0]);
+      rect(ctx, 18, 42, 12, 2, tr[2]);
+      rect(ctx, 19, 41, 10, 1, tr[0]);
     } else if (style === 'ancient_oak') {
-      // Cây cổ thụ thân rộng + rễ chùm lan rộng hai bên
-      poly(ctx, [[8, 61], [15, 50], [17, 22], [31, 22], [33, 50], [40, 61]], tr[1]);
-      poly(ctx, [[11, 61], [17, 50], [18, 22], [23, 22], [21, 56], [15, 61]], tr[0]);
-      poly(ctx, [[27, 22], [31, 22], [34, 51], [40, 61], [32, 61], [28, 50]], tr[2]);
+      // Cây cổ thụ thân rộng + rễ chùm lan rộng hai bên (cắm sâu vào tán)
+      poly(ctx, [[8, 61], [15, 50], [17, 14], [31, 14], [33, 50], [40, 61]], tr[1]);
+      poly(ctx, [[11, 61], [17, 50], [18, 14], [23, 14], [21, 56], [15, 61]], tr[0]);
+      poly(ctx, [[27, 14], [31, 14], [34, 51], [40, 61], [32, 61], [28, 50]], tr[2]);
       // Rễ giữa nhô lên
       poly(ctx, [[21, 53], [24, 62], [27, 62], [26, 53]], tr[2]);
       rect(ctx, 22, 53, 2, 7, tr[0]);
@@ -582,10 +582,10 @@
       rect(ctx, 21, 30, 1, 14, tr[2]);
       rect(ctx, 26, 34, 1, 12, tr[2]);
     } else if (style === 'charred') {
-      // Thân cháy đen có khe mạch than dung nham phát sáng
-      poly(ctx, [[13, 60], [18, 48], [19, 20], [29, 20], [30, 48], [35, 60]], tr[1]);
-      rect(ctx, 20, 22, 3, 34, tr[0]);
-      rect(ctx, 26, 22, 3, 36, tr[2]);
+      // Thân cháy đen có khe mạch than dung nham phát sáng (cắm sâu vào tán)
+      poly(ctx, [[13, 60], [18, 48], [19, 14], [29, 14], [30, 48], [35, 60]], tr[1]);
+      rect(ctx, 20, 16, 3, 40, tr[0]);
+      rect(ctx, 26, 16, 3, 42, tr[2]);
       // Mạch than đỏ cam (0% shadowBlur)
       rect(ctx, 23, 30, 2, 16, '#fb923c');
       rect(ctx, 23, 34, 1, 8, '#fde047');
@@ -595,14 +595,14 @@
       const isThick = style === 'redwood' || style === 'aether';
       const tw = isThick ? 14 : 10;
       const tx = Math.round(24 - tw / 2);
-      rect(ctx, tx, 22, tw, 36, tr[1]);
-      rect(ctx, tx, 22, 3, 35, tr[0]);
-      rect(ctx, tx + tw - 3, 22, 3, 36, tr[2]);
+      rect(ctx, tx, 14, tw, 44, tr[1]);
+      rect(ctx, tx, 14, 3, 43, tr[0]);
+      rect(ctx, tx + tw - 3, 14, 3, 44, tr[2]);
       poly(ctx, [[tx - 5, 60], [tx + 1, 51], [tx + 4, 60]], tr[1]);
       poly(ctx, [[tx + tw + 5, 60], [tx + tw - 1, 51], [tx + tw - 4, 60]], tr[2]);
       rect(ctx, tx + 4, 34, 1, 10, tr[2]);
       if (style === 'cyber') {
-        rect(ctx, 23, 26, 2, 26, '#00f7ff');
+        rect(ctx, 23, 20, 2, 32, '#00f7ff');
       }
     }
 
@@ -1237,10 +1237,10 @@
       const seedPhase = (traits.hash % 628) * 0.01;
       const shakeVal = node.shakeT > 0 ? Math.sin(time * 58) * Math.min(1, node.shakeT * 5) * 4.2 : 0;
       const windAmp = (traits.style === 'cactus' || traits.style === 'baobab' || traits.style === 'crystal_tree')
-        ? 0.55
+        ? 0.35
         : ((traits.style === 'giant_redwood' || traits.style === 'banyan')
-          ? 1.65 * Math.min(1.6, scale)
-          : 2.4 * Math.min(1.6, scale));
+          ? 0.85 * Math.min(1.25, scale)
+          : 1.15 * Math.min(1.25, scale));
       const windSway = Math.sin(time * 1.85 + seedPhase) * windAmp;
 
       const tr = bakeTrunk(z, traits.style, traits.variant, traits.shadeShift);
@@ -1276,18 +1276,19 @@
       // Vết đẽo khi bị chặt theo % HP
       if (dmgStage > 0) drawChopNotch(ctx, sx, y, scale, dmgStage);
 
-      // Vẽ tán lá đung đưa gió lệch pha theo seed (làm mờ alpha 0.42 khi bị khuất từ bậc medium+)
+      // Vẽ tán lá đung đưa gió lệch pha theo seed (khớp khít cổ thân ở MỌI dáng & sizeTier)
       const cw = Math.round(64 * scale);
       const ch = Math.round(56 * scale);
       const cx = Math.round(sx + windSway);
+      const canopyYOff = getCanopyYOffset(traits.style);
       ctx.save();
       if (fadeCanopy) ctx.globalAlpha = 0.42;
       if (traits.flipX) {
         ctx.translate(cx, 0);
         ctx.scale(-1, 1);
-        ctx.drawImage(cp, -Math.round(32 * scale), Math.round(y - 84 * scale), cw, ch);
+        ctx.drawImage(cp, -Math.round(32 * scale), Math.round(y - canopyYOff * scale), cw, ch);
       } else {
-        ctx.drawImage(cp, Math.round(cx - 32 * scale), Math.round(y - 84 * scale), cw, ch);
+        ctx.drawImage(cp, Math.round(cx - 32 * scale), Math.round(y - canopyYOff * scale), cw, ch);
       }
       ctx.restore();
 
@@ -1307,11 +1308,11 @@
       const seedPhase = (traits.hash % 628) * 0.01;
       const shake = node.shakeT > 0 ? Math.sin(time * 52) * 3 : 0;
       const sway = Math.sin(time * 2.4 + seedPhase) * 1.2;
-      const scale = Math.max(0.90, Math.min(1.55, traits.scale * 0.80));
+      const scale = Math.max(0.85, Math.min(1.28, traits.scale * 0.72));
       const x = Math.round((node.x || 0) + shake + sway);
       const y = Math.round(node.y || 0);
-      const bw = Math.round(48 * scale);
-      const bh = Math.round(38 * scale);
+      const bw = Math.round(44 * scale);
+      const bh = Math.round(34 * scale);
 
       ctx.save();
       ctx.imageSmoothingEnabled = false;
@@ -1347,11 +1348,11 @@
       const baseScale = (typeof deco.scale === 'number' && deco.scale > 0)
         ? deco.scale
         : (0.95 + ((traits.hash >>> 12) % 55) * 0.01);
-      const scale = Math.max(0.90, Math.min(1.55, baseScale));
+      const scale = Math.max(0.80, Math.min(1.18, baseScale));
       const x = Math.round((deco.x || 0) + sway);
       const y = Math.round(deco.y || 0);
-      const dw = Math.round(34 * scale);
-      const dh = Math.round(34 * scale);
+      const dw = Math.round(30 * scale);
+      const dh = Math.round(30 * scale);
 
       ctx.save();
       ctx.imageSmoothingEnabled = false;
@@ -1372,8 +1373,39 @@
       _stumpCache.clear();
       _bushCache.clear();
       _decoCache.clear();
-    }
+    },
+
+    getCanopyYOffset: getCanopyYOffset
   };
+
+  var CANOPY_Y_OFFSET = {
+    giant_redwood: 74,
+    banyan: 72,
+    pine: 72,
+    snow_pine: 72,
+    redwood: 72,
+    sakura: 70,
+    autumn_maple: 70,
+    ancient_oak: 70,
+    broadleaf: 70,
+    willow: 70,
+    mangrove: 70,
+    charred: 70,
+    cyber: 70,
+    aether: 70,
+    bamboo: 70,
+    crystal_tree: 68,
+    palm: 66,
+    coral: 66,
+    kelp: 66,
+    baobab: 64,
+    mushroom: 62,
+    cactus: 58
+  };
+
+  function getCanopyYOffset(style) {
+    return (style && CANOPY_Y_OFFSET[style]) || 72;
+  }
 
   KNG.EnvFlora = EnvFlora;
 })(typeof window !== 'undefined' ? window : globalThis);

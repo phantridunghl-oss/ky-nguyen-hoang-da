@@ -258,6 +258,7 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
     const rampGrid = new Uint8Array(cols * rows);  // 1=walkable stepped natural ramp between elevations
     const nb = zone.neighbors || {};
     const closedPx = zone.isCave ? 120 : (window.KNG.CLOSED_EDGE_MARGIN || 140);
+    const zoneAltars = (window.KNG.SEAL_GATES || []).filter(g => g.zoneId === zone.id);
 
     for (let gy = 0; gy < rows; gy++) {
       for (let gx = 0; gx < cols; gx++) {
@@ -344,6 +345,16 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         if (onClosedRim) {
           if (zone.isOcean) { b = 1; e = -1; }
           else { b = 0; e = 2; }
+        }
+        // Flat, dry, lava-free Boss Arena clearing around each SEAL_GATES altar (r = 280px)
+        if (zoneAltars.length) {
+          for (let ai = 0; ai < zoneAltars.length; ai++) {
+            if (Math.hypot(wxPx - zoneAltars[ai].x, wyPx - zoneAltars[ai].y) < 280) {
+              b = 0;
+              e = 0;
+              break;
+            }
+          }
         }
         elevGrid[gy * cols + gx] = e;
         biomeGrid[gy * cols + gx] = b;
@@ -576,8 +587,8 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
                   mctx.fillStyle = 'rgba(255,255,245,0.26)'; mctx.fillRect(dx, dy + tilePx - 8, tilePx, 2);
                   mctx.fillStyle = 'rgba(24,18,12,0.18)'; mctx.fillRect(dx, dy + tilePx - 1, tilePx, 1);
                 } else {
-                  // Sheer 2.5D rock cliff (>= 2 tiers, 11-14px baked = ~22px world wall, dark strata + 1px bright rim!)
-                  const wallH = Math.min(14, 9 + drop * 2);
+                  // Sheer 2.5D rock cliff (>= 2 tiers, 14-18px baked = ~28-36px world wall, dark strata + bright rim!)
+                  const wallH = Math.min(18, 12 + drop * 2);
                   const cliffCol = floorKey === 'snow' ? '#5e7e99'
                     : zone.terrainStyle === 'volcano' ? '#4a2a22'
                     : zone.terrainStyle === 'canyon' ? '#7a4522'
@@ -609,8 +620,8 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
             // Drop shadow onto lower ground cell right below a sheer cliff
             if (eN > e && !isRampCell(gx, gy - 1) && !rHere) {
               const sDrop = Math.min(3, eN - e);
-              mctx.fillStyle = `rgba(10,12,18,${(0.18 + sDrop * 0.06).toFixed(2)})`;
-              mctx.fillRect(dx, dy, tilePx, Math.min(8, 3 + sDrop * 2));
+              mctx.fillStyle = `rgba(10,12,18,${(0.22 + sDrop * 0.06).toFixed(2)})`;
+              mctx.fillRect(dx, dy, tilePx, Math.min(11, 5 + sDrop * 2));
             }
           }
           if (b === 1 && e <= -2 && !zone.isSky && !zone.isLava) {
@@ -621,21 +632,23 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
             mctx.fillStyle = glaze;
             mctx.fillRect(dx, dy, tilePx, tilePx);
           }
-          // Smooth Neighbor Biome Color Blending within 6 cells of open edges
+          // Smooth Neighbor Biome Color Blending within ~240px of open edges
           if (!zone.isCave && !zone.isSky && b !== 1) {
-            const blendEdge = (dist, nbId) => {
-              if (!nbId || dist >= 6) return;
+            const blendCellsX = Math.max(5, Math.round(240 / cellW));
+            const blendCellsY = Math.max(5, Math.round(240 / cellH));
+            const blendEdge = (dist, maxCells, nbId) => {
+              if (!nbId || dist >= maxCells) return;
               const nz = window.KNG.ZONES[nbId];
               if (!nz || !nz.bg) return;
               const nRgb = hexToRgb(nz.bg);
-              const al = ((6 - dist) / 6) * 0.28;
+              const al = ((maxCells - dist) / maxCells) * 0.36;
               mctx.fillStyle = `rgba(${nRgb[0]},${nRgb[1]},${nRgb[2]},${al.toFixed(2)})`;
               mctx.fillRect(dx, dy, tilePx, tilePx);
             };
-            if (nb.north) blendEdge(gy, nb.north);
-            if (nb.south) blendEdge(rows - 1 - gy, nb.south);
-            if (nb.west) blendEdge(gx, nb.west);
-            if (nb.east) blendEdge(cols - 1 - gx, nb.east);
+            if (nb.north) blendEdge(gy, blendCellsY, nb.north);
+            if (nb.south) blendEdge(rows - 1 - gy, blendCellsY, nb.south);
+            if (nb.west) blendEdge(gx, blendCellsX, nb.west);
+            if (nb.east) blendEdge(cols - 1 - gx, blendCellsX, nb.east);
           }
         }
       }
@@ -1343,6 +1356,9 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
   }
 
   function drawStructure(ctx, st, t, campLevels, state) {
+    if (window.KNG.ArkVisualV213 && window.KNG.ArkVisualV213.drawStructure && window.KNG.ArkVisualV213.drawStructure(ctx, st, t, campLevels, state)) {
+      return;
+    }
     if (window.KNG.CampBuildingModels && window.KNG.CampBuildingModels.has(st.type)) {
       return window.KNG.CampBuildingModels.drawBuilding(ctx, st, t, campLevels, state);
     }
@@ -1995,6 +2011,7 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
 
     // Boss Seal Gates — Carved Stone Altar Pedestal with Glowing Seal Slots
     window.KNG.SEAL_GATES.filter(g => g.zoneId === state.zoneId).forEach(gate => {
+      if (window.KNG.ArkVisualV213 && window.KNG.ArkVisualV213.drawSealGate && window.KNG.ArkVisualV213.drawSealGate(ctx, gate, t, state)) return;
       drawShadow(ctx, gate.x, gate.y + 12, 62, 18, 0.36);
       px(ctx, gate.x - 54, gate.y - 10, 108, 22, '#3a4252'); // Altar pedestal base
       px(ctx, gate.x - 46, gate.y - 60, 92, 54, '#242b38');
@@ -2281,6 +2298,8 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         } else if (b.type === 'dino_gate') {
           drawShadow(ctx, b.x, b.y + 14, 46, 13); px(ctx, b.x - 42, b.y - 44, 16, 58, '#6e4728'); px(ctx, b.x + 26, b.y - 44, 16, 58, '#6e4728'); px(ctx, b.x - 46, b.y - 52, 92, 14, '#59391f');
           ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 2; ctx.strokeRect(b.x - 42, b.y - 44, 16, 58); ctx.strokeRect(b.x + 26, b.y - 44, 16, 58); ctx.strokeRect(b.x - 46, b.y - 52, 92, 14);
+        } else if (window.KNG.ArkSurvivalV220 && window.KNG.ArkSurvivalV220.drawDeployable) {
+          window.KNG.ArkSurvivalV220.drawDeployable(ctx, b, t, state);
         }
       } else if (_kind === 4) {
         const sd = _ref;
@@ -3293,35 +3312,49 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       }
     }
 
-    // Night Overlay (GM Toggle / Day-Night Atmosphere)
-    if (state.isNight && !state.diving && !zone.isCave) {
-      ctx.save();
-      ctx.fillStyle = 'rgba(8, 16, 40, 0.32)';
-      ctx.fillRect(0, 0, vw, vh);
-      ctx.restore();
+    // Night & Cave Ambient Lighting (0% shadowBlur)
+    if ((state.isNight || zone.isCave) && !state.diving) {
+      if (window.KNG.ArkSurvivalV220 && window.KNG.ArkSurvivalV220.drawNightLighting) {
+        window.KNG.ArkSurvivalV220.drawNightLighting(ctx, state, zone, camX, camY, vw, vh, t, q);
+      } else if (state.isNight && !zone.isCave) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(8, 16, 40, 0.32)';
+        ctx.fillRect(0, 0, vw, vh);
+        ctx.restore();
+      }
     }
 
     // Layer 2: High-altitude parallax organic cloud wisps (1.26x parallax, stronger when flying, off in caves & underwater!)
     drawOrganicCloudLayer(ctx, state, zone, camX, camY, vw, vh, t, q, 'high_wisp');
 
-    // Subtle Edge Zone-Transition Hints when player walks within 250px of an open border
+    // Crisp Pixel Signpost Pills when player walks within 280px of an open border
     if (zone.neighbors) {
       const nb = zone.neighbors;
       const drawHint = (dist, text, x, y, align) => {
-        if (dist > 250) return;
-        const alpha = Math.max(0.2, Math.min(0.92, (1 - dist / 250) * 0.95));
+        if (dist > 280) return;
+        const alpha = Math.max(0.28, Math.min(0.95, (1 - dist / 280) * 1.1));
         ctx.save();
         ctx.globalAlpha = alpha;
-        ctx.font = 'bold 13px Consolas, monospace';
-        ctx.textAlign = align;
-        ctx.fillStyle = '#0b0d12'; ctx.fillText(text, x + 1, y + 1);
-        ctx.fillStyle = '#ffe994'; ctx.fillText(text, x, y);
+        ctx.font = 'bold 12px Consolas, monospace';
+        const tw = Math.ceil(ctx.measureText(text).width);
+        const pw = tw + 18, ph = 24;
+        const rx = align === 'center' ? Math.round(x - pw / 2) : (align === 'right' ? Math.round(x - pw) : Math.round(x));
+        const ry = Math.round(y - ph / 2);
+        ctx.fillStyle = 'rgba(10, 18, 30, 0.86)';
+        ctx.fillRect(rx, ry, pw, ph);
+        ctx.strokeStyle = 'rgba(255, 211, 92, 0.78)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(rx, ry, pw, ph);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#080c12'; ctx.fillText(text, rx + pw / 2 + 1, ry + ph / 2 + 1);
+        ctx.fillStyle = '#ffe994'; ctx.fillText(text, rx + pw / 2, ry + ph / 2);
         ctx.restore();
       };
-      if (nb.north && window.KNG.ZONES[nb.north]) drawHint(p.y, '▲ ' + window.KNG.ZONES[nb.north].name, vw / 2, 74, 'center');
-      if (nb.south && window.KNG.ZONES[nb.south]) drawHint(zone.height - p.y, '▼ ' + window.KNG.ZONES[nb.south].name, vw / 2, vh - 26, 'center');
-      if (nb.west && window.KNG.ZONES[nb.west]) drawHint(p.x, '◀ ' + window.KNG.ZONES[nb.west].name, 22, vh / 2, 'left');
-      if (nb.east && window.KNG.ZONES[nb.east]) drawHint(zone.width - p.x, window.KNG.ZONES[nb.east].name + ' ▶', vw - 22, vh / 2, 'right');
+      if (nb.north && window.KNG.ZONES[nb.north]) drawHint(p.y, '⬆ ' + window.KNG.ZONES[nb.north].name, vw / 2, 74, 'center');
+      if (nb.south && window.KNG.ZONES[nb.south]) drawHint(zone.height - p.y, '⬇ ' + window.KNG.ZONES[nb.south].name, vw / 2, vh - 30, 'center');
+      if (nb.west && window.KNG.ZONES[nb.west]) drawHint(p.x, '⬅ ' + window.KNG.ZONES[nb.west].name, 20, vh / 2, 'left');
+      if (nb.east && window.KNG.ZONES[nb.east]) drawHint(zone.width - p.x, window.KNG.ZONES[nb.east].name + ' ➡', vw - 20, vh / 2, 'right');
     }
 
     // Tap-Aim 360° / Double-Tap Attack Pixel Marker (Screen Space)

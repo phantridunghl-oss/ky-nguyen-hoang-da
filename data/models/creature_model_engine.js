@@ -1555,7 +1555,8 @@
       const normSc = (window.KNG.getSpeciesNormalizedScale && s)
         ? window.KNG.getSpeciesNormalizedScale(s, (model && model.displayH) || 56)
         : ((entity && entity.scale) || 1);
-      const sc = normSc * (entity && entity.isElite ? 1.25 : 1) * (entity && entity.isBaby ? 0.70 : 1);
+      const propSc = getSpeciesProportionScale(s);
+      const sc = normSc * propSc * (entity && entity.isElite ? 1.25 : 1) * (entity && entity.isBaby ? 0.70 : 1);
       const morph = resolveMorphProfile(s, entity, d);
       const map = model && (model[anchorName] || (model.anchors && model.anchors[anchorName]));
       const pt = (map && (map[d] || map.right)) || { x: 0, y: -16 };
@@ -1602,9 +1603,10 @@
       const baseScale = window.KNG.getSpeciesNormalizedScale
         ? window.KNG.getSpeciesNormalizedScale(spec, model.displayH || 56)
         : ((entity && entity.scale) || 1);
+      const propScale = getSpeciesProportionScale(spec);
       const eliteScale = isElite ? 1.25 : 1.0;
       const babyScale = isBaby ? 0.70 : 1.0;
-      const totalScale = baseScale * eliteScale * babyScale;
+      const totalScale = baseScale * propScale * eliteScale * babyScale;
 
       // Hình Thái Kép v1.8.9: Nhân đồng bộ aspectX / aspectY vào drawW, drawH, spineAnchor, head/mouthAnchor & Shadow
       const morph = resolveMorphProfile(spec, entity, dir);
@@ -2130,9 +2132,98 @@
       }
 
       return out;
-    }
+    },
+
+    getSpeciesProportionScale
   };
 
+  // ========= BẢNG CHUẨN HÓA TỶ LỆ KÍCH THƯỚC TRUNG TÂM (v2.1.5) =========
+  const SPECIES_PROPORTION_SCALE = {
+    // Nhóm Tí Hon (0.62 - 0.72): nhỏ hơn người chơi rõ rệt
+    compy: 0.62,
+    dodo: 0.64,
+    coelacanth: 0.65,
+    lava_beetle: 0.70,
+    recon_drone: 0.72,
+    // Nhóm Nhỏ (0.88 - 1.05)
+    dilo: 0.88,
+    pachy: 0.90,
+    giant_frog: 0.92,
+    swamp_spider: 0.92,
+    giant_beaver: 0.92,
+    raptor: 0.96,
+    electric_ray: 0.96,
+    deinonychus: 0.98,
+    terror_bird: 0.98,
+    chrono_raptor: 1.00,
+    cyber_ptera: 1.00,
+    sabertooth: 1.02,
+    emperor_scorp: 1.02,
+    giant_turtle: 1.04,
+    parasaur: 1.05,
+    // Nhóm Trung Bình (1.05 - 1.18)
+    elk: 1.05,
+    pteranodon: 1.06,
+    unicorn: 1.08,
+    doedicurus: 1.08,
+    ankylosaurus: 1.10,
+    stego: 1.12,
+    carno: 1.12,
+    kirin: 1.12,
+    mecha_stego: 1.14,
+    triceratops: 1.14,
+    cave_bear: 1.14,
+    sarco: 1.14,
+    woolly_rhino: 1.14,
+    argentavis: 1.14,
+    cerberus: 1.15,
+    aether_trike: 1.16,
+    allosaurus: 1.16,
+    griffin: 1.16,
+    rock_drake: 1.16,
+    megalodon: 1.16,
+    plesiosaur: 1.16,
+    phoenix: 1.16,
+    mammoth: 1.18,
+    mecha_megalodon: 1.18,
+    // Nhóm Đỉnh Săn Mồi & Khổng Lồ (1.18 - 1.30)
+    therizinosaurus: 1.20,
+    trex: 1.24,
+    spinosaurus: 1.26,
+    mecha_spino: 1.26,
+    fire_drake: 1.26,
+    ice_wyvern: 1.26,
+    quetzal: 1.26,
+    aether_rex: 1.28,
+    roc: 1.28,
+    mosasaurus: 1.28,
+    tusoteuthis: 1.30,
+    // Siêu Khổng Lồ (1.32 - 1.45)
+    giganotosaurus: 1.34,
+    diplodocus: 1.36,
+    brontosaurus: 1.42,
+    brachiosaurus: 1.45,
+    // 5 Siêu Boss (1.30 - 1.45)
+    boss_arachne: 1.30,
+    boss_wendigo: 1.34,
+    boss_ignis_rex: 1.38,
+    boss_leviathan: 1.40,
+    boss_chronos_prime: 1.45
+  };
+
+  function getSpeciesProportionScale(specOrId) {
+    const id = typeof specOrId === 'string'
+      ? specOrId
+      : (specOrId && (specOrId.id || specOrId.creatureId));
+    if (id && SPECIES_PROPORTION_SCALE[id] !== undefined) {
+      return SPECIES_PROPORTION_SCALE[id];
+    }
+    return 1.0;
+  }
+
+  Engine.SPECIES_PROPORTION_SCALE = SPECIES_PROPORTION_SCALE;
   window.KNG.ModelEngine = Engine;
   window.KNG.getAnatomicalTransform = Engine.getAnatomicalTransform;
+  window.KNG.SPECIES_PROPORTION_SCALE = SPECIES_PROPORTION_SCALE;
+  window.KNG.getSpeciesProportionScale = getSpeciesProportionScale;
 })();

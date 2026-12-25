@@ -262,7 +262,7 @@
           sub: 'Đã kích hoạt • Hạ cánh an toàn chống kẹt',
           zoneId: z.id,
           x: wpSt.x,
-          y: wpSt.y + 84,
+          y: wpSt.y + 104,
           radius: wpSt.r || 42
         });
       }
@@ -471,7 +471,7 @@
       state.player.respawnShield = Math.max(state.player.respawnShield || 0, 3.0);
     }
 
-    state.tpPassThroughTimer = 0.8;
+    state.tpPassThroughTimer = 1.6;
     const targetZone = (KNG.ZONES && KNG.ZONES[opt.zoneId]) || null;
     const safePt = resolveSafePoint(targetZone, opt.x, opt.y, ctx.collidesAt, opt.radius);
     if (typeof ctx.enterZone === 'function') {

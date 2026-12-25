@@ -417,46 +417,46 @@ window.KNG.BOSSES = {
     id: 'boss_arachne', name: 'Nữ Hoàng Độc Tơ Arachne', title: 'Chúa Tể Đầm Lầy',
     shape: 'crab', diet: 'carn', sizeTier: 3, tier: 'boss', isBoss: true,
     color: '#59236e', accent: '#8aff42', elem: 'poison',
-    hp: 8500, atk: 88, spd: 124, armor: 35, lv: 65, scale: 2.3,
+    hp: 45000, atk: 260, spd: 124, armor: 45, lv: 160, scale: 2.3,
     torporImmune: true, empImmune: true, baseTorpor: 0, torporDrain: 0, foodDrain: 0,
-    exp: 4500, xpReward: 4500, zoneId: 'swamp',
-    drops: { chitin: 16, venom: 12, element_crystal: 14, energy_core: 4, boss_tribute: 1 }
+    exp: 18000, xpReward: 18000, zoneId: 'swamp',
+    drops: { chitin: 18, venom: 14, element_crystal: 18, energy_core: 6, boss_tribute: 1 }
   },
   boss_wendigo: {
     id: 'boss_wendigo', name: 'Cự Viên Wendigo Titan', title: 'Cự Viên Băng Đỉnh',
     shape: 'mammoth', diet: 'carn', sizeTier: 3, tier: 'boss', isBoss: true,
     color: '#386f99', accent: '#b8f7ff', elem: 'ice',
-    hp: 11500, atk: 104, spd: 126, armor: 45, lv: 75, scale: 2.35,
+    hp: 75000, atk: 360, spd: 126, armor: 55, lv: 200, scale: 2.35,
     torporImmune: true, empImmune: true, baseTorpor: 0, torporDrain: 0, foodDrain: 0,
-    exp: 6200, xpReward: 6200, zoneId: 'snow_peaks',
-    drops: { prime_meat: 10, fur: 16, hide: 12, ice_crystal: 14, element_crystal: 18, boss_tribute: 1 }
+    exp: 28000, xpReward: 28000, zoneId: 'snow_peaks',
+    drops: { prime_meat: 12, fur: 18, hide: 14, ice_crystal: 16, element_crystal: 24, energy_core: 8, boss_tribute: 1 }
   },
   boss_ignis_rex: {
     id: 'boss_ignis_rex', name: 'Hỏa Long Vương Ignis Rex', title: 'Hỏa Long Vương',
     shape: 'rex', diet: 'carn', sizeTier: 3, tier: 'boss', isBoss: true,
     color: '#cf2a1b', accent: '#ffe04a', elem: 'fire',
-    hp: 15500, atk: 122, spd: 128, armor: 55, lv: 85, scale: 2.45,
+    hp: 115000, atk: 480, spd: 128, armor: 65, lv: 240, scale: 2.45,
     torporImmune: true, empImmune: true, baseTorpor: 0, torporDrain: 0, foodDrain: 0,
-    exp: 8500, xpReward: 8500, zoneId: 'steel_ruins',
-    drops: { prime_meat: 12, hide: 14, bone: 14, lava_stone: 14, element_crystal: 22, energy_core: 5, boss_tribute: 1 }
+    exp: 42000, xpReward: 42000, zoneId: 'volcano_ash',
+    drops: { prime_meat: 14, hide: 16, bone: 16, lava_stone: 16, element_crystal: 30, energy_core: 10, boss_tribute: 1 }
   },
   boss_chronos_prime: {
     id: 'boss_chronos_prime', name: 'Thần Lõi Chronos Prime', title: 'Thần Lõi Kỷ Nguyên Thép',
     shape: 'rex', diet: 'mecha', mecha: true, laserCannon: true, sizeTier: 3, tier: 'boss', isBoss: true,
     color: '#263854', accent: '#00f7ff', elem: 'lightning',
-    hp: 26000, atk: 158, spd: 136, armor: 80, lv: 100, scale: 2.7,
+    hp: 240000, atk: 740, spd: 136, armor: 90, lv: 320, scale: 2.7,
     torporImmune: true, empImmune: true, baseTorpor: 0, torporDrain: 0, foodDrain: 0,
-    exp: 16000, xpReward: 16000, zoneId: 'steel_ruins',
-    drops: { tech_scrap: 32, alloy: 36, oil: 14, element_crystal: 36, energy_core: 14, chip: 22, boss_tribute: 2 }
+    exp: 95000, xpReward: 95000, zoneId: 'steel_ruins',
+    drops: { tech_scrap: 36, alloy: 40, oil: 16, element_crystal: 48, energy_core: 18, chip: 24, boss_tribute: 2 }
   },
   boss_leviathan: {
     id: 'boss_leviathan', name: 'Leviathan Kraken', title: 'Thủy Thần Vực Thẳm',
     shape: 'kraken', habitat: 'water', diet: 'carn', sizeTier: 3, tier: 'boss', isBoss: true,
     color: '#1b3b6f', accent: '#36f5ff', elem: 'ice',
-    hp: 20000, atk: 138, spd: 122, armor: 65, lv: 95, scale: 2.6,
+    hp: 155000, atk: 580, spd: 122, armor: 75, lv: 270, scale: 2.6,
     torporImmune: true, empImmune: true, baseTorpor: 0, torporDrain: 0, foodDrain: 0,
-    exp: 11500, xpReward: 11500, zoneId: 'deep_ocean', underwaterOnly: true,
-    drops: { prime_meat: 10, black_pearl: 18, pearl: 22, element_crystal: 28, energy_core: 8, boss_tribute: 2 }
+    exp: 58000, xpReward: 58000, zoneId: 'deep_ocean', underwaterOnly: true,
+    drops: { prime_meat: 12, black_pearl: 20, pearl: 24, element_crystal: 36, energy_core: 12, boss_tribute: 2 }
   }
 };
 
@@ -607,31 +607,31 @@ window.KNG.getAttackProfile = function(spec) {
   }
   const id = spec.id || '';
   if (id.startsWith('boss_')) {
-    const bodyRadius = 46, meleeReach = 112;
+    const bodyRadius = 46, meleeReach = 152;
     return { bodyRadius, meleeReach, range: meleeReach + bodyRadius, arc: Math.PI, cd: 1.3, style: 'aoe', attackStyle, knockback: 72, canRoar: true, bossTelegraph: 0.55, projColor: spec.accent || '#ff6b4a' };
   }
   if (GIANT_APEX_IDS.has(id)) {
     const bodyRadius = 32;
-    const meleeReach = (id === 'trex' || id === 'spinosaurus' || id === 'aether_rex' || id === 'mecha_spino') ? 102 : 88;
-    const arc = (id === 'trex' || id === 'spinosaurus' || id === 'tusoteuthis') ? 145 * Math.PI / 180 : 130 * Math.PI / 180;
+    const meleeReach = (id === 'trex' || id === 'spinosaurus' || id === 'aether_rex' || id === 'mecha_spino') ? 148 : 128;
+    const arc = (id === 'trex' || id === 'spinosaurus' || id === 'tusoteuthis') ? 150 * Math.PI / 180 : 138 * Math.PI / 180;
     return { bodyRadius, meleeReach, range: meleeReach + bodyRadius, arc, cd: 1.25, style: 'aoe', attackStyle, knockback: 54, canRoar: true, projColor: spec.accent || '#ff9436' };
   }
   if (CLEAVE_IDS.has(id)) {
     const bodyRadius = id === 'mammoth' ? 32 : 26;
-    const meleeReach = (id === 'triceratops' || id === 'ankylosaurus' || id === 'mammoth' || id === 'aether_trike') ? 78 : 68;
-    const arc = (id === 'stego' || id === 'ankylosaurus' || id === 'mecha_stego') ? 168 * Math.PI / 180 : 150 * Math.PI / 180;
+    const meleeReach = (id === 'triceratops' || id === 'ankylosaurus' || id === 'mammoth' || id === 'aether_trike') ? 112 : 98;
+    const arc = (id === 'stego' || id === 'ankylosaurus' || id === 'mecha_stego') ? 172 * Math.PI / 180 : 155 * Math.PI / 180;
     return { bodyRadius, meleeReach, range: meleeReach + bodyRadius, arc, cd: 1.12, style: 'cleave', attackStyle, knockback: 68, canRoar: (spec.sizeTier || 2) >= 2 || id === 'cave_bear', projColor: spec.accent || '#f5dfb8' };
   }
   if (MID_PRED_IDS.has(id)) {
     const bodyRadius = 20;
-    const meleeReach = (id === 'sabertooth' || id === 'chrono_raptor' || id === 'argentavis' || id === 'emperor_scorp') ? 56 : 48;
-    return { bodyRadius, meleeReach, range: meleeReach + bodyRadius, arc: 100 * Math.PI / 180, cd: 0.85, style: 'bite', attackStyle, knockback: 22, canRoar: id === 'sabertooth' || id === 'raptor' || id === 'deinonychus', projColor: spec.accent || '#ffe169' };
+    const meleeReach = (id === 'sabertooth' || id === 'chrono_raptor' || id === 'argentavis' || id === 'emperor_scorp') ? 78 : 68;
+    return { bodyRadius, meleeReach, range: meleeReach + bodyRadius, arc: 108 * Math.PI / 180, cd: 0.85, style: 'bite', attackStyle, knockback: 22, canRoar: id === 'sabertooth' || id === 'raptor' || id === 'deinonychus', projColor: spec.accent || '#ffe169' };
   }
   if (TIER1_SMALL_IDS.has(id) || (spec.sizeTier || 1) <= 1) {
-    const bodyRadius = 16, meleeReach = id === 'dodo' ? 28 : 34;
-    return { bodyRadius, meleeReach, range: meleeReach + bodyRadius, arc: 75 * Math.PI / 180, cd: 0.78, style: 'bite', attackStyle, knockback: 12, canRoar: false, projColor: spec.accent || '#ffe169' };
+    const bodyRadius = 16, meleeReach = id === 'dodo' ? 34 : 42;
+    return { bodyRadius, meleeReach, range: meleeReach + bodyRadius, arc: 82 * Math.PI / 180, cd: 0.78, style: 'bite', attackStyle, knockback: 12, canRoar: false, projColor: spec.accent || '#ffe169' };
   }
-  return { bodyRadius: 22, meleeReach: 50, range: 72, arc: 100 * Math.PI / 180, cd: 0.9, style: 'bite', attackStyle, knockback: 20, canRoar: false, projColor: spec.accent || '#ffe169' };
+  return { bodyRadius: 22, meleeReach: 70, range: 92, arc: 108 * Math.PI / 180, cd: 0.9, style: 'bite', attackStyle, knockback: 20, canRoar: false, projColor: spec.accent || '#ffe169' };
 };
 
 // Special Skills Registry (4 Physics Trajectories: parabolic_lob, cone_breath, railgun/lightning_arc, physics_charge)
@@ -640,28 +640,28 @@ window.KNG.getCreatureSpecial = function(spec, element) {
   const id = spec.id || '';
   // Biological species-specific specials
   if (id === 'dilo' || id === 'emperor_scorp') {
-    return { id: 'acid_fan', name: 'Quạt Độc Axit', icon: '🧪', cls: 'ms-poison', color: '#7dff42', cd: 4.5, aiCd: 6.2, staCost: 24, range: 250, minRange: 55, halfAngle: 0.36, dmgMult: 1.25, pattern: 'cone_breath', status: 'poison', status2: 'acid' };
+    return { id: 'acid_fan', name: 'Quạt Độc Axit', icon: '🧪', cls: 'ms-poison', color: '#7dff42', cd: 4.5, aiCd: 6.2, staCost: 24, range: 340, minRange: 0, halfAngle: 0.46, dmgMult: 1.25, pattern: 'cone_breath', status: 'poison', status2: 'acid' };
   }
   if (id === 'swamp_spider' || id === 'boss_arachne') {
-    return { id: 'web_lob', name: 'Bóng Tơ Nhện', icon: '🕸️', cls: 'ms-poison', color: id === 'boss_arachne' ? '#9dff57' : '#e2e8f0', cd: 4.5, aiCd: 6.0, staCost: 25, range: 360, minRange: 130, speed: 410, peakZ: 62, dmgMult: 1.15, pattern: 'parabolic_lob', status: id === 'boss_arachne' ? 'poison' : 'frost', status2: id === 'boss_arachne' ? 'acid' : undefined, splashR: 60, slow45: true };
+    return { id: 'web_lob', name: 'Bóng Tơ Nhện', icon: '🕸️', cls: 'ms-poison', color: id === 'boss_arachne' ? '#9dff57' : '#e2e8f0', cd: 4.5, aiCd: 6.0, staCost: 25, range: 390, minRange: 0, speed: 430, peakZ: 62, dmgMult: 1.15, pattern: 'parabolic_lob', status: id === 'boss_arachne' ? 'poison' : 'frost', status2: id === 'boss_arachne' ? 'acid' : undefined, splashR: 82, slow45: true };
   }
   if (id === 'electric_ray') {
-    return { id: 'shock_pulse', name: 'Xung Điện Nước', icon: '⚡', cls: 'ms-lightning', color: '#ffe545', cd: 4.5, aiCd: 6.5, staCost: 25, range: 220, speed: 0, dmgMult: 1.3, pattern: 'aoe_pulse', status: 'shock', chainCount: 2, chainRange: 140 };
+    return { id: 'shock_pulse', name: 'Xung Điện Nước', icon: '⚡', cls: 'ms-lightning', color: '#ffe545', cd: 4.5, aiCd: 6.5, staCost: 25, range: 310, speed: 0, dmgMult: 1.3, pattern: 'aoe_pulse', status: 'shock', chainCount: 2, chainRange: 185 };
   }
   if (id === 'lava_beetle') {
-    return { id: 'lava_glob', name: 'Cầu Dung Nham', icon: '🌋', cls: 'ms-fire', color: '#ff6a26', cd: 4.5, aiCd: 6.2, staCost: 28, range: 360, minRange: 140, speed: 410, peakZ: 68, dmgMult: 1.35, pattern: 'parabolic_lob', splashR: 72, status: 'burn' };
+    return { id: 'lava_glob', name: 'Cầu Dung Nham', icon: '🌋', cls: 'ms-fire', color: '#ff6a26', cd: 4.5, aiCd: 6.2, staCost: 28, range: 390, minRange: 0, speed: 430, peakZ: 68, dmgMult: 1.35, pattern: 'parabolic_lob', splashR: 94, status: 'burn' };
   }
   if (id === 'boss_ignis_rex') {
-    return { id: 'ignis_lob', name: 'Cầu Dung Nham Vương', icon: '🌋', cls: 'ms-fire', color: '#ff511c', cd: 5.5, aiCd: 5.8, staCost: 38, range: 420, minRange: 160, speed: 430, peakZ: 82, dmgMult: 1.55, pattern: 'parabolic_lob', splashR: 96, status: 'burn' };
+    return { id: 'ignis_lob', name: 'Cầu Dung Nham Vương', icon: '🌋', cls: 'ms-fire', color: '#ff511c', cd: 5.5, aiCd: 5.8, staCost: 38, range: 440, minRange: 0, speed: 450, peakZ: 82, dmgMult: 1.55, pattern: 'parabolic_lob', splashR: 118, status: 'burn' };
   }
   if (id === 'boss_wendigo') {
-    return { id: 'ice_boulder', name: 'Tảng Băng Ném', icon: '❄️', cls: 'ms-ice', color: '#7be8ff', cd: 5.5, aiCd: 6.0, staCost: 36, range: 400, minRange: 150, speed: 420, peakZ: 74, dmgMult: 1.45, pattern: 'parabolic_lob', splashR: 84, status: 'frost' };
+    return { id: 'ice_boulder', name: 'Tảng Băng Ném', icon: '❄️', cls: 'ms-ice', color: '#7be8ff', cd: 5.5, aiCd: 6.0, staCost: 36, range: 420, minRange: 0, speed: 440, peakZ: 74, dmgMult: 1.45, pattern: 'parabolic_lob', splashR: 106, status: 'frost' };
   }
   if (id === 'fire_drake') {
-    return { id: 'fire_breath', name: 'Luồng Lửa Rồng', icon: '🔥', cls: 'ms-fire', color: '#ff6a26', cd: 7.0, aiCd: 6.8, staCost: 40, range: 280, minRange: 75, halfAngle: 0.42, dmgMult: 1.45, pattern: 'cone_breath', status: 'burn' };
+    return { id: 'fire_breath', name: 'Luồng Lửa Rồng', icon: '🔥', cls: 'ms-fire', color: '#ff6a26', cd: 7.0, aiCd: 6.8, staCost: 40, range: 380, minRange: 0, halfAngle: 0.54, dmgMult: 1.45, pattern: 'cone_breath', status: 'burn' };
   }
   if (id === 'ice_wyvern') {
-    return { id: 'ice_breath', name: 'Luồng Băng Rồng', icon: '❄️', cls: 'ms-ice', color: '#4be0ff', cd: 6.0, aiCd: 6.6, staCost: 34, range: 280, minRange: 75, halfAngle: 0.42, dmgMult: 1.38, pattern: 'cone_breath', status: 'frost' };
+    return { id: 'ice_breath', name: 'Luồng Băng Rồng', icon: '❄️', cls: 'ms-ice', color: '#4be0ff', cd: 6.0, aiCd: 6.6, staCost: 34, range: 380, minRange: 0, halfAngle: 0.54, dmgMult: 1.38, pattern: 'cone_breath', status: 'frost' };
   }
   // 8 Mecha Legion
   if (id === 'recon_drone' || id === 'cyber_ptera') {
@@ -674,23 +674,23 @@ window.KNG.getCreatureSpecial = function(spec, element) {
     return { id: 'emp_charge', name: 'Lao Ủi EMP', icon: '🧲', cls: 'ms-mecha', color: '#2ae8ff', cd: 6.0, aiCd: 6.8, staCost: 34, range: 290, minRange: 110, speed: 460, dur: 0.46, dmgMult: 1.5, stunDur: 0.8, knockback: 95, empBurst: true, pattern: 'physics_charge', status: 'shock' };
   }
   if (id === 'mecha_stego') {
-    return { id: 'stego_missiles', name: 'Loạt Gai Tên Lửa', icon: '🚀', cls: 'ms-mecha', color: '#ffe14a', cd: 6.0, aiCd: 7.0, staCost: 36, range: 360, minRange: 130, speed: 540, dmgMult: 1.1, pattern: 'cone3', splashR: 52 };
+    return { id: 'stego_missiles', name: 'Loạt Gai Tên Lửa', icon: '🚀', cls: 'ms-mecha', color: '#ffe14a', cd: 6.0, aiCd: 7.0, staCost: 36, range: 390, minRange: 0, speed: 560, dmgMult: 1.1, pattern: 'cone3', splashR: 72 };
   }
   if (id === 'mecha_spino' || id === 'mecha_megalodon' || id === 'aether_rex' || id === 'boss_chronos_prime') {
-    return { id: 'railgun', name: 'Pháo Railgun Hạt Nhân', icon: '⚡', cls: 'ms-mecha', color: '#00f7ff', cd: 8.0, aiCd: 8.0, staCost: 45, range: 400, minRange: 160, chargeTime: 0.35, knockback: 65, dmgMult: 2.1, pattern: 'railgun', status: 'shock' };
+    return { id: 'railgun', name: 'Pháo Railgun Hạt Nhân', icon: '⚡', cls: 'ms-mecha', color: '#00f7ff', cd: 8.0, aiCd: 8.0, staCost: 45, range: 430, minRange: 0, chargeTime: 0.35, knockback: 65, dmgMult: 2.1, pattern: 'railgun', status: 'shock' };
   }
   // Elemental variants (fire / ice / lightning / poison)
   if (element === 'fire') {
-    return { id: 'elem_fire', name: 'Cầu Lửa Nguyên Tố', icon: '🔥', cls: 'ms-fire', color: '#ff6a26', cd: 6.0, aiCd: 7.0, staCost: 32, range: 360, minRange: 140, speed: 420, peakZ: 64, dmgMult: 1.4, pattern: 'parabolic_lob', splashR: 64, status: 'burn' };
+    return { id: 'elem_fire', name: 'Cầu Lửa Nguyên Tố', icon: '🔥', cls: 'ms-fire', color: '#ff6a26', cd: 6.0, aiCd: 7.0, staCost: 32, range: 390, minRange: 0, speed: 440, peakZ: 64, dmgMult: 1.4, pattern: 'parabolic_lob', splashR: 84, status: 'burn' };
   }
   if (element === 'ice') {
-    return { id: 'elem_ice', name: 'Lao Băng Tinh Thể', icon: '❄️', cls: 'ms-ice', color: '#4be0ff', cd: 6.0, aiCd: 7.0, staCost: 32, range: 350, minRange: 120, speed: 600, dmgMult: 1.4, pattern: 'single', status: 'frost' };
+    return { id: 'elem_ice', name: 'Lao Băng Tinh Thể', icon: '❄️', cls: 'ms-ice', color: '#4be0ff', cd: 6.0, aiCd: 7.0, staCost: 32, range: 380, minRange: 0, speed: 620, dmgMult: 1.4, pattern: 'single', status: 'frost' };
   }
   if (element === 'lightning') {
-    return { id: 'elem_lightning', name: 'Tia Sét Hồ Quang', icon: '⚡', cls: 'ms-lightning', color: '#ffe545', cd: 6.0, aiCd: 7.0, staCost: 32, range: 340, minRange: 140, dmgMult: 1.45, pattern: 'lightning_arc', status: 'shock', chainCount: 2, chainRange: 140 };
+    return { id: 'elem_lightning', name: 'Tia Sét Hồ Quang', icon: '⚡', cls: 'ms-lightning', color: '#ffe545', cd: 6.0, aiCd: 7.0, staCost: 32, range: 380, minRange: 0, dmgMult: 1.45, pattern: 'lightning_arc', status: 'shock', chainCount: 2, chainRange: 175 };
   }
   if (element === 'poison') {
-    return { id: 'elem_poison', name: 'Đạn Khí Độc', icon: '☣️', cls: 'ms-poison', color: '#7dff42', cd: 6.0, aiCd: 7.0, staCost: 32, range: 320, minRange: 130, speed: 410, peakZ: 58, dmgMult: 1.3, pattern: 'parabolic_lob', splashR: 60, status: 'poison', status2: 'acid' };
+    return { id: 'elem_poison', name: 'Đạn Khí Độc', icon: '☣️', cls: 'ms-poison', color: '#7dff42', cd: 6.0, aiCd: 7.0, staCost: 32, range: 360, minRange: 0, speed: 430, peakZ: 58, dmgMult: 1.3, pattern: 'parabolic_lob', splashR: 80, status: 'poison', status2: 'acid' };
   }
   return window.KNG.getCreatureBioSkill(spec);
 };
@@ -700,19 +700,19 @@ window.KNG.getCreatureBioSkill = function(spec) {
   if (!spec) return null;
   const id = spec.id || '';
   if (id === 'raptor' || id === 'deinonychus' || id === 'sabertooth') {
-    return { id: 'predator_pounce', name: 'Cú Vồ Săn Mồi', icon: '🐾', cls: 'ms-roar', color: spec.accent || '#ffe18a', cd: 5.5, aiCd: 6.8, staCost: 24, range: 170, minRange: 65, speed: 520, dur: 0.31, dmgMult: 1.45, slowDur: 2.0, status: 'bleed', pattern: 'predator_pounce' };
+    return { id: 'predator_pounce', name: 'Cú Vồ Săn Mồi', icon: '🐾', cls: 'ms-roar', color: spec.accent || '#ffe18a', cd: 5.5, aiCd: 6.8, staCost: 24, range: 270, minRange: 0, speed: 620, dur: 0.42, dmgMult: 1.45, slowDur: 2.0, status: 'bleed', pattern: 'predator_pounce' };
   }
   if (id === 'pteranodon' || id === 'cyber_ptera') {
-    return { id: 'barrel_roll', name: 'Xoáy Mũi Khoan', icon: '🌀', cls: 'ms-ice', color: '#d8f6ff', cd: 5.5, aiCd: 6.8, staCost: 28, range: 240, minRange: 70, speed: 580, dur: 0.40, dmgMult: 1.75, knockback: 55, pattern: 'barrel_roll' };
+    return { id: 'barrel_roll', name: 'Xoáy Mũi Khoan', icon: '🌀', cls: 'ms-ice', color: '#d8f6ff', cd: 5.5, aiCd: 6.8, staCost: 28, range: 320, minRange: 0, speed: 660, dur: 0.48, dmgMult: 1.75, knockback: 55, pattern: 'barrel_roll' };
   }
   if (id === 'argentavis' || id === 'quetzal' || id === 'fire_drake' || id === 'ice_wyvern') {
-    return { id: 'wing_gust', name: 'Cuồng Phong Đập Cánh', icon: '🌪️', cls: 'ms-ice', color: '#e8fbff', cd: 5.5, aiCd: 7.0, staCost: 26, range: 210, dmgMult: 1.1, knockback: 145, pattern: 'wing_gust' };
+    return { id: 'wing_gust', name: 'Cuồng Phong Đập Cánh', icon: '🌪️', cls: 'ms-ice', color: '#e8fbff', cd: 5.5, aiCd: 7.0, staCost: 26, range: 300, dmgMult: 1.1, knockback: 145, pattern: 'wing_gust' };
   }
   if (id === 'sarco' || id === 'megalodon') {
-    return { id: 'death_roll', name: id === 'megalodon' ? 'Cuồng Xé Cá Mập' : 'Cú Xoay Xé Xác', icon: '🦈', cls: 'ms-fire', color: '#ff4a5e', cd: 6.0, aiCd: 7.0, staCost: 28, range: 150, dmgMult: 0.58, hits: 3, status: 'bleed', pattern: 'death_roll' };
+    return { id: 'death_roll', name: id === 'megalodon' ? 'Cuồng Xé Cá Mập' : 'Cú Xoay Xé Xác', icon: '🦈', cls: 'ms-fire', color: '#ff4a5e', cd: 6.0, aiCd: 7.0, staCost: 28, range: 220, dmgMult: 0.58, hits: 3, status: 'bleed', pattern: 'death_roll' };
   }
   if (id === 'ankylosaurus' || id === 'stego' || id === 'mammoth') {
-    return { id: 'earthshaker', name: 'Chấn Động Đập Đất', icon: '💥', cls: 'ms-roar', color: '#e0b46a', cd: 6.5, aiCd: 7.5, staCost: 30, range: 150, dmgMult: 1.45, stunDur: 1.0, knockback: 85, pattern: 'earthshaker' };
+    return { id: 'earthshaker', name: 'Chấn Động Đập Đất', icon: '💥', cls: 'ms-roar', color: '#e0b46a', cd: 6.5, aiCd: 7.5, staCost: 30, range: 250, dmgMult: 1.45, stunDur: 1.0, knockback: 85, pattern: 'earthshaker' };
   }
   if (id === 'triceratops' || id === 'woolly_rhino' || id === 'pachy' || id === 'carno' || id === 'elk') {
     return { id: 'phys_charge', name: 'Lao Ủi Bất Khả Cản', icon: '💨', cls: 'ms-fire', color: spec.accent || '#ffe08a', cd: 5.5, aiCd: 6.8, staCost: 30, range: 290, minRange: 110, speed: 460, dur: 0.46, dmgMult: 1.5, stunDur: 0.8, knockback: 90, pattern: 'physics_charge' };

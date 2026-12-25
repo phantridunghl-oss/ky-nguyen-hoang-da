@@ -1,4 +1,4 @@
-﻿const CACHE_NAME = 'knhd-cache-v2.1.2';
+﻿const CACHE_NAME = 'knhd-cache-v2.2.0';
 const ASSETS = [
   './',
   './index.html',
@@ -103,6 +103,8 @@ const ASSETS = [
   './data/models/ark_qol_perf_pack_v210.js',
   './data/models/ark_world_admin_v211.js',
   './data/models/ark_respawn_selector_v212.js',
+  './data/models/ark_visual_terrain_v213.js',
+  './data/models/ark_survival_expansion_v220.js',
   './js/game.js',
   './data/models/ark_spawn_ecology_v194.js',
   './data/models/ark_inventory_ux_v194.js',

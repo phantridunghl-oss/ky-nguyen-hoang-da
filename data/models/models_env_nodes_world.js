@@ -38,11 +38,11 @@
   // 1. 5 BẬC KÍCH THƯỚC TỰ NHIÊN & BÁN KÍNH VA CHẠM ĐÁ/KHOÁNG SẢN
   // ------------------------------------------------------------------------
   const SIZE_TIERS = [
-    { id: 'small',   scale: 0.65, radius: 10 },
-    { id: 'compact', scale: 0.85, radius: 13 },
-    { id: 'medium',  scale: 1.00, radius: 16 },
-    { id: 'large',   scale: 1.35, radius: 21 },
-    { id: 'giant',   scale: 1.75, radius: 27 }
+    { id: 'small',   scale: 0.62, radius: 10 },
+    { id: 'compact', scale: 0.82, radius: 13 },
+    { id: 'medium',  scale: 1.05, radius: 17 },
+    { id: 'large',   scale: 1.42, radius: 22 },
+    { id: 'giant',   scale: 1.88, radius: 29 }
   ];
   const TIER_WEIGHTS = [0, 1, 1, 2, 2, 2, 3, 3, 4];
 

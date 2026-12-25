@@ -559,7 +559,11 @@
         const time = t || 0;
         const seedPhase = (traits.hash % 628) * 0.01;
         const shakeVal = node.shakeT > 0 ? Math.sin(time * 58) * Math.min(1, node.shakeT * 5) * 4.2 : 0;
-        const windAmp = (traits.style === 'cactus' || traits.style === 'baobab') ? 0.6 : (2.4 * Math.min(1.4, scale));
+        const windAmp = (traits.style === 'cactus' || traits.style === 'baobab' || traits.style === 'crystal_tree')
+          ? 0.35
+          : ((traits.style === 'giant_redwood' || traits.style === 'banyan')
+            ? 0.85 * Math.min(1.25, scale)
+            : 1.15 * Math.min(1.25, scale));
         const windSway = Math.sin(time * 1.85 + seedPhase) * windAmp;
 
         const tr = F.bakeTrunk(z, traits.variant, traits.style, traits.shadeShift);
@@ -612,11 +616,12 @@
         // Vết đẽo trên thân khi chặt (dịch đồng bộ theo anchorShiftY)
         if (dmgStage > 0) drawChopNotch(ctx, sx, y + anchorShiftY, scale, dmgStage);
 
-        // Vẽ tán lá đung đưa gió lệch pha (dịch đúng theo anchorShiftY để khớp khít thân)
+        // Vẽ tán lá đung đưa gió lệch pha (khớp khít cổ thân ở mọi dáng & sizeTier)
         const cw = Math.round(cp.width * scale);
         const ch = Math.round(cp.height * scale);
         const cx = Math.round(sx + windSway);
-        const canopyTopY = Math.round(y - 84 * scale + anchorShiftY);
+        const canopyYOff = (typeof F.getCanopyYOffset === 'function') ? F.getCanopyYOffset(traits.style) : 72;
+        const canopyTopY = Math.round(y - canopyYOff * scale + anchorShiftY);
         ctx.save();
         if (fadeCanopy) ctx.globalAlpha = 0.45;
         if (traits.flipX) {
@@ -646,14 +651,14 @@
         const seedPhase = (traits.hash % 628) * 0.01;
         const shake = node.shakeT > 0 ? Math.sin(time * 52) * 3 : 0;
         const sway = Math.sin(time * 2.4 + seedPhase) * 1.1;
-        const scale = Math.max(0.75, Math.min(1.45, traits.scale * 1.05));
+        const scale = Math.max(0.82, Math.min(1.25, traits.scale * 0.78));
         const x = Math.round((node.x || 0) + shake + sway);
         const y = Math.round(node.y || 0);
         const shadowY = y + 1;
-        const bw = Math.round(spr.width * scale);
-        const bh = Math.round(spr.height * scale);
+        const bw = Math.round(44 * scale);
+        const bh = Math.round(34 * scale);
 
-        const bushFootPx = bm ? (bm.bottomY + 1) * scale : (24 * scale);
+        const bushFootPx = bm ? (bm.bottomY + 1) * (bh / Math.max(1, spr.height)) : (22 * scale);
         const bushTopY = Math.round((shadowY + 1) - bushFootPx);
 
         ctx.save();
@@ -694,12 +699,12 @@
         const time = t || 0;
         const seedPhase = (traits.hash % 628) * 0.01;
         const sway = Math.round(Math.sin(time * 2.7 + seedPhase) * 1.2);
-        const scale = Math.max(0.75, Math.min(1.35, deco.scale || 1.0));
+        const scale = Math.max(0.78, Math.min(1.15, deco.scale || 1.0));
         const x = Math.round((deco.x || 0) + sway);
         const y = Math.round(deco.y || 0);
-        const dw = Math.round(spr.width * scale);
-        const dh = Math.round(spr.height * scale);
-        const footPx = dm ? (dm.bottomY + 1) * scale : (dh - 2);
+        const dw = Math.round(30 * scale);
+        const dh = Math.round(30 * scale);
+        const footPx = dm ? (dm.bottomY + 1) * (dh / Math.max(1, spr.height)) : (dh - 2);
         const topY = Math.round((y + 1) - footPx);
 
         ctx.save();
@@ -1147,7 +1152,7 @@
     const T = HD_TEXEL;
     const S = 4;
 
-    const rampH = Math.min(fh, Math.round(16 + drop * 5));
+    const rampH = Math.min(fh, Math.round(20 + drop * 6));
     const baseTopY = fy + fh - rampH;
     const baseBotY = fy + fh;
 
@@ -1195,6 +1200,14 @@
       cctx.fillStyle = rampDark;
       cctx.fillRect(lx, topY + hLight + hMid, wSpan, hDark);
 
+      // Bậc bước chân đá/đất tự nhiên giúp nhận diện dốc leo được rõ hơn so với vách đứng
+      if (ox % 12 === 0 && hMid >= 6) {
+        cctx.fillStyle = rampLight;
+        cctx.fillRect(lx, topY + hLight + 2, Math.min(wSpan, 6), T);
+        cctx.fillStyle = rampDark;
+        cctx.fillRect(lx, topY + hLight + 4, Math.min(wSpan, 6), T);
+      }
+
       // Rải hạt sỏi/đất mịn li ti để dốc trông tự nhiên
       if (hTop > 218 && hMid >= 4) {
         cctx.fillStyle = rampDark;
@@ -1203,6 +1216,16 @@
         cctx.fillStyle = rampLight;
         cctx.fillRect(lx + (wSpan > 2 ? 2 : 0), topY + hLight + hMid, T, T);
       }
+    }
+
+    // Viền dẫn hướng 2 bên rìa dốc để phân biệt rõ với vách đá
+    if (!contW && fx + insetL > 0 && fx < CHUNK_CANVAS_PX) {
+      cctx.fillStyle = rampDark;
+      cctx.fillRect(fx + insetL, baseTopY, T, rampH);
+    }
+    if (!contE && fx + fw - insetR < CHUNK_CANVAS_PX && fx + fw > 0) {
+      cctx.fillStyle = rampDark;
+      cctx.fillRect(fx + fw - insetR - T, baseTopY, T, rampH);
     }
 
     // Rìa đất lởm chởm 2 bên nếu đầu dốc không nối với ô dốc kề
@@ -1239,7 +1262,7 @@
    */
   function drawConnectedCliffStrip(cctx, fx, fy, fw, fh, wx0, wy0, drop, contW, contE, theme, seed) {
     const isLow = drop === 1;
-    const cliffH = Math.min(fh, isLow ? 16 : Math.round(22 + drop * 5));
+    const cliffH = Math.min(fh, drop === 1 ? 24 : (drop === 2 ? 34 : 44));
     const topY = fy + fh - cliffH;
     const T = HD_TEXEL;
 
@@ -1252,9 +1275,9 @@
     const capTable = isLow ? CAP_INSET_6 : CAP_INSET_8;
     const capSteps = capTable.length; // Số lát 2px dùng để bo tròn đầu dải
 
-    const lipEnd = isLow ? 3 : 4;
-    const baseEnd = Math.round(cliffH * 0.56);
-    const midEnd = Math.round(cliffH * 0.84);
+    const lipEnd = 4;
+    const baseEnd = Math.round(cliffH * 0.54);
+    const midEnd = Math.round(cliffH * 0.82);
 
     // Nếu cả 2 bên đều nối liền (nội bộ dải) -> vẽ thẳng 4 dải chữ nhật siêu nhanh!
     if (contW && contE) {
@@ -1301,22 +1324,117 @@
       }
     }
 
-    // Chi tiết vân đá / rãnh bóng vừa trên vách cao (drop >= 2) theo tọa độ world
-    if (!isLow && cliffH >= 20) {
-      const strataY = topY + Math.floor(cliffH * 0.36);
-      const startX = contW ? fx : (fx + 4);
-      const endX = contE ? (fx + fw) : (fx + fw - 4);
-      cctx.fillStyle = colMid;
-      for (let lx = startX; lx < endX; lx += 8) {
-        if (lx + 8 <= 0 || lx >= CHUNK_CANVAS_PX) continue;
-        const h = fastHashByte((wx0 + lx) >> 3, (wy0 + strataY) >> 3, seed + 227);
-        if (h > 96) {
-          const segW = Math.min(6, endX - lx);
-          const yJit = (h & 1) ? 2 : 0;
-          cctx.fillRect(lx, strataY + yJit, segW, T);
-        }
+    // Mép cỏ / tuyết / đá rủ lởm chởm ở đỉnh vách + vân đá phân lớp & vết nứt dọc
+    const startX = contW ? fx : (fx + 4);
+    const endX = contE ? (fx + fw) : (fx + fw - 4);
+    const strataY1 = topY + Math.floor(cliffH * 0.34);
+    const strataY2 = topY + Math.floor(cliffH * 0.64);
+    for (let lx = startX; lx < endX; lx += 8) {
+      if (lx + 8 <= 0 || lx >= CHUNK_CANVAS_PX) continue;
+      const h = fastHashByte((wx0 + lx) >> 3, (wy0 + topY) >> 3, seed + 227);
+      const segW = Math.min(6, endX - lx);
+      // Cỏ/tuyết rủ mép trên
+      if (h > 110) {
+        cctx.fillStyle = colLip;
+        cctx.fillRect(lx, topY + lipEnd, Math.min(4, segW), (h & 3) ? 2 : 4);
+      }
+      // Vân đá phân lớp ngang
+      if (h > 88) {
+        cctx.fillStyle = colMid;
+        cctx.fillRect(lx, strataY1 + ((h & 1) ? 2 : 0), segW, T);
+      }
+      if (!isLow && cliffH >= 28 && (h & 2)) {
+        cctx.fillStyle = colDeep;
+        cctx.fillRect(lx + 1, strataY2, Math.max(2, segW - 2), T);
+      }
+      // Khe nứt đá dọc tạo khối gồ ghề 2.5D
+      if (h > 192 && cliffH >= 22) {
+        cctx.fillStyle = colDeep;
+        cctx.fillRect(lx + 2, topY + lipEnd + 2, T, Math.max(6, cliffH - lipEnd - 6));
       }
     }
+  }
+
+  // Offscreen-Cached 2.5D Mountain Peak / Crag Sprites (0% shadowBlur, crisp pixel art)
+  const _mountainPeakCache = new Map();
+  function bakeMountainPeakSprite(style, variant) {
+    const key = style + '|' + (variant % 3);
+    if (_mountainPeakCache.has(key)) return _mountainPeakCache.get(key);
+
+    const w = variant % 2 === 0 ? 112 : 96;
+    const h = variant % 2 === 0 ? 92 : 84;
+    const c = createOffscreenCanvas(w, h);
+    if (!c) return null;
+    const ctx = c.getContext('2d');
+    enforceCrispZeroBlur(ctx);
+
+    const pal = style === 'snow'
+      ? { base: '#5a7894', mid: '#7d9db8', hi: '#dceefa', snow: '#f4fbff', deep: '#2f455a', crack: '#1e2f40' }
+      : style === 'volcano'
+        ? { base: '#3d2824', mid: '#5a3a30', hi: '#825546', snow: '#ff6b26', deep: '#221412', crack: '#ff9c38' }
+        : style === 'canyon'
+          ? { base: '#8c4e28', mid: '#b56c3a', hi: '#db935a', snow: '#ecc08a', deep: '#522a14', crack: '#3d1d0c' }
+          : { base: '#505966', mid: '#6f7c8c', hi: '#9aa8b8', snow: '#cfd9e3', deep: '#2c333d', crack: '#1d2229' };
+
+    const midX = Math.round(w * 0.5);
+    const peakOffset = (variant % 3 - 1) * 6;
+    const px = midX + peakOffset;
+    const baseY = h - 8;
+
+    // Bóng đổ chân núi
+    ctx.fillStyle = 'rgba(10, 14, 22, 0.34)';
+    ctx.fillRect(10, baseY - 2, w - 20, 8);
+    ctx.fillRect(16, baseY + 4, w - 32, 4);
+
+    // Viền bóng tối sườn núi
+    ctx.fillStyle = pal.deep;
+    for (let y = 10; y < baseY; y += 2) {
+      const prog = (y - 10) / Math.max(1, baseY - 10);
+      const halfW = Math.max(4, Math.round(prog * (w * 0.44)));
+      const jag = ((fastHashByte(y >> 1, variant, 73) & 7) - 3) * 1;
+      ctx.fillRect(px - halfW + jag - 2, y, halfW * 2 + 4, 2);
+    }
+
+    // Thân chính + mặt sáng Tây Bắc / mặt tối Đông Nam
+    for (let y = 12; y < baseY; y += 2) {
+      const prog = (y - 12) / Math.max(1, baseY - 12);
+      const halfW = Math.max(3, Math.round(prog * (w * 0.42)));
+      const ridgeX = px + Math.round(Math.sin(y * 0.08 + variant) * 3);
+      // Mặt sáng bên trái
+      ctx.fillStyle = pal.mid;
+      ctx.fillRect(ridgeX - halfW, y, Math.max(2, halfW), 2);
+      ctx.fillStyle = pal.hi;
+      ctx.fillRect(ridgeX - Math.round(halfW * 0.72), y, Math.max(2, Math.round(halfW * 0.45)), 2);
+      // Mặt tối bên phải
+      ctx.fillStyle = pal.base;
+      ctx.fillRect(ridgeX, y, Math.max(2, halfW), 2);
+      if (prog > 0.35 && (y % 6 === 0)) {
+        ctx.fillStyle = pal.crack;
+        ctx.fillRect(ridgeX + Math.round(halfW * 0.3), y, 4, 2);
+        ctx.fillRect(ridgeX - Math.round(halfW * 0.55), y + 2, 2, 4);
+      }
+      // Chóp tuyết / miệng dung nham / đỉnh cát đỏ
+      if (prog < 0.34) {
+        const capW = Math.max(2, Math.round(halfW * (style === 'volcano' ? 0.55 : 0.92)));
+        ctx.fillStyle = pal.snow;
+        ctx.fillRect(ridgeX - capW, y, capW * 2, 2);
+      }
+    }
+
+    // Mạch dung nham rực chảy ở núi lửa
+    if (style === 'volcano') {
+      ctx.fillStyle = '#ff5e1f';
+      ctx.fillRect(px - 4, 14, 8, 6);
+      ctx.fillStyle = '#ffd15c';
+      ctx.fillRect(px - 2, 16, 4, 2);
+      for (let i = 0; i < 6; i++) {
+        ctx.fillStyle = i % 2 === 0 ? '#ff6a26' : '#ffb84d';
+        ctx.fillRect(px - 2 + (i % 3) * 2, 22 + i * 7, 2, 6);
+      }
+    }
+
+    _mountainPeakCache.set(key, c);
+    return c;
   }
 
   /**
@@ -1948,6 +2066,11 @@
                   cctx.fillRect(lx, ly + 2, 6, T);
                   if (theme.tuft[1] !== curFill) { cctx.fillStyle = theme.tuft[1]; curFill = theme.tuft[1]; }
                   cctx.fillRect(lx + 2, ly, 4, T);
+                } else if (rhb < 14) {
+                  if (curFill !== '#8baec9') { cctx.fillStyle = '#8baec9'; curFill = '#8baec9'; }
+                  cctx.fillRect(lx, ly + 2, 8, T);
+                  if (curFill !== '#edf7ff') { cctx.fillStyle = '#edf7ff'; curFill = '#edf7ff'; }
+                  cctx.fillRect(lx + 1, ly, 6, T);
                 }
               } else if (terrainStyle === 'beach' || terrainStyle === 'canyon') {
                 if (rhb > 245) {
@@ -1958,15 +2081,27 @@
                   if (theme.sandRipple !== curFill) { cctx.fillStyle = theme.sandRipple; curFill = theme.sandRipple; }
                   cctx.fillRect(lx, ly + 2, 4, T);
                   cctx.fillRect(lx + 4, ly + 4, 2, T);
+                } else if (terrainStyle === 'canyon' && rhb < 18) {
+                  if (curFill !== '#6e3a1e') { cctx.fillStyle = '#6e3a1e'; curFill = '#6e3a1e'; }
+                  cctx.fillRect(lx, ly + 3, 6, T);
+                  if (curFill !== '#d48d55') { cctx.fillStyle = '#d48d55'; curFill = '#d48d55'; }
+                  cctx.fillRect(lx, ly + 1, 5, T);
                 }
               } else {
                 if (rhb > 209) {
                   if (theme.tuft[0] !== curFill) { cctx.fillStyle = theme.tuft[0]; curFill = theme.tuft[0]; }
                   cctx.fillRect(lx, ly + 2, 4, T);
                   cctx.fillRect(lx + 2, ly + 4, 4, T);
-                } else if (rhb < 13 && terrainStyle === 'volcano') {
-                  if (curFill !== '#ff922b') { cctx.fillStyle = '#ff922b'; curFill = '#ff922b'; }
-                  cctx.fillRect(lx, ly, T * 2, T);
+                } else if ((terrainStyle === 'mountain' || terrainStyle === 'ruins') && rhb < 20) {
+                  if (curFill !== '#2f3742') { cctx.fillStyle = '#2f3742'; curFill = '#2f3742'; }
+                  cctx.fillRect(lx, ly + 2, 6, T);
+                  if (curFill !== '#7c899c') { cctx.fillStyle = '#7c899c'; curFill = '#7c899c'; }
+                  cctx.fillRect(lx + 1, ly, 4, T);
+                } else if (rhb < 16 && terrainStyle === 'volcano') {
+                  if (curFill !== '#ff6b26') { cctx.fillStyle = '#ff6b26'; curFill = '#ff6b26'; }
+                  cctx.fillRect(lx, ly, 6, T);
+                  if (curFill !== '#ffd15c') { cctx.fillStyle = '#ffd15c'; curFill = '#ffd15c'; }
+                  cctx.fillRect(lx + 2, ly, 2, T);
                 }
               }
             }
@@ -2063,29 +2198,78 @@
         // Bóng đổ mềm dưới chân vách đá cao (tính theo ô ĐẦY ĐỦ)
         if (eN > e && !isRamp(gx, gy - 1) && !rHere) {
           const sDrop = Math.min(3, eN - e);
-          const shH = Math.min(fullH, 8 + sDrop * 4);
-          cctx.fillStyle = 'rgba(10, 14, 20, ' + (0.16 + sDrop * 0.05).toFixed(2) + ')';
+          const shH = Math.min(fullH, 12 + sDrop * 6);
+          cctx.fillStyle = 'rgba(10, 14, 20, ' + (0.22 + sDrop * 0.06).toFixed(2) + ')';
           cctx.fillRect(cellX0, cellY0, fullW, shH);
         }
 
-        // Chuyển sắc mượt ở biên nối sang vùng kề (6 ô biên mở)
-        if (nbNorthRgb && gy < 6) {
-          cctx.fillStyle = rgbCss(nbNorthRgb[0], nbNorthRgb[1], nbNorthRgb[2], ((6 - gy) / 6) * 0.24);
+        // Chuyển sắc mượt + dither pixel ở dải biên sinh thái ~240px sang vùng kề
+        const edgeBand = 240;
+        const wyCellTop = wy0 + cellY0;
+        const wxCellLeft = wx0 + cellX0;
+        const drawEcoBlend = (nbRgb, distPx) => {
+          if (!nbRgb || distPx >= edgeBand) return;
+          const tBand = Math.max(0, 1 - distPx / edgeBand);
+          cctx.fillStyle = rgbCss(nbRgb[0], nbRgb[1], nbRgb[2], tBand * 0.40);
           cctx.fillRect(cellX0, cellY0, fullW, fullH);
-        }
-        if (nbSouthRgb && (rows - 1 - gy) < 6) {
-          const dS = rows - 1 - gy;
-          cctx.fillStyle = rgbCss(nbSouthRgb[0], nbSouthRgb[1], nbSouthRgb[2], ((6 - dS) / 6) * 0.24);
-          cctx.fillRect(cellX0, cellY0, fullW, fullH);
-        }
-        if (nbWestRgb && gx < 6) {
-          cctx.fillStyle = rgbCss(nbWestRgb[0], nbWestRgb[1], nbWestRgb[2], ((6 - gx) / 6) * 0.24);
-          cctx.fillRect(cellX0, cellY0, fullW, fullH);
-        }
-        if (nbEastRgb && (cols - 1 - gx) < 6) {
-          const dE = cols - 1 - gx;
-          cctx.fillStyle = rgbCss(nbEastRgb[0], nbEastRgb[1], nbEastRgb[2], ((6 - dE) / 6) * 0.24);
-          cctx.fillRect(cellX0, cellY0, fullW, fullH);
+          if (tBand > 0.12) {
+            const thresh = Math.round(255 * (1 - tBand * 0.58));
+            cctx.fillStyle = rgbCss(nbRgb[0], nbRgb[1], nbRgb[2], Math.min(0.75, tBand * 0.68));
+            for (let dy = 0; dy < fullH; dy += 8) {
+              for (let dx = 0; dx < fullW; dx += 8) {
+                const dh = fastHashByte((wxCellLeft + dx) >> 3, (wyCellTop + dy) >> 3, seed + 239);
+                if (dh > thresh) cctx.fillRect(cellX0 + dx, cellY0 + dy, 4, 4);
+              }
+            }
+          }
+        };
+        if (nbNorthRgb && wyCellTop < edgeBand) drawEcoBlend(nbNorthRgb, wyCellTop);
+        if (nbSouthRgb && (zone.height - (wyCellTop + fullH)) < edgeBand) drawEcoBlend(nbSouthRgb, zone.height - (wyCellTop + fullH));
+        if (nbWestRgb && wxCellLeft < edgeBand) drawEcoBlend(nbWestRgb, wxCellLeft);
+        if (nbEastRgb && (zone.width - (wxCellLeft + fullW)) < edgeBand) drawEcoBlend(nbEastRgb, zone.width - (wxCellLeft + fullW));
+      }
+    }
+
+    // ------------------------------------------------------------------------
+    // PASS 4: ĐỈNH NÚI / VÁCH NÚI 2.5D NHÔ CAO (OFFSCREEN CACHE, 0 PHÍ PER-FRAME)
+    // ------------------------------------------------------------------------
+    if (
+      zone.id === 'rocky_mountains' ||
+      zone.id === 'snow_peaks' ||
+      zone.id === 'volcano_ash' ||
+      zone.id === 'redwood_steppe'
+    ) {
+      const mStyle = zone.id === 'snow_peaks' ? 'snow'
+        : zone.id === 'volcano_ash' ? 'volcano'
+        : zone.id === 'redwood_steppe' ? 'canyon' : 'mountain';
+      const structList = zone.structures || [];
+      const altarList = (KNG.SEAL_GATES || []).filter(g => g.zoneId === zone.id);
+      for (let gy = gy0; gy < gy1; gy++) {
+        for (let gx = gx0; gx < gx1; gx++) {
+          if (getB(gx, gy) !== 0) continue;
+          const e = getE(gx, gy);
+          if (e < 2 || getE(gx, gy - 1) < 2 || isRamp(gx, gy)) continue;
+          const mh = fastHashByte(gx, gy, seed + 251);
+          if (mh < 232) continue;
+          const wx = (gx + 0.5) * cellW;
+          const wy = (gy + 0.5) * cellH;
+          if (zone.spawnX != null && Math.hypot(wx - zone.spawnX, wy - zone.spawnY) < 260) continue;
+          let nearSt = false;
+          for (let si = 0; si < structList.length; si++) {
+            const st = structList[si];
+            if (st && Math.hypot(wx - st.x, wy - st.y) < 260) { nearSt = true; break; }
+          }
+          if (!nearSt && altarList.length) {
+            for (let ai = 0; ai < altarList.length; ai++) {
+              if (Math.hypot(wx - altarList[ai].x, wy - altarList[ai].y) < 320) { nearSt = true; break; }
+            }
+          }
+          if (nearSt) continue;
+          const spr = bakeMountainPeakSprite(mStyle, mh % 3);
+          if (!spr) continue;
+          const drawX = Math.round(wx - wx0 - spr.width * 0.5);
+          const drawY = Math.round(wy - wy0 - spr.height * 0.72);
+          cctx.drawImage(spr, drawX, drawY);
         }
       }
     }
