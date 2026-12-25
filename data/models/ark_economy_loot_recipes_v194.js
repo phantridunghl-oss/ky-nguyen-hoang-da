@@ -861,11 +861,11 @@
   var RECIPE_BALANCE_V194 = {
     // ===== BẬC 1: NGUYÊN THỦY (PRIMITIVE) =====
     'weapon:stone_axe':      { era: 1, qty: 1, craftTime: 2.0, cost: { wood: 4, thatch: 3, stone: 3 } },
-    'weapon:stone_pick':     { era: 1, qty: 1, craftTime: 2.0, cost: { wood: 4, thatch: 3, flint: 2, stone: 3 } },
+    'weapon:stone_pick':     { era: 1, qty: 1, craftTime: 2.0, cost: { wood: 4, thatch: 3, stone: 3 } },
     'weapon:bone_spear':     { era: 1, qty: 1, craftTime: 2.5, cost: { wood: 6, fiber: 4, bone: 2 } },
     'weapon:spiked_club':    { era: 1, qty: 1, craftTime: 2.5, cost: { wood: 7, fiber: 4, flint: 3 } },
     'weapon:bow':            { era: 1, qty: 1, craftTime: 3.0, cost: { wood: 9, fiber: 8, hide: 3 } },
-    'weapon:blowpipe':       { era: 1, qty: 1, craftTime: 2.5, cost: { bamboo: 4, fiber: 4, resin: 1 } },
+    'weapon:blowpipe':       { era: 1, qty: 1, craftTime: 2.5, cost: { wood: 4, fiber: 4, thatch: 2 } },
     'item:tranq_dart':       { era: 1, qty: 12, craftTime: 2.0, cost: { wood: 2, fiber: 2, berry: 4 } },
     'item:narcotic':         { era: 1, qty: 4, craftTime: 2.0, cost: { berry: 6, resin: 1 } },
     'armor:armor_cloth':     { era: 1, qty: 1, craftTime: 3.0, cost: { fiber: 14, thatch: 6 } },

@@ -158,6 +158,11 @@
   // 2. KHÓA CÔNG CỤ & THÚ CHUYÊN DỤNG KHI KHAI THÁC TÀI NGUYÊN CHUẨN ARK
   // ==========================================================================
   const RESOURCE_NODE_RULES = {
+    loose_stone: {
+      minTier: 0,
+      requiredToolClasses: ['hand', 'pick', 'axe', 'any'],
+      lockMessage: ''
+    },
     bush_fiber: {
       minTier: 0,
       requiredToolClasses: ['hand', 'sickle', 'axe', 'pick', 'dino_herbivore', 'dino_lumber', 'dino_miner', 'any'],
@@ -191,6 +196,7 @@
   };
 
   const PROP_TO_RULE = {
+    loose_stone: 'loose_stone',
     bush: 'bush_fiber', tall_grass: 'bush_fiber', glow_shroom: 'bush_fiber',
     pine: 'tree_wood', oak: 'tree_wood', autumn: 'tree_wood', sakura: 'tree_wood',
     willow: 'tree_wood', bamboo: 'tree_wood', palm: 'tree_wood', dead_tree: 'tree_wood', moss_log: 'tree_wood',

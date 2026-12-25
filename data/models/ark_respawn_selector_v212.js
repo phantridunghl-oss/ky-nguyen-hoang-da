@@ -63,7 +63,7 @@
 
   function getRespawnDelaySec() {
     const aw = KNG.ActiveWorld;
-    if (!aw || aw.mode === 'single') return 0;
+    if (!aw || aw.mode === 'single' || (aw.mode !== 'multi_host' && aw.mode !== 'multi_join')) return 0;
     if (aw.mode === 'multi_host') {
       if (KNG.WorldManagerV200 && typeof KNG.WorldManagerV200.getWorldRespawnDelay === 'function') {
         return normalizeDelay(KNG.WorldManagerV200.getWorldRespawnDelay(getActiveUsername(), aw.id), 5);
@@ -233,21 +233,49 @@
     });
 
     // 2. Giường Hồi Sinh đã đặt (nếu có)
-    if (state && state.bedSpawn && state.bedSpawn.zoneId) {
-      const bz = zones[state.bedSpawn.zoneId];
-      const bx = Number(state.bedSpawn.x) || ((bz && bz.spawnX) || 1100);
-      const by = Number(state.bedSpawn.y) || ((bz && bz.spawnY) || 1080);
+    const bedSpawn = (state && state.bedSpawn && state.bedSpawn.zoneId) ? state.bedSpawn : null;
+    const bedSpawnX = bedSpawn ? (Number(bedSpawn.x) || ((zones[bedSpawn.zoneId] && zones[bedSpawn.zoneId].spawnX) || 1100)) : 0;
+    const bedSpawnY = bedSpawn ? (Number(bedSpawn.y) || ((zones[bedSpawn.zoneId] && zones[bedSpawn.zoneId].spawnY) || 1080)) : 0;
+    if (bedSpawn) {
+      const bz = zones[bedSpawn.zoneId];
       opts.push({
         id: 'bed_spawn',
         icon: '🛏️',
         label: 'Giường Hồi Sinh',
-        sub: `${(bz && bz.name) || state.bedSpawn.zoneId} (${Math.round(bx)}, ${Math.round(by)})`,
-        zoneId: state.bedSpawn.zoneId,
-        x: bx,
-        y: by,
+        sub: `${(bz && bz.name) || bedSpawn.zoneId} (${Math.round(bedSpawnX)}, ${Math.round(bedSpawnY)})`,
+        zoneId: bedSpawn.zoneId,
+        x: bedSpawnX,
+        y: bedSpawnY,
         radius: 24
       });
     }
+
+    // 2b. Quét toàn bộ Giường Dã Chiến đã đặt ở mọi khu vực (tránh trùng tọa độ với state.bedSpawn)
+    const buildsMap = (state && state.builds && typeof state.builds === 'object') ? state.builds : {};
+    const seenBeds = [];
+    Object.keys(buildsMap).forEach(zid => {
+      const list = Array.isArray(buildsMap[zid]) ? buildsMap[zid] : [];
+      const bz = zones[zid];
+      const zName = (bz && bz.name) || zid;
+      list.forEach((b, idx) => {
+        if (!b || b.type !== 'field_bed') return;
+        const bx = Number(b.x) || ((bz && bz.spawnX) || 1100);
+        const by = Number(b.y) || ((bz && bz.spawnY) || 1080);
+        if (bedSpawn && bedSpawn.zoneId === zid && Math.hypot(bx - bedSpawnX, by - bedSpawnY) < 28) return;
+        if (seenBeds.some(sb => sb.zoneId === zid && Math.hypot(bx - sb.x, by - sb.y) < 24)) return;
+        seenBeds.push({ zoneId: zid, x: bx, y: by });
+        opts.push({
+          id: `field_bed_${zid}_${idx}`,
+          icon: '🛏️',
+          label: `Giường Dã Chiến — ${zName}`,
+          sub: `${zName} (${Math.round(bx)}, ${Math.round(by)})`,
+          zoneId: zid,
+          x: bx,
+          y: by,
+          radius: 24
+        });
+      });
+    });
 
     // 3. Các Trụ Tín Hiệu đã kích hoạt
     const wpMap = (state && state.activatedWaypoints) || {};
@@ -406,7 +434,7 @@
         <h2 class="pixel-text" style="color:var(--red);margin:0;font-size:16px">BẠN ĐÃ GỤC NGÃ</h2>
         <p class="card-sub" style="margin:0">Chọn địa điểm hồi sinh — giữ nguyên 100% túi đồ &amp; trang bị!</p>
         <div class="v212-respawn-list">${optsHtml}</div>
-        <button type="button" id="v212-respawn-go" class="pixel-btn big" style="width:100%">⚡ Hồi Sinh Tại Đây</button>
+        <button type="button" id="v212-respawn-go" class="pixel-btn big${_countdown <= 0 ? ' gold' : ''}"${_countdown > 0 ? ' disabled' : ''} style="width:100%">⚡ Hồi Sinh Tại Đây</button>
       </div>
     `;
 

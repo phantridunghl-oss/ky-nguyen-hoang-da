@@ -319,7 +319,7 @@
         hp: 150, maxHp: 150, sta: 100, maxSta: 100, food: 100, maxFood: 100,
         oxy: 100, maxOxy: 100, craftSpeedMult: 1.0, dotResist: 0,
         shield: 0, gold: 0, score: 0,
-        x: 750, y: 660, vx: 0, vy: 0, faceX: 1, dir: 'down', aimAngle: 0,
+        x: 1100, y: 1080, vx: 0, vy: 0, faceX: 1, dir: 'down', aimAngle: 0,
         hitFlash: 0, eatT: 0, statusEffects: {},
         weaponId: 'fists', armorId: null,
         equipSlots: { head: null, chest: null, hands: null, legs: null, feet: null, offhand: null, seal: null },
@@ -2736,7 +2736,7 @@
     let onSoft = false;
     if (!state.diving) {
       for (const pr of (state.props || [])) {
-        if (pr.hp <= 0 || pr.kind === 'tall_grass' || pr.kind === 'bush') continue;
+        if (pr.hp <= 0 || pr.kind === 'tall_grass' || pr.kind === 'bush' || pr.kind === 'loose_stone') continue;
         const prR = window.KNG.getNodeCollisionRadius
           ? window.KNG.getNodeCollisionRadius(pr, z.id)
           : (['rock','alloy','ruin_scrap','metal_node','crystal_node','obsidian_node','sulfur','vine_rock','moss_log','glow_shroom'].includes(pr.kind) ? 20 : 18);
@@ -2781,7 +2781,7 @@
     const blocked = (px, py) => {
       if (!state.flying && z.isLava && terrain && terrain.isWater(px, py)) return true;
       if (!state.flying && terrain && terrain.isSkyVoid(px, py)) return true;
-      return (props || []).some(pr => pr.hp > 0 && pr.kind !== 'tall_grass' && Math.hypot(pr.x - px, pr.y - py) < 56);
+      return (props || []).some(pr => pr.hp > 0 && pr.kind !== 'tall_grass' && pr.kind !== 'loose_stone' && Math.hypot(pr.x - px, pr.y - py) < 56);
     };
     if (!blocked(clamped.x, clamped.y)) return clamped;
     for (const r of [56, 96, 140, 190, 240]) {
@@ -2876,6 +2876,26 @@
           const eco = zone.isCave || zone.id === 'swamp' ? 'glow_shroom' : rand() < 0.38 ? 'bush' : rand() < 0.65 ? 'moss_log' : rand() < 0.85 ? 'tall_grass' : 'glow_shroom';
           props.push({ x: Math.max(minX, Math.min(maxX, ex)), y: Math.max(minY, Math.min(maxY, ey)), kind: eco, hp: 35, maxHp: 35 });
         }
+      }
+    }
+    // Mảnh đá vụn nhặt tay chuẩn ARK (loose_stone, không chặn va chạm, rải ở đất liền & rìa Doanh Trại)
+    if (!zone.isSky) {
+      const looseCount = zone.isCave ? 18 : zone.id === 'camp' ? 20 : Math.min(35, Math.max(18, Math.round(24 * areaScale)));
+      const loosePts = [];
+      let placedLoose = 0, looseTries = 0;
+      const maxLooseTries = looseCount * 8;
+      while (placedLoose < looseCount && looseTries < maxLooseTries) {
+        looseTries++;
+        const lx = minX + rand() * Math.max(100, maxX - minX);
+        const ly = minY + rand() * Math.max(100, maxY - minY);
+        if (terrain.isWater(lx, ly) || terrain.isSkyVoid(lx, ly)) continue;
+        if (zone.id === 'camp' && Math.hypot(lx - 1100, ly - 1100) < 420) continue;
+        if ((zone.portals || []).some(pt => Math.hypot(pt.x - lx, pt.y - ly) < 140)) continue;
+        if ((zone.structures || []).some(st => Math.hypot(st.x - lx, st.y - ly) < 90)) continue;
+        if (loosePts.some(pt => Math.hypot(pt.x - lx, pt.y - ly) < 95)) continue;
+        loosePts.push({ x: lx, y: ly });
+        props.push({ x: lx, y: ly, kind: 'loose_stone', hp: 10, maxHp: 10, seed: Math.floor(rand() * 10000) });
+        placedLoose++;
       }
     }
     // Dense impassable natural border trees/boulders ONLY on closed continent-end edges (open edges remain free!)
@@ -3465,6 +3485,21 @@
     }
   }
 
+  function pickupLooseStone(pr) {
+    if (!pr || pr.hp <= 0) return false;
+    const stoneQty = 1 + Math.floor(Math.random() * 3);
+    const gotFlint = Math.random() < 0.35;
+    addItem('stone', stoneQty);
+    if (gotFlint) addItem('flint', 1);
+    grantExp(2, { source: 'harvest', skipPet: true });
+    floater(pr.x, pr.y - 20, gotFlint ? `+${stoneQty} Đá +1 Đá lửa` : `+${stoneQty} Đá`, '#dce4f0');
+    spawnParticles(pr.x, pr.y - 6, 'dot', 4, '#cbd5e1');
+    if (window.KNG.Audio) window.KNG.Audio.play('mine_rock');
+    pr.hp = 0;
+    pr.regrowAt = state.time + 50;
+    return true;
+  }
+
   function harvestNearby(reach, dmg) {
     const p = state.player;
     const mountSpec = state.mounted && state.activePet ? window.KNG.CREATURE_MAP[state.activePet.creatureId] : null;
@@ -3479,6 +3514,18 @@
       if (pr.hp <= 0 || pr.border) continue;
       if (Math.hypot(pr.x - p.x, pr.y - p.y) < reach) {
         const k = pr.kind;
+        if (k === 'loose_stone') {
+          if (_p2 && _p2.HarvestValidator) {
+            const chk = _p2.HarvestValidator.checkCanHarvest(k, w, mountSpec);
+            if (!chk.ok) {
+              floater(pr.x, pr.y - 24, '🔒 Cần công cụ!', '#ff7675');
+              if (window.KNG.Audio) window.KNG.Audio.play('click');
+              return true;
+            }
+          }
+          pickupLooseStone(pr);
+          return true;
+        }
         // ===== v1.6.6: ARK STRICT HARVEST PROFILE LOCKING (0% resource for non-specialists!) =====
         if (mountSpec && window.KNG.getCreatureHarvestProfile) {
           const hpProf = window.KNG.getCreatureHarvestProfile(mountSpec);
@@ -4481,6 +4528,20 @@
       window.KNG.ArkRespawnV212.openDeathSelector({ state, enterZone, cleansePlayerStatuses, collidesAt, toast, logChat });
       return;
     }
+    const awNow = window.KNG.ActiveWorld;
+    const isSingleInstant = !awNow || awNow.mode === 'single' || (awNow.mode !== 'multi_host' && awNow.mode !== 'multi_join');
+    if (isSingleInstant) {
+      state.respawnTimer = 0;
+      const ov = document.getElementById('respawn-overlay');
+      if (ov) ov.classList.add('hidden');
+      cleansePlayerStatuses({ refill: true, shield: 3.0 });
+      state.player.food = Math.max(75, state.player.food);
+      const dest = state.bedSpawn || { zoneId: 'camp', x: 1100, y: 1080 };
+      enterZone(dest.zoneId, dest.x, dest.y);
+      toast('⚡ Đã hồi sinh tức thì (0s)! Miễn nhiễm sát thương 3s.', 'good');
+      logChat(`[Sinh tồn] ${state.player.name} gục ngã — hồi sinh tức thì (chơi đơn 0s chờ, giữ nguyên 100% đồ).`, 'sys');
+      return;
+    }
     state.respawnTimer = 5;
     document.getElementById('respawn-overlay').classList.remove('hidden');
     document.getElementById('respawn-sec').textContent = '5';
@@ -4536,6 +4597,15 @@
     (state.eggs || []).forEach((eg, idx) => {
       if (eg && eg.zoneId === state.zoneId) pushCand('egg', { eg, idx }, eg.x, eg.y, 14, -18, '🥚', 'Nhặt Trứng', 72);
     });
+
+    // Priority 1.5 (-17): Mảnh đá vụn nhặt tay chuẩn ARK (ưu tiên ngay sau đồ rơi / trứng)
+    if (!state.diving) {
+      (state.props || []).forEach(pr => {
+        if (pr && pr.kind === 'loose_stone' && pr.hp > 0) {
+          pushCand('loose_stone', pr, pr.x, pr.y, 16, -17, '🪨', 'Nhặt Đá', 68);
+        }
+      });
+    }
 
     // Priority 2 (-15): Chests, Supply Drops, Structures (Vault/Forge/Incubator/Waypoint), Campfire/Workbench, Dummy
     (state.entities || []).forEach(e => {
@@ -4617,6 +4687,7 @@
     const best = findBestInteractTarget();
     if (best) {
       if (best.kind === 'drop') { pickupNearestDrop(); return; }
+      if (best.kind === 'loose_stone') { pickupLooseStone(best.ref); return; }
       if (best.kind === 'corpse') {
         const c = best.ref;
         let recovered = 0;
@@ -5393,7 +5464,7 @@
       if (pr.falling) {
         pr.falling.t += dt;
         if (pr.falling.t >= (pr.falling.dur || 0.25)) pr.falling = null;
-      } else if (pr.hp <= 0 && pr.regrowAt && state.time >= pr.regrowAt && Math.hypot(pr.x - p.x, pr.y - p.y) > 950) {
+      } else if (pr.hp <= 0 && pr.regrowAt && state.time >= pr.regrowAt && Math.hypot(pr.x - p.x, pr.y - p.y) > (pr.kind === 'loose_stone' ? 120 : 950)) {
         pr.hp = pr.maxHp || 60; pr.regrowAt = 0;
       }
     });
@@ -5410,7 +5481,7 @@
         document.getElementById('respawn-overlay').classList.add('hidden');
         cleansePlayerStatuses({ refill: true, shield: 3.0 });
         p.food = Math.max(75, p.food);
-        const dest = state.bedSpawn || { zoneId: 'camp', x: 750, y: 660 };
+        const dest = state.bedSpawn || { zoneId: 'camp', x: 1100, y: 1080 };
         enterZone(dest.zoneId, dest.x, dest.y);
         toast('🛡️ Đã hồi sinh! Xóa sạch DoT & miễn nhiễm sát thương 3s.', 'good');
       }

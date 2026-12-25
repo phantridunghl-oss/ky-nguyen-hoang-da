@@ -1023,6 +1023,28 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         } else {
           px(ctx, 9, 26, 3, 2, '#3d5940'); px(ctx, 22, 26, 2, 2, '#3d5940');
         }
+      } else if (kind === 'loose_stone') {
+        // Cụm 3 viên cuội xám-nâu nhặt tay chuẩn ARK (0% shadowBlur, cache offscreen)
+        // Bóng tiếp đất sắc nét dưới từng viên cuội
+        px(ctx, 6, 25, 9, 3, '#2d3238');
+        px(ctx, 15, 24, 11, 3, '#2d3238');
+        px(ctx, 12, 27, 7, 2, '#2d3238');
+        // Viên cuội trái (xám nâu vừa)
+        px(ctx, 7, 20, 7, 6, '#525a66');
+        px(ctx, 8, 19, 5, 4, '#6b645c');
+        px(ctx, 8, 19, 3, 2, '#a8a299');
+        px(ctx, 9, 19, 1, 1, '#cfd6e0');
+        // Viên cuội phải (lớn hơn, xám sáng)
+        px(ctx, 15, 18, 10, 7, '#4f5761');
+        px(ctx, 16, 16, 8, 6, '#6e7682');
+        px(ctx, 17, 16, 5, 3, '#8a8178');
+        px(ctx, 17, 16, 3, 2, '#b8b2a8');
+        px(ctx, 18, 16, 2, 1, '#cfd6e0');
+        px(ctx, 21, 21, 2, 2, '#3e444d');
+        // Viên cuội nhỏ phía trước (nâu xám ấm)
+        px(ctx, 12, 23, 6, 4, '#595048');
+        px(ctx, 13, 22, 4, 3, '#7d7267');
+        px(ctx, 13, 22, 2, 1, '#c4bdb2');
       } else if (kind === 'tall_grass') {
         px(ctx, 9, 21, 2, 7, '#2f7a3c'); px(ctx, 13, 16, 2, 12, '#3fa34d'); px(ctx, 17, 18, 2, 10, '#4bb858'); px(ctx, 21, 22, 2, 6, '#368c43');
         px(ctx, 12, 15, 2, 2, '#73d970'); px(ctx, 18, 17, 1, 2, '#73d970');
@@ -1336,7 +1358,7 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
     ruin_scrap: 'aether', alloy: 'aether'
   };
   const _tallStructSet = new Set(['tent','main_house','forge','workbench','vault','incubator','stone_gate','ancient_arena','crystal_mine','sky_observatory','bio_hatchery','cryo_depot','mecha_foundry','beacon_tower','abandoned_lab','broken_antenna']);
-  const _smallPropSet = new Set(['rock','vine_rock','metal_node','crystal_node','obsidian_node','ruin_scrap','alloy','sulfur','moss_log','glow_shroom','bush','tall_grass']);
+  const _smallPropSet = new Set(['rock','vine_rock','loose_stone','metal_node','crystal_node','obsidian_node','ruin_scrap','alloy','sulfur','moss_log','glow_shroom','bush','tall_grass']);
   const _swayableSet = new Set(['pine','autumn','sakura','willow','palm','oak','big_green']);
   const _drawPool = [];
   const _mineralScratch = { x: 0, y: 0, kind: '', hp: 0, maxHp: 0, seed: 0, border: false, shakeT: 0, falling: null, regrowAt: 0, type: 'stone' };
@@ -2275,8 +2297,9 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           }
         } else {
           const isSmall = _smallPropSet.has(pr.kind);
-          const sz = pr.kind === 'tall_grass' ? 38 : pr.kind === 'bush' ? 44 : isSmall ? 52 : 74;
-          if (pr.kind !== 'tall_grass') drawShadow(ctx, pr.x, pr.y, isSmall ? 20 : 22, 8, 0.34);
+          const sz = pr.kind === 'loose_stone' ? 34 : pr.kind === 'tall_grass' ? 38 : pr.kind === 'bush' ? 44 : isSmall ? 52 : 74;
+          if (pr.kind === 'loose_stone') drawShadow(ctx, pr.x, pr.y + 1, 13, 5, 0.30);
+          else if (pr.kind !== 'tall_grass') drawShadow(ctx, pr.x, pr.y, isSmall ? 20 : 22, 8, 0.34);
           const sprKind = (pr.kind === 'bush' && zone.terrainStyle === 'snow') ? 'bush_snow' : pr.kind;
           ctx.drawImage(R.bakeTree(sprKind), Math.round(pr.x + shakeX - sz / 2), Math.round(pr.y - sz + 8), sz, sz);
         }

@@ -76,8 +76,8 @@
   KNG.getNodeCollisionRadius = function (node, zoneId) {
     if (!node) return 12;
     const kind = String(node.type || node.kind || '').toLowerCase();
-    if (FLORA_BUSH_KINDS[kind]) {
-      return 0; // Bụi quả / cỏ không chặn di chuyển
+    if (kind === 'loose_stone' || FLORA_BUSH_KINDS[kind]) {
+      return 0; // Bụi quả / cỏ / mảnh đá vụn không chặn di chuyển
     }
     if (FLORA_TREE_KINDS[kind] || node.isTree) {
       return KNG.EnvFlora && typeof KNG.EnvFlora.getCollisionRadius === 'function'
