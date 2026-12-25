@@ -243,7 +243,7 @@
     }
   }
 
-  // Vẽ chân sau piston hạng nặng của Mecha-Spino chạm chuẩn groundY
+  // Vẽ chân sau piston hạng nặng của Mecha-Spino góc nhìn ngang (giảm gập gắt, vững trục bước)
   function drawTheropodLeg(ctx, hipX, hipY, footX, groundY, isFar, colors, isBaby) {
     const cRim = isFar ? colors.farRim : colors.rim;
     const cBase = isFar ? colors.farBase : colors.base;
@@ -253,9 +253,9 @@
     const cPin = isFar ? colors.farNeon : colors.neon;
 
     const thighW = isBaby ? 7 : 10;
-    const kneeX = Math.round(hipX - (isBaby ? 2 : 3) + (footX - hipX) * 0.45);
+    const kneeX = Math.round(hipX - 1 + (footX - hipX) * 0.52);
     const kneeY = hipY + Math.round((groundY - hipY) * 0.48);
-    const ankleX = Math.round(footX + 2);
+    const ankleX = Math.round(footX + 1);
     const ankleY = groundY - 4;
 
     // Đùi trên cơ khí lực lưỡng
@@ -265,7 +265,7 @@
     px(ctx, kneeX - 3, kneeY - 1, 6, 3, colors.joint);
     px(ctx, kneeX - 1, kneeY, 2, 1, cPin);
 
-    // Ống cẳng piston chéo sau (dáng chân khủng long đi bằng ngón)
+    // Ống cẳng piston thẳng trục vững vàng (hơi nghiêng nhẹ theo bước chân khủng long)
     drawLineSegment(ctx, kneeX, kneeY + 1, ankleX, ankleY, isBaby ? 3 : 4, cMid);
     drawLineSegment(ctx, kneeX - 1, kneeY + 1, ankleX - 1, ankleY, 1, isFar ? colors.pistonShadow : colors.piston);
 
@@ -277,6 +277,49 @@
     px(ctx, footX - 6, groundY, 2, 1, cSteel);
     px(ctx, footX - 2, groundY, 3, 1, cSteel);
     px(ctx, footX + 3, groundY, 2, 1, cMid);
+  }
+
+  // Vẽ chân sau đối xứng chính diện/sau lưng (down/up): thẳng trục, không vòng kiềng
+  function drawFrontBackLeg(ctx, x, hipY, footY, side, colors, isBaby) {
+    const legH = Math.max(8, footY - hipY);
+    const kneeY = hipY + Math.round(legH * 0.46);
+    const thighRx = isBaby ? 4 : 5;
+    const thighRy = Math.max(4, Math.round((kneeY - hipY) * 0.64));
+
+    // 1. Đùi cơ khí thẳng trục từ hông xuống khớp gối tròn
+    drawOrganicEllipse(ctx, x, Math.round((hipY + kneeY) * 0.5), thighRx, thighRy, colors.rim, colors.base, colors.mid, colors.deep);
+    // Nẹp giáp viền ngoài đối xứng theo side (-1 trái / +1 phải)
+    px(ctx, side < 0 ? x - thighRx + 1 : x + thighRx - 2, hipY + 2, 1, Math.max(3, kneeY - hipY - 3), colors.steel);
+
+    // 2. Khớp gối tròn nhìn chính diện + chốt đèn năng lượng ở giữa
+    px(ctx, x - 3, kneeY - 2, 6, 4, colors.joint);
+    px(ctx, x - 2, kneeY - 3, 4, 1, colors.steel);
+    px(ctx, x - 2, kneeY + 2, 4, 1, colors.deep);
+    px(ctx, x - 1, kneeY - 1, 2, 2, colors.neon);
+
+    // 3. Ống chân piston thẳng đứng xuống bàn chân
+    const shinTop = kneeY + 2;
+    const shinBot = Math.max(shinTop + 2, footY - 3);
+    const shinH = shinBot - shinTop;
+    const shinW = isBaby ? 4 : 6;
+    const shinX = x - Math.floor(shinW / 2);
+    px(ctx, shinX, shinTop, shinW, shinH, colors.mid);
+    px(ctx, x - 1, shinTop, 2, shinH, colors.piston);
+    px(ctx, side < 0 ? shinX : shinX + shinW - 1, shinTop, 1, shinH, colors.deep);
+    // Vòng khớp cổ chân
+    px(ctx, shinX - 1, shinBot - 1, shinW + 2, 2, colors.joint);
+
+    // 4. Bàn chân 3 ngón đối xứng bám phẳng footY
+    px(ctx, x - 4, footY - 3, 8, 2, colors.base);
+    px(ctx, x - 3, footY - 3, 6, 1, colors.rim);
+    px(ctx, x - 5, footY - 1, 10, 2, colors.deep);
+    // 3 ngón & móng thép đối xứng chạm sát y = footY
+    px(ctx, x - 5, footY - 1, 2, 1, colors.base);
+    px(ctx, x - 5, footY, 2, 1, colors.steel);
+    px(ctx, x - 1, footY - 1, 2, 1, colors.rim);
+    px(ctx, x - 1, footY, 2, 1, colors.steel);
+    px(ctx, x + 3, footY - 1, 2, 1, colors.base);
+    px(ctx, x + 3, footY, 2, 1, colors.steel);
   }
 
   // Vẽ cánh tay trước 3 vuốt plasma sắc lẹm
@@ -327,8 +370,8 @@
     const strike = clamp(pose.strike || 0, 0, 1);
     const recoil = clamp(pose.recoil || 0, 0, 1);
     const isCharged = (anti > 0.15 || strike > 0.15 || pose.isAtk) && !isKO;
-    const legA = isKO ? 0 : Math.round(clamp(pose.legA || 0, -4, 4));
-    const legB = isKO ? 0 : Math.round(clamp(pose.legB || 0, -4, 4));
+    const legA = isKO ? 0 : Math.round(clamp(pose.legA || 0, -6, 6));
+    const legB = isKO ? 0 : Math.round(clamp(pose.legB || 0, -6, 6));
     const tailS0 = isKO ? 0 : Math.round(clamp(pose.tailSeg0 || 0, -3, 3));
     const tailS1 = isKO ? 0 : Math.round(clamp(pose.tailSeg1 || 0, -4, 4));
 
@@ -356,7 +399,8 @@
     );
 
     // 2. CHÂN SAU PHÍA XA & TAY VUỐT PHÍA XA (tối hơn 21%, lệch +5px)
-    const farFootY = isKO ? GROUND_Y : GROUND_Y - (legB < -1 ? 1 : 0);
+    const farLift = isKO ? 0 : (legB < -1 ? Math.min(3, Math.max(2, Math.round(-legB * 0.55))) : 0);
+    const farFootY = GROUND_Y - farLift;
     if (!isKO) {
       drawTheropodLeg(ctx, torsoCx + 6 + 5, torsoCy + 3, torsoCx + 4 + 5 + legB, farFootY, true, colors, isBaby);
       drawPlasmaClawArm(
@@ -489,7 +533,8 @@
     }
 
     // 6. TAY VUỐT PLASMA PHÍA GẦN & CHÂN SAU PISTON PHÍA GẦN (chạm GROUND_Y = 64 -> footGap = 0)
-    const nearFootY = isKO ? GROUND_Y : GROUND_Y - (legA > 1 ? 1 : 0);
+    const nearLift = isKO ? 0 : (legA < -1 ? Math.min(3, Math.max(2, Math.round(-legA * 0.55))) : 0);
+    const nearFootY = GROUND_Y - nearLift;
     if (!isKO) {
       drawPlasmaClawArm(
         ctx,
@@ -524,8 +569,8 @@
     const anti = clamp(pose.anticipation || 0, 0, 1);
     const strike = clamp(pose.strike || 0, 0, 1);
     const isCharged = (anti > 0.15 || strike > 0.15 || pose.isAtk) && !isKO;
-    const legA = isKO ? 0 : Math.round(clamp(pose.legA || 0, -3, 3));
-    const legB = isKO ? 0 : Math.round(clamp(pose.legB || 0, -3, 3));
+    const legA = isKO ? 0 : Math.round(clamp(pose.legA || 0, -4, 4));
+    const legB = isKO ? 0 : Math.round(clamp(pose.legB || 0, -4, 4));
 
     const GROUND_Y = CELL_H - 2; // 64 -> footGap = 0
     const drop = isKO ? 10 : breathY;
@@ -562,12 +607,14 @@
       px(ctx, cx + side * 22, armReachY + 2, 2, 4, isKO ? colors.deep : colors.neonCore);
     }
 
-    // 4. Hai chân sau piston hạng nặng chạm sát GROUND_Y = 64 (footGap = 0)
+    // 4. Hai chân sau piston đối xứng chạm sát GROUND_Y = 64 (footGap = 0 khi đứng yên)
     if (!isKO) {
-      const lY = GROUND_Y - (legA < -1 ? 1 : 0);
-      const rY = GROUND_Y - (legB < -1 ? 1 : 0);
-      drawTheropodLeg(ctx, cx - 9, bodyY + 6, cx - 11, lY, false, colors, isBaby);
-      drawTheropodLeg(ctx, cx + 9, bodyY + 6, cx + 11, rY, false, colors, isBaby);
+      const lLift = legA < 0 ? Math.min(4, Math.max(0, Math.round(-legA * 1.15))) : 0;
+      const rLift = legB < 0 ? Math.min(4, Math.max(0, Math.round(-legB * 1.15))) : 0;
+      const lY = GROUND_Y - lLift;
+      const rY = GROUND_Y - rLift;
+      drawFrontBackLeg(ctx, cx - 10, bodyY + 6, lY, -1, colors, isBaby);
+      drawFrontBackLeg(ctx, cx + 10, bodyY + 6, rY, 1, colors, isBaby);
     } else {
       px(ctx, cx - 15, GROUND_Y - 1, 30, 2, colors.steelDark);
     }
@@ -627,8 +674,8 @@
     const breathY = isKO ? 0 : Math.round(clamp(pose.breathY || 0, -2, 2));
     const anti = clamp(pose.anticipation || 0, 0, 1);
     const strike = clamp(pose.strike || 0, 0, 1);
-    const legA = isKO ? 0 : Math.round(clamp(pose.legA || 0, -3, 3));
-    const legB = isKO ? 0 : Math.round(clamp(pose.legB || 0, -3, 3));
+    const legA = isKO ? 0 : Math.round(clamp(pose.legA || 0, -4, 4));
+    const legB = isKO ? 0 : Math.round(clamp(pose.legB || 0, -4, 4));
     const tailS0 = isKO ? 0 : Math.round(clamp(pose.tailSeg0 || 0, -3, 3));
     const tailS1 = isKO ? 0 : Math.round(clamp(pose.tailSeg1 || 0, -4, 4));
 
@@ -658,12 +705,14 @@
     }
     px(ctx, cx - 1, bodyY - 2 - sailH + 1, 2, sailH, isKO ? colors.deadMetal : colors.steel);
 
-    // 4. Hai chân sau piston hạng nặng chạm phẳng GROUND_Y = 64 (footGap = 0)
+    // 4. Hai chân sau piston đối xứng chạm phẳng GROUND_Y = 64 (footGap = 0 khi đứng yên)
     if (!isKO) {
-      const lY = GROUND_Y - (legA < -1 ? 1 : 0);
-      const rY = GROUND_Y - (legB < -1 ? 1 : 0);
-      drawTheropodLeg(ctx, cx - 9, bodyY + 5, cx - 11, lY, false, colors, isBaby);
-      drawTheropodLeg(ctx, cx + 9, bodyY + 5, cx + 11, rY, false, colors, isBaby);
+      const lLift = legA < 0 ? Math.min(4, Math.max(0, Math.round(-legA * 1.15))) : 0;
+      const rLift = legB < 0 ? Math.min(4, Math.max(0, Math.round(-legB * 1.15))) : 0;
+      const lY = GROUND_Y - lLift;
+      const rY = GROUND_Y - rLift;
+      drawFrontBackLeg(ctx, cx - 10, bodyY + 5, lY, -1, colors, isBaby);
+      drawFrontBackLeg(ctx, cx + 10, bodyY + 5, rY, 1, colors, isBaby);
     } else {
       px(ctx, cx - 15, GROUND_Y - 1, 30, 2, colors.steelDark);
     }
@@ -813,8 +862,8 @@
         breathY: isScan ? 1 : ((isStepA || isStepB) ? -1 : 0),
         glanceX: 0,
         glanceY: 0,
-        legA: isStepA ? (isSide ? -3 : -2) : (isStepB ? (isSide ? 3 : 2) : (isAtk && isSide ? -2 : 0)),
-        legB: isStepA ? (isSide ? 3 : 2) : (isStepB ? (isSide ? -3 : -2) : (isAtk && isSide ? 2 : 0)),
+        legA: isStepA ? (isSide ? -5 : -3) : (isStepB ? (isSide ? 5 : 3) : (isAtk && isSide ? -2 : 0)),
+        legB: isStepA ? (isSide ? 5 : 3) : (isStepB ? (isSide ? -5 : -3) : (isAtk && isSide ? 2 : 0)),
         tailSeg0: isStepA ? -1 : (isStepB ? 1 : 0),
         tailSeg1: isStepA ? -2 : (isStepB ? 2 : 0),
         isBaby: !!(extra && (extra.isBaby || extra.isCuteForm || extra.formKey === 'juv')),
@@ -849,8 +898,8 @@
         breathY: (org.breath && org.breath.ribShiftY) || 0,
         glanceX: (org.glance && org.glance.yaw) || 0,
         glanceY: (org.glance && org.glance.pitch) || 0,
-        legA: isSide ? (l0.x * 1.6) : (l0.y * 1.4),
-        legB: isSide ? (l1.x * 1.6) : (l1.y * 1.4),
+        legA: isSide ? (l0.x * 2.0) : (l0.y * 1.4),
+        legB: isSide ? (l1.x * 2.0) : (l1.y * 1.4),
         tailSeg0: isSide ? (t0.dy * 1.1) : (t0.dx * 1.1),
         tailSeg1: isSide ? (t1.dy * 1.2) : (t1.dx * 1.2),
         isBaby: !!(tf && (tf.isBaby || tf.isCuteForm || tf.formKey === 'juv')),
