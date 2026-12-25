@@ -1,313 +1,653 @@
-﻿/**
+/**
  * Đường dẫn lưu file: data/models/model_cyber_ptera.js
- * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #42 (Đợt 9 — Quân Đoàn Cơ Khí Mecha Đỉnh Cao)
- * Loài: Cyber Ptera (id: 'cyber_ptera') — Hệ Không | Tier 2 Mecha (⚙ Hack EMP, Tiêm Kích Dực Long Bắn Laser RANGED)
+ * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #42 (Hệ Không — Tiêm Kích Dực Long Cyber-Pteranodon)
+ * Loài: Cyber-Pteranodon (id: 'cyber_ptera') — Hệ Không | SizeTier 2 | Tier Mecha | Hack EMP | Tiêm Kích Bắn Pháo Railgun
  * Chuẩn v1.8.9 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.9: grid 52x52 (Tier 2 tiêm kích sải cánh rộng), weightClass 'medium',
- *   limbCount 2 (đôi cánh khung thép căng màng hologram toàn biên độ), Pre-baked Sheet (6 frame) + drawLive qua Offscreen
- *   Canvas 52x52 tái sử dụng (0 cấp phát mỗi frame, 0% shadowBlur).
- * - Giải phẫu đặc trưng: Đôi cánh tiêm kích khung thép xám xanh 3 sắc độ thể tích (#3c5675, viền thép #a3bcd6) căng màng
- *   năng lượng hologram xanh băng (#5be0ff, +15% điểm nhấn), cánh bên xa tối hơn ~20% tạo chiều sâu 2.5D, cặp ống động cơ
- *   phản lực sau đuôi, mào radar vút ngược gắn đèn khóa mục tiêu đỏ (#ff4763), kính visor chiến đấu có phản quang 1px
- *   và mỏ pháo điện từ (railgun beak) tách 2 thanh ray tụ năng lượng ngay đầu nòng muzzleAnchor.
- * - Chuyển động cơ khí sống động: Vỗ cánh tiêm kích mượt toàn biên độ (wingStroke: vươn cao -> lướt gió -> đập sâu),
- *   nhịp đẩy lõi phản lực (breath.ribShiftY), quét kính visor khi blink (idle_b), đảo đầu khóa mục tiêu (glance),
- *   đòn BẮN PHÁO LASER RAILGUN 3 pha (Anticipation: bật đèn đỏ mào radar & tách 2 thanh ray nạp lõi -> Strike: giật lùi
- *   nhẹ, tăng lực đẩy phản lực & lóe chớp laser trắng-lam ngay đầu nòng muzzleAnchor -> Recoil), hitFlash,
- *   KO (rơi nghiêng sập nguồn EMP tắt hoàn toàn màng cánh hologram, chỉ còn khung thép gập rũ & visor tối) & xác máy (isCorpse).
- * - Giữ trọn vẹn touchRadius (47px), headAnchor, spineAnchor/saddleAnchor (khóa yên buồng lái), mouthAnchor & muzzleAnchor 4 hướng.
+ * - Khung chữ nhật 104x64 -> 126x78px đúng sải cánh rộng tiêm kích dực long (SPD 170, HP 500, ATK 46):
+ *   đôi cánh khung thép cong 3 khớp (vai -> khuỷu -> mũi cánh) xếp lớp màng năng lượng hologram xanh băng (#5be0ff)
+ *   và các lá cánh khí động học sắc nét, thân tiêm kích giáp thép xanh xám (#3c5675) đổ bóng 4 sắc độ thể tích,
+ *   cặp ống động cơ phản lực sau đuôi, mào radar vút ngược gắn đèn khóa mục tiêu đỏ (#ff4763), kính visor chiến đấu
+ *   và mỏ pháo điện từ (railgun beak) tách 2 thanh ray; 0% khối hộp chữ nhật thô.
+ * - Góc ngang (left/right): cánh phía xa, ống phản lực xa & vuốt hạ cánh xa tối hơn 21% (0.79x) lệch pha 5px tạo
+ *   chiều sâu 2.5D; đáy vuốt hạ cánh chạm chuẩn đáy khung (maxY = 62 = CELL_H - 2 -> footGap = 0 trên cả 4 hướng ở idle_a).
+ * - Đòn Bắn Pháo Laser Railgun 3 pha (Anticipation: bật đèn khóa mục tiêu đỏ & tách 2 thanh ray tụ năng lượng ->
+ *   Strike: giật lùi nhẹ, bùng lửa phản lực & lóe chớp laser trắng-lam ngay đầu nòng muzzleAnchor -> Recoil),
+ *   chuẩn hóa 4 hướng headAnchor / spineAnchor / saddleAnchor / mouthAnchor / muzzleAnchor.
+ * - Hỗ trợ đầy đủ Mini-Ptera dễ thương (isBaby: thân tròn bầu, cánh hologram nhỏ xinh, mắt visor to 2 đốm sáng, đèn má hồng),
+ *   phân biệt đực/cái (M: mào radar dài sắc cạnh hơn, F: mào gọn thanh thoát), nguyên tố Hỏa/Băng/Lôi/Độc, HitFlash & KO sập nguồn EMP.
  */
-(function () {
+(function (global) {
   'use strict';
 
-  window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
+  global.CUSTOM_CREATURE_MODELS = global.CUSTOM_CREATURE_MODELS || {};
 
-  // Scratch Offscreen Canvas 52x52 tái sử dụng duy nhất cho drawLive (0 cấp phát mỗi frame, 0% shadowBlur)
-  const CELL_W = 52;
-  const CELL_H = 52;
-  const LIVE_CELL = document.createElement('canvas');
-  LIVE_CELL.width = CELL_W;
-  LIVE_CELL.height = CELL_H;
-  const LIVE_CELL_CTX = LIVE_CELL.getContext('2d');
-  if (LIVE_CELL_CTX) LIVE_CELL_CTX.imageSmoothingEnabled = false;
+  const CELL_W = 104;
+  const CELL_H = 64;
+  const DISPLAY_W = 126;
+  const DISPLAY_H = 78;
 
-  const LIVE_MASK = document.createElement('canvas');
-  LIVE_MASK.width = CELL_W;
-  LIVE_MASK.height = CELL_H;
-  const LIVE_MASK_CTX = LIVE_MASK.getContext('2d');
-  if (LIVE_MASK_CTX) LIVE_MASK_CTX.imageSmoothingEnabled = false;
+  // Scratch Offscreen Canvas tái sử dụng duy nhất cho drawLive (0 cấp phát mỗi frame, 0% shadowBlur)
+  const LIVE_CELL = (typeof document !== 'undefined') ? document.createElement('canvas') : null;
+  const LIVE_MASK = (typeof document !== 'undefined') ? document.createElement('canvas') : null;
+  const LIVE_OUT = (typeof document !== 'undefined') ? document.createElement('canvas') : null;
+  let LIVE_CELL_CTX = null;
+  let LIVE_MASK_CTX = null;
+  let LIVE_OUT_CTX = null;
 
-  const LIVE_OUT = document.createElement('canvas');
-  LIVE_OUT.width = CELL_W;
-  LIVE_OUT.height = CELL_H;
-  const LIVE_OUT_CTX = LIVE_OUT.getContext('2d');
-  if (LIVE_OUT_CTX) LIVE_OUT_CTX.imageSmoothingEnabled = false;
-
-  function px(ctx, x, y, w, h, color) {
-    ctx.fillStyle = color;
-    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  if (LIVE_CELL && LIVE_MASK && LIVE_OUT) {
+    LIVE_CELL.width = CELL_W; LIVE_CELL.height = CELL_H;
+    LIVE_MASK.width = CELL_W; LIVE_MASK.height = CELL_H;
+    LIVE_OUT.width = CELL_W;  LIVE_OUT.height = CELL_H;
+    LIVE_CELL_CTX = LIVE_CELL.getContext('2d');
+    LIVE_MASK_CTX = LIVE_MASK.getContext('2d');
+    LIVE_OUT_CTX = LIVE_OUT.getContext('2d');
+    if (LIVE_CELL_CTX) LIVE_CELL_CTX.imageSmoothingEnabled = false;
+    if (LIVE_MASK_CTX) LIVE_MASK_CTX.imageSmoothingEnabled = false;
+    if (LIVE_OUT_CTX) LIVE_OUT_CTX.imageSmoothingEnabled = false;
   }
 
-  /**
-   * Dựng hình giải phẫu Cyber Ptera HD Pixel Art 2.5D vào cell 52x52
-   * (dùng chung cho Pre-baked Sheet 6 frame & drawLive 120-240FPS+)
-   */
-  function renderCyberPteraPose(ctx, dir, pose, pal, shading) {
-    const drawVRect = (shading && shading.drawVolumetricRect)
-      ? shading.drawVolumetricRect
-      : (c, x, y, w, h, p) => px(c, x, y, w, h, typeof p === 'string' ? p : p.base);
-    const drawVEllipse = (shading && shading.drawVolumetricEllipse)
-      ? shading.drawVolumetricEllipse
-      : (c, cx, cy, rx, ry, p) => px(c, cx - rx, cy - ry, rx * 2, ry * 2, typeof p === 'string' ? p : p.base);
-    const farColor = (shading && shading.farLimbColor) ? shading.farLimbColor : (hex) => hex;
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : (v > hi ? hi : v);
+  }
 
-    const hullTones = {
-      base: pal.base,
-      midShadow: pal.midShadow || pal.dark,
-      deep: pal.deep,
-      rimHighlight: pal.rimHighlight || pal.light,
-      farBase: pal.farBase || farColor(pal.base, 0.20),
-      farMidShadow: pal.farMidShadow || farColor(pal.midShadow || pal.dark, 0.20),
-      farRim: pal.farRim || farColor(pal.rimHighlight || pal.light, 0.20)
+  // Giữ toàn bộ pixel vẽ bên trong biên an toàn [1..CELL_W-2] x [1..CELL_H-2]
+  function px(ctx, x, y, w, h, color) {
+    let rx = Math.round(x);
+    let ry = Math.round(y);
+    let rw = Math.round(w);
+    let rh = Math.round(h);
+    if (rw <= 0 || rh <= 0) return;
+    if (rx < 1) { rw -= (1 - rx); rx = 1; }
+    if (ry < 1) { rh -= (1 - ry); ry = 1; }
+    if (rx + rw > CELL_W - 1) rw = (CELL_W - 1) - rx;
+    if (ry + rh > CELL_H - 1) rh = (CELL_H - 1) - ry;
+    if (rw <= 0 || rh <= 0) return;
+    ctx.fillStyle = color;
+    ctx.fillRect(rx, ry, rw, rh);
+  }
+
+  function hexToRgb(hex) {
+    if (!hex || typeof hex !== 'string' || hex[0] !== '#') return { r: 60, g: 86, b: 117 };
+    const h = hex.length === 4
+      ? hex[1] + hex[1] + hex[2] + hex[2] + hex[3] + hex[3]
+      : hex.slice(1, 7);
+    const n = parseInt(h, 16);
+    if (isNaN(n)) return { r: 60, g: 86, b: 117 };
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+  }
+
+  function rgbToHex(r, g, b) {
+    const cr = clamp(Math.round(r), 0, 255);
+    const cg = clamp(Math.round(g), 0, 255);
+    const cb = clamp(Math.round(b), 0, 255);
+    return '#' + ((1 << 24) | (cr << 16) | (cg << 8) | cb).toString(16).slice(1);
+  }
+
+  function scaleColor(hex, factor) {
+    const c = hexToRgb(hex);
+    return rgbToHex(c.r * factor, c.g * factor, c.b * factor);
+  }
+
+  function mixColor(hexA, hexB, t) {
+    const a = hexToRgb(hexA);
+    const b = hexToRgb(hexB);
+    const k = clamp(t, 0, 1);
+    return rgbToHex(
+      a.r + (b.r - a.r) * k,
+      a.g + (b.g - a.g) * k,
+      a.b + (b.b - a.b) * k
+    );
+  }
+
+  function buildPalette(pal) {
+    const p = pal || {};
+    const base = p.base || p.body || '#3c5675';
+    const rim = p.rimHighlight || p.light || mixColor(base, '#d2e8ff', 0.45);
+    const mid = p.midShadow || p.dark || scaleColor(base, 0.72);
+    const deep = p.deep || scaleColor(base, 0.46);
+    const steel = mixColor(base, '#eef6ff', 0.62);
+    const steelDark = scaleColor(steel, 0.68);
+    const belly = p.belly || mixColor(base, '#a8c4e0', 0.36);
+    const bellyDark = scaleColor(belly, 0.74);
+
+    // Màng cánh hologram & tia railgun (tự đổi theo nguyên tố)
+    const elemId = p.elemId || p.element || null;
+    let neon = p.accent || '#5be0ff';
+    let neonCore = '#ecfcff';
+    let neonMid = '#1f9cc7';
+    let neonDark = '#0f4f6e';
+
+    if (elemId === 'fire') {
+      neon = '#ff8b3d';
+      neonCore = '#fff0d6';
+      neonMid = '#d64c18';
+      neonDark = '#782208';
+    } else if (elemId === 'ice') {
+      neon = '#8ef8ff';
+      neonCore = '#f2ffff';
+      neonMid = '#2db0d6';
+      neonDark = '#135c7a';
+    } else if (elemId === 'electric' || elemId === 'lightning') {
+      neon = '#ffe94d';
+      neonCore = '#ffffff';
+      neonMid = '#cfb000';
+      neonDark = '#6e5c00';
+    } else if (elemId === 'poison' || elemId === 'shadow') {
+      neon = '#cf7aff';
+      neonCore = '#f8eaff';
+      neonMid = '#8538bf';
+      neonDark = '#44146b';
+    }
+
+    return {
+      rim,
+      base,
+      mid,
+      deep,
+      steel,
+      steelDark,
+      belly,
+      bellyDark,
+      joint: '#1d2836',
+      radarRed: '#ff4763',
+      radarHot: '#ffd0d8',
+      farRim: scaleColor(rim, 0.79),
+      farBase: scaleColor(base, 0.79),
+      farMid: scaleColor(mid, 0.79),
+      farDeep: scaleColor(deep, 0.79),
+      farSteel: scaleColor(steel, 0.79),
+      farNeon: scaleColor(neon, 0.77),
+      farNeonMid: scaleColor(neonMid, 0.77),
+      farNeonDark: scaleColor(neonDark, 0.77),
+      neon,
+      neonCore,
+      neonMid,
+      neonDark,
+      deadMetal: '#263240',
+      visorBg: '#0f1824',
+      cheekPink: '#ff7aa8',
+      outline: p.outline || '#0a111a'
     };
+  }
 
-    const elemId = pal.elemId || null;
-    const neon = !elemId ? (pal.accent || '#5be0ff')
-      : elemId === 'fire' ? '#ff8b3d'
-      : elemId === 'ice' ? '#8cf7ff'
-      : elemId === 'electric' ? '#fff459'
-      : elemId === 'shadow' ? '#cf7aff'
-      : (pal.accent || '#5be0ff');
-    const neonD = !elemId ? (pal.accentDark || farColor(neon, 0.28)) : farColor(neon, 0.28);
-    const neonFar = farColor(neon, 0.24);
-    const steel = '#a3bcd6';
-    const core = '#ffffff';
-    const alertRed = '#ff4763';
-
-    const isKO = !!pose.isKO;
-    const isScan = !!pose.isBlink;
-    const isAtk = !!pose.isAtk;
-    const ant = pose.anticipation || 0;
-    const str = pose.strike || 0;
-    const rec = pose.recoil || 0;
-    const wingPhase = Math.max(-1.15, Math.min(1.15, pose.wingPhase || 0));
-    const bobY = Math.round((pose.breathY || 0) - wingPhase * 1.4);
-    const glanceX = pose.glanceX || 0;
-    const glanceY = pose.glanceY || 0;
-
-    const firePhase = isAtk && str > 0.18;
-    const lockPhase = isAtk && (ant > 0.12 || firePhase);
-
-    // ========= 1. TRẠNG THÁI SẬP NGUỒN EMP / HỎNG (KO_DOWN) =========
-    // Màng cánh hologram tắt hẳn, chỉ còn khung xương cánh thép gập rũ, mào radar & kính visor tắt tối
-    if (isKO) {
-      if (dir === 'left') {
-        ctx.translate(CELL_W, 0);
-        ctx.scale(-1, 1);
+  // Vẽ khối oval/elip hữu cơ 4 sắc độ thể tích (0% khối hộp thô)
+  function drawOrganicEllipse(ctx, cx, cy, rx, ry, rimC, baseC, midC, deepC) {
+    const irx = Math.max(1, Math.round(rx));
+    const iry = Math.max(1, Math.round(ry));
+    for (let dy = -iry; dy <= iry; dy++) {
+      const ny = dy / (iry + 0.35);
+      const span = Math.sqrt(Math.max(0, 1 - ny * ny));
+      const halfW = Math.round(irx * span);
+      if (halfW <= 0) continue;
+      const y = cy + dy;
+      let col = baseC;
+      if (ny < -0.52) col = rimC;
+      else if (ny > 0.56) col = deepC;
+      else if (ny > 0.18) col = midC;
+      px(ctx, cx - halfW, y, halfW * 2, 1, col);
+      if (ny >= -0.52 && ny < -0.15 && halfW >= 3) {
+        px(ctx, cx - halfW + 1, y, Math.max(1, Math.round(halfW * 0.9)), 1, rimC);
       }
+    }
+  }
 
-      // Cụm đuôi phản lực tắt lửa bên trái
-      drawVRect(ctx, 5, 31, 9, 4, hullTones, { far: true, rimTop: false });
+  // Vẽ thanh xương cánh cơ khí nối 2 khớp có độ dày giảm dần
+  function drawSparSegment(ctx, x0, y0, x1, y1, thickStart, thickEnd, rimC, baseC, deepC) {
+    const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps;
+      const sx = Math.round(x0 + (x1 - x0) * t);
+      const sy = Math.round(y0 + (y1 - y0) * t);
+      const th = Math.max(1, Math.round(thickStart + (thickEnd - thickStart) * t));
+      px(ctx, sx, sy, th, th, baseC);
+      if (th >= 2) {
+        px(ctx, sx, sy, th, 1, rimC);
+        px(ctx, sx, sy + th - 1, th, 1, deepC);
+      }
+    }
+  }
 
-      // Thân tiêm kích & khung xương cánh thép gập rũ (màng hologram tắt hoàn toàn)
-      drawVRect(ctx, 11, 25, 19, 11, hullTones, { rimTop: true });
-      drawVRect(ctx, 9, 28, 22, 5, hullTones, { far: true, rimTop: false });
-      px(ctx, 12, 27, 15, 2, steel);
-      px(ctx, 14, 32, 12, 2, '#2d3a4a');
+  // Vẽ cánh tiêm kích 3 khớp (vai -> khuỷu -> mũi cánh) xếp lớp màng hologram & lá cánh sắc nét
+  function drawArticulatedCyberWing(ctx, p0, p1, p2, p3, trailDrop, colors, isFar, isKO, isBaby) {
+    const rimC = isFar ? colors.farRim : colors.rim;
+    const baseC = isFar ? colors.farBase : colors.base;
+    const deepC = isFar ? colors.farDeep : colors.deep;
+    const steelC = isFar ? colors.farSteel : colors.steel;
+    const holoC = isFar ? colors.farNeon : colors.neon;
+    const holoMidC = isFar ? colors.farNeonMid : colors.neonMid;
+    const holoDarkC = isFar ? colors.farNeonDark : colors.neonDark;
+    const hotC = isFar ? colors.farNeon : colors.neonCore;
 
-      // Đầu, mào radar vút ngược & nòng mỏ pháo railgun tắt nguồn bên phải
-      drawVRect(ctx, 27, 26, 6, 7, hullTones, { far: true, rimTop: true });
-      drawVRect(ctx, 22, 22, 11, 4, hullTones, { far: true, rimTop: false });
-      drawVRect(ctx, 31, 24, 9, 8, hullTones, { rimTop: true });
-      px(ctx, 34, 26, 4, 2, '#1c232e');
-      drawVRect(ctx, 39, 26, 11, 4, hullTones, { far: true, rimTop: false });
-      px(ctx, 41, 27, 8, 1, '#364659');
-      return;
+    // 1. Màng năng lượng hologram xếp lớp lông khí động học (tắt hoàn toàn khi KO sập nguồn EMP)
+    if (!isKO) {
+      const bladeCount = isBaby ? 5 : 8;
+      // Nối đường viền trước qua 3 đoạn p0->p1->p2->p3
+      for (let b = 0; b < bladeCount; b++) {
+        const t = (b + 0.5) / bladeCount;
+        let lx, ly;
+        if (t < 0.35) {
+          const k = t / 0.35;
+          lx = p0.x + (p1.x - p0.x) * k;
+          ly = p0.y + (p1.y - p0.y) * k;
+        } else if (t < 0.72) {
+          const k = (t - 0.35) / 0.37;
+          lx = p1.x + (p2.x - p1.x) * k;
+          ly = p1.y + (p2.y - p1.y) * k;
+        } else {
+          const k = (t - 0.72) / 0.28;
+          lx = p2.x + (p3.x - p2.x) * k;
+          ly = p2.y + (p3.y - p2.y) * k;
+        }
+
+        // Độ dài lá cánh năng lượng cong thon dần về mũi cánh
+        const bell = Math.sin(t * Math.PI);
+        const bladeLen = Math.max(3, Math.round(trailDrop * (0.45 + 0.65 * bell)));
+        const bladeW = isBaby ? 2 : (t > 0.75 ? 2 : 3);
+        const dirY = trailDrop >= 0 ? 1 : -1;
+
+        for (let d = 1; d <= bladeLen; d++) {
+          const dt = d / bladeLen;
+          const bx = Math.round(lx + (b >= bladeCount - 2 ? 1 : 0) * dt);
+          const by = Math.round(ly + d * dirY);
+          const col = dt < 0.25 ? hotC : (dt < 0.7 ? holoC : (d === bladeLen ? holoDarkC : holoMidC));
+          const w = dt > 0.78 ? Math.max(1, bladeW - 1) : bladeW;
+          px(ctx, bx, by, w, 1, col);
+        }
+      }
     }
 
-    // ========= 2. HƯỚNG CHÍNH DIỆN (DOWN) =========
-    if (dir === 'down') {
-      const wingY = Math.round(wingPhase * 7.5 + (lockPhase ? -2 : 0));
-      const memY = Math.round(wingY * 0.75);
-      const headX = Math.round(glanceX * 0.8);
-      const recoilY = Math.round(-ant * 1.2 - str * 1.5 + rec * 0.8);
+    // 2. Khung xương cánh thép 3 khớp sắc nét
+    drawSparSegment(ctx, p0.x, p0.y, p1.x, p1.y, isBaby ? 2 : 3, 2, rimC, baseC, deepC);
+    drawSparSegment(ctx, p1.x, p1.y, p2.x, p2.y, 2, 2, steelC, baseC, deepC);
+    drawSparSegment(ctx, p2.x, p2.y, p3.x, p3.y, 2, 1, steelC, rimC, deepC);
 
-      // ĐÔI CÁNH TIÊM KÍCH KHUNG THÉP CĂNG MÀNG HOLOGRAM XANH BĂNG (+15% ĐIỂM NHẤN)
-      // Cánh trái
-      drawVRect(ctx, 1, 16 + bobY + wingY, 19, 4, hullTones, { rimTop: true });
-      px(ctx, 2, 16 + bobY + wingY, 17, 2, steel);
-      px(ctx, 3, 20 + bobY + memY, 17, 9, neon);
-      px(ctx, 6, 22 + bobY + memY, 11, 4, core);
-      px(ctx, 9, 20 + bobY + memY, 2, 9, hullTones.midShadow);
-      // Cánh phải
-      drawVRect(ctx, 32, 16 + bobY + wingY, 19, 4, hullTones, { rimTop: true });
-      px(ctx, 33, 16 + bobY + wingY, 17, 2, steel);
-      px(ctx, 32, 20 + bobY + memY, 17, 9, neon);
-      px(ctx, 35, 22 + bobY + memY, 11, 4, core);
-      px(ctx, 41, 20 + bobY + memY, 2, 9, hullTones.midShadow);
+    // Chốt khớp servo phát sáng tại 3 khớp vai - khuỷu - cổ cánh
+    const pinC = isKO ? colors.deadMetal : hotC;
+    px(ctx, p0.x - 1, p0.y - 1, 2, 2, colors.joint);
+    px(ctx, p1.x - 1, p1.y - 1, 3, 3, colors.joint);
+    px(ctx, p1.x, p1.y, 1, 1, pinC);
+    px(ctx, p2.x - 1, p2.y - 1, 2, 2, colors.joint);
+    px(ctx, p2.x, p2.y, 1, 1, pinC);
+  }
 
-      // Thân tiêm kích khí động học 2.5D & 2 ống phản lực đuôi
-      drawVEllipse(ctx, 26, 24 + bobY, 6, 7.5, hullTones, { rimTop: true });
-      px(ctx, 22, 20 + bobY, 8, 8, hullTones.midShadow);
-      px(ctx, 24, 22 + bobY, 4, 4, neon);
-      drawVRect(ctx, 20, 31 + bobY, 3, 5, hullTones, { far: true, rimTop: false });
-      drawVRect(ctx, 29, 31 + bobY, 3, 5, hullTones, { far: true, rimTop: false });
+  // Vẽ vuốt hạ cánh cơ khí chạm sát GROUND_Y = 62 ở idle_a (footGap = 0)
+  function drawLandingTalon(ctx, hipX, hipY, footX, groundY, isFar, colors, isBaby) {
+    const baseC = isFar ? colors.farBase : colors.base;
+    const midC = isFar ? colors.farMid : colors.mid;
+    const deepC = isFar ? colors.farDeep : colors.deep;
+    const steelC = isFar ? colors.farSteel : colors.steel;
 
-      // Mào radar vút cao trên đỉnh đầu
-      drawVRect(ctx, 24 + headX, 5 + bobY + recoilY, 4, 9, hullTones, { far: true, rimTop: true });
-      px(ctx, 25 + headX, 5 + bobY + recoilY, 2, 7, lockPhase ? alertRed : neon);
+    const kneeX = Math.round((hipX + footX) * 0.5 + 1);
+    const kneeY = Math.round((hipY + groundY) * 0.5);
+    drawSparSegment(ctx, hipX, hipY, kneeX, kneeY, isBaby ? 2 : 3, 2, baseC, midC, deepC);
+    drawSparSegment(ctx, kneeX, kneeY, footX, groundY - 1, 2, 2, steelC, midC, deepC);
 
-      // Đầu giáp & kính visor chiến đấu sắc lẹm + phản quang 1px
-      drawVRect(ctx, 20 + headX, 13 + bobY + recoilY, 12, 9, hullTones, { rimTop: true });
-      px(ctx, 21 + headX, 16 + bobY + recoilY, 10, 3, hullTones.deep);
-      px(ctx, 22 + headX, 17 + bobY + recoilY, 8, isScan ? 1 : 2, lockPhase ? alertRed : neon);
-      px(ctx, 24 + headX, 17 + bobY + recoilY, 4, 1, core);
+    // 3 móng hạ cánh chạm phẳng y = groundY
+    px(ctx, footX - 2, groundY - 1, 5, 1, midC);
+    px(ctx, footX - 3, groundY, 2, 1, steelC);
+    px(ctx, footX, groundY, 2, 1, steelC);
+    px(ctx, footX + 2, groundY, 2, 1, deepC);
+  }
 
-      // MỎ PHÁO RAILGUN CHĨA THẲNG XUỐNG KHỚP MUZZLEANCHOR
-      const spread = lockPhase ? 1 : 0;
-      drawVRect(ctx, 23 - spread + headX, 21 + bobY + recoilY, 2, 13, hullTones, { far: true, rimTop: false });
-      drawVRect(ctx, 27 + spread + headX, 21 + bobY + recoilY, 2, 13, hullTones, { far: true, rimTop: false });
-      px(ctx, 25 + headX, 21 + bobY + recoilY, 2, 12, firePhase ? core : neon);
-
-      if (firePhase) {
-        // Chớp lóe đầu nòng laser sắc nét ngay tại muzzleAnchor (0% shadowBlur)
-        px(ctx, 22 + headX, 33 + bobY + recoilY, 8, 6, neon);
-        px(ctx, 24 + headX, 34 + bobY + recoilY, 4, 4, core);
-      }
-      return;
-    }
-
-    // ========= 3. HƯỚNG LƯNG (UP) =========
-    if (dir === 'up') {
-      const wingY = Math.round(wingPhase * 7.5);
-      const memY = Math.round(wingY * 0.75);
-      const headX = Math.round(glanceX * 0.8);
-      const jetLen = Math.round(4 + (wingPhase < -0.2 ? 2 : 0) + (firePhase ? 3 : 0));
-
-      // Đầu nòng mỏ railgun vươn thẳng lên trên
-      drawVRect(ctx, 23 + headX, 2 + bobY, 2, 11, hullTones, { far: true, rimTop: false });
-      drawVRect(ctx, 27 + headX, 2 + bobY, 2, 11, hullTones, { far: true, rimTop: false });
-      px(ctx, 25 + headX, 3 + bobY, 2, 10, firePhase ? core : neon);
-      if (firePhase) {
-        px(ctx, 23 + headX, Math.max(0, 0 + bobY), 6, 4, core);
-      }
-
-      // Đôi cánh tiêm kích hologram 2 bên
-      drawVRect(ctx, 1, 16 + bobY + wingY, 19, 4, hullTones, { rimTop: true });
-      px(ctx, 2, 16 + bobY + wingY, 17, 2, steel);
-      px(ctx, 3, 20 + bobY + memY, 17, 9, neon);
-      px(ctx, 6, 22 + bobY + memY, 11, 4, core);
-
-      drawVRect(ctx, 32, 16 + bobY + wingY, 19, 4, hullTones, { rimTop: true });
-      px(ctx, 33, 16 + bobY + wingY, 17, 2, steel);
-      px(ctx, 32, 20 + bobY + memY, 17, 9, neon);
-      px(ctx, 35, 22 + bobY + memY, 11, 4, core);
-
-      // Thân sau, sống lưng mào radar & 2 ống phản lực phun lửa xanh neon
-      drawVRect(ctx, 20, 12 + bobY, 12, 20, hullTones, { rimTop: true });
-      px(ctx, 24, 12 + bobY, 4, 10, neonD);
-      px(ctx, 25, 13 + bobY, 2, 8, lockPhase ? alertRed : neon);
-
-      drawVRect(ctx, 21, 31 + bobY, 3, 4, hullTones, { far: true, rimTop: false });
-      drawVRect(ctx, 28, 31 + bobY, 3, 4, hullTones, { far: true, rimTop: false });
-      px(ctx, 21, 35 + bobY, 3, jetLen, neon);
-      px(ctx, 28, 35 + bobY, 3, jetLen, neon);
-      px(ctx, 22, 35 + bobY, 1, Math.min(4, jetLen), core);
-      px(ctx, 29, 35 + bobY, 1, Math.min(4, jetLen), core);
-      return;
-    }
-
-    // ========= 4. HƯỚNG NGANG (RIGHT NATIVE & LEFT MIRRORED) =========
-    if (dir === 'left') {
+  // ==================== GÓC NGANG (LEFT / RIGHT) ====================
+  function renderSide(ctx, facingRight, pose, colors) {
+    ctx.save();
+    if (facingRight) {
       ctx.translate(CELL_W, 0);
       ctx.scale(-1, 1);
     }
+    // Hệ tọa độ chuẩn hóa: mỏ railgun hướng TRÁI (x nhỏ), phản lực đuôi hướng PHẢI (x lớn)
+    const isBaby = !!pose.isBaby;
+    const isKO = !!pose.isKO;
+    const isMale = pose.sex === 'M' || pose.sex === 'male';
+    const isBlink = !!pose.isBlink;
+    const wingPhase = isKO ? 0.65 : clamp(pose.wingPhase || 0, -1, 1);
+    const breathY = isKO ? 0 : Math.round(clamp(pose.breathY || 0, -2, 2));
+    const glanceX = isKO ? 0 : Math.round(clamp(pose.glanceX || 0, -2, 2));
+    const glanceY = isKO ? 0 : Math.round(clamp(pose.glanceY || 0, -2, 2));
+    const anti = clamp(pose.anticipation || 0, 0, 1);
+    const strike = clamp(pose.strike || 0, 0, 1);
+    const recoil = clamp(pose.recoil || 0, 0, 1);
+    const isCharging = (anti > 0.15 || strike > 0.15 || pose.isAtk) && !isKO;
 
-    const recoilX = Math.round(ant * 1.2 - str * 2.5 + rec * 0.8);
-    const jetLen = Math.round(4 + (wingPhase < -0.25 ? 2 : 0) + (firePhase ? 4 : (lockPhase ? 2 : 0)));
-    const headPitch = Math.round(glanceY * 0.5);
+    const GROUND_Y = CELL_H - 2; // 62 -> footGap = 0
+    const bodyShiftX = Math.round(strike * 3 - anti * 1 + recoil * 1);
+    const bodyY = (isKO ? 49 : (37 + breathY + Math.round(wingPhase * 2)));
+    const torsoCx = 52 + bodyShiftX;
+    const torsoRx = isBaby ? 11 : 14;
+    const torsoRy = isBaby ? 7 : 8;
 
-    // 1) Luồng đẩy phản lực sau đuôi bên trái
-    px(ctx, Math.max(1, 13 - jetLen + recoilX), 26 + bobY, jetLen + 2, 5, neon);
-    px(ctx, Math.max(2, 15 - jetLen + recoilX), 27 + bobY, Math.max(2, jetLen - 2), 3, core);
+    // 1. CÁNH PHÍA XA 3 KHỚP (tối hơn 21%, lệch +5px sang phải & lên nhẹ, vẽ sau thân)
+    const farSpan = isBaby ? 20 : 30;
+    const farStroke = Math.round(wingPhase * (isBaby ? 10 : 15));
+    const fp0 = { x: torsoCx + 2, y: bodyY - 4 };
+    const fp1 = { x: torsoCx + 9, y: bodyY - 12 + Math.round(farStroke * 0.55) };
+    const fp2 = { x: torsoCx + 18, y: bodyY - 18 + Math.round(farStroke * 0.85) };
+    const fp3 = { x: Math.min(CELL_W - 4, torsoCx + 4 + farSpan), y: bodyY - 14 + farStroke };
+    drawArticulatedCyberWing(ctx, fp0, fp1, fp2, fp3, isBaby ? 9 : 13, colors, true, isKO, isBaby);
 
-    // 2) Cánh tiêm kích bên xa (tối hơn ~20% tạo chiều sâu 2.5D rõ rệt)
-    if (wingPhase < -0.35) {
-      drawVRect(ctx, 13 + recoilX, 5 + bobY, 14, 18, hullTones, { far: true, rimTop: false });
-      px(ctx, 15 + recoilX, 8 + bobY, 8, 12, neonFar);
-    } else if (wingPhase > 0.35) {
-      drawVRect(ctx, 13 + recoilX, 28 + bobY, 14, 16, hullTones, { far: true, rimTop: false });
-      px(ctx, 15 + recoilX, 31 + bobY, 8, 10, neonFar);
-    } else {
-      const glideOff = Math.round(wingPhase * 5);
-      drawVRect(ctx, 12 + recoilX, 16 + bobY + glideOff, 15, 9, hullTones, { far: true, rimTop: false });
-      px(ctx, 14 + recoilX, 18 + bobY + glideOff, 9, 5, neonFar);
+    // 2. VUỐT HẠ CÁNH PHÍA XA (tối hơn 21%, lệch +5px)
+    const talonY = isKO ? GROUND_Y : (GROUND_Y - (Math.abs(wingPhase) > 0.35 ? 2 : 0));
+    if (!isKO) {
+      drawLandingTalon(ctx, torsoCx + 5, bodyY + 5, torsoCx + 8, talonY, true, colors, isBaby);
     }
 
-    // 3) Thân tiêm kích vát cạnh khí động học 2.5D
-    drawVEllipse(ctx, 22 + recoilX, 28 + bobY, 8, 5, hullTones, { rimTop: true });
-    px(ctx, 16 + recoilX, 22 + bobY, 12, 2, steel);
-    px(ctx, 18 + recoilX, 27 + bobY, 9, 2, neon);
+    // 3. ĐUÔI PHẢN LỰC KÉP (ống xa tối hơn 21%, ống gần sáng + tia lửa đẩy xanh-trắng)
+    const tailX = torsoCx + torsoRx - 1;
+    const tailY = bodyY + 1;
+    // Ống phản lực xa
+    px(ctx, tailX + 2, tailY - 4, 8, 4, colors.farMid);
+    px(ctx, tailX + 9, tailY - 4, 2, 4, colors.joint);
+    // Ống phản lực gần
+    drawOrganicEllipse(ctx, tailX + 4, tailY, 6, 3, colors.rim, colors.base, colors.mid, colors.deep);
+    px(ctx, tailX + 9, tailY - 2, 3, 5, colors.joint);
+    px(ctx, tailX + 9, tailY - 2, 1, 5, colors.steel);
 
-    // 4) CÁNH TIÊM KÍCH BÊN GẦN — KHUNG THÉP CĂNG MÀNG HOLOGRAM (+15% ĐIỂM NHẤN)
-    if (wingPhase < -0.35) {
-      px(ctx, 14 + recoilX, 4 + bobY, 17, 20, neon);
-      px(ctx, 17 + recoilX, 7 + bobY, 9, 12, core);
-      drawVRect(ctx, 22 + recoilX, 3 + bobY, 5, 21, hullTones, { rimTop: true });
-      px(ctx, 23 + recoilX, 4 + bobY, 2, 18, steel);
-    } else if (wingPhase > 0.35) {
-      px(ctx, 14 + recoilX, 25 + bobY, 17, 20, neon);
-      px(ctx, 17 + recoilX, 30 + bobY, 9, 10, core);
-      drawVRect(ctx, 22 + recoilX, 25 + bobY, 5, 20, hullTones, { rimTop: false });
-      px(ctx, 23 + recoilX, 26 + bobY, 2, 17, steel);
-    } else {
-      const glideY = Math.round(wingPhase * 6 + (lockPhase ? -2 : 0));
-      px(ctx, 9 + recoilX, 18 + bobY + glideY, 20, 11, neon);
-      px(ctx, 12 + recoilX, 20 + bobY + glideY, 12, 5, core);
-      drawVRect(ctx, 9 + recoilX, 16 + bobY + glideY, 20, 4, hullTones, { rimTop: true });
-      px(ctx, 11 + recoilX, 16 + bobY + glideY, 16, 2, steel);
+    if (!isKO) {
+      const jetLen = (strike > 0.2 ? 12 : 7) + (breathY > 0 ? 1 : 0);
+      // Lửa phản lực ống xa
+      px(ctx, tailX + 11, tailY - 3, Math.max(3, jetLen - 2), 2, colors.farNeon);
+      // Lửa phản lực ống gần phân lớp lõi trắng-lam
+      px(ctx, tailX + 12, tailY - 1, jetLen, 3, colors.neon);
+      px(ctx, tailX + 12, tailY, Math.max(2, jetLen - 3), 1, colors.neonCore);
     }
 
-    // 5) Cổ cơ khí nối đầu tiêm kích & mào radar vút ngược
-    drawVRect(ctx, 27 + recoilX, 18 + bobY, 7, 10, hullTones, { rimTop: true });
-    drawVRect(ctx, 20 + recoilX, 12 + bobY + headPitch, 14, 4, hullTones, { far: true, rimTop: true });
-    px(ctx, 21 + recoilX, 13 + bobY + headPitch, 11, 2, lockPhase ? alertRed : neon);
+    // 4. THÂN TIÊM KÍCH ĐỔ BÓNG 4 SẮC ĐỘ THỂ TÍCH
+    drawOrganicEllipse(ctx, torsoCx, bodyY, torsoRx, torsoRy, colors.rim, colors.base, colors.mid, colors.deep);
+    // Giáp ức khí động học sáng nhẹ
+    drawOrganicEllipse(ctx, torsoCx - 2, bodyY + torsoRy - 3, Math.round(torsoRx * 0.68), 3, colors.belly, colors.belly, colors.bellyDark, colors.deep);
+    // Kính buồng lái / điểm neo yên trên lưng
+    px(ctx, torsoCx - 4, bodyY - torsoRy + 1, 8, 3, colors.joint);
+    px(ctx, torsoCx - 3, bodyY - torsoRy + 2, 6, 1, isKO ? colors.deadMetal : colors.neon);
+    // Khe tản nhiệt hông
+    px(ctx, torsoCx + 2, bodyY - 1, 5, 2, colors.deep);
+    if (!isKO) px(ctx, torsoCx + 3, bodyY - 1, 3, 1, colors.neonMid);
 
-    // 6) Đầu giáp & Kính Visor sắc lẹm + phản quang 1px
-    drawVRect(ctx, 31 + recoilX, 15 + bobY + headPitch, 9, 9, hullTones, { rimTop: true });
-    px(ctx, 33 + recoilX, 14 + bobY + headPitch, 6, 2, steel);
-    px(ctx, 35 + recoilX, 17 + bobY + headPitch, 5, 3, hullTones.deep);
-    px(ctx, 36 + recoilX, 18 + bobY + headPitch, 4, isScan ? 1 : 2, lockPhase ? alertRed : neon);
-    px(ctx, 37 + recoilX, 18 + bobY + headPitch, 1, 1, core);
+    // 5. VUỐT HẠ CÁNH PHÍA GẦN (chạm chuẩn GROUND_Y = 62 ở idle_a -> footGap = 0)
+    if (!isKO) {
+      drawLandingTalon(ctx, torsoCx - 1, bodyY + 5, torsoCx + 1, talonY, false, colors, isBaby);
+    } else {
+      // Sập nguồn EMP nằm sát đất
+      drawOrganicEllipse(ctx, torsoCx - 2, GROUND_Y - 1, 8, 2, colors.rim, colors.base, colors.mid, colors.deep);
+      px(ctx, torsoCx - 6, GROUND_Y, 12, 1, colors.steelDark);
+    }
 
-    // 7) MỎ PHÁO RAILGUN TÁCH 2 THANH RAY VƯƠN SANG PHẢI KHỚP MUZZLEANCHOR (giữ x <= 50)
-    const railGap = lockPhase ? 1 : 0;
-    drawVRect(ctx, 39 + recoilX, 17 - railGap + bobY + headPitch, 11, 2, hullTones, { far: true, rimTop: false });
-    px(ctx, 40 + recoilX, 17 - railGap + bobY + headPitch, 9, 1, steel);
-    drawVRect(ctx, 39 + recoilX, 21 + railGap + bobY + headPitch, 11, 2, hullTones, { far: true, rimTop: false });
-    px(ctx, 39 + recoilX, 19 + bobY + headPitch, 10, 2, firePhase ? core : neon);
+    // 6. CỔ KHÍ ĐỘNG HỌC, ĐẦU MÀO RADAR & MỎ PHÁO RAILGUN
+    const headX = (isBaby ? 31 : 27) + bodyShiftX + glanceX;
+    const headY = (isKO ? 48 : (32 + breathY + glanceY));
 
-    if (firePhase) {
-      // Chớp lửa laser trắng-xanh lam sắc bén ngay đầu nòng muzzleAnchor (0% shadowBlur)
-      px(ctx, Math.min(45, 46 + recoilX), 16 + bobY + headPitch, 6, 8, neon);
-      px(ctx, Math.min(47, 48 + recoilX), 18 + bobY + headPitch, 4, 4, core);
+    // Cổ cong nối từ ngực lên đầu
+    drawSparSegment(ctx, torsoCx - torsoRx + 2, bodyY - 1, headX + 5, headY + 1, isBaby ? 5 : 6, 4, colors.rim, colors.base, colors.deep);
+
+    // Mào radar vút ngược phía sau đầu (Đực dài & sắc hơn Cái)
+    const crestLen = isBaby ? 9 : (isMale ? 17 : 13);
+    drawSparSegment(ctx, headX + 1, headY - 3, headX + crestLen, headY - (isBaby ? 7 : 11), 3, 1, colors.steel, colors.base, colors.deep);
+    // Đèn khóa mục tiêu đỏ cuối mào radar
+    if (!isKO) {
+      px(ctx, headX + crestLen - 1, headY - (isBaby ? 8 : 12), 2, 2, isCharging ? colors.radarHot : colors.radarRed);
+    }
+
+    // Hộp sọ chiến đấu
+    const headRx = isBaby ? 8 : 7;
+    const headRy = isBaby ? 6 : 5;
+    drawOrganicEllipse(ctx, headX, headY, headRx, headRy, colors.rim, colors.base, colors.mid, colors.deep);
+
+    // Mỏ pháo điện từ Railgun (tách 2 thanh ray tụ năng lượng khi anticipation/strike)
+    const beakLen = isBaby ? 10 : 17;
+    const railGap = isCharging ? 2 : 1;
+    // Thanh ray trên
+    drawSparSegment(ctx, headX - 5, headY - 2, headX - 5 - beakLen, headY - railGap, 3, 1, colors.steel, colors.base, colors.deep);
+    // Thanh ray dưới
+    drawSparSegment(ctx, headX - 5, headY + 2, headX - 5 - beakLen + 2, headY + railGap + 1, 2, 1, colors.mid, colors.deep, colors.joint);
+    // Lõi dẫn năng lượng giữa 2 thanh ray
+    if (!isKO) {
+      const railCol = isCharging ? colors.neonCore : colors.neon;
+      px(ctx, headX - 5 - beakLen + 3, headY, beakLen - 3, 1, railCol);
+    }
+    // Chớp laser trắng-lam ngay đầu nòng muzzleAnchor khi bắn (Strike)
+    if (strike > 0.25 && !isKO) {
+      const mx = headX - 5 - beakLen;
+      px(ctx, mx - 5, headY - 2, 6, 5, colors.neon);
+      px(ctx, mx - 7, headY - 1, 8, 3, colors.neonCore);
+      px(ctx, mx - 3, headY - 4, 2, 9, colors.neonCore);
+    }
+
+    // Mắt / Kính Visor (Baby dễ thương 2 đốm sáng + má hồng vs Adult chiến đấu)
+    if (isBaby) {
+      px(ctx, headX - 4, headY - 2, 5, 5, colors.visorBg);
+      if (!isKO) {
+        if (isBlink) {
+          px(ctx, headX - 4, headY, 5, 1, colors.neon);
+        } else {
+          px(ctx, headX - 3, headY - 1, 3, 3, colors.neon);
+          px(ctx, headX - 3, headY - 1, 2, 2, '#ffffff');
+          px(ctx, headX, headY + 1, 1, 1, '#ffffff');
+        }
+        px(ctx, headX - 1, headY + 2, 3, 2, colors.cheekPink);
+      }
+    } else {
+      px(ctx, headX - 5, headY - 2, 6, 3, colors.visorBg);
+      if (!isKO) {
+        if (isBlink) {
+          px(ctx, headX - 4, headY - 1, 4, 1, colors.neonCore);
+        } else {
+          px(ctx, headX - 4, headY - 1, 4, 2, colors.neon);
+          px(ctx, headX - 4, headY - 1, 2, 1, colors.neonCore);
+          px(ctx, headX - 1, headY, 1, 1, '#ffffff');
+        }
+      }
+    }
+
+    // 7. CÁNH PHÍA GẦN 3 KHỚP (xòe rộng & đập toàn biên độ)
+    const nearSpan = isBaby ? 24 : 36;
+    const nearStroke = Math.round(wingPhase * (isBaby ? 13 : 20));
+    const np0 = { x: torsoCx - 3, y: bodyY - 2 };
+    const np1 = { x: torsoCx + 6, y: bodyY - 10 + Math.round(nearStroke * 0.55) };
+    const np2 = { x: torsoCx + 18, y: bodyY - 15 + Math.round(nearStroke * 0.88) };
+    const np3 = { x: Math.min(CELL_W - 3, torsoCx + nearSpan), y: bodyY - 9 + nearStroke };
+    drawArticulatedCyberWing(ctx, np0, np1, np2, np3, isBaby ? 10 : 15, colors, false, isKO, isBaby);
+
+    ctx.restore();
+  }
+
+  // ==================== GÓC CHÍNH DIỆN (DOWN) ====================
+  function renderDown(ctx, pose, colors) {
+    const cx = 52;
+    const isBaby = !!pose.isBaby;
+    const isKO = !!pose.isKO;
+    const isMale = pose.sex === 'M' || pose.sex === 'male';
+    const isBlink = !!pose.isBlink;
+    const wingPhase = isKO ? 0.55 : clamp(pose.wingPhase || 0, -1, 1);
+    const breathY = isKO ? 0 : Math.round(clamp(pose.breathY || 0, -2, 2));
+    const glanceX = isKO ? 0 : Math.round(clamp(pose.glanceX || 0, -2, 2));
+    const anti = clamp(pose.anticipation || 0, 0, 1);
+    const strike = clamp(pose.strike || 0, 0, 1);
+    const isCharging = (anti > 0.15 || strike > 0.15 || pose.isAtk) && !isKO;
+
+    const GROUND_Y = CELL_H - 2; // 62 -> footGap = 0
+    const bodyY = isKO ? 47 : (34 + breathY + Math.round(wingPhase * 2));
+    const span = isBaby ? 32 : 45;
+    const strokeY = Math.round(wingPhase * (isBaby ? 10 : 16));
+
+    // 1. Mào radar vút cao phía trên đầu + đèn đỏ khóa mục tiêu
+    const crestH = isBaby ? 8 : (isMale ? 15 : 11);
+    px(ctx, cx - 2, bodyY - 10 - crestH, 4, crestH, colors.base);
+    px(ctx, cx - 1, bodyY - 10 - crestH, 2, crestH, colors.steel);
+    if (!isKO) {
+      px(ctx, cx - 1, bodyY - 11 - crestH, 2, 2, isCharging ? colors.radarHot : colors.radarRed);
+    }
+
+    // 2. Đôi cánh 3 khớp xòe đối xứng sang 2 bên
+    for (let side = -1; side <= 1; side += 2) {
+      const p0 = { x: cx + side * 8, y: bodyY - 3 };
+      const p1 = { x: cx + side * Math.round(span * 0.42), y: bodyY - 10 + Math.round(strokeY * 0.5) };
+      const p2 = { x: cx + side * Math.round(span * 0.78), y: bodyY - 13 + Math.round(strokeY * 0.85) };
+      const p3 = { x: cx + side * span, y: bodyY - 6 + strokeY };
+      drawArticulatedCyberWing(ctx, p0, p1, p2, p3, isBaby ? 9 : 13, colors, false, isKO, isBaby);
+    }
+
+    // 3. Thân tiêm kích mặt trước
+    const bodyRx = isBaby ? 10 : 12;
+    const bodyRy = isBaby ? 9 : 10;
+    drawOrganicEllipse(ctx, cx, bodyY, bodyRx, bodyRy, colors.rim, colors.base, colors.mid, colors.deep);
+    drawOrganicEllipse(ctx, cx, bodyY + 3, Math.round(bodyRx * 0.65), 5, colors.belly, colors.belly, colors.bellyDark, colors.deep);
+    // Lõi năng lượng ức
+    px(ctx, cx - 3, bodyY - 2, 6, 4, colors.joint);
+    px(ctx, cx - 2, bodyY - 1, 4, 2, isKO ? colors.deadMetal : colors.neon);
+
+    // 4. Cặp vuốt hạ cánh chạm phẳng GROUND_Y = 62 (footGap = 0)
+    const talonY = isKO ? GROUND_Y : (GROUND_Y - (Math.abs(wingPhase) > 0.35 ? 2 : 0));
+    if (!isKO) {
+      drawLandingTalon(ctx, cx - 6, bodyY + 7, cx - 7, talonY, false, colors, isBaby);
+      drawLandingTalon(ctx, cx + 6, bodyY + 7, cx + 7, talonY, false, colors, isBaby);
+    } else {
+      px(ctx, cx - 10, GROUND_Y - 1, 20, 2, colors.steelDark);
+    }
+
+    // 5. Đầu & mỏ pháo Railgun hướng thẳng phía trước (đè lên trước mũi yên)
+    const headX = cx + glanceX;
+    const headY = bodyY + 4;
+    drawOrganicEllipse(ctx, headX, headY, isBaby ? 8 : 7, isBaby ? 6 : 5, colors.rim, colors.base, colors.mid, colors.deep);
+    // Mỏ railgun chĩa xuống dưới
+    px(ctx, headX - 3, headY + 4, 2, isBaby ? 5 : 8, colors.steel);
+    px(ctx, headX + 1, headY + 4, 2, isBaby ? 5 : 8, colors.steel);
+    if (!isKO) {
+      px(ctx, headX - 1, headY + 4, 2, isBaby ? 5 : 8, isCharging ? colors.neonCore : colors.neon);
+    }
+    if (strike > 0.25 && !isKO) {
+      const my = headY + (isBaby ? 9 : 12);
+      px(ctx, headX - 3, my, 6, 4, colors.neon);
+      px(ctx, headX - 2, my + 1, 4, 4, colors.neonCore);
+    }
+
+    // Mắt / Kính Visor
+    if (isBaby) {
+      px(ctx, headX - 6, headY - 2, 4, 4, colors.visorBg);
+      px(ctx, headX + 2, headY - 2, 4, 4, colors.visorBg);
+      if (!isKO) {
+        if (isBlink) {
+          px(ctx, headX - 6, headY, 4, 1, colors.neon);
+          px(ctx, headX + 2, headY, 4, 1, colors.neon);
+        } else {
+          px(ctx, headX - 5, headY - 1, 2, 2, '#ffffff');
+          px(ctx, headX - 3, headY + 1, 1, 1, '#ffffff');
+          px(ctx, headX + 3, headY - 1, 2, 2, '#ffffff');
+          px(ctx, headX + 5, headY + 1, 1, 1, '#ffffff');
+        }
+        px(ctx, headX - 7, headY + 2, 2, 2, colors.cheekPink);
+        px(ctx, headX + 5, headY + 2, 2, 2, colors.cheekPink);
+      }
+    } else {
+      px(ctx, headX - 6, headY - 1, 12, 3, colors.visorBg);
+      if (!isKO) {
+        if (isBlink) {
+          px(ctx, headX - 5, headY, 10, 1, colors.neonCore);
+        } else {
+          px(ctx, headX - 5, headY - 1, 4, 2, colors.neon);
+          px(ctx, headX + 1, headY - 1, 4, 2, colors.neon);
+          px(ctx, headX - 5, headY - 1, 2, 1, colors.neonCore);
+          px(ctx, headX + 1, headY - 1, 2, 1, colors.neonCore);
+        }
+      }
     }
   }
 
-  /**
-   * Bọc viền đen 1px (4-hướng sắc nét) + Hit-Flash / Corpse tint trên Offscreen Scratch Canvas 52x52 tái sử dụng
-   * (Tuyệt đối không dùng ctx.shadowBlur hay getImageData)
-   */
+  // ==================== GÓC SAU LƯNG (UP) ====================
+  function renderUp(ctx, pose, colors) {
+    const cx = 52;
+    const isBaby = !!pose.isBaby;
+    const isKO = !!pose.isKO;
+    const isMale = pose.sex === 'M' || pose.sex === 'male';
+    const wingPhase = isKO ? 0.55 : clamp(pose.wingPhase || 0, -1, 1);
+    const breathY = isKO ? 0 : Math.round(clamp(pose.breathY || 0, -2, 2));
+    const anti = clamp(pose.anticipation || 0, 0, 1);
+    const strike = clamp(pose.strike || 0, 0, 1);
+    const isCharging = (anti > 0.15 || strike > 0.15 || pose.isAtk) && !isKO;
+
+    const GROUND_Y = CELL_H - 2; // 62 -> footGap = 0
+    const bodyY = isKO ? 47 : (33 + breathY + Math.round(wingPhase * 2));
+    const span = isBaby ? 32 : 45;
+    const strokeY = Math.round(wingPhase * (isBaby ? 10 : 16));
+
+    // 1. Đầu & mỏ railgun hướng lên trên
+    const headY = bodyY - 16;
+    drawOrganicEllipse(ctx, cx, headY, isBaby ? 6 : 6, 4, colors.rim, colors.base, colors.mid, colors.deep);
+    px(ctx, cx - 2, headY - 6, 4, 5, colors.steel);
+    if (strike > 0.25 && !isKO) {
+      px(ctx, cx - 2, Math.max(2, headY - 10), 4, 5, colors.neonCore);
+    }
+
+    // 2. Đôi cánh 3 khớp xòe đối xứng sang 2 bên
+    for (let side = -1; side <= 1; side += 2) {
+      const p0 = { x: cx + side * 8, y: bodyY - 2 };
+      const p1 = { x: cx + side * Math.round(span * 0.42), y: bodyY - 9 + Math.round(strokeY * 0.5) };
+      const p2 = { x: cx + side * Math.round(span * 0.78), y: bodyY - 12 + Math.round(strokeY * 0.85) };
+      const p3 = { x: cx + side * span, y: bodyY - 5 + strokeY };
+      drawArticulatedCyberWing(ctx, p0, p1, p2, p3, isBaby ? 9 : 13, colors, false, isKO, isBaby);
+    }
+
+    // 3. Thân tiêm kích mặt lưng + khóa yên buồng lái giữa lưng (y=29, không đội lên đầu)
+    const bodyRx = isBaby ? 10 : 12;
+    const bodyRy = isBaby ? 9 : 10;
+    drawOrganicEllipse(ctx, cx, bodyY, bodyRx, bodyRy, colors.rim, colors.base, colors.mid, colors.deep);
+    // Mào radar vút ngược phía trên vai
+    const crestH = isBaby ? 6 : (isMale ? 10 : 8);
+    px(ctx, cx - 2, headY + 2, 4, crestH, colors.steel);
+    if (!isKO) {
+      px(ctx, cx - 1, headY + 1 + crestH, 2, 2, isCharging ? colors.radarHot : colors.radarRed);
+    }
+    // Khóa yên buồng lái giữa lưng
+    px(ctx, cx - 4, bodyY - 4, 8, 5, colors.joint);
+    px(ctx, cx - 3, bodyY - 3, 6, 3, isKO ? colors.deadMetal : colors.neon);
+
+    // 4. Cặp ống phản lực đuôi phun lửa hướng xuống
+    px(ctx, cx - 6, bodyY + 6, 4, 6, colors.mid);
+    px(ctx, cx + 2, bodyY + 6, 4, 6, colors.mid);
+    px(ctx, cx - 6, bodyY + 11, 4, 2, colors.joint);
+    px(ctx, cx + 2, bodyY + 11, 4, 2, colors.joint);
+    if (!isKO) {
+      const fl = strike > 0.2 ? 9 : 6;
+      px(ctx, cx - 5, bodyY + 13, 2, fl, colors.neon);
+      px(ctx, cx + 3, bodyY + 13, 2, fl, colors.neon);
+      px(ctx, cx - 5, bodyY + 13, 2, Math.max(2, fl - 3), colors.neonCore);
+      px(ctx, cx + 3, bodyY + 13, 2, Math.max(2, fl - 3), colors.neonCore);
+    }
+
+    // 5. Cặp vuốt hạ cánh chạm phẳng GROUND_Y = 62 (footGap = 0)
+    const talonY = isKO ? GROUND_Y : (GROUND_Y - (Math.abs(wingPhase) > 0.35 ? 2 : 0));
+    if (!isKO) {
+      drawLandingTalon(ctx, cx - 7, bodyY + 6, cx - 8, talonY, false, colors, isBaby);
+      drawLandingTalon(ctx, cx + 7, bodyY + 6, cx + 8, talonY, false, colors, isBaby);
+    } else {
+      px(ctx, cx - 10, GROUND_Y - 1, 20, 2, colors.steelDark);
+    }
+  }
+
+  function renderCyberPteraPose(ctx, dir, pose, pal) {
+    const colors = buildPalette(pal);
+    const d = dir || 'right';
+    if (d === 'down') {
+      renderDown(ctx, pose, colors);
+    } else if (d === 'up') {
+      renderUp(ctx, pose, colors);
+    } else {
+      renderSide(ctx, d === 'right', pose, colors);
+    }
+  }
+
+  // Blit kết quả LIVE_CELL lên ctx đích kèm viền pixel 1px & HitFlash (0% shadowBlur)
   function blitLiveWithOutline(ctx, tf, pal, fAlpha) {
-    LIVE_MASK_CTX.globalCompositeOperation = 'source-over';
+    if (!LIVE_CELL || !LIVE_MASK || !LIVE_OUT || !LIVE_MASK_CTX || !LIVE_OUT_CTX) return;
+    const outlineColor = (pal && pal.outline) || '#0a111a';
+
     LIVE_MASK_CTX.clearRect(0, 0, CELL_W, CELL_H);
+    LIVE_MASK_CTX.globalCompositeOperation = 'source-over';
     LIVE_MASK_CTX.drawImage(LIVE_CELL, 0, 0);
     LIVE_MASK_CTX.globalCompositeOperation = 'source-in';
-    LIVE_MASK_CTX.fillStyle = pal.outline || '#0e1118';
+    LIVE_MASK_CTX.fillStyle = outlineColor;
     LIVE_MASK_CTX.fillRect(0, 0, CELL_W, CELL_H);
     LIVE_MASK_CTX.globalCompositeOperation = 'source-over';
 
-    LIVE_OUT_CTX.globalCompositeOperation = 'source-over';
     LIVE_OUT_CTX.clearRect(0, 0, CELL_W, CELL_H);
     LIVE_OUT_CTX.drawImage(LIVE_MASK, -1, 0);
     LIVE_OUT_CTX.drawImage(LIVE_MASK, 1, 0);
@@ -315,142 +655,154 @@
     LIVE_OUT_CTX.drawImage(LIVE_MASK, 0, 1);
     LIVE_OUT_CTX.drawImage(LIVE_CELL, 0, 0);
 
-    // Hit-flash trắng hoặc tint xác máy (isCorpse) sạch sắc nét không lem bóng
-    if (fAlpha > 0.01 || tf.isCorpse) {
-      LIVE_MASK_CTX.globalCompositeOperation = 'source-over';
-      LIVE_MASK_CTX.clearRect(0, 0, CELL_W, CELL_H);
-      LIVE_MASK_CTX.drawImage(LIVE_OUT, 0, 0);
-      LIVE_MASK_CTX.globalCompositeOperation = 'source-in';
-      LIVE_MASK_CTX.fillStyle = tf.isCorpse ? '#090b10' : '#ffffff';
-      LIVE_MASK_CTX.fillRect(0, 0, CELL_W, CELL_H);
-      LIVE_MASK_CTX.globalCompositeOperation = 'source-over';
-
+    if (fAlpha > 0.01) {
       LIVE_OUT_CTX.save();
-      LIVE_OUT_CTX.globalAlpha = tf.isCorpse ? 0.34 : Math.min(0.90, fAlpha);
-      LIVE_OUT_CTX.drawImage(LIVE_MASK, 0, 0);
+      LIVE_OUT_CTX.globalCompositeOperation = 'source-atop';
+      LIVE_OUT_CTX.globalAlpha = clamp(fAlpha, 0, 1);
+      LIVE_OUT_CTX.fillStyle = '#ffffff';
+      LIVE_OUT_CTX.fillRect(0, 0, CELL_W, CELL_H);
       LIVE_OUT_CTX.restore();
     }
 
-    const yOff = (tf.inWater ? 8 : 4) * tf.totalScale;
-    ctx.drawImage(LIVE_OUT, 0, 0, CELL_W, CELL_H, -tf.drawW / 2, -tf.drawH + yOff, tf.drawW, tf.drawH);
+    const dw = (tf && tf.displayW) || DISPLAY_W;
+    const dh = (tf && tf.displayH) || DISPLAY_H;
+    const dx = (tf && typeof tf.drawX === 'number') ? tf.drawX : -dw / 2;
+    const dy = (tf && typeof tf.drawY === 'number') ? tf.drawY : (-dh + 12);
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(LIVE_OUT, 0, 0, CELL_W, CELL_H, dx, dy, dw, dh);
+    ctx.restore();
   }
+
+  function toAnchor(pxX, pxY) {
+    return {
+      x: Math.round((((pxX / CELL_W) - 0.5) * DISPLAY_W) * 10) / 10,
+      y: Math.round((((pxY / CELL_H) - 1.0) * DISPLAY_H + 12) * 10) / 10
+    };
+  }
+
+  // Chuẩn hóa 4 hướng: up yên giữa lưng (y=29), down đầu/mỏ railgun đè lên trước mũi yên
+  const HEAD_ANCHOR = {
+    down:  toAnchor(52, 38),
+    up:    toAnchor(52, 17),
+    left:  toAnchor(27, 32),
+    right: toAnchor(77, 32)
+  };
+  const SPINE_ANCHOR = {
+    down:  toAnchor(52, 28),
+    up:    toAnchor(52, 29),
+    left:  toAnchor(52, 29),
+    right: toAnchor(52, 29)
+  };
+  const MOUTH_ANCHOR = {
+    down:  toAnchor(52, 48),
+    up:    toAnchor(52, 11),
+    left:  toAnchor(5, 32),
+    right: toAnchor(99, 32)
+  };
 
   const CYBER_PTERA_MODEL = {
     id: 'cyber_ptera',
-    name: 'Cyber Ptera',
+    name: 'Cyber-Pteranodon',
     habitat: 'air',
     weightClass: 'medium',
     limbCount: 2,
     frameW: CELL_W,
     frameH: CELL_H,
-    displayW: 78,
-    displayH: 78,
+    displayW: DISPLAY_W,
+    displayH: DISPLAY_H,
     frames: ['idle_a', 'idle_b', 'walk_a', 'walk_b', 'attack', 'ko_down'],
 
-    // Hỗ trợ cảm ứng Mobile (Tier 2 tiêm kích sải cánh rộng, bán kính chạm rộng ~24%)
     touchRadius: 47,
+    headOverlayRatio: 0.40,
+    tailOverlayRatio: 0.30,
 
-    // Tỷ lệ cắt Z-Order 4 hướng (đầu/mào radar & mỏ railgun đè mũi yên hướng down, đuôi phản lực đè lưng hướng up)
-    headOverlayRatio: 0.44,
-    tailOverlayRatio: 0.34,
+    headAnchor: HEAD_ANCHOR,
+    spineAnchor: SPINE_ANCHOR,
+    saddleAnchor: SPINE_ANCHOR,
+    mouthAnchor: MOUTH_ANCHOR,
+    muzzleAnchor: MOUTH_ANCHOR,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.9 + khóa cứng spineAnchor)
-    headAnchor: {
-      down:  { x: 0,   y: -31 },
-      up:    { x: 0,   y: -37 },
-      left:  { x: -19, y: -33 },
-      right: { x: 19,  y: -33 }
-    },
-    spineAnchor: {
-      down:  { x: 0,  y: -25 },
-      up:    { x: 0,  y: -25 },
-      left:  { x: 2,  y: -25 },
-      right: { x: -2, y: -25 }
-    },
-    saddleAnchor: {
-      down:  { x: 0,  y: -25 },
-      up:    { x: 0,  y: -25 },
-      left:  { x: 2,  y: -25 },
-      right: { x: -2, y: -25 }
-    },
-    mouthAnchor: {
-      down:  { x: 0,   y: -15 },
-      up:    { x: 0,   y: -41 },
-      left:  { x: -31, y: -27 },
-      right: { x: 31,  y: -27 }
-    },
-    // Khai báo muzzleAnchor chính xác ngay đầu nòng mỏ pháo railgun cho game.js
-    muzzleAnchor: {
-      down:  { x: 0,   y: -11 },
-      up:    { x: 0,   y: -44 },
-      left:  { x: -35, y: -27 },
-      right: { x: 35,  y: -27 }
-    },
+    drawFrame(ctx, dirOrTf, frameNameOrPal, palArg, shadingArg, extraArg) {
+      let dir = 'right';
+      let frameName = 'idle_a';
+      let pal = palArg;
+      let extra = extraArg;
 
-    /**
-     * Bake 6 frame cốt lõi vào Sprite Sheet (dùng cho headOverlay/tailOverlay & tương thích ngược)
-     */
-    drawFrame(ctx, dir, frameName, pal, _px, helpers) {
-      const shading = (helpers && helpers.Shading) || (window.KNG && window.KNG.ModelEngine && window.KNG.ModelEngine.Shading);
+      if (dirOrTf && typeof dirOrTf === 'object') {
+        const tf = dirOrTf;
+        dir = tf.dir || tf.facing || 'right';
+        frameName = tf.frame || tf.state || 'idle_a';
+        pal = frameNameOrPal || palArg;
+        extra = tf;
+      } else {
+        dir = dirOrTf || 'right';
+        frameName = frameNameOrPal || 'idle_a';
+      }
+
       const isScan = frameName === 'idle_b';
       const isFlapUp = frameName === 'walk_a';
       const isFlapDn = frameName === 'walk_b';
       const isAtk = frameName === 'attack';
 
       const pose = {
-        isKO: frameName === 'ko_down',
+        isKO: frameName === 'ko_down' || !!(extra && (extra.isKO || extra.isCorpse)),
         isBlink: isScan,
         isAtk,
         anticipation: 0,
-        strike: isAtk ? 1 : 0,
+        strike: isAtk ? 0.92 : 0,
         recoil: 0,
-        wingPhase: isFlapUp ? -1 : isFlapDn ? 1 : 0,
+        wingPhase: isFlapUp ? -0.9 : (isFlapDn ? 0.9 : 0),
         breathY: isScan ? 1 : 0,
         glanceX: 0,
-        glanceY: 0
+        glanceY: 0,
+        isBaby: !!(extra && (extra.isBaby || extra.isCuteForm || extra.formKey === 'juv')),
+        sex: (extra && (extra.sex || extra.gender)) || (pal && pal.sex) || 'N'
       };
-      renderCyberPteraPose(ctx, dir, pose, pal, shading);
+      renderCyberPteraPose(ctx, dir, pose, pal);
     },
 
-    /**
-     * Render sống động 120-240FPS+ với đôi cánh hologram vỗ nhịp, phản lực & bắn pháo railgun 3 pha (0% shadowBlur)
-     */
-    drawLive(ctx, tf, pal, Shading, _OrganicMotion, fAlpha) {
-      const org = tf.organic || {};
+    drawLive(ctx, tf, pal, Shading, _OrganicMotion, fAlphaArg) {
+      if (!LIVE_CELL_CTX) return;
+      const org = (tf && tf.organic) || {};
       const gait = org.gait || {};
-      const atk = tf.atkTf || { anticipation: 0, strike: 0, recoil: 0 };
+      const atk = (tf && (tf.attackPhase || tf.atkTf)) || {};
+      const fAlpha = (typeof fAlphaArg === 'number') ? fAlphaArg : ((tf && tf.hitFlashAlpha) || 0);
 
       let wingPhase = 0;
       if (typeof gait.wingStroke === 'number') {
         wingPhase = gait.wingStroke;
       } else if (gait.limbs && gait.limbs[0]) {
         wingPhase = gait.limbs[0].y * 0.7;
+      } else if (tf && tf.limbs && tf.limbs[0]) {
+        wingPhase = (typeof tf.limbs[0] === 'number' ? tf.limbs[0] : (tf.limbs[0].y || 0)) * 0.7;
       }
 
+      const dir = (tf && (tf.dir || tf.facing)) || 'right';
       const pose = {
-        isKO: tf.isKO || tf.isCorpse,
+        isKO: !!(tf && (tf.isKO || tf.isCorpse)),
         isBlink: !!(org.blink && org.blink.isBlinking),
-        isAtk: tf.isAttacking,
+        isAtk: !!(tf && (tf.isAttacking || tf.isAttack)),
         anticipation: atk.anticipation || 0,
         strike: atk.strike || 0,
         recoil: atk.recoil || 0,
         wingPhase,
         breathY: (org.breath && org.breath.ribShiftY) || 0,
         glanceX: (org.glance && org.glance.yaw) || 0,
-        glanceY: (org.glance && org.glance.pitch) || 0
+        glanceY: (org.glance && org.glance.pitch) || 0,
+        isBaby: !!(tf && (tf.isBaby || tf.isCuteForm || tf.formKey === 'juv')),
+        sex: (tf && (tf.sex || tf.gender)) || (pal && pal.sex) || 'N'
       };
 
       LIVE_CELL_CTX.clearRect(0, 0, CELL_W, CELL_H);
       LIVE_CELL_CTX.save();
-      renderCyberPteraPose(LIVE_CELL_CTX, tf.dir, pose, pal, Shading);
+      renderCyberPteraPose(LIVE_CELL_CTX, dir, pose, pal);
       LIVE_CELL_CTX.restore();
 
       blitLiveWithOutline(ctx, tf, pal, fAlpha);
     }
   };
 
-  window.CUSTOM_CREATURE_MODELS[CYBER_PTERA_MODEL.id] = CYBER_PTERA_MODEL;
-})();
-
-
-
+  global.CUSTOM_CREATURE_MODELS[CYBER_PTERA_MODEL.id] = CYBER_PTERA_MODEL;
+})(typeof window !== 'undefined' ? window : globalThis);

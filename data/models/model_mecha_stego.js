@@ -1,397 +1,830 @@
-﻿/**
+/**
  * Đường dẫn lưu file: data/models/model_mecha_stego.js
- * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #41 (Mở màn Đợt 9 — Quân Đoàn Cơ Khí Mecha Đỉnh Cao)
- * Loài: Mecha-Stego (id: 'mecha_stego') — Hệ Cạn | Tier 3 Mecha (⚙ Hack EMP, Tụ Điện Vây Lưng & Quất Đuôi Thagomizer Hồ Quang)
+ * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #41 (Hệ Cơ Khí — Pháo Đài Tụ Điện Mecha-Stego)
+ * Loài: Mecha-Stego (id: 'mecha_stego') — Hệ Cạn | SizeTier 3 | Tier Mecha | Hack EMP | Tụ Điện Vây Lưng & Quất Đuôi Thagomizer Hồ Quang
  * Chuẩn v1.8.9 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.9: grid 52x52 (Tier 3 Mecha Tank), weightClass 'heavy',
- *   limbCount 4 (4 chân piston giáp nặng — cặp chân sau cao hơn chân trước), Pre-baked Sheet (6 frame) + drawLive
- *   qua Offscreen Canvas 52x52 tái sử dụng (0 cấp phát mỗi frame, 0% shadowBlur).
- * - Giải phẫu đặc trưng: 2 hàng vây lưng tụ điện lục giác so le phát sáng vàng năng lượng mặt trời (#ffe14a, +15% điểm nhấn,
- *   hàng vây xa tối hơn ~20% tạo chiều sâu 2.5D), cụm 4 gai đuôi Thagomizer tích điện hồ quang sắc nét,
- *   thân giáp vồng cao xanh xám 3 sắc độ thể tích (#4e6378) viền thép sáng (#b0c5d9), đầu cơ khí thuôn có kính visor
- *   vàng-lam gắn phản quang 1px, chân piston bên xa tối hơn ~20%.
- * - Chuyển động cơ khí sống động: Bước 4 chân piston hạng nặng bám đất (gait.limbs), đuôi Thagomizer phân đốt nhún lệch pha
- *   (tailSegments), nhịp tụ điện vây lưng (breath.ribShiftY), quét kính visor khi blink (idle_b), đảo đầu (glance),
- *   đòn QUẤT ĐUÔI THAGOMIZER HỒ QUANG 3 pha (Anticipation: trụ chân trước nạp tụ vây lưng & thu đuôi -> Strike: vung mạnh
- *   cụm 4 gai đuôi lóe tia hồ quang trắng-vàng sắc nét -> Recoil), hitFlash, KO (sập nguồn EMP đổ nghiêng tắt toàn bộ
- *   vây tụ điện, gai đuôi & visor) & xác máy (isCorpse).
- * - Giữ trọn vẹn touchRadius (48px), headAnchor, spineAnchor/saddleAnchor (khóa yên cưỡi giữa 2 hàng vây),
- *   mouthAnchor & muzzleAnchor 4 hướng.
+ * - Khung chữ nhật 100x60 -> 118x71px đúng tầm vóc Stegosaurus cơ khí hạng nặng (HP 860, ATK 52, Weight 680):
+ *   thân giáp thép vồng cao ở hông đổ bóng 4 sắc độ thể tích xanh xám (#4e6378) viền thép sáng (#b8cee3),
+ *   2 hàng vây lưng tụ điện lục giác so le phát sáng vàng năng lượng mặt trời (#ffe14a), 4 chân piston giáp nặng
+ *   (chân sau cao & lực lưỡng hơn chân trước), đầu cơ khí thuôn thấp gắn kính visor quét quang học và đuôi phân đốt
+ *   dài kết thúc bằng cụm 4 gai Thagomizer tích điện hồ quang; 0% khối hộp chữ nhật thô.
+ * - Góc ngang (left/right): hàng vây xa, cặp chân piston xa & cặp gai đuôi xa tối hơn 21% (0.79x) lệch pha 5px
+ *   tạo chiều sâu 2.5D; đáy bàn chân chạm chuẩn đáy khung (maxY = 58 = CELL_H - 2 -> footGap = 0 trên cả 4 hướng ở idle_a).
+ * - Đòn Quất Đuôi Thagomizer Hồ Quang 3 pha (Anticipation: trụ chân nạp tụ 2 hàng vây lưng & thu đuôi -> Strike:
+ *   vung mạnh đuôi lóe tia hồ quang trắng-vàng sắc nét trên 4 gai Thagomizer -> Recoil), chuẩn hóa 4 hướng
+ *   headAnchor / spineAnchor / saddleAnchor / mouthAnchor / muzzleAnchor.
+ * - Hỗ trợ đầy đủ Mini-Stego dễ thương (isBaby: thân tròn bầu, nụ vây tụ điện nhỏ, mắt visor to 2 đốm sáng, đèn má hồng),
+ *   phân biệt đực/cái (M: vây tụ điện cao sắc cạnh hơn, F: vây bo thanh thoát), nguyên tố Hỏa/Băng/Lôi/Độc, HitFlash & KO sập nguồn EMP.
  */
-(function () {
+(function (global) {
   'use strict';
 
-  window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
+  global.CUSTOM_CREATURE_MODELS = global.CUSTOM_CREATURE_MODELS || {};
 
-  // Scratch Offscreen Canvas 52x52 tái sử dụng duy nhất cho drawLive (0 cấp phát mỗi frame, 0% shadowBlur)
-  const CELL_W = 52;
-  const CELL_H = 52;
-  const LIVE_CELL = document.createElement('canvas');
-  LIVE_CELL.width = CELL_W;
-  LIVE_CELL.height = CELL_H;
-  const LIVE_CELL_CTX = LIVE_CELL.getContext('2d');
-  if (LIVE_CELL_CTX) LIVE_CELL_CTX.imageSmoothingEnabled = false;
+  const CELL_W = 100;
+  const CELL_H = 60;
+  const DISPLAY_W = 118;
+  const DISPLAY_H = 71;
 
-  const LIVE_MASK = document.createElement('canvas');
-  LIVE_MASK.width = CELL_W;
-  LIVE_MASK.height = CELL_H;
-  const LIVE_MASK_CTX = LIVE_MASK.getContext('2d');
-  if (LIVE_MASK_CTX) LIVE_MASK_CTX.imageSmoothingEnabled = false;
+  // Scratch Offscreen Canvas tái sử dụng duy nhất cho drawLive (0 cấp phát mỗi frame, 0% shadowBlur)
+  const LIVE_CELL = (typeof document !== 'undefined') ? document.createElement('canvas') : null;
+  const LIVE_MASK = (typeof document !== 'undefined') ? document.createElement('canvas') : null;
+  const LIVE_OUT = (typeof document !== 'undefined') ? document.createElement('canvas') : null;
+  let LIVE_CELL_CTX = null;
+  let LIVE_MASK_CTX = null;
+  let LIVE_OUT_CTX = null;
 
-  const LIVE_OUT = document.createElement('canvas');
-  LIVE_OUT.width = CELL_W;
-  LIVE_OUT.height = CELL_H;
-  const LIVE_OUT_CTX = LIVE_OUT.getContext('2d');
-  if (LIVE_OUT_CTX) LIVE_OUT_CTX.imageSmoothingEnabled = false;
-
-  function px(ctx, x, y, w, h, color) {
-    ctx.fillStyle = color;
-    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  if (LIVE_CELL && LIVE_MASK && LIVE_OUT) {
+    LIVE_CELL.width = CELL_W; LIVE_CELL.height = CELL_H;
+    LIVE_MASK.width = CELL_W; LIVE_MASK.height = CELL_H;
+    LIVE_OUT.width = CELL_W;  LIVE_OUT.height = CELL_H;
+    LIVE_CELL_CTX = LIVE_CELL.getContext('2d');
+    LIVE_MASK_CTX = LIVE_MASK.getContext('2d');
+    LIVE_OUT_CTX = LIVE_OUT.getContext('2d');
+    if (LIVE_CELL_CTX) LIVE_CELL_CTX.imageSmoothingEnabled = false;
+    if (LIVE_MASK_CTX) LIVE_MASK_CTX.imageSmoothingEnabled = false;
+    if (LIVE_OUT_CTX) LIVE_OUT_CTX.imageSmoothingEnabled = false;
   }
 
-  /**
-   * Dựng hình giải phẫu Mecha-Stego HD Pixel Art 2.5D vào cell 52x52
-   * (dùng chung cho Pre-baked Sheet 6 frame & drawLive 120-240FPS+)
-   */
-  function renderMechaStegoPose(ctx, dir, pose, pal, shading) {
-    const drawVRect = (shading && shading.drawVolumetricRect)
-      ? shading.drawVolumetricRect
-      : (c, x, y, w, h, p) => px(c, x, y, w, h, typeof p === 'string' ? p : p.base);
-    const drawVEllipse = (shading && shading.drawVolumetricEllipse)
-      ? shading.drawVolumetricEllipse
-      : (c, cx, cy, rx, ry, p) => px(c, cx - rx, cy - ry, rx * 2, ry * 2, typeof p === 'string' ? p : p.base);
-    const farColor = (shading && shading.farLimbColor) ? shading.farLimbColor : (hex) => hex;
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : (v > hi ? hi : v);
+  }
 
-    const hullTones = {
-      base: pal.base,
-      midShadow: pal.midShadow || pal.dark,
-      deep: pal.deep,
-      rimHighlight: pal.rimHighlight || pal.light,
-      farBase: pal.farBase || farColor(pal.base, 0.20),
-      farMidShadow: pal.farMidShadow || farColor(pal.midShadow || pal.dark, 0.20),
-      farRim: pal.farRim || farColor(pal.rimHighlight || pal.light, 0.20)
+  // Giữ toàn bộ pixel vẽ bên trong biên an toàn [1..CELL_W-2] x [1..CELL_H-2]
+  function px(ctx, x, y, w, h, color) {
+    let rx = Math.round(x);
+    let ry = Math.round(y);
+    let rw = Math.round(w);
+    let rh = Math.round(h);
+    if (rw <= 0 || rh <= 0) return;
+    if (rx < 1) { rw -= (1 - rx); rx = 1; }
+    if (ry < 1) { rh -= (1 - ry); ry = 1; }
+    if (rx + rw > CELL_W - 1) rw = (CELL_W - 1) - rx;
+    if (ry + rh > CELL_H - 1) rh = (CELL_H - 1) - ry;
+    if (rw <= 0 || rh <= 0) return;
+    ctx.fillStyle = color;
+    ctx.fillRect(rx, ry, rw, rh);
+  }
+
+  function hexToRgb(hex) {
+    if (!hex || typeof hex !== 'string' || hex[0] !== '#') return { r: 78, g: 99, b: 120 };
+    const h = hex.length === 4
+      ? hex[1] + hex[1] + hex[2] + hex[2] + hex[3] + hex[3]
+      : hex.slice(1, 7);
+    const n = parseInt(h, 16);
+    if (isNaN(n)) return { r: 78, g: 99, b: 120 };
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+  }
+
+  function rgbToHex(r, g, b) {
+    const cr = clamp(Math.round(r), 0, 255);
+    const cg = clamp(Math.round(g), 0, 255);
+    const cb = clamp(Math.round(b), 0, 255);
+    return '#' + ((1 << 24) | (cr << 16) | (cg << 8) | cb).toString(16).slice(1);
+  }
+
+  function scaleColor(hex, factor) {
+    const c = hexToRgb(hex);
+    return rgbToHex(c.r * factor, c.g * factor, c.b * factor);
+  }
+
+  function mixColor(hexA, hexB, t) {
+    const a = hexToRgb(hexA);
+    const b = hexToRgb(hexB);
+    const k = clamp(t, 0, 1);
+    return rgbToHex(
+      a.r + (b.r - a.r) * k,
+      a.g + (b.g - a.g) * k,
+      a.b + (b.b - a.b) * k
+    );
+  }
+
+  function buildPalette(pal) {
+    const p = pal || {};
+    const base = p.base || p.body || '#4e6378';
+    const rim = p.rimHighlight || p.light || mixColor(base, '#dbe9f7', 0.44);
+    const mid = p.midShadow || p.dark || scaleColor(base, 0.72);
+    const deep = p.deep || scaleColor(base, 0.46);
+    const steel = mixColor(base, '#eef5fc', 0.62);
+    const steelDark = scaleColor(steel, 0.68);
+    const belly = p.belly || mixColor(base, '#b2c7db', 0.34);
+    const bellyDark = scaleColor(belly, 0.74);
+
+    // Màu năng lượng mặt trời / nguyên tố (tụ điện vây lưng & hồ quang Thagomizer)
+    const elemId = p.elemId || p.element || null;
+    let energy = p.accent || '#ffe14a';
+    let energyCore = '#fffbe0';
+    let energyMid = '#e5a415';
+    let energyDark = '#7d5608';
+
+    if (elemId === 'fire') {
+      energy = '#ff8b3d';
+      energyCore = '#fff1d9';
+      energyMid = '#d94f1a';
+      energyDark = '#7a2508';
+    } else if (elemId === 'ice') {
+      energy = '#7ef6ff';
+      energyCore = '#f0ffff';
+      energyMid = '#28a7cc';
+      energyDark = '#115873';
+    } else if (elemId === 'electric' || elemId === 'lightning') {
+      energy = '#fff459';
+      energyCore = '#ffffff';
+      energyMid = '#d4b800';
+      energyDark = '#6b5c00';
+    } else if (elemId === 'poison' || elemId === 'shadow') {
+      energy = '#cf7aff';
+      energyCore = '#f8eaff';
+      energyMid = '#8738bf';
+      energyDark = '#45156b';
+    }
+
+    // Bộ sắc độ phần xa tối hơn 21% (0.79x) cho chiều sâu 2.5D
+    return {
+      rim,
+      base,
+      mid,
+      deep,
+      steel,
+      steelDark,
+      belly,
+      bellyDark,
+      joint: '#25313e',
+      jointLight: '#425569',
+      piston: '#c9dae8',
+      pistonShadow: '#7d93a8',
+      farRim: scaleColor(rim, 0.79),
+      farBase: scaleColor(base, 0.79),
+      farMid: scaleColor(mid, 0.79),
+      farDeep: scaleColor(deep, 0.79),
+      farSteel: scaleColor(steel, 0.79),
+      farEnergy: scaleColor(energy, 0.76),
+      farEnergyMid: scaleColor(energyMid, 0.76),
+      energy,
+      energyCore,
+      energyMid,
+      energyDark,
+      deadPlate: '#2d3947',
+      deadCore: '#3d4c5c',
+      visorBg: '#121a24',
+      cheekPink: '#ff7aa8',
+      outline: p.outline || '#0c131c'
     };
+  }
 
-    const elemId = pal.elemId || null;
-    const solar = !elemId ? (pal.accent || '#ffe14a')
-      : elemId === 'fire' ? '#ff8b3d'
-      : elemId === 'ice' ? '#7ef6ff'
-      : elemId === 'electric' ? '#fff459'
-      : elemId === 'shadow' ? '#cf7aff'
-      : (pal.accent || '#ffe14a');
-    const solarD = !elemId ? (pal.accentDark || farColor(solar, 0.28)) : farColor(solar, 0.28);
-    const solarFar = farColor(solar, 0.22);
-    const steel = '#b0c5d9';
-    const core = '#ffffff';
-    const sensor = '#3de8ff';
-
-    const isKO = !!pose.isKO;
-    const isScan = !!pose.isBlink;
-    const isAtk = !!pose.isAtk;
-    const ant = pose.anticipation || 0;
-    const str = pose.strike || 0;
-    const rec = pose.recoil || 0;
-    const bobY = Math.round(pose.breathY || 0);
-    const glanceX = pose.glanceX || 0;
-    const glanceY = pose.glanceY || 0;
-    const legA = pose.legA || 0;
-    const legB = pose.legB || 0;
-    const tailSeg0 = pose.tailSeg0 || 0;
-    const tailSeg1 = pose.tailSeg1 || 0;
-
-    const whipPhase = isAtk && str > 0.18;
-    const chargePhase = isAtk && (ant > 0.15 || whipPhase);
-
-    // ========= 1. TRẠNG THÁI SẬP NGUỒN EMP / HỎNG (KO_DOWN) =========
-    // Đổ nghiêng thân giáp nặng, tắt toàn bộ 2 hàng vây tụ điện, 4 gai Thagomizer & kính visor
-    if (isKO) {
-      if (dir === 'left') {
-        ctx.translate(CELL_W, 0);
-        ctx.scale(-1, 1);
+  // Vẽ khối oval/elip hữu cơ nhiều lớp 4 sắc độ (0% khối hộp chữ nhật thô)
+  function drawOrganicEllipse(ctx, cx, cy, rx, ry, rimC, baseC, midC, deepC) {
+    const irx = Math.max(1, Math.round(rx));
+    const iry = Math.max(1, Math.round(ry));
+    for (let dy = -iry; dy <= iry; dy++) {
+      const ny = dy / (iry + 0.35);
+      const span = Math.sqrt(Math.max(0, 1 - ny * ny));
+      const halfW = Math.round(irx * span);
+      if (halfW <= 0) continue;
+      const y = cy + dy;
+      let col = baseC;
+      if (ny < -0.52) col = rimC;
+      else if (ny > 0.56) col = deepC;
+      else if (ny > 0.18) col = midC;
+      px(ctx, cx - halfW, y, halfW * 2, 1, col);
+      // Viền sáng phía trên lệch nhẹ
+      if (ny >= -0.52 && ny < -0.15 && halfW >= 3) {
+        px(ctx, cx - halfW + 1, y, Math.max(1, Math.round(halfW * 0.9)), 1, rimC);
       }
+      // Bóng sâu cạnh dưới
+      if (ny > 0.25 && ny <= 0.56 && halfW >= 3) {
+        px(ctx, cx + Math.round(halfW * 0.2), y, Math.max(1, Math.round(halfW * 0.75)), 1, deepC);
+      }
+    }
+  }
 
-      // Đuôi giáp & 4 gai Thagomizer tắt điện bên trái
-      drawVRect(ctx, 4, 34, 12, 5, hullTones, { far: true, rimTop: false });
-      px(ctx, 2, 31, 4, 3, '#334252');
-      px(ctx, 6, 30, 4, 4, '#334252');
-      px(ctx, 3, 39, 4, 3, '#263340');
-      px(ctx, 8, 39, 4, 3, '#263340');
+  // Vẽ vây lưng tụ điện hình lục giác / kim cương vát cạnh sắc nét
+  function drawSolarPlate(ctx, cx, baseY, halfW, height, colors, isFar, isKO, isCharged, isMale) {
+    const h = Math.max(4, Math.round(height + (isMale ? 1 : 0)));
+    const hw = Math.max(2, Math.round(halfW));
+    const frameC = isFar ? colors.farMid : colors.deep;
+    const rimC = isFar ? colors.farSteel : colors.steel;
+    const coreC = isKO ? colors.deadCore : (isFar ? colors.farEnergy : colors.energy);
+    const midC = isKO ? colors.deadPlate : (isFar ? colors.farEnergyMid : colors.energyMid);
+    const hotC = isKO ? colors.deadCore : (isFar ? colors.farEnergy : colors.energyCore);
 
-      // Hàng vây lưng tụ điện tắt tối (xa tối hơn gần)
-      px(ctx, 15, 22, 5, 7, '#263340');
-      px(ctx, 21, 19, 6, 9, '#2b3947');
-      px(ctx, 28, 20, 6, 8, '#263340');
-      px(ctx, 35, 23, 5, 6, '#202b36');
+    for (let i = 0; i < h; i++) {
+      const t = i / Math.max(1, h - 1); // 0 = đáy, 1 = đỉnh
+      // Dáng lục giác thuôn nhọn dần ở đỉnh, phình ở giữa (t ~ 0.42)
+      let wFactor;
+      if (t < 0.38) {
+        wFactor = 0.62 + (t / 0.38) * 0.38;
+      } else {
+        wFactor = 1.0 - ((t - 0.38) / 0.62) * (isMale ? 0.88 : 0.78);
+      }
+      const rw = Math.max(1, Math.round(hw * wFactor));
+      const y = baseY - i;
 
-      // Thân giáp nặng đổ nghiêng
-      drawVRect(ctx, 13, 27, 26, 14, hullTones, { rimTop: true });
-      px(ctx, 18, 32, 14, 3, '#1f2b38');
+      // Khung thép bảo vệ ngoài
+      px(ctx, cx - rw, y, rw * 2, 1, frameC);
 
-      // 4 chân piston gập rũ (chân xa tối ~20%)
-      drawVRect(ctx, 15, 40, 6, 7, hullTones, { far: true, rimTop: false });
-      drawVRect(ctx, 22, 41, 6, 6, hullTones, { rimTop: true });
-      drawVRect(ctx, 31, 40, 6, 7, hullTones, { rimTop: true });
-      px(ctx, 32, 45, 5, 2, steel);
+      // Lõi tụ điện năng lượng mặt trời bên trong
+      if (rw >= 2 && i >= 1 && i < h - 1) {
+        const innerW = Math.max(1, rw - 1);
+        const col = (i % 3 === 0 && !isCharged) ? midC : coreC;
+        px(ctx, cx - innerW, y, innerW * 2, 1, col);
+        // Lõi sáng trắng-vàng khi nạp điện / đỉnh tụ
+        if ((isCharged || t > 0.45) && innerW >= 1 && !isKO) {
+          px(ctx, cx - Math.max(0, innerW - 1), y, Math.max(1, innerW), 1, hotC);
+        }
+      }
+      // Viền thép bắt sáng phía trước vây
+      if (i > 1 && i < h - 1 && !isFar) {
+        px(ctx, cx - rw, y, 1, 1, rimC);
+      }
+    }
+    // Chỏm đỉnh bắt sáng
+    if (!isKO) {
+      px(ctx, cx, baseY - h + 1, 1, 1, isFar ? colors.farEnergy : colors.energyCore);
+    }
+  }
 
-      // Cổ & đầu cơ khí thuôn tắt kính visor bên phải
-      drawVRect(ctx, 38, 30, 6, 7, hullTones, { far: true, rimTop: true });
-      drawVRect(ctx, 42, 31, 8, 7, hullTones, { rimTop: true });
-      px(ctx, 45, 33, 4, 2, '#18212c');
-      return;
+  // Vẽ gai đuôi Thagomizer xiên sắc nét có tia hồ quang
+  function drawThagomizerSpike(ctx, x0, y0, dx, dy, colors, isFar, isKO, strikeAmt) {
+    const steps = Math.max(Math.abs(dx), Math.abs(dy), 4);
+    const bladeC = isFar ? colors.farSteel : colors.steel;
+    const edgeC = isKO ? colors.deadPlate : (isFar ? colors.farEnergy : colors.energy);
+    const tipC = isKO ? colors.deadCore : (isFar ? colors.farEnergy : colors.energyCore);
+
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps;
+      const sx = Math.round(x0 + dx * t);
+      const sy = Math.round(y0 + dy * t);
+      const thick = t < 0.45 ? 2 : 1;
+      px(ctx, sx, sy, thick, thick, t > 0.72 ? tipC : bladeC);
+      if (t > 0.25 && t < 0.9 && !isKO) {
+        px(ctx, sx, sy - 1, 1, 1, edgeC);
+      }
+    }
+    // Tia hồ quang trắng-vàng bùng sắc nét khi quất đuôi
+    if (strikeAmt > 0.25 && !isKO && !isFar) {
+      const ex = Math.round(x0 + dx);
+      const ey = Math.round(y0 + dy);
+      px(ctx, ex + (dx >= 0 ? 1 : -1), ey - 1, 2, 1, colors.energyCore);
+      px(ctx, ex + (dx >= 0 ? 2 : -2), ey - 2, 1, 2, colors.energy);
+      px(ctx, ex + (dx >= 0 ? 1 : -1), ey + 1, 2, 1, colors.energy);
+    }
+  }
+
+  // Vẽ chân piston hạng nặng (trước/sau, gần/xa) đảm bảo bàn chân chạm sát groundY
+  function drawPistonLeg(ctx, hipX, hipY, footX, groundY, isHind, isFar, colors, isBaby) {
+    const legW = isBaby ? 5 : (isHind ? 8 : 7);
+    const halfW = Math.floor(legW / 2);
+    const cRim = isFar ? colors.farRim : colors.rim;
+    const cBase = isFar ? colors.farBase : colors.base;
+    const cMid = isFar ? colors.farMid : colors.mid;
+    const cDeep = isFar ? colors.farDeep : colors.deep;
+    const cSteel = isFar ? colors.farSteel : colors.steel;
+    const cPin = isFar ? colors.farEnergy : colors.energy;
+
+    const totalH = Math.max(8, groundY - hipY);
+    const kneeY = hipY + Math.round(totalH * (isHind ? 0.52 : 0.48));
+    const kneeX = Math.round(hipX + (footX - hipX) * 0.45 + (isHind ? 1 : -1));
+
+    // Đùi trên bọc giáp vát góc
+    for (let y = hipY; y <= kneeY; y++) {
+      const t = (y - hipY) / Math.max(1, kneeY - hipY);
+      const cx = Math.round(hipX + (kneeX - hipX) * t);
+      const w = Math.max(4, Math.round(legW * (1.05 - t * 0.18)));
+      const lx = cx - Math.floor(w / 2);
+      px(ctx, lx, y, w, 1, cBase);
+      px(ctx, lx, y, 1, 1, cRim);
+      px(ctx, lx + w - 2, y, 2, 1, cMid);
+      if (t > 0.72) px(ctx, lx + 1, y, w - 2, 1, cDeep);
     }
 
-    // ========= 2. HƯỚNG CHÍNH DIỆN (DOWN) =========
-    if (dir === 'down') {
-      const lY = Math.round(legA);
-      const rY = Math.round(legB);
-      const headX = Math.round(glanceX * 0.8);
-      const braceY = Math.round(ant * 1.4 + str * 1.6 - rec * 0.6);
-      const plateCore = (chargePhase || isScan) ? core : solar;
+    // Khớp gối thủy lực tròn + đèn chốt năng lượng
+    px(ctx, kneeX - halfW, kneeY - 1, legW, 3, colors.joint);
+    px(ctx, kneeX - 1, kneeY, 2, 1, cPin);
 
-      // 2 HÀNG VÂY LƯNG TỤ ĐIỆN LỤC GIÁC CAO UY NGHI (+15% ĐIỂM NHẤN)
-      // Cặp vây sau cao nhất (hàng xa hơi tối hơn ~20%)
-      drawVRect(ctx, 15, 6 + bobY, 6, 12, hullTones, { far: true, rimTop: true });
-      px(ctx, 16, 7 + bobY, 4, 9, solarFar);
-      px(ctx, 17, 9 + bobY, 2, 5, plateCore);
-      drawVRect(ctx, 31, 6 + bobY, 6, 12, hullTones, { far: true, rimTop: true });
-      px(ctx, 32, 7 + bobY, 4, 9, solarFar);
-      px(ctx, 33, 9 + bobY, 2, 5, plateCore);
-
-      // Cặp vây giữa lớn (hàng gần rực sáng)
-      drawVRect(ctx, 19, 10 + bobY, 6, 11, hullTones, { rimTop: true });
-      px(ctx, 20, 11 + bobY, 4, 8, solar);
-      px(ctx, 21, 13 + bobY, 2, 4, core);
-      drawVRect(ctx, 27, 10 + bobY, 6, 11, hullTones, { rimTop: true });
-      px(ctx, 28, 11 + bobY, 4, 8, solar);
-      px(ctx, 29, 13 + bobY, 2, 4, core);
-
-      // Cặp vây vai gần
-      drawVRect(ctx, 13, 15 + bobY, 5, 8, hullTones, { rimTop: true });
-      px(ctx, 14, 16 + bobY, 3, 5, solarD);
-      drawVRect(ctx, 34, 15 + bobY, 5, 8, hullTones, { rimTop: true });
-      px(ctx, 35, 16 + bobY, 3, 5, solarD);
-
-      // Cụm 4 gai đuôi Thagomizer vung ngang quất hồ quang khi attack!
-      if (chargePhase) {
-        const arcShift = whipPhase ? 2 : -1;
-        drawVRect(ctx, 37, 18 + bobY, 10 + arcShift, 4, hullTones, { far: true, rimTop: true });
-        px(ctx, 42 + arcShift, 14 + bobY, 4, 5, solar);
-        px(ctx, 45 + arcShift, 16 + bobY, 4, 3, whipPhase ? core : solar);
-        px(ctx, 43 + arcShift, 21 + bobY, 5, 4, solar);
-        px(ctx, 46 + arcShift, 22 + bobY, 3, 2, whipPhase ? core : solar);
-      }
-
-      // Thân giáp vồng cao 2.5D
-      drawVEllipse(ctx, 26, 26 + bobY, 12, 8.5, hullTones, { rimTop: true });
-      px(ctx, 16, 19 + bobY, 20, 3, hullTones.rimHighlight);
-
-      // 2 chân sau khuất hai bên (tối ~20%)
-      drawVRect(ctx, 10, 29 + bobY - Math.round(lY * 0.5), 5, 14, hullTones, { far: true, rimTop: false });
-      drawVRect(ctx, 37, 29 + bobY - Math.round(rY * 0.5), 5, 14, hullTones, { far: true, rimTop: false });
-
-      // 2 chân trước piston giáp nặng
-      drawVRect(ctx, 13, 33 + bobY + lY, 7, 14, hullTones, { rimTop: true });
-      px(ctx, 14, 34 + bobY + lY, 5, 3, steel);
-      px(ctx, 15, 38 + bobY + lY, 2, 4, solarD);
-      px(ctx, 13, 45 + bobY + lY, 7, 3, hullTones.deep);
-
-      drawVRect(ctx, 32, 33 + bobY + rY, 7, 14, hullTones, { rimTop: true });
-      px(ctx, 33, 34 + bobY + rY, 5, 3, steel);
-      px(ctx, 35, 38 + bobY + rY, 2, 4, solarD);
-      px(ctx, 32, 45 + bobY + rY, 7, 3, hullTones.deep);
-
-      // Đầu cơ khí thuôn vươn ra phía trước + kính visor vàng-lam + phản quang 1px
-      const hy = 25 + bobY + braceY + Math.round(glanceY * 0.4);
-      drawVRect(ctx, 20 + headX, hy, 12, 11, hullTones, { rimTop: true });
-      px(ctx, 21 + headX, hy, 10, 3, steel);
-      px(ctx, 21 + headX, hy + 4, 10, 3, hullTones.deep);
-      px(ctx, 22 + headX, hy + 5, 3, isScan ? 1 : 2, solar);
-      px(ctx, 27 + headX, hy + 5, 3, isScan ? 1 : 2, solar);
-      px(ctx, 22 + headX, hy + 5, 1, 1, core);
-      px(ctx, 27 + headX, hy + 5, 1, 1, core);
-      px(ctx, 25 + headX, hy + 2, 2, 2, chargePhase ? core : sensor);
-
-      // Mỏ giáp thép
-      drawVRect(ctx, 22 + headX, hy + 9, 8, 5, hullTones, { rimTop: false });
-      px(ctx, 24 + headX, hy + 12, 4, 2, steel);
-      return;
+    // Ống piston cẳng chân dưới
+    const ankleY = groundY - 3;
+    for (let y = kneeY + 1; y <= ankleY; y++) {
+      const t = (y - kneeY) / Math.max(1, ankleY - kneeY);
+      const cx = Math.round(kneeX + (footX - kneeX) * t);
+      const w = Math.max(4, legW - 1);
+      const lx = cx - Math.floor(w / 2);
+      px(ctx, lx, y, w, 1, cMid);
+      px(ctx, lx, y, 2, 1, cBase);
+      px(ctx, lx + 1, y, 1, 1, isFar ? colors.pistonShadow : colors.piston);
+      px(ctx, lx + w - 1, y, 1, 1, cDeep);
     }
 
-    // ========= 3. HƯỚNG LƯNG (UP) =========
-    if (dir === 'up') {
-      const lY = Math.round(legA);
-      const rY = Math.round(legB);
-      const tailWhip = Math.round(-ant * 4 + str * 7.5 - rec * 2 + tailSeg0 * 1.1 + tailSeg1 * 0.9);
-      const plateCore = (chargePhase || isScan) ? core : solar;
+    // Bàn chân giáp 3 móng chạm phẳng sát đáy khung (y = groundY)
+    const footW = legW + 2;
+    const fx = footX - Math.floor(footW / 2);
+    px(ctx, fx, groundY - 3, footW, 2, cBase);
+    px(ctx, fx, groundY - 3, 2, 1, cRim);
+    px(ctx, fx - 1, groundY - 1, footW + 1, 2, cDeep);
+    // 3 móng thép phía trước chạm đúng hàng pixel groundY
+    px(ctx, fx - 1, groundY, 2, 1, cSteel);
+    px(ctx, fx + 2, groundY, 2, 1, cSteel);
+    px(ctx, fx + footW - 2, groundY, 2, 1, cMid);
+  }
 
-      // 2 hàng vây lưng tụ điện lục giác xếp tầng rõ nét
-      drawVRect(ctx, 17, 7 + bobY, 5, 11, hullTones, { far: true, rimTop: true });
-      px(ctx, 18, 8 + bobY, 3, 8, solarFar);
-      drawVRect(ctx, 30, 7 + bobY, 5, 11, hullTones, { far: true, rimTop: true });
-      px(ctx, 31, 8 + bobY, 3, 8, solarFar);
-
-      drawVRect(ctx, 14, 13 + bobY, 6, 12, hullTones, { rimTop: true });
-      px(ctx, 15, 14 + bobY, 4, 9, solar);
-      px(ctx, 16, 16 + bobY, 2, 4, plateCore);
-      drawVRect(ctx, 32, 13 + bobY, 6, 12, hullTones, { rimTop: true });
-      px(ctx, 33, 14 + bobY, 4, 9, solar);
-      px(ctx, 34, 16 + bobY, 2, 4, plateCore);
-
-      // Thân giáp lưng rộng 2.5D + đường dẫn điện trục sống lưng
-      drawVRect(ctx, 13, 18 + bobY, 26, 18, hullTones, { rimTop: true });
-      px(ctx, 24, 18 + bobY, 4, 16, hullTones.midShadow);
-      px(ctx, 25, 20 + bobY, 2, 12, solar);
-      px(ctx, 25, 22 + bobY, 2, 4, chargePhase ? core : solar);
-
-      // 2 chân trước khuất phía trên (tối ~20%)
-      drawVRect(ctx, 10, 26 + bobY - Math.round(lY * 0.5), 5, 11, hullTones, { far: true, rimTop: false });
-      drawVRect(ctx, 37, 26 + bobY - Math.round(rY * 0.5), 5, 11, hullTones, { far: true, rimTop: false });
-
-      // 2 chân sau cao hạng nặng
-      drawVRect(ctx, 12, 31 + bobY + lY, 7, 15, hullTones, { rimTop: true });
-      px(ctx, 13, 33 + bobY + lY, 4, 3, steel);
-      px(ctx, 12, 44 + bobY + lY, 7, 3, hullTones.deep);
-
-      drawVRect(ctx, 33, 31 + bobY + rY, 7, 15, hullTones, { rimTop: true });
-      px(ctx, 35, 33 + bobY + rY, 4, 3, steel);
-      px(ctx, 33, 44 + bobY + rY, 7, 3, hullTones.deep);
-
-      // Đuôi giáp & CỤM 4 GAI THAGOMIZER HỒ QUANG Ở CHÍNH GIỮA (đè lưng người cưỡi theo tailOverlayRatio)
-      const tx = Math.max(11, Math.min(35, 23 + tailWhip));
-      drawVRect(ctx, tx, 34 + bobY, 6, 10, hullTones, { far: true, rimTop: true });
-      drawVRect(ctx, tx + 1, 36 + bobY, 4, 9, hullTones, { rimTop: true });
-      px(ctx, tx + 2, 37 + bobY, 2, 6, solarD);
-
-      // 4 gai Thagomizer chĩa 2 bên đuôi
-      px(ctx, tx - 5, 38 + bobY, 6, 3, solar);
-      px(ctx, tx + 5, 38 + bobY, 6, 3, solar);
-      px(ctx, tx - 4, 43 + bobY, 5, 3, solar);
-      px(ctx, tx + 5, 43 + bobY, 5, 3, solar);
-      if (whipPhase) {
-        px(ctx, tx - 6, 39 + bobY, 3, 1, core);
-        px(ctx, tx + 9, 39 + bobY, 3, 1, core);
-        px(ctx, tx - 5, 44 + bobY, 3, 1, core);
-        px(ctx, tx + 8, 44 + bobY, 3, 1, core);
-      }
-      return;
-    }
-
-    // ========= 4. HƯỚNG NGANG (LEFT NATIVE & RIGHT MIRRORED) =========
-    if (dir === 'right') {
+  // ==================== GÓC NGANG (LEFT / RIGHT) ====================
+  function renderSide(ctx, facingRight, pose, colors) {
+    ctx.save();
+    if (facingRight) {
       ctx.translate(CELL_W, 0);
       ctx.scale(-1, 1);
     }
+    // Hệ tọa độ chuẩn hóa: đầu ở bên TRÁI (x nhỏ), đuôi ở bên PHẢI (x lớn)
+    const isBaby = !!pose.isBaby;
+    const isKO = !!pose.isKO;
+    const isMale = pose.sex === 'M' || pose.sex === 'male';
+    const isBlink = !!pose.isBlink;
+    const breathY = Math.round(clamp(pose.breathY || 0, -2, 2));
+    const glanceX = Math.round(clamp(pose.glanceX || 0, -2, 2));
+    const glanceY = Math.round(clamp(pose.glanceY || 0, -2, 2));
+    const anti = clamp(pose.anticipation || 0, 0, 1);
+    const strike = clamp(pose.strike || 0, 0, 1);
+    const recoil = clamp(pose.recoil || 0, 0, 1);
+    const isCharged = (anti > 0.15 || strike > 0.15 || pose.isAtk) && !isKO;
 
-    const strideA = Math.round(legA);
-    const strideB = Math.round(legB);
-    const tailLift = Math.round(ant * 2.5 - str * 6.5 + rec * 1.5 + tailSeg0 * 0.9 + tailSeg1 * 0.8);
-    const headDrop = Math.round(ant * 1.2 + str * 2.2 - rec * 0.6 + glanceY * 0.5);
-    const flash = (chargePhase || isScan) ? core : solar;
+    const legA = isKO ? 0 : Math.round(clamp(pose.legA || 0, -4, 4));
+    const legB = isKO ? 0 : Math.round(clamp(pose.legB || 0, -4, 4));
+    const tailS0 = isKO ? 0 : Math.round(clamp(pose.tailSeg0 || 0, -3, 3));
+    const tailS1 = isKO ? 0 : Math.round(clamp(pose.tailSeg1 || 0, -4, 4));
 
-    // 1) HÀNG VÂY LƯNG TỤ ĐIỆN XA (tối hơn ~20% tạo chiều sâu 2 hàng so le)
-    drawVRect(ctx, 16, 14 + bobY, 5, 7, hullTones, { far: true, rimTop: false });
-    px(ctx, 17, 15 + bobY, 3, 4, solarD);
-    drawVRect(ctx, 23, 9 + bobY, 6, 10, hullTones, { far: true, rimTop: false });
-    px(ctx, 24, 10 + bobY, 4, 7, solarFar);
-    drawVRect(ctx, 31, 10 + bobY, 6, 9, hullTones, { far: true, rimTop: false });
-    px(ctx, 32, 11 + bobY, 4, 6, solarFar);
+    const GROUND_Y = CELL_H - 2; // 58 -> footGap = 0
+    const bodyDrop = isKO ? 10 : (breathY + Math.round(anti * 1));
+    const bodyShiftX = Math.round(anti * 2 - strike * 2 + recoil * 1);
 
-    // 2) Chân piston bên xa (sau cao & trước thấp — tối ~20% tạo độ khối 2.5D)
-    drawVRect(ctx, 30 + strideB, 31 + bobY, 6, 16, hullTones, { far: true, rimTop: false });
-    px(ctx, 30 + strideB, 45 + bobY, 7, 2, '#1c2633');
-    drawVRect(ctx, 17 + strideA, 34 + bobY, 5, 13, hullTones, { far: true, rimTop: false });
-    px(ctx, 16 + strideA, 45 + bobY, 6, 2, '#1c2633');
+    // Tâm thân chính (lưng vồng cao ở hông, dốc thấp về vai)
+    const torsoCx = (isBaby ? 49 : 48) + bodyShiftX;
+    const torsoCy = (isBaby ? 38 : 34) + bodyDrop;
+    const torsoRx = isBaby ? 16 : 21;
+    const torsoRy = isBaby ? 9 : 11;
 
-    // 3) ĐUÔI CƠ KHÍ PHÂN ĐỐT & CỤM 4 GAI THAGOMIZER TÍCH ĐIỆN BÊN PHẢI (giữ biên <= 50 cho outline 1px)
-    const tY0 = bobY + Math.round(tailLift * 0.45);
-    const tY1 = bobY + Math.round(tailLift * 0.78);
-    drawVRect(ctx, 37, 24 + tY0, 7, 7, hullTones, { far: true, rimTop: true });
-    drawVRect(ctx, 42, 25 + tY1, 6, 5, hullTones, { rimTop: true });
-    px(ctx, 40, 26 + tY0, 5, 2, solarD);
-
-    // 4 gai Thagomizer phát sáng vàng-trắng (vung cao & lóe hồ quang sắc nét khi attack)
-    const ty = Math.max(10, Math.min(34, 23 + bobY + tailLift));
-    px(ctx, 43, ty - 5, 3, 6, solar);
-    px(ctx, 44, ty - 5, 1, 4, whipPhase ? core : solar);
-    px(ctx, 47, ty - 4, 3, 6, solar);
-    px(ctx, 48, ty - 4, 1, 4, whipPhase ? core : solar);
-    px(ctx, 45, ty + 3, 4, 4, solar);
-    px(ctx, 48, ty + 1, 3, 4, whipPhase ? core : solar);
-    if (whipPhase) {
-      // Tia hồ quang sắc nét ngay đầu cụm gai đuôi khi quất Cleave (0% shadowBlur)
-      px(ctx, 42, ty - 7, 3, 2, core);
-      px(ctx, 47, ty - 6, 3, 2, core);
-      px(ctx, 49, ty - 1, 2, 3, core);
+    // 1. HÀNG VÂY TỤ ĐIỆN PHÍA XA (tối hơn 21%, lệch +5px sang phải/sau, vẽ sau thân)
+    const farPlates = isBaby
+      ? [
+          { x: 37, y: 31, w: 3, h: 6 },
+          { x: 46, y: 28, w: 4, h: 9 },
+          { x: 55, y: 29, w: 4, h: 8 },
+          { x: 63, y: 33, w: 3, h: 5 }
+        ]
+      : [
+          { x: 32, y: 28, w: 4, h: 9 },
+          { x: 41, y: 24, w: 5, h: 13 },
+          { x: 51, y: 22, w: 6, h: 15 },
+          { x: 61, y: 24, w: 5, h: 13 },
+          { x: 70, y: 29, w: 4, h: 8 }
+        ];
+    for (let i = 0; i < farPlates.length; i++) {
+      const pl = farPlates[i];
+      drawSolarPlate(
+        ctx,
+        pl.x + 4 + bodyShiftX,
+        pl.y + bodyDrop + (i >= 3 ? Math.round(tailS0 * 0.4) : 0),
+        pl.w,
+        pl.h,
+        colors,
+        true,
+        isKO,
+        isCharged,
+        isMale
+      );
     }
 
-    // 4) Thân giáp vồng cao đặc trưng Stegosaurus (hông sau cao hơn vai trước)
-    drawVEllipse(ctx, 27, 28 + bobY, 12, 7.5, hullTones, { rimTop: true });
-    drawVRect(ctx, 20, 17 + bobY, 17, 6, hullTones, { rimTop: true });
-    // Tấm giáp sườn & thanh tụ năng lượng vàng
-    drawVRect(ctx, 21, 24 + bobY, 13, 6, hullTones, { far: true, rimTop: true });
-    px(ctx, 22, 25 + bobY, 11, 2, steel);
-    px(ctx, 23, 28 + bobY, 9, 2, solar);
-    px(ctx, 26, 28 + bobY, 4, 1, chargePhase ? core : solar);
+    // 2. CẶP CHÂN PISTON PHÍA XA (tối hơn 21%, lệch +5px)
+    const farFrontFootY = isKO ? GROUND_Y : GROUND_Y - (legB < 0 ? 1 : 0);
+    const farHindFootY = isKO ? GROUND_Y : GROUND_Y - (legA < 0 ? 1 : 0);
+    if (!isKO) {
+      drawPistonLeg(ctx, torsoCx - (isBaby ? 8 : 11) + 5, torsoCy + 4, torsoCx - (isBaby ? 9 : 12) + 5 + legB, farFrontFootY, false, true, colors, isBaby);
+      drawPistonLeg(ctx, torsoCx + (isBaby ? 7 : 10) + 5, torsoCy + 1, torsoCx + (isBaby ? 8 : 12) + 5 + legA, farHindFootY, true, true, colors, isBaby);
+    } else {
+      // Sập nguồn EMP: chân xa duỗi thấp sát đất
+      px(ctx, torsoCx - 12, GROUND_Y - 3, 10, 4, colors.farMid);
+      px(ctx, torsoCx + 8, GROUND_Y - 3, 12, 4, colors.farMid);
+    }
 
-    // 5) HÀNG VÂY LƯNG TỤ ĐIỆN LỤC GIÁC GẦN (+15% ĐIỂM NHẤN RỰC SÁNG)
-    // Tấm cổ
-    drawVRect(ctx, 13, 17 + bobY, 5, 7, hullTones, { rimTop: true });
-    px(ctx, 14, 18 + bobY, 3, 5, solar);
-    // Tấm vai
-    drawVRect(ctx, 18, 11 + bobY, 6, 10, hullTones, { rimTop: true });
-    px(ctx, 19, 12 + bobY, 4, 8, solar);
-    px(ctx, 20, 13 + bobY, 2, 5, flash);
-    // Tấm đỉnh lưng lớn nhất
-    drawVRect(ctx, 25, 6 + bobY, 7, 13, hullTones, { rimTop: true });
-    px(ctx, 26, 7 + bobY, 5, 11, solar);
-    px(ctx, 27, 9 + bobY, 3, 6, core);
-    // Tấm hông sau
-    drawVRect(ctx, 33, 11 + bobY, 6, 10, hullTones, { rimTop: true });
-    px(ctx, 34, 12 + bobY, 4, 8, solar);
-    px(ctx, 35, 13 + bobY, 2, 5, flash);
+    // 3. ĐUÔI PHÂN ĐỐT CƠ KHÍ + CỤM 4 GAI THAGOMIZER HỒ QUANG
+    const tailBaseX = torsoCx + torsoRx - 3;
+    const tailBaseY = torsoCy + 1;
+    const whipY = isKO ? 6 : Math.round(-anti * 5 + strike * 4 + tailS0);
+    const whipTipY = isKO ? 9 : Math.round(-anti * 9 - strike * 5 + tailS1 * 1.4);
+    const tailLen = isBaby ? 18 : 26;
 
-    // 6) Chân piston bên gần (sau cao uy nghi & trước chắc chắn — có trục piston vàng & móng thép)
-    drawVRect(ctx, 31 + strideA, 29 + bobY, 7, 18, hullTones, { rimTop: true });
-    px(ctx, 32 + strideA, 30 + bobY, 5, 4, steel);
-    px(ctx, 34 + strideA, 36 + bobY, 2, 6, solarD);
-    px(ctx, 30 + strideA, 45 + bobY, 8, 3, hullTones.deep);
+    const segs = isBaby
+      ? [
+          { t: 0.0, r: 6 }, { t: 0.35, r: 5 }, { t: 0.7, r: 4 }, { t: 1.0, r: 3 }
+        ]
+      : [
+          { t: 0.0, r: 8 }, { t: 0.25, r: 7 }, { t: 0.5, r: 5.5 }, { t: 0.75, r: 4.5 }, { t: 1.0, r: 3 }
+        ];
 
-    drawVRect(ctx, 17 + strideB, 33 + bobY, 6, 14, hullTones, { rimTop: true });
-    px(ctx, 18 + strideB, 34 + bobY, 4, 3, steel);
-    px(ctx, 19 + strideB, 38 + bobY, 2, 4, solarD);
-    px(ctx, 16 + strideB, 45 + bobY, 7, 3, hullTones.deep);
+    let tipX = tailBaseX + tailLen;
+    let tipY = tailBaseY + whipTipY;
 
-    // 7) Cổ bọc giáp & Đầu cơ khí thuôn hướng TRÁI (giữ x >= 2 để an toàn outline 1px)
-    const hy = bobY + headDrop;
-    drawVRect(ctx, 10, 24 + hy, 7, 8, hullTones, { far: true, rimTop: true });
-    px(ctx, 11, 25 + hy, 5, 3, steel);
-    drawVRect(ctx, 4, 25 + hy, 8, 8, hullTones, { rimTop: true });
+    // Vẽ từng đốt đuôi vát giáp 4 sắc độ
+    for (let i = 0; i < segs.length; i++) {
+      const s = segs[i];
+      const sx = Math.round(tailBaseX + tailLen * s.t);
+      const sy = Math.round(tailBaseY + whipY * s.t + (whipTipY - whipY) * s.t * s.t);
+      const sr = Math.max(2, Math.round(s.r));
+      drawOrganicEllipse(ctx, sx, sy, sr + 1, sr, colors.rim, colors.base, colors.mid, colors.deep);
+      // Khớp nối cáp điện đen giữa các đốt
+      if (i > 0) {
+        px(ctx, sx - sr, sy - Math.max(1, sr - 2), 1, Math.max(2, sr * 2 - 3), colors.joint);
+      }
+      if (i === segs.length - 1) {
+        tipX = sx;
+        tipY = sy;
+      }
+    }
 
-    // Kính visor vàng-lam sắc nét + phản quang 1px
-    px(ctx, 5, 27 + hy, 5, 2, hullTones.deep);
-    px(ctx, 5, 27 + hy, 3, isScan ? 1 : 2, solar);
-    px(ctx, 6, 27 + hy, 1, 1, core);
-    px(ctx, 9, 27 + hy, 2, 1, chargePhase ? core : sensor);
+    // Gai Thagomizer phía xa (2 gai tối hơn 21%, lệch phía sau)
+    const spikeLen = isBaby ? 5 : 9;
+    drawThagomizerSpike(ctx, tipX - 5, tipY - 2, 4, -spikeLen + 1, colors, true, isKO, strike);
+    drawThagomizerSpike(ctx, tipX - 1, tipY - 1, 6, -spikeLen + 3, colors, true, isKO, strike);
 
-    // Mỏ cơ khí phía trước
-    drawVRect(ctx, 2, 28 + hy, 4, 4, hullTones, { rimTop: false });
-    px(ctx, 2, 30 + hy, 3, 2, steel);
+    // Gai Thagomizer phía gần (2 gai sắc lẹm tích điện hồ quang)
+    drawThagomizerSpike(ctx, tipX - 7, tipY - 2, 3, -spikeLen - 1, colors, false, isKO, strike);
+    drawThagomizerSpike(ctx, tipX - 2, tipY - 1, 6, -spikeLen + 1, colors, false, isKO, strike);
+
+    // Vòng hồ quang năng lượng khi đang quất đuôi (Strike)
+    if (strike > 0.35 && !isKO) {
+      px(ctx, tipX - 10, tipY - spikeLen - 2, 6, 1, colors.energy);
+      px(ctx, tipX - 5, tipY - spikeLen - 3, 8, 1, colors.energyCore);
+      px(ctx, tipX + 3, tipY - spikeLen - 1, 4, 2, colors.energy);
+      px(ctx, tipX + 6, tipY - 4, 2, 4, colors.energyCore);
+    }
+
+    // 4. THÂN GIÁP VỒNG CAO ĐỔ BÓNG 4 SẮC ĐỘ THỂ TÍCH
+    // Lớp hông vồng cao đặc trưng của Stegosaurus
+    drawOrganicEllipse(ctx, torsoCx + 4, torsoCy - 2, Math.round(torsoRx * 0.78), torsoRy + 1, colors.rim, colors.base, colors.mid, colors.deep);
+    // Lớp ngực vai dốc thấp phía trước
+    drawOrganicEllipse(ctx, torsoCx - 6, torsoCy + 1, Math.round(torsoRx * 0.68), torsoRy - 1, colors.rim, colors.base, colors.mid, colors.deep);
+    // Giáp bụng titan sáng nhẹ
+    drawOrganicEllipse(ctx, torsoCx - 1, torsoCy + torsoRy - 3, Math.round(torsoRx * 0.62), 3, colors.belly, colors.belly, colors.bellyDark, colors.deep);
+
+    // Đường ghép mảng giáp thép & khe tản nhiệt sườn cơ khí
+    px(ctx, torsoCx - 8, torsoCy - 4, 1, 8, colors.joint);
+    px(ctx, torsoCx + 6, torsoCy - 6, 1, 10, colors.joint);
+    px(ctx, torsoCx - 7, torsoCy - 4, 1, 6, colors.steel);
+    px(ctx, torsoCx + 7, torsoCy - 5, 1, 8, colors.steel);
+
+    // Lõi tụ điện sườn phát sáng vàng năng lượng
+    const coreC = isKO ? colors.deadPlate : (isCharged ? colors.energyCore : colors.energy);
+    px(ctx, torsoCx - 4, torsoCy - 1, 8, 4, colors.joint);
+    px(ctx, torsoCx - 3, torsoCy, 6, 2, coreC);
+    if (!isKO) {
+      px(ctx, torsoCx - 2, torsoCy, 2, 1, colors.energyCore);
+    }
+    // 3 khe thông gió vai
+    for (let v = 0; v < 3; v++) {
+      px(ctx, torsoCx - 13 + v * 2, torsoCy - 1, 1, 3, colors.deep);
+    }
+
+    // 5. HÀNG VÂY TỤ ĐIỆN PHÍA GẦN (5 tấm lục giác sắc nét viền thép sáng, nhô cao trên sống lưng)
+    const nearPlates = isBaby
+      ? [
+          { x: 35, y: 31, w: 3, h: 7 },
+          { x: 44, y: 27, w: 4, h: 10 },
+          { x: 54, y: 28, w: 4, h: 9 },
+          { x: 63, y: 33, w: 3, h: 5 }
+        ]
+      : [
+          { x: 30, y: 28, w: 4, h: 10 },
+          { x: 39, y: 23, w: 5, h: 14 },
+          { x: 49, y: 21, w: 6, h: 17 },
+          { x: 59, y: 23, w: 5, h: 14 },
+          { x: 68, y: 29, w: 4, h: 9 }
+        ];
+    for (let i = 0; i < nearPlates.length; i++) {
+      const pl = nearPlates[i];
+      drawSolarPlate(
+        ctx,
+        pl.x + bodyShiftX,
+        pl.y + bodyDrop + (i >= 3 ? Math.round(tailS0 * 0.4) : 0),
+        pl.w,
+        pl.h,
+        colors,
+        false,
+        isKO,
+        isCharged,
+        isMale
+      );
+    }
+
+    // 6. CỔ CƠ KHÍ THẤP & ĐẦU THUÔN KÍNH VISOR
+    const neckX = torsoCx - torsoRx + 2;
+    const neckY = torsoCy + 2;
+    const headX = (isBaby ? 24 : 18) + bodyShiftX + glanceX;
+    const headY = (isBaby ? 38 : 37) + bodyDrop + glanceY + (isKO ? 5 : 0);
+
+    // Cổ bọc cáp điện & vòng giáp đốt
+    for (let s = 0; s < 4; s++) {
+      const t = s / 3;
+      const nx = Math.round(neckX + (headX + 5 - neckX) * t);
+      const ny = Math.round(neckY + (headY - neckY) * t);
+      drawOrganicEllipse(ctx, nx, ny, 4, isBaby ? 4 : 4.5, colors.rim, colors.base, colors.mid, colors.deep);
+      if (s === 1 || s === 2) {
+        px(ctx, nx, ny - 3, 1, 6, colors.joint);
+      }
+    }
+
+    // Hộp sọ thuôn thấp đặc trưng Stegosaurus (hoặc tròn dễ thương khi isBaby)
+    const headRx = isBaby ? 8 : 9;
+    const headRy = isBaby ? 6 : 5;
+    drawOrganicEllipse(ctx, headX, headY, headRx, headRy, colors.rim, colors.base, colors.mid, colors.deep);
+    // Mỏ thép thuôn nhọn phía trước
+    px(ctx, headX - headRx - 2, headY, 4, 3, colors.steel);
+    px(ctx, headX - headRx - 3, headY + 1, 2, 2, colors.mid);
+    // Đường hàm dưới
+    px(ctx, headX - headRx - 1, headY + 3, headRx + 2, 1, colors.deep);
+    // Mào cảm biến trên đỉnh đầu
+    px(ctx, headX - 2, headY - headRy, 5, 1, colors.steel);
+    if (!isKO) {
+      px(ctx, headX + 1, headY - headRy, 2, 1, colors.energy);
+    }
+
+    // Mắt / Kính Visor (phân biệt Baby dễ thương 2 đốm sáng + má hồng vs Adult chiến thuật)
+    if (isBaby) {
+      // Mắt tròn to long lanh + 2 đốm sáng trắng
+      px(ctx, headX - 5, headY - 2, 5, 5, colors.visorBg);
+      if (!isKO) {
+        if (isBlink) {
+          px(ctx, headX - 5, headY, 5, 1, colors.energy);
+        } else {
+          px(ctx, headX - 4, headY - 1, 3, 3, colors.energy);
+          px(ctx, headX - 4, headY - 1, 2, 2, '#ffffff');
+          px(ctx, headX - 1, headY + 1, 1, 1, '#ffffff');
+        }
+        // Đèn má hồng dễ thương
+        px(ctx, headX - 2, headY + 2, 3, 2, colors.cheekPink);
+      }
+    } else {
+      // Kính Visor chiến thuật sắc lẹm có tia quét khi idle_b (isBlink)
+      px(ctx, headX - 6, headY - 2, 7, 3, colors.visorBg);
+      if (!isKO) {
+        if (isBlink) {
+          px(ctx, headX - 5, headY - 1, 5, 1, colors.energyCore);
+        } else {
+          px(ctx, headX - 5, headY - 1, 5, 2, colors.energy);
+          px(ctx, headX - 5, headY - 1, 2, 1, colors.energyCore);
+          px(ctx, headX - 2, headY, 1, 1, '#ffffff');
+        }
+      }
+    }
+
+    // 7. CẶP CHÂN PISTON PHÍA GẦN (chạm phẳng GROUND_Y = 58 ở idle_a -> footGap = 0)
+    const nearFrontFootY = isKO ? GROUND_Y : GROUND_Y - (legA > 1 ? 1 : 0);
+    const nearHindFootY = isKO ? GROUND_Y : GROUND_Y - (legB > 1 ? 1 : 0);
+    if (!isKO) {
+      drawPistonLeg(ctx, torsoCx - (isBaby ? 9 : 12), torsoCy + 4, torsoCx - (isBaby ? 10 : 13) + legA, nearFrontFootY, false, false, colors, isBaby);
+      drawPistonLeg(ctx, torsoCx + (isBaby ? 6 : 9), torsoCy + 1, torsoCx + (isBaby ? 7 : 11) + legB, nearHindFootY, true, false, colors, isBaby);
+    } else {
+      // Sập nguồn EMP đổ nghiêng sát đất
+      drawOrganicEllipse(ctx, torsoCx - 11, GROUND_Y - 2, 6, 3, colors.rim, colors.base, colors.mid, colors.deep);
+      drawOrganicEllipse(ctx, torsoCx + 11, GROUND_Y - 2, 7, 3, colors.rim, colors.base, colors.mid, colors.deep);
+      px(ctx, torsoCx - 16, GROUND_Y, 8, 1, colors.steelDark);
+      px(ctx, torsoCx + 7, GROUND_Y, 9, 1, colors.steelDark);
+    }
+
+    ctx.restore();
   }
 
-  /**
-   * Bọc viền đen 1px (4-hướng sắc nét) + Hit-Flash / Corpse tint trên Offscreen Scratch Canvas 52x52 tái sử dụng
-   * (Tuyệt đối không dùng ctx.shadowBlur hay getImageData)
-   */
+  // ==================== GÓC CHÍNH DIỆN (DOWN) ====================
+  function renderDown(ctx, pose, colors) {
+    const cx = 50;
+    const isBaby = !!pose.isBaby;
+    const isKO = !!pose.isKO;
+    const isMale = pose.sex === 'M' || pose.sex === 'male';
+    const isBlink = !!pose.isBlink;
+    const breathY = Math.round(clamp(pose.breathY || 0, -2, 2));
+    const glanceX = Math.round(clamp(pose.glanceX || 0, -2, 2));
+    const anti = clamp(pose.anticipation || 0, 0, 1);
+    const strike = clamp(pose.strike || 0, 0, 1);
+    const isCharged = (anti > 0.15 || strike > 0.15 || pose.isAtk) && !isKO;
+    const legA = isKO ? 0 : Math.round(clamp(pose.legA || 0, -3, 3));
+    const legB = isKO ? 0 : Math.round(clamp(pose.legB || 0, -3, 3));
+    const tailS = isKO ? 0 : Math.round(clamp(pose.tailSeg0 || 0, -3, 3));
+
+    const GROUND_Y = CELL_H - 2; // 58 -> footGap = 0
+    const drop = isKO ? 8 : breathY;
+
+    // 1. Đuôi Thagomizer ló nhẹ bên hông khi đang quất đuôi
+    if (strike > 0.2 && !isKO) {
+      const swingX = cx + 22 + tailS;
+      const swingY = 30 + drop;
+      drawOrganicEllipse(ctx, swingX, swingY, 5, 4, colors.rim, colors.base, colors.mid, colors.deep);
+      drawThagomizerSpike(ctx, swingX + 3, swingY - 2, 8, -5, colors, false, isKO, strike);
+      drawThagomizerSpike(ctx, swingX + 4, swingY + 1, 9, -2, colors, false, isKO, strike);
+    }
+
+    // 2. Hai hàng vây tụ điện lục giác xòe đối xứng phía trên lưng vồng
+    const platePairs = isBaby
+      ? [
+          { dx: 8, y: 25, w: 3, h: 9, far: true },
+          { dx: 5, y: 28, w: 4, h: 10, far: false }
+        ]
+      : [
+          { dx: 12, y: 22, w: 4, h: 12, far: true },
+          { dx: 7, y: 20, w: 5, h: 15, far: false },
+          { dx: 15, y: 27, w: 4, h: 10, far: true }
+        ];
+    for (let i = 0; i < platePairs.length; i++) {
+      const pp = platePairs[i];
+      drawSolarPlate(ctx, cx - pp.dx, pp.y + drop, pp.w, pp.h, colors, pp.far, isKO, isCharged, isMale);
+      drawSolarPlate(ctx, cx + pp.dx, pp.y + drop, pp.w, pp.h, colors, pp.far, isKO, isCharged, isMale);
+    }
+
+    // 3. Cặp chân sau phía xa (tối hơn 21%, đứng rộng ngoài thân)
+    if (!isKO) {
+      drawPistonLeg(ctx, cx - (isBaby ? 13 : 16), 34 + drop, cx - (isBaby ? 14 : 17), GROUND_Y - 1 + (legB > 0 ? 1 : 0), true, true, colors, isBaby);
+      drawPistonLeg(ctx, cx + (isBaby ? 13 : 16), 34 + drop, cx + (isBaby ? 14 : 17), GROUND_Y - 1 + (legA > 0 ? 1 : 0), true, true, colors, isBaby);
+    }
+
+    // 4. Thân giáp vồng cao mặt trước
+    const bodyRx = isBaby ? 14 : 17;
+    const bodyRy = isBaby ? 11 : 13;
+    const bodyY = (isBaby ? 36 : 33) + drop;
+    drawOrganicEllipse(ctx, cx, bodyY, bodyRx, bodyRy, colors.rim, colors.base, colors.mid, colors.deep);
+    // Giáp ức titan & lò phản ứng trung tâm
+    drawOrganicEllipse(ctx, cx, bodyY + 5, Math.round(bodyRx * 0.65), 6, colors.belly, colors.belly, colors.bellyDark, colors.deep);
+    px(ctx, cx - 4, bodyY - 2, 8, 5, colors.joint);
+    px(ctx, cx - 3, bodyY - 1, 6, 3, isKO ? colors.deadPlate : (isCharged ? colors.energyCore : colors.energy));
+
+    // 5. Cặp chân trước phía gần (chạm sát đáy khung GROUND_Y = 58 -> footGap = 0)
+    if (!isKO) {
+      const leftY = GROUND_Y - (legA < -1 ? 1 : 0);
+      const rightY = GROUND_Y - (legB < -1 ? 1 : 0);
+      drawPistonLeg(ctx, cx - (isBaby ? 9 : 11), 40 + drop, cx - (isBaby ? 10 : 12), leftY, false, false, colors, isBaby);
+      drawPistonLeg(ctx, cx + (isBaby ? 9 : 11), 40 + drop, cx + (isBaby ? 10 : 12), rightY, false, false, colors, isBaby);
+    } else {
+      drawOrganicEllipse(ctx, cx - 12, GROUND_Y - 2, 6, 3, colors.rim, colors.base, colors.mid, colors.deep);
+      drawOrganicEllipse(ctx, cx + 12, GROUND_Y - 2, 6, 3, colors.rim, colors.base, colors.mid, colors.deep);
+      px(ctx, cx - 16, GROUND_Y, 10, 1, colors.steelDark);
+      px(ctx, cx + 6, GROUND_Y, 10, 1, colors.steelDark);
+    }
+
+    // 6. Đầu cơ khí thấp đặt phía trước (đè lên trước mũi yên lưng)
+    const headX = cx + glanceX;
+    const headY = (isBaby ? 38 : 37) + drop + (isKO ? 4 : 0);
+    const headRx = isBaby ? 8 : 7;
+    const headRy = isBaby ? 6 : 6;
+    drawOrganicEllipse(ctx, headX, headY, headRx, headRy, colors.rim, colors.base, colors.mid, colors.deep);
+    // Sống mũi & mỏ thép giữa mặt
+    px(ctx, headX - 2, headY - headRy + 1, 4, 2, colors.steel);
+    px(ctx, headX - 3, headY + 2, 6, 3, colors.steel);
+    px(ctx, headX - 2, headY + 4, 4, 2, colors.mid);
+
+    // Mắt / Kính Visor 2 bên mặt
+    if (isBaby) {
+      px(ctx, headX - 6, headY - 2, 4, 4, colors.visorBg);
+      px(ctx, headX + 2, headY - 2, 4, 4, colors.visorBg);
+      if (!isKO) {
+        if (isBlink) {
+          px(ctx, headX - 6, headY, 4, 1, colors.energy);
+          px(ctx, headX + 2, headY, 4, 1, colors.energy);
+        } else {
+          px(ctx, headX - 5, headY - 1, 2, 2, '#ffffff');
+          px(ctx, headX - 3, headY + 1, 1, 1, '#ffffff');
+          px(ctx, headX + 3, headY - 1, 2, 2, '#ffffff');
+          px(ctx, headX + 5, headY + 1, 1, 1, '#ffffff');
+        }
+        px(ctx, headX - 7, headY + 2, 2, 2, colors.cheekPink);
+        px(ctx, headX + 5, headY + 2, 2, 2, colors.cheekPink);
+      }
+    } else {
+      px(ctx, headX - 6, headY - 1, 12, 3, colors.visorBg);
+      if (!isKO) {
+        if (isBlink) {
+          px(ctx, headX - 5, headY, 10, 1, colors.energyCore);
+        } else {
+          px(ctx, headX - 5, headY - 1, 4, 2, colors.energy);
+          px(ctx, headX + 1, headY - 1, 4, 2, colors.energy);
+          px(ctx, headX - 5, headY - 1, 2, 1, colors.energyCore);
+          px(ctx, headX + 1, headY - 1, 2, 1, colors.energyCore);
+        }
+      }
+    }
+  }
+
+  // ==================== GÓC SAU LƯNG (UP) ====================
+  function renderUp(ctx, pose, colors) {
+    const cx = 50;
+    const isBaby = !!pose.isBaby;
+    const isKO = !!pose.isKO;
+    const isMale = pose.sex === 'M' || pose.sex === 'male';
+    const breathY = Math.round(clamp(pose.breathY || 0, -2, 2));
+    const anti = clamp(pose.anticipation || 0, 0, 1);
+    const strike = clamp(pose.strike || 0, 0, 1);
+    const isCharged = (anti > 0.15 || strike > 0.15 || pose.isAtk) && !isKO;
+    const legA = isKO ? 0 : Math.round(clamp(pose.legA || 0, -3, 3));
+    const legB = isKO ? 0 : Math.round(clamp(pose.legB || 0, -3, 3));
+    const tailS0 = isKO ? 0 : Math.round(clamp(pose.tailSeg0 || 0, -3, 3));
+    const tailS1 = isKO ? 0 : Math.round(clamp(pose.tailSeg1 || 0, -4, 4));
+
+    const GROUND_Y = CELL_H - 2; // 58 -> footGap = 0
+    const drop = isKO ? 8 : breathY;
+
+    // 1. Đỉnh đầu & cổ vươn nhẹ phía trên lưng (nhưng yên nằm giữa lưng y=26 không đội lên đầu)
+    drawOrganicEllipse(ctx, cx, 15 + drop, isBaby ? 6 : 6, 4, colors.rim, colors.base, colors.mid, colors.deep);
+    px(ctx, cx - 2, 12 + drop, 4, 2, colors.steel);
+
+    // 2. Cặp chân trước phía xa (tối hơn 21%)
+    if (!isKO) {
+      drawPistonLeg(ctx, cx - (isBaby ? 13 : 16), 31 + drop, cx - (isBaby ? 14 : 17), GROUND_Y - 2 + (legB > 0 ? 1 : 0), false, true, colors, isBaby);
+      drawPistonLeg(ctx, cx + (isBaby ? 13 : 16), 31 + drop, cx + (isBaby ? 14 : 17), GROUND_Y - 2 + (legA > 0 ? 1 : 0), false, true, colors, isBaby);
+    }
+
+    // 3. Thân giáp vồng cao mặt sau
+    const bodyRx = isBaby ? 14 : 17;
+    const bodyRy = isBaby ? 11 : 13;
+    const bodyY = (isBaby ? 33 : 30) + drop;
+    drawOrganicEllipse(ctx, cx, bodyY, bodyRx, bodyRy, colors.rim, colors.base, colors.mid, colors.deep);
+
+    // 4. Hai hàng vây tụ điện lục giác chạy dọc 2 bên sống lưng (chừa rãnh giữa lưng cho yên cưỡi)
+    const backPlates = isBaby
+      ? [
+          { dx: 7, y: 22, w: 3, h: 8, far: true },
+          { dx: 9, y: 29, w: 4, h: 9, far: false }
+        ]
+      : [
+          { dx: 8, y: 19, w: 4, h: 10, far: true },
+          { dx: 11, y: 25, w: 5, h: 13, far: false },
+          { dx: 9, y: 33, w: 4, h: 11, far: false }
+        ];
+    for (let i = 0; i < backPlates.length; i++) {
+      const bp = backPlates[i];
+      drawSolarPlate(ctx, cx - bp.dx, bp.y + drop, bp.w, bp.h, colors, bp.far, isKO, isCharged, isMale);
+      drawSolarPlate(ctx, cx + bp.dx, bp.y + drop, bp.w, bp.h, colors, bp.far, isKO, isCharged, isMale);
+    }
+
+    // Rãnh khóa yên cơ khí giữa 2 hàng vây (ngay spineAnchor y=26)
+    px(ctx, cx - 3, 24 + drop, 6, 5, colors.joint);
+    px(ctx, cx - 2, 25 + drop, 4, 3, isKO ? colors.deadPlate : colors.steel);
+
+    // 5. Cặp chân sau lực lưỡng phía gần (chạm sát đáy khung GROUND_Y = 58 -> footGap = 0)
+    if (!isKO) {
+      const leftY = GROUND_Y - (legA < -1 ? 1 : 0);
+      const rightY = GROUND_Y - (legB < -1 ? 1 : 0);
+      drawPistonLeg(ctx, cx - (isBaby ? 9 : 11), 37 + drop, cx - (isBaby ? 10 : 12), leftY, true, false, colors, isBaby);
+      drawPistonLeg(ctx, cx + (isBaby ? 9 : 11), 37 + drop, cx + (isBaby ? 10 : 12), rightY, true, false, colors, isBaby);
+    } else {
+      drawOrganicEllipse(ctx, cx - 12, GROUND_Y - 2, 6, 3, colors.rim, colors.base, colors.mid, colors.deep);
+      drawOrganicEllipse(ctx, cx + 12, GROUND_Y - 2, 6, 3, colors.rim, colors.base, colors.mid, colors.deep);
+      px(ctx, cx - 16, GROUND_Y, 10, 1, colors.steelDark);
+      px(ctx, cx + 6, GROUND_Y, 10, 1, colors.steelDark);
+    }
+
+    // 6. Đuôi phân đốt & cụm 4 gai Thagomizer xòe 2 bên phía sau
+    const swingX = isKO ? 4 : Math.round(tailS0 * 1.3 + strike * 10 - anti * 6);
+    const tailTipX = cx + swingX + Math.round(tailS1 * 0.8);
+    const tailTipY = Math.min(GROUND_Y - 4, (isBaby ? 49 : 51) + drop);
+
+    const tSegs = [
+      { x: cx + Math.round(swingX * 0.2), y: bodyY + 8, r: 6 },
+      { x: cx + Math.round(swingX * 0.55), y: bodyY + 14, r: 5 },
+      { x: tailTipX, y: tailTipY, r: 3.5 }
+    ];
+    for (let i = 0; i < tSegs.length; i++) {
+      const ts = tSegs[i];
+      drawOrganicEllipse(ctx, ts.x, ts.y, ts.r + 1, ts.r, colors.rim, colors.base, colors.mid, colors.deep);
+    }
+
+    // 4 gai Thagomizer xòe sang 2 bên sắc nét
+    const sLen = isBaby ? 6 : 10;
+    drawThagomizerSpike(ctx, tailTipX - 3, tailTipY - 2, -sLen, -3, colors, true, isKO, strike);
+    drawThagomizerSpike(ctx, tailTipX + 3, tailTipY - 2, sLen, -3, colors, true, isKO, strike);
+    drawThagomizerSpike(ctx, tailTipX - 2, tailTipY, -sLen - 1, 2, colors, false, isKO, strike);
+    drawThagomizerSpike(ctx, tailTipX + 2, tailTipY, sLen + 1, 2, colors, false, isKO, strike);
+  }
+
+  function renderMechaStegoPose(ctx, dir, pose, pal) {
+    const colors = buildPalette(pal);
+    const d = dir || 'right';
+    if (d === 'down') {
+      renderDown(ctx, pose, colors);
+    } else if (d === 'up') {
+      renderUp(ctx, pose, colors);
+    } else {
+      renderSide(ctx, d === 'right', pose, colors);
+    }
+  }
+
+  // Blit kết quả LIVE_CELL lên ctx đích kèm viền pixel 1px & HitFlash (0% shadowBlur)
   function blitLiveWithOutline(ctx, tf, pal, fAlpha) {
-    LIVE_MASK_CTX.globalCompositeOperation = 'source-over';
+    if (!LIVE_CELL || !LIVE_MASK || !LIVE_OUT || !LIVE_MASK_CTX || !LIVE_OUT_CTX) return;
+    const outlineColor = (pal && pal.outline) || '#0c131c';
+
     LIVE_MASK_CTX.clearRect(0, 0, CELL_W, CELL_H);
+    LIVE_MASK_CTX.globalCompositeOperation = 'source-over';
     LIVE_MASK_CTX.drawImage(LIVE_CELL, 0, 0);
     LIVE_MASK_CTX.globalCompositeOperation = 'source-in';
-    LIVE_MASK_CTX.fillStyle = pal.outline || '#0e1118';
+    LIVE_MASK_CTX.fillStyle = outlineColor;
     LIVE_MASK_CTX.fillRect(0, 0, CELL_W, CELL_H);
     LIVE_MASK_CTX.globalCompositeOperation = 'source-over';
 
-    LIVE_OUT_CTX.globalCompositeOperation = 'source-over';
     LIVE_OUT_CTX.clearRect(0, 0, CELL_W, CELL_H);
     LIVE_OUT_CTX.drawImage(LIVE_MASK, -1, 0);
     LIVE_OUT_CTX.drawImage(LIVE_MASK, 1, 0);
@@ -399,25 +832,52 @@
     LIVE_OUT_CTX.drawImage(LIVE_MASK, 0, 1);
     LIVE_OUT_CTX.drawImage(LIVE_CELL, 0, 0);
 
-    // Hit-flash trắng hoặc tint xác máy (isCorpse) sạch sắc nét không lem bóng
-    if (fAlpha > 0.01 || tf.isCorpse) {
-      LIVE_MASK_CTX.globalCompositeOperation = 'source-over';
-      LIVE_MASK_CTX.clearRect(0, 0, CELL_W, CELL_H);
-      LIVE_MASK_CTX.drawImage(LIVE_OUT, 0, 0);
-      LIVE_MASK_CTX.globalCompositeOperation = 'source-in';
-      LIVE_MASK_CTX.fillStyle = tf.isCorpse ? '#090b10' : '#ffffff';
-      LIVE_MASK_CTX.fillRect(0, 0, CELL_W, CELL_H);
-      LIVE_MASK_CTX.globalCompositeOperation = 'source-over';
-
+    if (fAlpha > 0.01) {
       LIVE_OUT_CTX.save();
-      LIVE_OUT_CTX.globalAlpha = tf.isCorpse ? 0.34 : Math.min(0.90, fAlpha);
-      LIVE_OUT_CTX.drawImage(LIVE_MASK, 0, 0);
+      LIVE_OUT_CTX.globalCompositeOperation = 'source-atop';
+      LIVE_OUT_CTX.globalAlpha = clamp(fAlpha, 0, 1);
+      LIVE_OUT_CTX.fillStyle = '#ffffff';
+      LIVE_OUT_CTX.fillRect(0, 0, CELL_W, CELL_H);
       LIVE_OUT_CTX.restore();
     }
 
-    const yOff = (tf.inWater ? 8 : 4) * tf.totalScale;
-    ctx.drawImage(LIVE_OUT, 0, 0, CELL_W, CELL_H, -tf.drawW / 2, -tf.drawH + yOff, tf.drawW, tf.drawH);
+    const dw = (tf && tf.displayW) || DISPLAY_W;
+    const dh = (tf && tf.displayH) || DISPLAY_H;
+    const dx = (tf && typeof tf.drawX === 'number') ? tf.drawX : -dw / 2;
+    const dy = (tf && typeof tf.drawY === 'number') ? tf.drawY : (-dh + 12);
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(LIVE_OUT, 0, 0, CELL_W, CELL_H, dx, dy, dw, dh);
+    ctx.restore();
   }
+
+  function toAnchor(pxX, pxY) {
+    return {
+      x: Math.round((((pxX / CELL_W) - 0.5) * DISPLAY_W) * 10) / 10,
+      y: Math.round((((pxY / CELL_H) - 1.0) * DISPLAY_H + 12) * 10) / 10
+    };
+  }
+
+  // Chuẩn hóa đầy đủ 4 hướng: up yên giữa 2 hàng vây lưng (y=26), down đầu/cổ đè trước mũi yên (y=37 vs 26)
+  const HEAD_ANCHOR = {
+    down:  toAnchor(50, 37),
+    up:    toAnchor(50, 15),
+    left:  toAnchor(18, 37),
+    right: toAnchor(82, 37)
+  };
+  const SPINE_ANCHOR = {
+    down:  toAnchor(50, 26),
+    up:    toAnchor(50, 26),
+    left:  toAnchor(48, 23),
+    right: toAnchor(52, 23)
+  };
+  const MOUTH_ANCHOR = {
+    down:  toAnchor(50, 42),
+    up:    toAnchor(50, 12),
+    left:  toAnchor(8, 38),
+    right: toAnchor(92, 38)
+  };
 
   const MECHA_STEGO_MODEL = {
     id: 'mecha_stego',
@@ -427,98 +887,82 @@
     limbCount: 4,
     frameW: CELL_W,
     frameH: CELL_H,
-    displayW: 78,
-    displayH: 78,
+    displayW: DISPLAY_W,
+    displayH: DISPLAY_H,
     frames: ['idle_a', 'idle_b', 'walk_a', 'walk_b', 'attack', 'ko_down'],
 
-    // Hỗ trợ cảm ứng Mobile (Tier 3 Mecha Tank lưng vây cao, bán kính chạm rộng ~25%)
     touchRadius: 48,
+    headOverlayRatio: 0.34,
+    tailOverlayRatio: 0.44,
 
-    // Tỷ lệ cắt Z-Order 4 hướng (hàng vây tụ điện + đầu đè mũi yên hướng down, đuôi 4 gai Thagomizer đè lưng người cưỡi hướng up)
-    headOverlayRatio: 0.42,
-    tailOverlayRatio: 0.42,
+    headAnchor: HEAD_ANCHOR,
+    spineAnchor: SPINE_ANCHOR,
+    saddleAnchor: SPINE_ANCHOR,
+    mouthAnchor: MOUTH_ANCHOR,
+    muzzleAnchor: MOUTH_ANCHOR,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.9 + khóa cứng spineAnchor)
-    headAnchor: {
-      down:  { x: 0,   y: -29 },
-      up:    { x: 0,   y: -38 },
-      left:  { x: -26, y: -27 },
-      right: { x: 26,  y: -27 }
-    },
-    spineAnchor: {
-      down:  { x: 0,  y: -27 },
-      up:    { x: 0,  y: -27 },
-      left:  { x: -1, y: -27 },
-      right: { x: 1,  y: -27 }
-    },
-    saddleAnchor: {
-      down:  { x: 0,  y: -27 },
-      up:    { x: 0,  y: -27 },
-      left:  { x: -1, y: -27 },
-      right: { x: 1,  y: -27 }
-    },
-    mouthAnchor: {
-      down:  { x: 0,   y: -19 },
-      up:    { x: 0,   y: -39 },
-      left:  { x: -33, y: -23 },
-      right: { x: 33,  y: -23 }
-    },
-    // Khai báo muzzleAnchor đồng bộ cho game.js khi bắn chiêu đặc biệt / năng lượng từ miệng
-    muzzleAnchor: {
-      down:  { x: 0,   y: -16 },
-      up:    { x: 0,   y: -42 },
-      left:  { x: -36, y: -23 },
-      right: { x: 36,  y: -23 }
-    },
+    drawFrame(ctx, dirOrTf, frameNameOrPal, palArg, shadingArg, extraArg) {
+      // Hỗ trợ cả chữ ký engine (ctx, dir, frameName, pal, shading, extra) và (ctx, tf, pal)
+      let dir = 'right';
+      let frameName = 'idle_a';
+      let pal = palArg;
+      let extra = extraArg;
 
-    /**
-     * Bake 6 frame cốt lõi vào Sprite Sheet (dùng cho headOverlay/tailOverlay & tương thích ngược)
-     */
-    drawFrame(ctx, dir, frameName, pal, _px, helpers) {
-      const shading = (helpers && helpers.Shading) || (window.KNG && window.KNG.ModelEngine && window.KNG.ModelEngine.Shading);
-      const isScan = frameName === 'idle_b';
+      if (dirOrTf && typeof dirOrTf === 'object') {
+        const tf = dirOrTf;
+        dir = tf.dir || tf.facing || 'right';
+        frameName = tf.frame || tf.state || 'idle_a';
+        pal = frameNameOrPal || palArg;
+        extra = tf;
+      } else {
+        dir = dirOrTf || 'right';
+        frameName = frameNameOrPal || 'idle_a';
+      }
+
+      const isSide = dir === 'left' || dir === 'right';
       const isWalkA = frameName === 'walk_a';
       const isWalkB = frameName === 'walk_b';
       const isAtk = frameName === 'attack';
-      const isSide = dir === 'left' || dir === 'right';
 
       const pose = {
-        isKO: frameName === 'ko_down',
-        isBlink: isScan,
+        isKO: frameName === 'ko_down' || !!(extra && (extra.isKO || extra.isCorpse)),
+        isBlink: frameName === 'idle_b',
         isAtk,
         anticipation: 0,
-        strike: isAtk ? 1 : 0,
+        strike: isAtk ? 0.92 : 0,
         recoil: 0,
-        breathY: isScan ? 1 : ((isWalkA || isWalkB) ? -1 : 0),
+        breathY: frameName === 'idle_b' ? 1 : ((isWalkA || isWalkB) ? -1 : 0),
         glanceX: 0,
         glanceY: 0,
-        legA: isWalkA ? (isSide ? -3 : -2) : isWalkB ? (isSide ? 3 : 2) : (isAtk && isSide ? -2 : 0),
-        legB: isWalkA ? (isSide ? 3 : 2) : isWalkB ? (isSide ? -3 : -2) : (isAtk && isSide ? 2 : 0),
-        tailSeg0: isWalkA ? -1 : isWalkB ? 1 : 0,
-        tailSeg1: isWalkA ? -1 : isWalkB ? 1 : 0
+        legA: isWalkA ? (isSide ? -3 : -2) : (isWalkB ? (isSide ? 3 : 2) : (isAtk && isSide ? -2 : 0)),
+        legB: isWalkA ? (isSide ? 3 : 2) : (isWalkB ? (isSide ? -3 : -2) : (isAtk && isSide ? 2 : 0)),
+        tailSeg0: isWalkA ? -1 : (isWalkB ? 1 : 0),
+        tailSeg1: isWalkA ? -2 : (isWalkB ? 2 : 0),
+        isBaby: !!(extra && (extra.isBaby || extra.isCuteForm || extra.formKey === 'juv')),
+        sex: (extra && (extra.sex || extra.gender)) || (pal && pal.sex) || 'N'
       };
-      renderMechaStegoPose(ctx, dir, pose, pal, shading);
+      renderMechaStegoPose(ctx, dir, pose, pal);
     },
 
-    /**
-     * Render sống động 120-240FPS+ với 2 hàng vây tụ điện, 4 chân piston & quất đuôi Thagomizer hồ quang 3 pha (0% shadowBlur)
-     */
-    drawLive(ctx, tf, pal, Shading, _OrganicMotion, fAlpha) {
-      const org = tf.organic || {};
-      const limbs = (org.gait && org.gait.limbs) || [];
-      const tailSegs = org.tailSegments || [];
-      const atk = tf.atkTf || { anticipation: 0, strike: 0, recoil: 0 };
+    drawLive(ctx, tf, pal, Shading, _OrganicMotion, fAlphaArg) {
+      if (!LIVE_CELL_CTX) return;
+      const org = (tf && tf.organic) || {};
+      const atk = (tf && (tf.attackPhase || tf.atkTf)) || {};
+      const limbs = (org.gait && org.gait.limbs) || (tf && tf.limbs) || [];
+      const tailSegs = (org.tail && org.tail.segments) || org.tailSegments || [];
+      const fAlpha = (typeof fAlphaArg === 'number') ? fAlphaArg : ((tf && tf.hitFlashAlpha) || 0);
 
-      const isSide = tf.dir === 'left' || tf.dir === 'right';
+      const dir = (tf && (tf.dir || tf.facing)) || 'right';
+      const isSide = dir === 'left' || dir === 'right';
       const l0 = limbs[0] || { x: 0, y: 0 };
       const l1 = limbs[1] || { x: -l0.x, y: -l0.y };
       const t0 = tailSegs[0] || { dx: 0, dy: 0 };
       const t1 = tailSegs[1] || { dx: t0.dx, dy: t0.dy };
 
       const pose = {
-        isKO: tf.isKO || tf.isCorpse,
+        isKO: !!(tf && (tf.isKO || tf.isCorpse)),
         isBlink: !!(org.blink && org.blink.isBlinking),
-        isAtk: tf.isAttacking,
+        isAtk: !!(tf && (tf.isAttacking || tf.isAttack)),
         anticipation: atk.anticipation || 0,
         strike: atk.strike || 0,
         recoil: atk.recoil || 0,
@@ -528,20 +972,19 @@
         legA: isSide ? (l0.x * 1.6) : (l0.y * 1.4),
         legB: isSide ? (l1.x * 1.6) : (l1.y * 1.4),
         tailSeg0: isSide ? (t0.dy * 1.1) : (t0.dx * 1.1),
-        tailSeg1: isSide ? (t1.dy * 1.2) : (t1.dx * 1.2)
+        tailSeg1: isSide ? (t1.dy * 1.2) : (t1.dx * 1.2),
+        isBaby: !!(tf && (tf.isBaby || tf.isCuteForm || tf.formKey === 'juv')),
+        sex: (tf && (tf.sex || tf.gender)) || (pal && pal.sex) || 'N'
       };
 
       LIVE_CELL_CTX.clearRect(0, 0, CELL_W, CELL_H);
       LIVE_CELL_CTX.save();
-      renderMechaStegoPose(LIVE_CELL_CTX, tf.dir, pose, pal, Shading);
+      renderMechaStegoPose(LIVE_CELL_CTX, dir, pose, pal);
       LIVE_CELL_CTX.restore();
 
       blitLiveWithOutline(ctx, tf, pal, fAlpha);
     }
   };
 
-  window.CUSTOM_CREATURE_MODELS[MECHA_STEGO_MODEL.id] = MECHA_STEGO_MODEL;
-})();
-
-
-
+  global.CUSTOM_CREATURE_MODELS[MECHA_STEGO_MODEL.id] = MECHA_STEGO_MODEL;
+})(typeof window !== 'undefined' ? window : globalThis);

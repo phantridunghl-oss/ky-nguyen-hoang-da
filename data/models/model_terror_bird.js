@@ -1,404 +1,679 @@
-﻿/**
+/**
  * Đường dẫn lưu file: data/models/model_terror_bird.js
- * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #32 (Đợt 7 — Đại Dương Sâu & Thống Trị Bầu Trời)
- * Loài: Chim Khủng Bố (id: 'terror_bird') — Hệ Không/Lượn | Tier 1 (Sát Thủ Mỏ Rìu, Chạy Nước Rút & Lượn Ngắn)
+ * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #32 (Hệ Bay / Lượn — Chim Khủng Bố Terror Bird)
+ * Loài: Chim Khủng Bố (id: 'terror_bird') — Hệ Bay/Lượn | SizeTier 1 | Tier Small | Carnivore | Bổ Mỏ Rìu
  * Chuẩn v1.8.9 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.9: grid 44x44 (Tier 1 Sát Thủ Chạy/Lượn), weightClass 'light',
- *   limbCount 2 (2 chân đà điểu cơ bắp + 2 cánh lông vỗ lượn), Pre-baked Sheet (6 frame) + drawLive qua Offscreen Canvas 44x44 tái sử dụng.
- * - Giải phẫu đặc trưng: Chiếc mỏ rìu quặp khổng lồ (+15% vũ khí) màu vàng ngà sắc bén (#f7d894) có sống sáng lưỡi rìu,
- *   chùm mào lông đầu vút ngược, thân phủ lông nâu đồng 3 sắc độ thể tích (#8f5e3b), đôi cánh lông vỗ giữ thăng bằng
- *   và đôi chân đà điểu 3 vuốt cong sắc lẹm (chân xa & cánh xa tối hơn ~20% tạo chiều sâu 2.5D), phản quang mắt 1px.
- * - Chi tiết giới tính: Con Đực (♂) chùm mào lông đầu & chùm lông đuôi vàng ngà vút dài rực rỡ hơn;
- *   Con Cái (♀) mào lông gọn thanh, dáng chạy lướt nhẹ nhàng.
- * - Chuyển động sinh học: Sải chân chạy nước rút bám đất (gait.limbs) kết hợp nhịp đập cánh lượn (wingStroke),
- *   nhịp thở ức lông (breath.ribShiftY), chùm đuôi nhún lệch pha (tailSegments), chớp mắt & đảo mắt (glance),
- *   đòn BỔ MỎ RÌU 3 pha (Anticipation: thu cổ xòe cánh -> Strike: bổ mỏ rìu kèm vệt sáng chém -> Recoil),
- *   hitFlash, KO (nằm nghiêng duỗi chân, mắt nhắm >) & xác thú (isCorpse).
- * - Giữ trọn vẹn touchRadius (38px), headAnchor, spineAnchor/saddleAnchor (khóa yên cưỡi), mouthAnchor & muzzleAnchor 4 hướng.
+ * - Khung chữ nhật 78x58 -> 86x64px đúng tầm vóc sát thủ mỏ rìu chạy nước rút (scale 1.15, HP 180, ATK 20):
+ *   mỏ rìu quặp khổng lồ màu vàng ngà (#f7d894) có sống sáng sắc lẹm, chùm mào lông đầu vút ngược,
+ *   thân phủ lông nâu đồng (#8f5e3b) đổ bóng 4 sắc độ thể tích phân mảng ức kem sáng (#e2c6a0),
+ *   đôi cánh lông vỗ giữ thăng bằng, chùm lông đuôi rẽ quạt và đôi chân đà điểu cơ bắp 3 vuốt cong sắc bén;
+ *   0% khối hộp chữ nhật thô.
+ * - Chân xa & cánh xa tối hơn 21% (0.79x) và lệch pha 5px tạo chiều sâu 2.5D, bàn chân chạm chuẩn đáy khung
+ *   (maxY = 56 = CELL_H - 2 -> footGap = 0 trên cả 4 hướng ở idle_a).
+ * - Đòn Bổ Mỏ Rìu 3 pha (Anticipation thu cổ xòe cánh -> Strike bổ mỏ rìu kèm vệt sáng chém -> Recoil),
+ *   chuẩn hóa headAnchor / spineAnchor / saddleAnchor / mouthAnchor / muzzleAnchor cả 4 hướng.
+ * - Hỗ trợ đầy đủ Chim Non dễ thương (isBaby: thân tròn bông xù, mắt to 2 đốm sáng, má hồng, mỏ ngắn xinh),
+ *   dị hình Đực/Cái (Đực mào đầu & đuôi vàng ngà vút dài rực rỡ; Cái mào gọn thanh thoát),
+ *   nguyên tố Hỏa/Băng/Lôi/Độc, HitFlash & KO nằm nghiêng duỗi chân.
  */
-(function () {
+(function (global) {
   'use strict';
 
-  window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
+  global.CUSTOM_CREATURE_MODELS = global.CUSTOM_CREATURE_MODELS || {};
 
-  // Scratch Offscreen Canvas 44x44 tái sử dụng duy nhất cho drawLive (0 cấp phát mỗi frame, 0% shadowBlur)
-  const CELL_W = 44;
-  const CELL_H = 44;
-  const LIVE_CELL = document.createElement('canvas');
-  LIVE_CELL.width = CELL_W;
-  LIVE_CELL.height = CELL_H;
-  const LIVE_CELL_CTX = LIVE_CELL.getContext('2d');
-  if (LIVE_CELL_CTX) LIVE_CELL_CTX.imageSmoothingEnabled = false;
+  const CELL_W = 78;
+  const CELL_H = 58;
+  const DISPLAY_W = 86;
+  const DISPLAY_H = 64;
 
-  const LIVE_MASK = document.createElement('canvas');
-  LIVE_MASK.width = CELL_W;
-  LIVE_MASK.height = CELL_H;
-  const LIVE_MASK_CTX = LIVE_MASK.getContext('2d');
-  if (LIVE_MASK_CTX) LIVE_MASK_CTX.imageSmoothingEnabled = false;
+  // Scratch Offscreen Canvas tái sử dụng duy nhất cho drawLive (0 cấp phát mỗi frame, 0% shadowBlur)
+  const LIVE_CELL = (typeof document !== 'undefined') ? document.createElement('canvas') : null;
+  const LIVE_MASK = (typeof document !== 'undefined') ? document.createElement('canvas') : null;
+  const LIVE_OUT = (typeof document !== 'undefined') ? document.createElement('canvas') : null;
+  let LIVE_CELL_CTX = null;
+  let LIVE_MASK_CTX = null;
+  let LIVE_OUT_CTX = null;
 
-  const LIVE_OUT = document.createElement('canvas');
-  LIVE_OUT.width = CELL_W;
-  LIVE_OUT.height = CELL_H;
-  const LIVE_OUT_CTX = LIVE_OUT.getContext('2d');
-  if (LIVE_OUT_CTX) LIVE_OUT_CTX.imageSmoothingEnabled = false;
-
-  function px(ctx, x, y, w, h, color) {
-    ctx.fillStyle = color;
-    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  if (LIVE_CELL && LIVE_MASK && LIVE_OUT) {
+    LIVE_CELL.width = CELL_W; LIVE_CELL.height = CELL_H;
+    LIVE_MASK.width = CELL_W; LIVE_MASK.height = CELL_H;
+    LIVE_OUT.width = CELL_W;  LIVE_OUT.height = CELL_H;
+    LIVE_CELL_CTX = LIVE_CELL.getContext('2d');
+    LIVE_MASK_CTX = LIVE_MASK.getContext('2d');
+    LIVE_OUT_CTX = LIVE_OUT.getContext('2d');
+    if (LIVE_CELL_CTX) LIVE_CELL_CTX.imageSmoothingEnabled = false;
+    if (LIVE_MASK_CTX) LIVE_MASK_CTX.imageSmoothingEnabled = false;
+    if (LIVE_OUT_CTX) LIVE_OUT_CTX.imageSmoothingEnabled = false;
   }
 
-  /**
-   * Dựng hình giải phẫu Chim Khủng Bố (Terror Bird) HD Pixel Art 2.5D vào cell 44x44
-   * (dùng chung cho Pre-baked Sheet 6 frame & drawLive 120-240FPS+)
-   */
-  function renderTerrorBirdPose(ctx, dir, pose, pal, shading) {
-    const drawVRect = (shading && shading.drawVolumetricRect)
-      ? shading.drawVolumetricRect
-      : (c, x, y, w, h, p) => px(c, x, y, w, h, typeof p === 'string' ? p : p.base);
-    const drawVEllipse = (shading && shading.drawVolumetricEllipse)
-      ? shading.drawVolumetricEllipse
-      : (c, cx, cy, rx, ry, p) => px(c, cx - rx, cy - ry, rx * 2, ry * 2, typeof p === 'string' ? p : p.base);
-    const farColor = (shading && shading.farLimbColor) ? shading.farLimbColor : (hex) => hex;
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : (v > hi ? hi : v);
+  }
 
-    const plumTones = {
-      base: pal.base,
-      midShadow: pal.midShadow || pal.dark,
-      deep: pal.deep,
-      rimHighlight: pal.rimHighlight || pal.light,
-      farBase: pal.farBase || farColor(pal.base, 0.20),
-      farMidShadow: pal.farMidShadow || farColor(pal.midShadow || pal.dark, 0.20),
-      farRim: pal.farRim || farColor(pal.rimHighlight || pal.light, 0.20)
+  // Giữ toàn bộ pixel vẽ bên trong biên an toàn [1..CELL_W-2] x [1..CELL_H-2]
+  function px(ctx, x, y, w, h, color) {
+    let rx = Math.round(x);
+    let ry = Math.round(y);
+    let rw = Math.round(w);
+    let rh = Math.round(h);
+    if (rw <= 0 || rh <= 0) return;
+    if (rx < 1) { rw -= (1 - rx); rx = 1; }
+    if (ry < 1) { rh -= (1 - ry); ry = 1; }
+    if (rx + rw > CELL_W - 1) rw = (CELL_W - 1) - rx;
+    if (ry + rh > CELL_H - 1) rh = (CELL_H - 1) - ry;
+    if (rw <= 0 || rh <= 0) return;
+    ctx.fillStyle = color;
+    ctx.fillRect(rx, ry, rw, rh);
+  }
+
+  function hexToRgb(hex) {
+    if (!hex || typeof hex !== 'string' || hex[0] !== '#') return { r: 143, g: 94, b: 59 };
+    const h = hex.length === 4
+      ? hex[1] + hex[1] + hex[2] + hex[2] + hex[3] + hex[3]
+      : hex.slice(1, 7);
+    const n = parseInt(h, 16);
+    if (isNaN(n)) return { r: 143, g: 94, b: 59 };
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+  }
+
+  function rgbToHex(r, g, b) {
+    const cr = clamp(Math.round(r), 0, 255);
+    const cg = clamp(Math.round(g), 0, 255);
+    const cb = clamp(Math.round(b), 0, 255);
+    return '#' + ((1 << 24) + (cr << 16) + (cg << 8) + cb).toString(16).slice(1);
+  }
+
+  function shadeHex(hex, factor) {
+    const c = hexToRgb(hex);
+    return rgbToHex(c.r * factor, c.g * factor, c.b * factor);
+  }
+
+  function mixHex(hexA, hexB, t) {
+    const a = hexToRgb(hexA);
+    const b = hexToRgb(hexB);
+    const k = clamp(t, 0, 1);
+    return rgbToHex(
+      a.r + (b.r - a.r) * k,
+      a.g + (b.g - a.g) * k,
+      a.b + (b.b - a.b) * k
+    );
+  }
+
+  function make4Tones(baseHex, rimMix, midFactor, deepFactor) {
+    return {
+      rim: mixHex(baseHex, '#fff4dc', rimMix != null ? rimMix : 0.28),
+      base: baseHex,
+      mid: shadeHex(baseHex, midFactor != null ? midFactor : 0.78),
+      deep: shadeHex(baseHex, deepFactor != null ? deepFactor : 0.55)
     };
+  }
 
-    const bellyTones = {
-      base: pal.belly || '#e2c6a0',
-      midShadow: farColor(pal.belly || '#e2c6a0', 0.18),
-      deep: pal.dark,
-      rimHighlight: '#fff6e6'
+  function darken4Tones(tones, factor) {
+    const f = factor != null ? factor : 0.79;
+    return {
+      rim: shadeHex(tones.rim, f),
+      base: shadeHex(tones.base, f),
+      mid: shadeHex(tones.mid, f),
+      deep: shadeHex(tones.deep, f)
     };
+  }
 
-    const beakBase = pal.accent || '#f7d894';
-    const beakDark = pal.accentDark || farColor(beakBase, 0.28);
-    const beakTones = {
-      base: beakBase,
-      midShadow: beakDark,
-      deep: farColor(beakDark, 0.22),
-      rimHighlight: '#ffffff',
-      farBase: farColor(beakBase, 0.20),
-      farMidShadow: farColor(beakDark, 0.20),
-      farRim: farColor('#ffffff', 0.20)
+  function resolvePalette(pal) {
+    const src = pal || {};
+    const baseHex = src.body || src.primary || src.color || '#8f5e3b';
+    const accentHex = src.accent || src.secondary || '#f7d894';
+    const elemType = src.element || src.elementType || src.elem || src.elemId || null;
+
+    let plumBase = baseHex;
+    let dorsalBase = shadeHex(baseHex, 0.72);
+    let bellyBase = src.belly || '#e2c6a0';
+    let beakBase = accentHex;
+    let crestBase = mixHex(accentHex, '#e89a4a', 0.35);
+    let slashGleam = '#ffffff';
+
+    if (elemType === 'fire') {
+      plumBase = mixHex(baseHex, '#b53a1e', 0.48);
+      dorsalBase = mixHex(dorsalBase, '#6e190b', 0.55);
+      bellyBase = '#ffdcb0';
+      beakBase = '#ffb84d';
+      crestBase = '#ff6b2b';
+      slashGleam = '#ffe4a8';
+    } else if (elemType === 'ice') {
+      plumBase = mixHex(baseHex, '#4f88b5', 0.52);
+      dorsalBase = mixHex(dorsalBase, '#265078', 0.55);
+      bellyBase = '#edf9ff';
+      beakBase = '#9ef2ff';
+      crestBase = '#6cd9ff';
+      slashGleam = '#e0fdff';
+    } else if (elemType === 'lightning' || elemType === 'electric') {
+      plumBase = mixHex(baseHex, '#4d509e', 0.48);
+      dorsalBase = mixHex(dorsalBase, '#262961', 0.55);
+      bellyBase = '#eef2ff';
+      beakBase = '#fff06b';
+      crestBase = '#ffe047';
+      slashGleam = '#ffffc2';
+    } else if (elemType === 'poison') {
+      plumBase = mixHex(baseHex, '#3f7d4d', 0.48);
+      dorsalBase = mixHex(dorsalBase, '#1e4a2b', 0.55);
+      bellyBase = '#dff7d9';
+      beakBase = '#b7f56b';
+      crestBase = '#7ee85a';
+      slashGleam = '#e4ffb8';
+    }
+
+    const plum = make4Tones(plumBase, 0.28, 0.78, 0.55);
+    const dorsal = make4Tones(dorsalBase, 0.20, 0.76, 0.52);
+    const belly = make4Tones(bellyBase, 0.32, 0.84, 0.66);
+    const beak = make4Tones(beakBase, 0.40, 0.78, 0.56);
+    const crest = make4Tones(crestBase, 0.34, 0.78, 0.56);
+    const leg = make4Tones('#c79a52', 0.28, 0.78, 0.56);
+
+    return {
+      plum,
+      plumFar: darken4Tones(plum, 0.79),
+      dorsal,
+      dorsalFar: darken4Tones(dorsal, 0.79),
+      belly,
+      bellyFar: darken4Tones(belly, 0.79),
+      beak,
+      beakFar: darken4Tones(beak, 0.79),
+      crest,
+      crestFar: darken4Tones(crest, 0.79),
+      leg,
+      legFar: darken4Tones(leg, 0.79),
+      slashGleam,
+      claw: '#241c1b',
+      mouthIn: '#731e2c',
+      eyeIris: '#ffae2b',
+      eyeDark: '#161110',
+      cheek: '#ff8da1',
+      outline: src.outline || '#1b110c',
+      flash: src.flash || '#ffffff'
     };
+  }
 
-    const legCol = '#c79a52';
-    const legFar = farColor(legCol, 0.20);
-    const legTones = {
-      base: legCol,
-      midShadow: '#9b7335',
-      deep: '#6e4f20',
-      rimHighlight: '#edd093',
-      farBase: legFar,
-      farMidShadow: farColor('#9b7335', 0.20),
-      farRim: farColor('#edd093', 0.20)
-    };
+  function fillEllipse4(ctx, cx, cy, rx, ry, tones, opts) {
+    const o = opts || {};
+    const rxi = Math.max(1, Math.round(rx));
+    const ryi = Math.max(1, Math.round(ry));
+    const cxi = Math.round(cx);
+    const cyi = Math.round(cy);
 
-    const elemId = pal.elemId || null;
-    const slashGleam = !elemId ? '#ffffff'
-      : elemId === 'fire' ? '#ffe0a3'
-      : elemId === 'ice' ? '#d9fbff'
-      : elemId === 'electric' ? '#ffffb8'
-      : elemId === 'shadow' ? '#ebd1ff'
-      : '#ffffff';
-    const claw = '#241c1b';
-    const mouthIn = '#731e2c';
-    const isMale = pal.gender !== 'female';
+    for (let dy = -ryi; dy <= ryi; dy++) {
+      const ny = dy / ryi;
+      const span = Math.floor(rxi * Math.sqrt(Math.max(0, 1 - ny * ny)));
+      if (span <= 0) continue;
+      for (let dx = -span; dx <= span; dx++) {
+        const nx = dx / rxi;
+        const shade = o.lightTop ? (ny * 0.78 + Math.abs(nx) * 0.25) : (ny * 0.70 + nx * 0.35);
+        let col = tones.base;
+        if (shade < -0.44) col = tones.rim;
+        else if (shade > 0.55) col = tones.deep;
+        else if (shade > 0.22) col = tones.mid;
+        px(ctx, cxi + dx, cyi + dy, 1, 1, col);
+      }
+    }
+  }
 
+  function fillEllipseFlat(ctx, cx, cy, rx, ry, col) {
+    const rxi = Math.max(1, Math.round(rx));
+    const ryi = Math.max(1, Math.round(ry));
+    const cxi = Math.round(cx);
+    const cyi = Math.round(cy);
+    for (let dy = -ryi; dy <= ryi; dy++) {
+      const ny = dy / ryi;
+      const span = Math.floor(rxi * Math.sqrt(Math.max(0, 1 - ny * ny)));
+      if (span > 0) px(ctx, cxi - span, cyi + dy, span * 2 + 1, 1, col);
+    }
+  }
+
+  // Vẽ đoạn ống hữu cơ (cổ / chân / cánh) bằng nội suy điểm
+  function drawOrganicLimb(ctx, x0, y0, x1, y1, w0, w1, tones) {
+    const steps = 12;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const x = x0 + (x1 - x0) * t;
+      const y = y0 + (y1 - y0) * t;
+      const r = Math.max(1.1, (w0 * (1 - t) + w1 * t) * 0.5);
+      fillEllipse4(ctx, x, y, r, r, tones, { lightTop: true });
+    }
+  }
+
+  // Vẽ chân đà điểu 3 vuốt cong (chạm chuẩn y = footY)
+  function drawBirdLegSide(ctx, hipX, hipY, strideX, footY, isBaby, legTones, plumTones, clawCol) {
+    const kneeX = hipX - (isBaby ? 2 : 3) + strideX * 0.55;
+    const kneeY = hipY + (isBaby ? 7 : 10);
+    const ankleX = hipX - (isBaby ? 3 : 4) + strideX * 0.85;
+    const ankleY = footY - 3;
+    const toeBaseX = hipX + (isBaby ? 1 : 2) + strideX;
+
+    // Đùi lông cơ bắp
+    fillEllipse4(ctx, hipX, hipY + 2, isBaby ? 4.5 : 5.5, isBaby ? 5 : 6.5, plumTones);
+    // Ống chân mảnh khỏe
+    drawOrganicLimb(ctx, hipX, hipY + 5, kneeX, kneeY, isBaby ? 3.2 : 3.8, isBaby ? 2.4 : 2.8, legTones);
+    drawOrganicLimb(ctx, kneeX, kneeY, ankleX, ankleY, isBaby ? 2.4 : 2.8, isBaby ? 2.2 : 2.6, legTones);
+    // Bàn chân 3 ngón & vuốt cong chạm đúng footY
+    px(ctx, ankleX - 2, footY - 2, 3, 2, legTones.mid);
+    px(ctx, ankleX - 3, footY - 1, 2, 1, clawCol); // Vuốt sau
+    px(ctx, ankleX, footY - 2, toeBaseX - ankleX + 4, 2, legTones.base);
+    px(ctx, ankleX + 1, footY - 2, 3, 1, legTones.rim);
+    px(ctx, toeBaseX + 3, footY - 1, 2, 2, clawCol); // Vuốt trước sắc bén chạm đáy
+    px(ctx, toeBaseX + 1, footY - 1, 2, 2, clawCol); // Vuốt giữa chạm đáy
+  }
+
+  // Vẽ mỏ rìu quặp khổng lồ (Side view)
+  function drawAxeBeakSide(ctx, bx, by, isBaby, strikeOpen, p) {
+    const bLen = isBaby ? 8 : 14;
+    const bH = isBaby ? 5 : 8;
+    // Hàm trên cong hình lưỡi rìu
+    for (let i = 0; i <= bLen; i++) {
+      const t = i / bLen;
+      const topY = by - bH * 0.48 + t * t * (isBaby ? 2.5 : 4.2);
+      const botY = by + (isBaby ? 1.5 : 2.8) + (t > 0.72 ? (t - 0.72) * (isBaby ? 6 : 11) : 0);
+      const col = t < 0.25 ? p.beak.mid : (t > 0.78 ? p.beak.deep : p.beak.base);
+      px(ctx, bx + i, topY, 1, Math.max(1, botY - topY), col);
+      px(ctx, bx + i, topY, 1, 1, p.beak.rim); // Sống mỏ sáng bóng
+    }
+    // Hàm dưới (há rộng khi bổ mỏ)
+    const jawDrop = strikeOpen ? (isBaby ? 3 : 5) : 0;
+    if (strikeOpen) {
+      px(ctx, bx, by + 2, bLen - 3, jawDrop, p.mouthIn);
+    }
+    for (let i = 0; i <= bLen - 3; i++) {
+      const t = i / Math.max(1, bLen - 3);
+      const jy = by + 2.5 + jawDrop * (0.4 + 0.6 * t);
+      px(ctx, bx + i, jy, 1, isBaby ? 1.5 : 2, t > 0.6 ? p.beak.deep : p.beak.mid);
+    }
+    // Lỗ mũi trên sống mỏ
+    px(ctx, bx + 2, by - 1, 2, 1, p.beak.deep);
+    if (strikeOpen) {
+      // Vệt sáng chém của mỏ rìu
+      px(ctx, clamp(bx + bLen + 2, 1, CELL_W - 4), by - 2, 2, 1, p.slashGleam);
+      px(ctx, clamp(bx + bLen + 3, 1, CELL_W - 4), by + 1, 2, 2, p.slashGleam);
+      px(ctx, clamp(bx + bLen + 1, 1, CELL_W - 4), by + 5, 2, 1, p.beak.rim);
+    }
+  }
+
+  // Vẽ mắt Chim Khủng Bố
+  function drawSideEye(ctx, ex, ey, isBaby, isBlink, isAtk, p) {
+    if (isBlink) {
+      px(ctx, ex - 1, ey, isBaby ? 4 : 3, 1, p.eyeDark);
+      return;
+    }
+    if (isBaby) {
+      px(ctx, ex - 1, ey - 1, 4, 4, p.eyeDark);
+      px(ctx, ex - 1, ey - 1, 2, 2, '#ffffff');
+      px(ctx, ex + 2, ey + 2, 1, 1, '#fff3d6');
+      px(ctx, ex - 2, ey + 3, 2, 1, p.cheek);
+    } else {
+      px(ctx, ex, ey, 3, 3, p.eyeDark);
+      px(ctx, ex, ey + 1, 2, 1, p.eyeIris);
+      px(ctx, ex + 1, ey + 1, 1, 1, p.eyeDark);
+      px(ctx, ex, ey, 1, 1, '#ffffff');
+      if (isAtk) px(ctx, ex - 1, ey - 1, 4, 1, p.dorsal.deep);
+    }
+  }
+
+  // =========================================================================
+  // 1. SIDE VIEW (RIGHT — tự lật ngang cho LEFT)
+  // =========================================================================
+  function renderSide(ctx, pose, p) {
+    const isBaby = !!pose.isBaby;
+    const isMale = pose.sex !== 'F' && pose.sex !== 'female';
     const isKO = !!pose.isKO;
     const isBlink = !!pose.isBlink;
     const isAtk = !!pose.isAtk;
     const ant = pose.anticipation || 0;
     const str = pose.strike || 0;
     const rec = pose.recoil || 0;
-    const breathY = pose.breathY || 0;
-    const glanceX = pose.glanceX || 0;
-    const glanceY = pose.glanceY || 0;
-    const legL = pose.legL || 0;
-    const legR = pose.legR || 0;
-    const wingLift = pose.wingLift || 0;
-    const tailShiftY = pose.tailShiftY || 0;
+    const breathY = (pose.breathY || 0) * (isBaby ? 0.5 : 0.7);
+    const gX = clamp((pose.glanceX || 0) * 1.2, -2, 2);
+    const gY = clamp((pose.glanceY || 0) * 1.0, -2, 2);
+    const t0 = pose.tail0 || { dx: 0, dy: 0 };
+    const fFar = pose.legFar || { x: 0, y: 0 };
+    const fNear = pose.legNear || { x: 0, y: 0 };
+    const strikeOpen = isAtk && str > 0.16;
 
-    const chopPhase = isAtk && str > 0.18;
-
-    // ========= 1. TRẠNG THÁI XỈU / CHẾT (KO_DOWN) =========
-    // Đổ nằm nghiêng hẳn sang bên, chân đà điểu duỗi ngang sát đất, cánh xòe bệt, mỏ rìu hé mở, mắt nhắm >
+    // --- KO: Nằm nghiêng duỗi chân, cổ rũ, mắt nhắm > ---
     if (isKO) {
-      if (dir === 'left') {
-        ctx.translate(CELL_W, 0);
-        ctx.scale(-1, 1);
-      }
-
-      // Chùm lông đuôi rũ bên trái
-      drawVRect(ctx, 2, 26, 8, 5, plumTones, { far: true, rimTop: false });
-      drawVRect(ctx, 1, 25, isMale ? 6 : 4, 3, beakTones, { rimTop: true });
-
-      // Chân bên xa (tối ~20%) & chân bên gần duỗi ngang sát đất
-      drawVRect(ctx, 11, 31, 11, 3, legTones, { far: true, rimTop: false });
-      px(ctx, 20, 31, 3, 3, claw);
-      drawVRect(ctx, 12, 33, 12, 4, legTones, { rimTop: true });
-      px(ctx, 22, 34, 4, 3, claw);
-
-      // Thân lông vũ nằm nghiêng + ức sáng + cánh rũ bệt
-      drawVEllipse(ctx, 18, 28, 9, 6, plumTones, { rimTop: true });
-      drawVRect(ctx, 12, 31, 12, 3, bellyTones, { rimTop: false });
-      drawVRect(ctx, 12, 25, 11, 6, plumTones, { far: true, rimTop: false });
-      px(ctx, 11, 28, 7, 2, beakDark);
-
-      // Cổ & đầu gục sang phải + chùm mào lông & mỏ rìu khổng lồ hé mở
-      drawVRect(ctx, 25, 23, 6, 7, plumTones, { rimTop: true });
-      drawVRect(ctx, 29, 21, 8, 9, plumTones, { rimTop: true });
-      drawVRect(ctx, 26, 19, isMale ? 6 : 4, 3, beakTones, { rimTop: true });
-
-      // Mỏ rìu khổng lồ hé mở
-      drawVRect(ctx, 35, 22, 7, 5, beakTones, { rimTop: true });
-      px(ctx, 39, 26, 3, 3, beakDark);
-      px(ctx, 36, 27, 4, 2, mouthIn);
-
-      // Mắt nhắm chữ > rõ nét
-      px(ctx, 31, 24, 2, 1, '#12141c');
-      px(ctx, 33, 25, 1, 1, '#12141c');
-      px(ctx, 31, 26, 2, 1, '#12141c');
+      // Lông đuôi xòe trái
+      fillEllipse4(ctx, 14, 44, 7, 4, p.plumFar);
+      px(ctx, 8, 43, 5, 2, p.crest.mid);
+      // Chân xa & chân gần duỗi sang phải chạm y = 56
+      drawOrganicLimb(ctx, 32, 47, 48, 53, 4, 2.5, p.legFar);
+      px(ctx, 48, 52, 4, 3, p.claw);
+      // Thân nằm nghiêng
+      fillEllipse4(ctx, 30, 44, isBaby ? 11 : 14, isBaby ? 7 : 8, p.plum);
+      fillEllipseFlat(ctx, 32, 47, isBaby ? 8 : 11, 4, p.belly.base);
+      fillEllipse4(ctx, 29, 43, isBaby ? 6 : 8, 4, p.dorsal);
+      // Chân gần duỗi chạm đáy khung y = 56
+      drawOrganicLimb(ctx, 30, 48, 44, 55, 4.5, 2.5, p.leg);
+      px(ctx, 44, 54, 4, 3, p.claw);
+      // Cổ & đầu rũ phải
+      drawOrganicLimb(ctx, 41, 43, 52, 45, 5, 4, p.plum);
+      fillEllipse4(ctx, 56, 45, 6, 4.5, p.plum);
+      drawAxeBeakSide(ctx, 60, 46, isBaby, false, p);
+      px(ctx, 55, 43, 2, 1, p.eyeDark);
+      px(ctx, 57, 44, 1, 1, p.eyeDark);
+      px(ctx, 55, 45, 2, 1, p.eyeDark);
       return;
     }
 
-    // ========= 2. HƯỚNG CHÍNH DIỆN (DOWN) =========
-    if (dir === 'down') {
-      const bobY = Math.round(breathY);
-      const wingY = Math.round(wingLift - ant * 2 - str * 3 + rec * 1);
-      const chopY = Math.round(-ant * 2 + str * 4.5 - rec * 1.2);
-      const headX = Math.round(glanceX * 1.2);
-      const headY = bobY + chopY + Math.round(glanceY * 0.6);
+    const bodyCX = isBaby ? 34 : 33;
+    const bodyCY = (isBaby ? 35 : 32) + breathY;
+    const bodyRX = isBaby ? 10 : 13;
+    const bodyRY = isBaby ? 8 : 9;
 
-      // Đôi chân chạy dài khỏe 2 bên (chân nhấc sau sậm nhẹ tạo độ sâu bước sải)
-      const lFootY = Math.round(legL);
-      const rFootY = Math.round(legR);
-      drawVRect(ctx, 14, 29 + bobY + Math.round(lFootY * 0.5), 5, 6, plumTones, { far: lFootY < -1, rimTop: false });
-      drawVRect(ctx, 15, 34 + bobY + lFootY, 3, 6, legTones, { far: lFootY < -1, rimTop: true });
-      px(ctx, 13, 39 + bobY + lFootY, 6, 3, claw);
+    // 1. Cánh phía XA (21% darker, lệch +5px ngang, vỗ khi chạy/đánh)
+    const wingLift = isAtk ? (ant * 5 + str * 6) : Math.abs(fNear.x) * 0.9;
+    fillEllipse4(ctx, bodyCX + 5, bodyCY - 2 - wingLift * 0.5, isBaby ? 6 : 8, isBaby ? 3.5 : 4.5, p.plumFar);
+    px(ctx, bodyCX + 1, bodyCY - 3 - wingLift * 0.5, 4, 2, p.crestFar.base);
 
-      drawVRect(ctx, 25, 29 + bobY + Math.round(rFootY * 0.5), 5, 6, plumTones, { far: rFootY < -1, rimTop: false });
-      drawVRect(ctx, 26, 34 + bobY + rFootY, 3, 6, legTones, { far: rFootY < -1, rimTop: true });
-      px(ctx, 25, 39 + bobY + rFootY, 6, 3, claw);
+    // 2. Chân phía XA (21% darker, lệch +5px ngang)
+    const farFootY = clamp(55 + fFar.y * 0.8, 50, 56);
+    drawBirdLegSide(ctx, bodyCX + 4, bodyCY + 5, clamp(fFar.x * 2.2, -7, 7), farFootY, isBaby, p.legFar, p.plumFar, p.claw);
 
-      // Đôi cánh lông vỗ lượn hai bên thân (xòe rộng giữ thăng bằng khi bổ mỏ rìu)
-      const wingSpread = isAtk ? 2 : 0;
-      drawVRect(ctx, 6 - wingSpread, 19 + bobY + wingY, 8 + wingSpread, 9, plumTones, { far: true, rimTop: true });
-      drawVRect(ctx, 5 - wingSpread, 21 + bobY + wingY, 5, 6, plumTones, { rimTop: true });
-      px(ctx, 5 - wingSpread, 25 + bobY + wingY, 4, 2, beakBase);
+    // 3. Chùm lông đuôi rẽ quạt (trái)
+    const tailX = bodyCX - bodyRX - 2 + t0.dx * 0.6;
+    const tailY = bodyCY - 2 + t0.dy * 0.6;
+    fillEllipse4(ctx, tailX - 2, tailY - 1, isBaby ? 5 : 7, isBaby ? 3.5 : 4.5, p.plum);
+    if (isMale && !isBaby) {
+      // Con Đực chùm lông đuôi vàng ngà vút dài rực rỡ
+      px(ctx, tailX - 10, tailY - 4, 8, 2, p.crest.base);
+      px(ctx, tailX - 11, tailY - 5, 6, 1, p.crest.rim);
+      px(ctx, tailX - 9, tailY - 1, 7, 2, p.crest.mid);
+      px(ctx, tailX - 7, tailY + 2, 6, 1, p.dorsal.mid);
+    } else {
+      px(ctx, tailX - 7, tailY - 2, 5, 2, p.crest.mid);
+      px(ctx, tailX - 6, tailY + 1, 4, 1, p.dorsal.mid);
+    }
 
-      drawVRect(ctx, 30, 19 + bobY + wingY, 8 + wingSpread, 9, plumTones, { far: true, rimTop: true });
-      drawVRect(ctx, 34 + wingSpread, 21 + bobY + wingY, 5, 6, plumTones, { rimTop: true });
-      px(ctx, 35 + wingSpread, 25 + bobY + wingY, 4, 2, beakBase);
+    // 4. Thân lông nâu đồng 4 sắc độ + ức kem sáng
+    fillEllipse4(ctx, bodyCX, bodyCY, bodyRX, bodyRY, p.plum);
+    fillEllipse4(ctx, bodyCX - 1, bodyCY - 3, bodyRX * 0.85, bodyRY * 0.52, p.dorsal);
+    fillEllipse4(ctx, bodyCX + 3, bodyCY + 3, bodyRX * 0.68, bodyRY * 0.55, p.belly, { lightTop: true });
+    // Vệt lông xếp lớp trên hông
+    px(ctx, bodyCX - 6, bodyCY - 1, 4, 1, p.dorsal.deep);
+    px(ctx, bodyCX - 3, bodyCY + 1, 4, 1, p.dorsal.deep);
 
-      // Thân bầu dục lông dày 2.5D & ức sáng
-      drawVEllipse(ctx, 22, 25 + bobY, 9, 7, plumTones, { rimTop: true });
-      drawVEllipse(ctx, 22, 26 + bobY, 5, 5, bellyTones, { rimTop: false });
+    // 5. Chân phía GẦN (chạm chuẩn y = 56 = CELL_H - 2 -> footGap = 0 trên idle_a)
+    const nearFootY = clamp(56 + fNear.y * 0.8, 51, 56);
+    drawBirdLegSide(ctx, bodyCX - 1, bodyCY + 5, clamp(fNear.x * 2.2, -7, 7), nearFootY, isBaby, p.leg, p.plum, p.claw);
 
-      // Cổ cơ bắp & đầu chim săn mồi
-      drawVRect(ctx, 18 + Math.round(headX * 0.4), 12 + bobY + Math.round(chopY * 0.4), 8, 9, plumTones, { rimTop: true });
-      drawVRect(ctx, 16 + headX, 7 + headY, 12, 10, plumTones, { rimTop: true });
+    // 6. Cánh lông phía GẦN (vỗ giữ thăng bằng)
+    fillEllipse4(ctx, bodyCX - 2, bodyCY - 1 - wingLift * 0.6, isBaby ? 6.5 : 8.5, isBaby ? 4 : 5, p.plum);
+    fillEllipse4(ctx, bodyCX - 3, bodyCY - 2 - wingLift * 0.6, isBaby ? 5 : 7, 2.5, p.dorsal);
+    px(ctx, bodyCX - 8, bodyCY - wingLift * 0.6, 4, 2, p.crest.base);
+    px(ctx, bodyCX - 7, bodyCY + 2 - wingLift * 0.6, 3, 1, p.crest.rim);
 
-      // Chùm mào lông đầu dựng cao vàng ngà (Đực rực rỡ dài hơn Cái)
-      const crestH = isMale ? 5 : 3;
-      drawVRect(ctx, 19 + headX, 6 - crestH + 1 + headY, 6, crestH, beakTones, { rimTop: true });
-      px(ctx, 20 + headX, 6 - crestH + headY, 4, 2, slashGleam);
+    // 7. Cổ cơ bắp & đầu sát thủ mỏ rìu (đòn Bổ Mỏ 3 pha)
+    const lungeX = -ant * 4 + str * 9 - rec * 3 + gX;
+    const lungeY = -ant * 3 + str * 7 + rec * 2 + gY;
+    const neckBaseX = bodyCX + (isBaby ? 7 : 9);
+    const neckBaseY = bodyCY - (isBaby ? 3 : 4);
+    const headX = clamp(neckBaseX + (isBaby ? 4 : 6) + lungeX, 40, 56);
+    const headY = clamp(neckBaseY - (isBaby ? 9 : 13) + lungeY, 11, 29);
 
-      // Đôi mắt sát thủ sắc lạnh + phản quang 1px
-      const eyeGx = Math.round(glanceX * 0.5);
-      if (isBlink) {
-        px(ctx, 17 + headX, 11 + headY, 3, 1, pal.eye);
-        px(ctx, 24 + headX, 11 + headY, 3, 1, pal.eye);
-      } else {
-        px(ctx, 17 + headX, 10 + headY, 3, 3, pal.eyeWhite);
-        px(ctx, 18 + headX + eyeGx, 11 + headY, 2, 2, pal.eye);
-        px(ctx, 18 + headX, 10 + headY, 1, 1, '#ffffff');
+    drawOrganicLimb(ctx, neckBaseX, neckBaseY, headX, headY + 3, isBaby ? 6.5 : 7.2, isBaby ? 5.2 : 5.6, p.plum);
+    drawOrganicLimb(ctx, neckBaseX + 2, neckBaseY + 1, headX + 1, headY + 4, isBaby ? 3.5 : 4.0, isBaby ? 2.8 : 3.0, p.belly);
 
-        px(ctx, 24 + headX, 10 + headY, 3, 3, pal.eyeWhite);
-        px(ctx, 24 + headX + eyeGx, 11 + headY, 2, 2, pal.eye);
-        px(ctx, 25 + headX, 10 + headY, 1, 1, '#ffffff');
-      }
+    // Đầu tròn cơ bắp
+    fillEllipse4(ctx, headX, headY, isBaby ? 6.5 : 7.0, isBaby ? 5.5 : 5.6, p.plum);
+    fillEllipse4(ctx, headX - 1, headY - 2, isBaby ? 5.0 : 5.5, 2.6, p.dorsal);
 
-      // CHIẾC MỎ RÌU QUẶP KHỔNG LỒ CHÍNH GIỮA (+15% VŨ KHÍ)
-      if (chopPhase) {
-        drawVRect(ctx, 19 + headX, 13 + headY, 6, 9, beakTones, { rimTop: true });
-        px(ctx, 20 + headX, 14 + headY, 4, 4, mouthIn);
-        px(ctx, 21 + headX, 13 + headY, 2, 9, slashGleam);
-        px(ctx, 19 + headX, 22 + headY, 6, 2, slashGleam); // Vệt sáng bổ mỏ rìu
-      } else {
-        drawVRect(ctx, 19 + headX, 13 + headY, 6, 8, beakTones, { rimTop: true });
-        px(ctx, 21 + headX, 13 + headY, 2, 6, '#ffffff');
-        px(ctx, 20 + headX, 20 + headY, 4, 2, beakDark); // Móc rìu nhọn
-      }
+    // Chùm mào lông đầu vút ngược (Đực dài rực rỡ, Cái gọn thanh)
+    if (isMale && !isBaby) {
+      px(ctx, headX - 9, headY - 6, 7, 2, p.crest.base);
+      px(ctx, headX - 11, headY - 7, 6, 1, p.crest.rim);
+      px(ctx, headX - 8, headY - 4, 5, 2, p.crest.mid);
+      px(ctx, headX - 10, headY - 3, 4, 1, p.dorsal.mid);
+    } else {
+      px(ctx, headX - 7, headY - 4, 5, 2, p.crest.base);
+      px(ctx, headX - 8, headY - 5, 4, 1, p.crest.rim);
+    }
+
+    // Mỏ rìu vàng ngà & mắt
+    drawAxeBeakSide(ctx, headX + (isBaby ? 4 : 5), headY + 1, isBaby, strikeOpen, p);
+    drawSideEye(ctx, headX + 1, headY - 2, isBaby, isBlink, isAtk, p);
+  }
+
+  // =========================================================================
+  // 2. FRONT VIEW (DOWN — đầu/cổ đè lên trước mũi yên)
+  // =========================================================================
+  function renderDown(ctx, pose, p) {
+    const isBaby = !!pose.isBaby;
+    const isMale = pose.sex !== 'F' && pose.sex !== 'female';
+    const isKO = !!pose.isKO;
+    const isBlink = !!pose.isBlink;
+    const isAtk = !!pose.isAtk;
+    const str = pose.strike || 0;
+    const breathY = (pose.breathY || 0) * (isBaby ? 0.5 : 0.7);
+    const fFar = pose.legFar || { x: 0, y: 0 };
+    const fNear = pose.legNear || { x: 0, y: 0 };
+    const cx = 39;
+    const cy = (isBaby ? 35 : 32) + breathY;
+
+    if (isKO) {
+      fillEllipse4(ctx, cx, cy + 9, isBaby ? 11 : 14, isBaby ? 7 : 8, p.plum, { lightTop: true });
+      fillEllipseFlat(ctx, cx, cy + 12, isBaby ? 8 : 10, 4, p.belly.base);
+      drawOrganicLimb(ctx, cx - 8, cy + 14, cx - 14, 55, 3.5, 2.2, p.leg);
+      drawOrganicLimb(ctx, cx + 8, cy + 14, cx + 14, 55, 3.5, 2.2, p.leg);
+      fillEllipse4(ctx, cx, cy + 15, 6, 4.5, p.plum);
+      px(ctx, cx - 4, cy + 14, 3, 1, p.eyeDark);
+      px(ctx, cx + 1, cy + 14, 3, 1, p.eyeDark);
       return;
     }
 
-    // ========= 3. HƯỚNG LƯNG (UP) =========
-    if (dir === 'up') {
-      const bobY = Math.round(breathY);
-      const wingY = Math.round(wingLift - ant * 2 - str * 2.5);
-      const headX = Math.round(glanceX * 1.1);
-      const chopY = Math.round(-ant * 1.5 - str * 2.5);
-      const tailY = Math.round(tailShiftY);
+    // 2 chân đối xứng chạm chuẩn đáy y = 56 -> footGap = 0
+    const lFootY = clamp(56 + fNear.y * 0.7, 52, 56);
+    const rFootY = clamp(56 + fFar.y * 0.7, 52, 56);
+    drawOrganicLimb(ctx, cx - 6, cy + 7, cx - 7, lFootY - 2, 4, 2.4, p.leg);
+    drawOrganicLimb(ctx, cx + 6, cy + 7, cx + 7, rFootY - 2, 4, 2.4, p.leg);
+    // Bàn chân 3 ngón chạm đáy
+    px(ctx, cx - 10, lFootY - 2, 7, 2, p.leg.base);
+    px(ctx, cx - 10, lFootY - 1, 2, 2, p.claw);
+    px(ctx, cx - 7, lFootY - 1, 2, 2, p.claw);
+    px(ctx, cx - 4, lFootY - 1, 2, 2, p.claw);
+    px(ctx, cx + 3, rFootY - 2, 7, 2, p.leg.base);
+    px(ctx, cx + 3, rFootY - 1, 2, 2, p.claw);
+    px(ctx, cx + 6, rFootY - 1, 2, 2, p.claw);
+    px(ctx, cx + 9, rFootY - 1, 2, 2, p.claw);
 
-      // Chùm mào lông vàng ngà & đầu phía trên
-      const crestH = isMale ? 5 : 3;
-      drawVRect(ctx, 19 + headX, 6 - crestH + 1 + bobY + chopY, 6, crestH, beakTones, { rimTop: true });
-      drawVRect(ctx, 17 + headX, 7 + bobY + chopY, 10, 10, plumTones, { rimTop: true });
+    // 2 cánh xòe 2 bên
+    const wLift = isAtk ? 3 : 0;
+    fillEllipse4(ctx, cx - (isBaby ? 11 : 14), cy - wLift, isBaby ? 4 : 5, isBaby ? 6 : 7.5, p.plumFar, { lightTop: true });
+    fillEllipse4(ctx, cx + (isBaby ? 11 : 14), cy - wLift, isBaby ? 4 : 5, isBaby ? 6 : 7.5, p.plumFar, { lightTop: true });
 
-      // Đôi chân chạy 2 bên
-      const lFootY = Math.round(legL);
-      const rFootY = Math.round(legR);
-      drawVRect(ctx, 14, 29 + bobY + Math.round(lFootY * 0.5), 5, 6, plumTones, { far: lFootY < -1, rimTop: false });
-      drawVRect(ctx, 15, 34 + bobY + lFootY, 3, 6, legTones, { far: lFootY < -1, rimTop: false });
-      px(ctx, 13, 39 + bobY + lFootY, 6, 3, claw);
+    // Thân & ức kem sáng
+    fillEllipse4(ctx, cx, cy, isBaby ? 10 : 12, isBaby ? 9 : 11, p.plum, { lightTop: true });
+    fillEllipse4(ctx, cx, cy + 2, isBaby ? 7.5 : 9, isBaby ? 6.5 : 8, p.belly, { lightTop: true });
 
-      drawVRect(ctx, 25, 29 + bobY + Math.round(rFootY * 0.5), 5, 6, plumTones, { far: rFootY < -1, rimTop: false });
-      drawVRect(ctx, 26, 34 + bobY + rFootY, 3, 6, legTones, { far: rFootY < -1, rimTop: false });
-      px(ctx, 25, 39 + bobY + rFootY, 6, 3, claw);
+    // Cổ & đầu vươn phía trước
+    const headY = (isBaby ? 20 : 15) + (isAtk ? str * 4 : 0);
+    drawOrganicLimb(ctx, cx, cy - 5, cx, headY + 4, isBaby ? 6 : 6.5, isBaby ? 5 : 5.5, p.plum);
+    drawOrganicLimb(ctx, cx, cy - 4, cx, headY + 5, 3.5, 3.0, p.belly);
 
-      // Đôi cánh lông vỗ 2 bên
-      const wingSpread = isAtk ? 2 : 0;
-      drawVRect(ctx, 6 - wingSpread, 18 + bobY + wingY, 8 + wingSpread, 9, plumTones, { far: true, rimTop: true });
-      px(ctx, 6 - wingSpread, 24 + bobY + wingY, 4, 2, beakDark);
-      drawVRect(ctx, 30, 18 + bobY + wingY, 8 + wingSpread, 9, plumTones, { far: true, rimTop: true });
-      px(ctx, 34 + wingSpread, 24 + bobY + wingY, 4, 2, beakDark);
+    // Mào đầu vút cao
+    if (isMale && !isBaby) {
+      px(ctx, cx - 3, headY - 10, 6, 5, p.crest.base);
+      px(ctx, cx - 2, headY - 11, 4, 2, p.crest.rim);
+    } else {
+      px(ctx, cx - 2, headY - 8, 4, 3, p.crest.base);
+    }
 
-      // Thân sau 2.5D & chùm lông đuôi quạt vàng ngà (đè lên lưng người cưỡi theo tailOverlayRatio)
-      drawVEllipse(ctx, 22, 24 + bobY, 9, 8, plumTones, { rimTop: true });
-      drawVRect(ctx, 17, 29 + bobY + tailY, 10, 6, plumTones, { far: true, rimTop: false });
-      drawVRect(ctx, 18, 33 + bobY + tailY, 8, isMale ? 5 : 3, beakTones, { rimTop: true });
+    // Đầu & mắt
+    fillEllipse4(ctx, cx, headY, isBaby ? 7 : 7.5, isBaby ? 6 : 6, p.plum, { lightTop: true });
+    if (isBlink) {
+      px(ctx, cx - 5, headY - 1, 3, 1, p.eyeDark);
+      px(ctx, cx + 2, headY - 1, 3, 1, p.eyeDark);
+    } else if (isBaby) {
+      px(ctx, cx - 6, headY - 2, 4, 4, p.eyeDark);
+      px(ctx, cx - 6, headY - 2, 2, 2, '#ffffff');
+      px(ctx, cx - 3, headY + 1, 1, 1, '#fff3d6');
+      px(ctx, cx + 2, headY - 2, 4, 4, p.eyeDark);
+      px(ctx, cx + 2, headY - 2, 2, 2, '#ffffff');
+      px(ctx, cx + 5, headY + 1, 1, 1, '#fff3d6');
+      px(ctx, cx - 7, headY + 2, 2, 1, p.cheek);
+      px(ctx, cx + 5, headY + 2, 2, 1, p.cheek);
+    } else {
+      px(ctx, cx - 5, headY - 2, 3, 3, p.eyeDark);
+      px(ctx, cx - 4, headY - 1, 1, 1, p.eyeIris);
+      px(ctx, cx - 5, headY - 2, 1, 1, '#ffffff');
+      px(ctx, cx + 2, headY - 2, 3, 3, p.eyeDark);
+      px(ctx, cx + 3, headY - 1, 1, 1, p.eyeIris);
+      px(ctx, cx + 2, headY - 2, 1, 1, '#ffffff');
+    }
+
+    // Mỏ rìu nhìn chính diện sắc nhọn
+    const bH = isBaby ? 6 : 9;
+    px(ctx, cx - 3, headY + 1, 6, bH - 2, p.beak.base);
+    px(ctx, cx - 2, headY + 1, 4, bH, p.beak.base);
+    px(ctx, cx - 1, headY + 1, 2, bH + 1, p.beak.rim);
+    if (isAtk && str > 0.16) {
+      px(ctx, cx - 2, headY + bH, 4, 3, p.mouthIn);
+    }
+  }
+
+  // =========================================================================
+  // 3. BACK VIEW (UP — giữa lưng trống để đặt yên)
+  // =========================================================================
+  function renderUp(ctx, pose, p) {
+    const isBaby = !!pose.isBaby;
+    const isMale = pose.sex !== 'F' && pose.sex !== 'female';
+    const isKO = !!pose.isKO;
+    const breathY = (pose.breathY || 0) * (isBaby ? 0.5 : 0.7);
+    const fFar = pose.legFar || { x: 0, y: 0 };
+    const fNear = pose.legNear || { x: 0, y: 0 };
+    const cx = 39;
+    const cy = (isBaby ? 35 : 32) + breathY;
+
+    if (isKO) {
+      fillEllipse4(ctx, cx, cy + 9, isBaby ? 11 : 14, isBaby ? 7 : 8, p.dorsal, { lightTop: true });
+      drawOrganicLimb(ctx, cx - 8, cy + 14, cx - 14, 55, 3.5, 2.2, p.legFar);
+      drawOrganicLimb(ctx, cx + 8, cy + 14, cx + 14, 55, 3.5, 2.2, p.legFar);
       return;
     }
 
-    // ========= 4. HƯỚNG NGANG (RIGHT & LEFT MIRRORED) =========
+    // Cổ & đầu phía trước
+    const headY = isBaby ? 19 : 14;
+    drawOrganicLimb(ctx, cx, cy - 6, cx, headY + 3, isBaby ? 6 : 6.5, isBaby ? 5 : 5.5, p.plumFar);
+    fillEllipse4(ctx, cx, headY, isBaby ? 6.5 : 7, isBaby ? 5.5 : 5.5, p.dorsalFar, { lightTop: true });
+    if (isMale && !isBaby) {
+      px(ctx, cx - 3, headY - 9, 6, 5, p.crest.base);
+      px(ctx, cx - 2, headY - 10, 4, 2, p.crest.rim);
+    } else {
+      px(ctx, cx - 2, headY - 7, 4, 3, p.crest.base);
+    }
+
+    // 2 chân chạm chuẩn đáy y = 56 -> footGap = 0
+    const lFootY = clamp(56 + fNear.y * 0.7, 52, 56);
+    const rFootY = clamp(56 + fFar.y * 0.7, 52, 56);
+    drawOrganicLimb(ctx, cx - 6, cy + 7, cx - 7, lFootY - 2, 4, 2.4, p.leg);
+    drawOrganicLimb(ctx, cx + 6, cy + 7, cx + 7, rFootY - 2, 4, 2.4, p.leg);
+    px(ctx, cx - 9, lFootY - 2, 6, 2, p.leg.mid);
+    px(ctx, cx - 8, lFootY - 1, 2, 2, p.claw);
+    px(ctx, cx + 3, rFootY - 2, 6, 2, p.leg.mid);
+    px(ctx, cx + 6, rFootY - 1, 2, 2, p.claw);
+
+    // 2 cánh 2 bên
+    fillEllipse4(ctx, cx - (isBaby ? 11 : 14), cy, isBaby ? 4 : 5, isBaby ? 6 : 7.5, p.plum, { lightTop: true });
+    fillEllipse4(ctx, cx + (isBaby ? 11 : 14), cy, isBaby ? 4 : 5, isBaby ? 6 : 7.5, p.plum, { lightTop: true });
+
+    // Lưng rộng 4 sắc độ
+    fillEllipse4(ctx, cx, cy, isBaby ? 10 : 12, isBaby ? 9 : 11, p.plum, { lightTop: true });
+    fillEllipse4(ctx, cx, cy - 1, isBaby ? 8 : 10, isBaby ? 6 : 8, p.dorsal, { lightTop: true });
+
+    // Chùm lông đuôi rẽ quạt phía sau
+    fillEllipse4(ctx, cx, cy + 9, isBaby ? 5 : 6.5, isBaby ? 4 : 5, p.plum, { lightTop: true });
+    if (isMale && !isBaby) {
+      px(ctx, cx - 5, cy + 11, 10, 3, p.crest.base);
+      px(ctx, cx - 3, cy + 14, 6, 2, p.crest.rim);
+    } else {
+      px(ctx, cx - 3, cy + 11, 6, 2, p.crest.mid);
+    }
+  }
+
+  function renderTerrorBirdPose(ctx, dir, pose, pal) {
+    const p = resolvePalette(pal);
+    ctx.save();
     if (dir === 'left') {
       ctx.translate(CELL_W, 0);
       ctx.scale(-1, 1);
-    }
-
-    const bobY = Math.round(breathY);
-    const stride = Math.round(legL);
-    const farStride = Math.round(legR);
-    const wingY = Math.round(wingLift - ant * 3 - str * 4.5 + rec * 1.5);
-    const atkX = Math.round(-ant * 2.5 + str * 4.5 - rec * 1.5);
-    const atkY = Math.round(-ant * 2 + str * 3.2 - rec * 1);
-    const tailY = Math.round(tailShiftY);
-
-    // 1) Cánh bên xa (tối hơn ~20%) hé lên khi vỗ mạnh hoặc xòe giữ thăng bằng lúc bổ mỏ
-    if (wingY < -1 || isAtk) {
-      drawVRect(ctx, 15, 14 + bobY + Math.round(wingY * 0.7), 9, 6, plumTones, { far: true, rimTop: false });
-    }
-
-    // 2) Chân chạy bên xa (tối hơn ~20% tạo chiều sâu 2.5D rõ rệt)
-    drawVRect(ctx, 17 + Math.round(farStride * 0.5), 27 + bobY, 5, 6, plumTones, { far: true, rimTop: false });
-    drawVRect(ctx, 18 + farStride, 32 + bobY, 3, 7, legTones, { far: true, rimTop: false });
-    px(ctx, 17 + farStride, 38 + bobY, 6, 3, claw);
-
-    // 3) Chùm lông đuôi vểnh duyên dáng bên trái (lệch pha tailSegments)
-    drawVRect(ctx, 4, 20 + bobY + tailY, 8, 6, plumTones, { far: true, rimTop: true });
-    drawVRect(ctx, 1, 18 + bobY + tailY, isMale ? 7 : 5, 4, beakTones, { rimTop: true });
-    px(ctx, 2, 22 + bobY + tailY, 5, 3, plumTones.base);
-
-    // 4) Thân lông vũ săn chắc 2.5D + ức sáng
-    drawVEllipse(ctx, 19, 24 + bobY, 9, 6.5, plumTones, { rimTop: true });
-    drawVRect(ctx, 14, 28 + bobY, 12, 4, bellyTones, { rimTop: false });
-
-    // 5) Cánh lông vũ bên gần (vỗ lượn rõ khi chạy nước rút hoặc xòe giữ thăng bằng khi attack)
-    drawVRect(ctx, 12, 18 + bobY + wingY, 11, 8, plumTones, { rimTop: true });
-    px(ctx, 10, 19 + bobY + wingY, 8, 4, plumTones.rimHighlight);
-    drawVRect(ctx, 9, 22 + bobY + wingY, 6, 3, beakTones, { rimTop: true }); // Mút lông cánh sáng
-
-    // 6) Chân chạy bên gần (cơ đùi đà điểu + ống chân vàng vảy + 3 vuốt cong sắc lẹm)
-    drawVRect(ctx, 16 + Math.round(stride * 0.5), 25 + bobY, 6, 7, plumTones, { rimTop: true });
-    drawVRect(ctx, 17 + stride, 31 + bobY, 4, 8, legTones, { rimTop: true });
-    px(ctx, 16 + stride, 38 + bobY, 7, 3, claw);
-
-    // 7) Cổ chữ S vạm vỡ vươn cao
-    const neckX = Math.round(atkX * 0.45);
-    const neckY = Math.round(atkY * 0.5);
-    drawVRect(ctx, 23 + neckX, 11 + bobY + neckY, 6, 13, plumTones, { rimTop: true });
-    drawVRect(ctx, 26 + neckX, 16 + bobY + neckY, 3, 8, bellyTones, { rimTop: false });
-
-    // 8) ĐẦU CHIM KHỦNG BỐ & CHÙM MÀO LÔNG VÚT NGƯỢC
-    const headX = atkX + Math.round(glanceX * 0.8);
-    const headY = bobY + atkY + Math.round(glanceY * 0.6);
-    drawVRect(ctx, 24 + headX, 6 + headY, 9, 9, plumTones, { rimTop: true });
-    const crestLen = isMale ? 8 : 5;
-    drawVRect(ctx, 25 - crestLen + headX, 5 + headY, crestLen, 3, beakTones, { rimTop: true });
-    px(ctx, 27 - crestLen + headX, 4 + headY, Math.max(2, crestLen - 2), 2, slashGleam);
-
-    // 9) Mắt sát thủ + phản quang 1px
-    if (isBlink) {
-      px(ctx, 28 + headX, 9 + headY, 3, 1, pal.eye);
+      renderSide(ctx, pose, p);
+    } else if (dir === 'down') {
+      renderDown(ctx, pose, p);
+    } else if (dir === 'up') {
+      renderUp(ctx, pose, p);
     } else {
-      px(ctx, 28 + headX, 8 + headY, 3, 3, pal.eyeWhite);
-      px(ctx, 29 + headX, 9 + headY, 2, 2, pal.eye);
-      px(ctx, 29 + headX, 8 + headY, 1, 1, '#ffffff');
+      renderSide(ctx, pose, p);
     }
-
-    // 10) CHIẾC MỎ RÌU QUẶP KHỔNG LỒ (+15% VŨ KHÍ — BỔ CHÉM XÉ)
-    drawVRect(ctx, 32 + headX, 7 + headY, 9, 6, beakTones, { rimTop: true });
-    px(ctx, 34 + headX, 7 + headY, 6, 2, '#ffffff'); // Sống mỏ sáng sắc
-    px(ctx, 39 + headX, 11 + headY, 3, 4, beakDark); // Móc rìu quặp xuống
-
-    if (chopPhase) {
-      // Há mỏ rìu bửa mạnh kèm vệt sáng chém dọc lưỡi rìu
-      px(ctx, 32 + headX, 12 + headY, 7, 4, mouthIn);
-      px(ctx, 31 + headX, 15 + headY, 8, 2, beakDark);
-      px(ctx, 41 + headX, 9 + headY, 2, 7, slashGleam);
-    } else {
-      px(ctx, 32 + headX, 12 + headY, 7, 2, beakDark);
-    }
+    ctx.restore();
   }
 
-  /**
-   * Bọc viền đen 1px (4-hướng sắc nét) + Hit-Flash / Corpse tint trên Offscreen Scratch Canvas 44x44 tái sử dụng
-   * (Tuyệt đối không dùng ctx.shadowBlur hay getImageData)
-   */
   function blitLiveWithOutline(ctx, tf, pal, fAlpha) {
-    LIVE_MASK_CTX.globalCompositeOperation = 'source-over';
+    if (!LIVE_CELL_CTX || !LIVE_MASK_CTX || !LIVE_OUT_CTX) return;
+    const p = resolvePalette(pal);
+
     LIVE_MASK_CTX.clearRect(0, 0, CELL_W, CELL_H);
     LIVE_MASK_CTX.drawImage(LIVE_CELL, 0, 0);
     LIVE_MASK_CTX.globalCompositeOperation = 'source-in';
-    LIVE_MASK_CTX.fillStyle = pal.outline || '#0e1118';
+    LIVE_MASK_CTX.fillStyle = p.outline;
     LIVE_MASK_CTX.fillRect(0, 0, CELL_W, CELL_H);
     LIVE_MASK_CTX.globalCompositeOperation = 'source-over';
 
-    LIVE_OUT_CTX.globalCompositeOperation = 'source-over';
     LIVE_OUT_CTX.clearRect(0, 0, CELL_W, CELL_H);
     LIVE_OUT_CTX.drawImage(LIVE_MASK, -1, 0);
-    LIVE_OUT_CTX.drawImage(LIVE_MASK, 1, 0);
-    LIVE_OUT_CTX.drawImage(LIVE_MASK, 0, -1);
-    LIVE_OUT_CTX.drawImage(LIVE_MASK, 0, 1);
+    LIVE_OUT_CTX.drawImage(LIVE_MASK,  1, 0);
+    LIVE_OUT_CTX.drawImage(LIVE_MASK,  0, -1);
+    LIVE_OUT_CTX.drawImage(LIVE_MASK,  0,  1);
     LIVE_OUT_CTX.drawImage(LIVE_CELL, 0, 0);
 
-    // Hit-flash trắng hoặc tint xác thú (isCorpse) sạch sắc nét không lem bóng
-    if (fAlpha > 0.01 || tf.isCorpse) {
-      LIVE_MASK_CTX.globalCompositeOperation = 'source-over';
+    if (fAlpha > 0.01) {
       LIVE_MASK_CTX.clearRect(0, 0, CELL_W, CELL_H);
-      LIVE_MASK_CTX.drawImage(LIVE_OUT, 0, 0);
+      LIVE_MASK_CTX.drawImage(LIVE_CELL, 0, 0);
       LIVE_MASK_CTX.globalCompositeOperation = 'source-in';
-      LIVE_MASK_CTX.fillStyle = tf.isCorpse ? '#090b10' : '#ffffff';
+      LIVE_MASK_CTX.fillStyle = 'rgba(255,255,255,' + clamp(fAlpha, 0, 1).toFixed(2) + ')';
       LIVE_MASK_CTX.fillRect(0, 0, CELL_W, CELL_H);
       LIVE_MASK_CTX.globalCompositeOperation = 'source-over';
-
-      LIVE_OUT_CTX.save();
-      LIVE_OUT_CTX.globalAlpha = tf.isCorpse ? 0.34 : Math.min(0.90, fAlpha);
       LIVE_OUT_CTX.drawImage(LIVE_MASK, 0, 0);
-      LIVE_OUT_CTX.restore();
     }
 
-    const yOff = (tf.inWater ? 8 : 4) * tf.totalScale;
-    ctx.drawImage(LIVE_OUT, 0, 0, CELL_W, CELL_H, -tf.drawW / 2, -tf.drawH + yOff, tf.drawW, tf.drawH);
+    const drawW = (tf && tf.drawW) || DISPLAY_W;
+    const drawH = (tf && tf.drawH) || DISPLAY_H;
+    const drawX = (tf && tf.drawX != null) ? tf.drawX : (-drawW * 0.5);
+    const drawY = (tf && tf.drawY != null) ? tf.drawY : (-drawH + 12);
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(LIVE_OUT, 0, 0, CELL_W, CELL_H, Math.round(drawX), Math.round(drawY), Math.round(drawW), Math.round(drawH));
+    ctx.restore();
   }
+
+  function toAnchor(pxX, pxY) {
+    return {
+      x: Math.round((((pxX / CELL_W) - 0.5) * DISPLAY_W) * 10) / 10,
+      y: Math.round((((pxY / CELL_H) - 1.0) * DISPLAY_H + 12) * 10) / 10
+    };
+  }
+
+  const HEAD_ANCHOR = {
+    down:  toAnchor(39, 15),
+    up:    toAnchor(39, 14),
+    left:  toAnchor(30, 15),
+    right: toAnchor(48, 15)
+  };
+  const SPINE_ANCHOR = {
+    down:  toAnchor(39, 26),
+    up:    toAnchor(39, 28),
+    left:  toAnchor(45, 25),
+    right: toAnchor(33, 25)
+  };
+  const MOUTH_ANCHOR = {
+    down:  toAnchor(39, 23),
+    up:    toAnchor(39, 12),
+    left:  toAnchor(15, 18),
+    right: toAnchor(63, 18)
+  };
 
   const TERROR_BIRD_MODEL = {
     id: 'terror_bird',
@@ -408,122 +683,73 @@
     limbCount: 2,
     frameW: CELL_W,
     frameH: CELL_H,
-    displayW: 62,
-    displayH: 62,
+    displayW: DISPLAY_W,
+    displayH: DISPLAY_H,
     frames: ['idle_a', 'idle_b', 'walk_a', 'walk_b', 'attack', 'ko_down'],
 
-    // Hỗ trợ cảm ứng Mobile (Tier 1 sát thủ chạy & lượn nhanh, bán kính chạm rộng ~25%)
     touchRadius: 38,
+    headOverlayRatio: 0.44,
+    tailOverlayRatio: 0.34,
 
-    // Tỷ lệ cắt Z-Order 4 hướng (đầu/mào đè mũi yên hướng down, đuôi quạt đè lưng người cưỡi hướng up)
-    headOverlayRatio: 0.42,
-    tailOverlayRatio: 0.36,
+    headAnchor: HEAD_ANCHOR,
+    spineAnchor: SPINE_ANCHOR,
+    saddleAnchor: SPINE_ANCHOR,
+    mouthAnchor: MOUTH_ANCHOR,
+    muzzleAnchor: MOUTH_ANCHOR,
 
-    // Điểm neo chuẩn 4 hướng (giữ khớp 100% v1.8.9 + khóa cứng spineAnchor)
-    headAnchor: {
-      down:  { x: 0,   y: -38 },
-      up:    { x: 0,   y: -38 },
-      left:  { x: -13, y: -36 },
-      right: { x: 13,  y: -36 }
-    },
-    spineAnchor: {
-      down:  { x: 0,  y: -25 },
-      up:    { x: 0,  y: -25 },
-      left:  { x: 2,  y: -25 },
-      right: { x: -2, y: -25 }
-    },
-    saddleAnchor: {
-      down:  { x: 0,  y: -25 },
-      up:    { x: 0,  y: -25 },
-      left:  { x: 2,  y: -25 },
-      right: { x: -2, y: -25 }
-    },
-    mouthAnchor: {
-      down:  { x: 0,   y: -27 },
-      up:    { x: 0,   y: -35 },
-      left:  { x: -21, y: -31 },
-      right: { x: 21,  y: -31 }
-    },
-    // Khai báo muzzleAnchor đồng bộ cho game.js khi bắn chiêu đặc biệt / nguyên tố từ mỏ rìu
-    muzzleAnchor: {
-      down:  { x: 0,   y: -25 },
-      up:    { x: 0,   y: -36 },
-      left:  { x: -23, y: -31 },
-      right: { x: 23,  y: -31 }
-    },
-
-    /**
-     * Bake 6 frame cốt lõi vào Sprite Sheet (dùng cho headOverlay/tailOverlay & tương thích ngược)
-     */
-    drawFrame(ctx, dir, frameName, pal, _px, helpers) {
-      const shading = (helpers && helpers.Shading) || (window.KNG && window.KNG.ModelEngine && window.KNG.ModelEngine.Shading);
-      const isBlink = frameName === 'idle_b';
-      const isRunA = frameName === 'walk_a';
-      const isRunB = frameName === 'walk_b';
-      const isAtk = frameName === 'attack';
-
+    drawFrame(ctx, dir, frameName, pal, shading, extra) {
       const pose = {
         isKO: frameName === 'ko_down',
-        isBlink,
-        isAtk,
+        isBlink: false,
+        isAtk: frameName === 'attack',
         anticipation: 0,
-        strike: isAtk ? 1 : 0,
+        strike: frameName === 'attack' ? 0.92 : 0,
         recoil: 0,
-        breathY: (isRunA || isRunB) ? -1 : (isBlink ? 1 : 0),
+        breathY: frameName === 'idle_b' ? -1.0 : 0,
         glanceX: 0,
         glanceY: 0,
-        legL: isRunA ? (dir === 'left' || dir === 'right' ? 4 : -3) : isRunB ? (dir === 'left' || dir === 'right' ? -4 : 3) : 0,
-        legR: isRunA ? (dir === 'left' || dir === 'right' ? -4 : 3) : isRunB ? (dir === 'left' || dir === 'right' ? 4 : -3) : 0,
-        wingLift: isRunA ? -3 : isRunB ? 2 : (isAtk ? -4 : 0),
-        tailShiftY: isRunA ? -1 : isRunB ? 1 : 0
+        tail0: frameName === 'walk_a' ? { dx: -1.4, dy: -1.0 } : (frameName === 'walk_b' ? { dx: 1.4, dy: 1.0 } : { dx: 0, dy: 0 }),
+        legFar: frameName === 'walk_a' ? { x: -2.6, y: -1.8 } : (frameName === 'walk_b' ? { x: 2.6, y: 0 } : { x: 0, y: 0 }),
+        legNear: frameName === 'walk_a' ? { x: 2.6, y: 0 } : (frameName === 'walk_b' ? { x: -2.6, y: -1.8 } : { x: 0, y: 0 }),
+        isBaby: !!(extra && extra.isBaby),
+        sex: (extra && extra.sex) || (pal && pal.sex) || 'M'
       };
-      renderTerrorBirdPose(ctx, dir, pose, pal, shading);
+      renderTerrorBirdPose(ctx, dir || 'right', pose, pal, shading);
     },
 
-    /**
-     * Render sống động 120-240FPS+ với sải chân đà điểu bám đất, cánh vỗ lượn & đòn bổ mỏ rìu 3 pha (0% shadowBlur)
-     */
-    drawLive(ctx, tf, pal, Shading, _OrganicMotion, fAlpha) {
-      const org = tf.organic || {};
-      const limbs = (org.gait && org.gait.limbs) || [];
-      const tailSegs = org.tailSegments || [];
-      const atk = tf.atkTf || { anticipation: 0, strike: 0, recoil: 0 };
-
-      const isSide = tf.dir === 'left' || tf.dir === 'right';
-      const l0 = limbs[0] || { x: 0, y: 0 };
-      const l1 = limbs[1] || { x: -l0.x, y: -l0.y };
-      const wingStroke = (org.gait && typeof org.gait.wingStroke === 'number')
-        ? org.gait.wingStroke * 3.5
-        : (l0.y * 1.4);
-      const t0 = tailSegs[0] || { dx: 0, dy: 0 };
+    drawLive(ctx, tf, pal, Shading) {
+      if (!LIVE_CELL_CTX) return;
+      const org = (tf && tf.organic) || {};
+      const atk = (tf && tf.attackPhase) || {};
+      const limbs = (tf && tf.limbs) || [];
+      const tailSegs = (org.tail && org.tail.segments) || [];
+      const fAlpha = (tf && tf.hitFlashAlpha) || 0;
 
       const pose = {
-        isKO: tf.isKO || tf.isCorpse,
+        isKO: !!(tf && (tf.isKO || tf.isCorpse)),
         isBlink: !!(org.blink && org.blink.isBlinking),
-        isAtk: tf.isAttacking,
+        isAtk: !!(tf && tf.isAttacking),
         anticipation: atk.anticipation || 0,
         strike: atk.strike || 0,
         recoil: atk.recoil || 0,
         breathY: (org.breath && org.breath.ribShiftY) || 0,
         glanceX: (org.glance && org.glance.yaw) || 0,
         glanceY: (org.glance && org.glance.pitch) || 0,
-        legL: isSide ? (l0.x * 2.1) : (l0.y * 1.8),
-        legR: isSide ? (l1.x * 2.1) : (l1.y * 1.8),
-        wingLift: wingStroke,
-        tailShiftY: t0.dy * 1.5
+        tail0: tailSegs[0] || { dx: 0, dy: 0 },
+        legFar: limbs[0] || { x: 0, y: 0 },
+        legNear: limbs[1] || { x: 0, y: 0 },
+        isBaby: !!(tf && (tf.isBaby || tf.isCuteForm || tf.formKey === 'juv')),
+        sex: (tf && tf.sex) || (pal && pal.sex) || 'M'
       };
 
       LIVE_CELL_CTX.clearRect(0, 0, CELL_W, CELL_H);
       LIVE_CELL_CTX.save();
-      renderTerrorBirdPose(LIVE_CELL_CTX, tf.dir, pose, pal, Shading);
+      renderTerrorBirdPose(LIVE_CELL_CTX, (tf && tf.dir) || 'right', pose, pal, Shading);
       LIVE_CELL_CTX.restore();
 
       blitLiveWithOutline(ctx, tf, pal, fAlpha);
     }
   };
 
-  window.CUSTOM_CREATURE_MODELS[TERROR_BIRD_MODEL.id] = TERROR_BIRD_MODEL;
-})();
-
-
-
+  global.CUSTOM_CREATURE_MODELS[TERROR_BIRD_MODEL.id] = TERROR_BIRD_MODEL;
+})(typeof window !== 'undefined' ? window : globalThis);
