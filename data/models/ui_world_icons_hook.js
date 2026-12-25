@@ -148,10 +148,18 @@
     R.getNodeCollisionRadius = KNG.getNodeCollisionRadius;
 
     // 2. Nâng cấp R.bakeTree & R.bakeChest với fallback an toàn về bản gốc
+    const NON_TREE_BAKE_KINDS = new Set([
+      'loose_stone', 'tall_grass', 'rock', 'vine_rock', 'bush', 'bush_snow',
+      'glow_shroom', 'moss_log', 'metal_node', 'crystal_node', 'obsidian_node',
+      'ruin_scrap', 'alloy', 'sulfur'
+    ]);
     const origBakeTree = R.bakeTree;
     if (F && typeof F.bakeTree === 'function') {
       R.bakeTree = function (zoneId, variant, sizeTier) {
         const z = typeof zoneId === 'object' && zoneId ? zoneId.id : zoneId;
+        if (typeof z === 'string' && NON_TREE_BAKE_KINDS.has(z)) {
+          return typeof origBakeTree === 'function' ? origBakeTree.apply(this, arguments) : null;
+        }
         const spr = F.bakeTree(z || 'forest', variant || 0, sizeTier);
         return spr || (typeof origBakeTree === 'function' ? origBakeTree.apply(this, arguments) : null);
       };

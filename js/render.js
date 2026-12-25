@@ -926,7 +926,38 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
     }
   }
 
+  R.bakeLooseStone = function() {
+    if (R.sprites.loose_stone) return R.sprites.loose_stone;
+    return (R.sprites.loose_stone = makeCanvas32(ctx => {
+      // Cụm 3 viên cuội xám sáng viền tối sắc nét chuẩn ARK (0% shadowBlur, cache offscreen)
+      ctx.imageSmoothingEnabled = false;
+      // Bóng tiếp đất rõ gọn dưới cụm đá
+      px(ctx, 4, 25, 24, 4, '#242b35');
+      px(ctx, 7, 27, 18, 2, '#1b212a');
+      // Viên trái (viền #1b212a, thân xám sáng -> trắng đỉnh)
+      px(ctx, 5, 18, 10, 9, '#1b212a');
+      px(ctx, 6, 19, 8, 7, '#6d7787');
+      px(ctx, 6, 19, 7, 5, '#8c96a6');
+      px(ctx, 7, 19, 5, 3, '#cfd8e3');
+      px(ctx, 8, 19, 3, 2, '#eef4fc');
+      // Viên phải (lớn hơn, nổi bật)
+      px(ctx, 14, 14, 13, 12, '#1b212a');
+      px(ctx, 15, 15, 11, 10, '#6d7787');
+      px(ctx, 15, 15, 10, 7, '#8c96a6');
+      px(ctx, 16, 15, 8, 5, '#a8b3c4');
+      px(ctx, 16, 15, 6, 3, '#cfd8e3');
+      px(ctx, 17, 15, 4, 2, '#eef4fc');
+      px(ctx, 22, 21, 3, 3, '#576170');
+      // Viên nhỏ phía trước
+      px(ctx, 10, 21, 9, 7, '#1b212a');
+      px(ctx, 11, 22, 7, 5, '#8c96a6');
+      px(ctx, 11, 22, 6, 3, '#cfd8e3');
+      px(ctx, 12, 22, 3, 1, '#eef4fc');
+    }));
+  };
+
   R.bakeTree = function(kind) {
+    if (kind === 'loose_stone') return R.bakeLooseStone();
     const key = 'tree_' + kind; if (R.sprites[key]) return R.sprites[key];
     return (R.sprites[key] = makeCanvas32(ctx => {
       if (kind === 'pine') {
@@ -1023,30 +1054,6 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         } else {
           px(ctx, 9, 26, 3, 2, '#3d5940'); px(ctx, 22, 26, 2, 2, '#3d5940');
         }
-      } else if (kind === 'loose_stone') {
-        // Cụm 3 viên cuội xám sáng viền tối sắc nét chuẩn ARK (0% shadowBlur, cache offscreen)
-        // Bóng tiếp đất rõ gọn dưới cụm đá
-        px(ctx, 4, 25, 24, 4, '#242b35');
-        px(ctx, 7, 27, 18, 2, '#1b212a');
-        // Viên trái (viền #1b212a, thân xám sáng -> trắng đỉnh)
-        px(ctx, 5, 18, 10, 9, '#1b212a');
-        px(ctx, 6, 19, 8, 7, '#6d7787');
-        px(ctx, 6, 19, 7, 5, '#8c96a6');
-        px(ctx, 7, 19, 5, 3, '#c4cedc');
-        px(ctx, 8, 19, 3, 2, '#eef4fc');
-        // Viên phải (lớn hơn, nổi bật)
-        px(ctx, 14, 14, 13, 12, '#1b212a');
-        px(ctx, 15, 15, 11, 10, '#6d7787');
-        px(ctx, 15, 15, 10, 7, '#8c96a6');
-        px(ctx, 16, 15, 8, 5, '#a8b3c4');
-        px(ctx, 16, 15, 6, 3, '#c4cedc');
-        px(ctx, 17, 15, 4, 2, '#eef4fc');
-        px(ctx, 22, 21, 3, 3, '#576170');
-        // Viên nhỏ phía trước
-        px(ctx, 10, 21, 9, 7, '#1b212a');
-        px(ctx, 11, 22, 7, 5, '#8c96a6');
-        px(ctx, 11, 22, 6, 3, '#c4cedc');
-        px(ctx, 12, 22, 3, 1, '#eef4fc');
       } else if (kind === 'tall_grass') {
         px(ctx, 9, 21, 2, 7, '#2f7a3c'); px(ctx, 13, 16, 2, 12, '#3fa34d'); px(ctx, 17, 18, 2, 10, '#4bb858'); px(ctx, 21, 22, 2, 6, '#368c43');
         px(ctx, 12, 15, 2, 2, '#73d970'); px(ctx, 18, 17, 1, 2, '#73d970');
@@ -2312,7 +2319,8 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           if (pr.kind === 'loose_stone') drawShadow(ctx, pr.x, pr.y + 1, 16, 6, 0.32);
           else if (pr.kind !== 'tall_grass') drawShadow(ctx, pr.x, pr.y, isSmall ? 20 : 22, 8, 0.34);
           const sprKind = (pr.kind === 'bush' && zone.terrainStyle === 'snow') ? 'bush_snow' : pr.kind;
-          ctx.drawImage(R.bakeTree(sprKind), Math.round(pr.x + shakeX - sz / 2), Math.round(pr.y - sz + 8), sz, sz);
+          const propImg = pr.kind === 'loose_stone' ? R.bakeLooseStone() : R.bakeTree(sprKind);
+          ctx.drawImage(propImg, Math.round(pr.x + shakeX - sz / 2), Math.round(pr.y - sz + 8), sz, sz);
         }
         ctx.restore();
         if (pr.kind === 'glow_shroom' && q !== 'low') {
