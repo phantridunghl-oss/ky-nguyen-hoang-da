@@ -1523,6 +1523,90 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
   }
 
   // ========= 360-DEGREE OUTLINED HANDHELD WEAPON SPRITE =========
+  function drawHeldSnareSprite(ctx, state, hx, hy, t) {
+    const id = state.equippedSnare;
+    if (!id) return;
+    const charging = !!state.snareCharging;
+    const ch = charging ? Math.max(0, Math.min(1, Number(state.snareCharge) || 0)) : 0;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    if (id === 'bola') {
+      const spin = charging ? t * (10 + ch * 18) : t * 2.2;
+      const rad = charging ? 9 + ch * 6 : 6;
+      const x1 = hx + Math.cos(spin) * rad, y1 = hy + Math.sin(spin) * rad * 0.72;
+      const x2 = hx + Math.cos(spin + Math.PI) * rad, y2 = hy + Math.sin(spin + Math.PI) * rad * 0.72;
+      ctx.strokeStyle = ch >= 0.95 ? '#38f9ff' : '#d9b57e';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      ctx.fillStyle = '#2d3748';
+      ctx.fillRect(Math.round(x1 - 3), Math.round(y1 - 3), 6, 6);
+      ctx.fillRect(Math.round(x2 - 3), Math.round(y2 - 3), 6, 6);
+      ctx.fillStyle = '#9aa8ba';
+      ctx.fillRect(Math.round(x1 - 2), Math.round(y1 - 2), 3, 3);
+      ctx.fillRect(Math.round(x2 - 2), Math.round(y2 - 2), 3, 3);
+    } else {
+      const isLg = id === 'net_large';
+      const nw = charging ? 8 + ch * 8 : 7;
+      const nh = charging ? 7 + ch * 6 : 6;
+      const col = ch >= 0.95 ? '#38f9ff' : (isLg ? '#7ef2ff' : '#dce6f2');
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(Math.round(hx - nw / 2), Math.round(hy - nh / 2), Math.round(nw), Math.round(nh));
+      ctx.beginPath();
+      ctx.moveTo(hx - nw / 2, hy - nh / 2); ctx.lineTo(hx + nw / 2, hy + nh / 2);
+      ctx.moveTo(hx + nw / 2, hy - nh / 2); ctx.lineTo(hx - nw / 2, hy + nh / 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawSnareAimOverlay(ctx, state, p, t) {
+    const id = state.equippedSnare;
+    if (!id) return;
+    const charging = !!state.snareCharging;
+    const ch = charging ? Math.max(0, Math.min(1, Number(state.snareCharge) || 0)) : 0;
+    const ang = p.aimAngle || 0;
+    const dist = 260 + ch * 300;
+    const sx = p.x, sy = p.y - 8;
+    const tx = sx + Math.cos(ang) * dist;
+    const ty = sy + Math.sin(ang) * dist;
+    const full = ch >= 0.95;
+    const mainCol = full ? '#38f9ff' : (charging ? '#ffd859' : 'rgba(255, 224, 102, 0.85)');
+    const retR = id === 'bola' ? 14 : 20;
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.strokeStyle = mainCol;
+    ctx.lineWidth = charging ? 2.4 : 1.8;
+    ctx.setLineDash([8, 6]);
+    ctx.lineDashOffset = -(t * (charging ? 46 : 20));
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(tx, ty); ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = full ? 'rgba(56, 249, 255, 0.16)' : 'rgba(255, 216, 89, 0.14)';
+    ctx.beginPath(); ctx.ellipse(tx, ty, retR, retR * 0.72, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = mainCol;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(tx, ty, retR, retR * 0.72, 0, 0, Math.PI * 2); ctx.stroke();
+    const tick = 5;
+    ctx.beginPath();
+    ctx.moveTo(tx - retR - 3, ty); ctx.lineTo(tx - retR + tick, ty);
+    ctx.moveTo(tx + retR - tick, ty); ctx.lineTo(tx + retR + 3, ty);
+    ctx.moveTo(tx, ty - retR * 0.72 - 3); ctx.lineTo(tx, ty - retR * 0.72 + tick);
+    ctx.moveTo(tx, ty + retR * 0.72 - tick); ctx.lineTo(tx, ty + retR * 0.72 + 3);
+    ctx.stroke();
+
+    if (charging) {
+      const bw = 38, bh = 5;
+      const bx = Math.round(p.x - bw / 2), by = Math.round(p.y + 18);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
+      ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+      ctx.fillStyle = full ? '#38f9ff' : '#ffd859';
+      ctx.fillRect(bx, by, Math.round(bw * ch), bh);
+    }
+    ctx.restore();
+  }
+
   function drawHeldWeapon(ctx, p, w, handX, handY) {
     if (!w) return;
     const ang = p.aimAngle || 0;
@@ -2315,8 +2399,8 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           }
         } else {
           const isSmall = _smallPropSet.has(pr.kind);
-          const sz = pr.kind === 'loose_stone' ? 44 : pr.kind === 'tall_grass' ? 38 : pr.kind === 'bush' ? 44 : isSmall ? 52 : 74;
-          if (pr.kind === 'loose_stone') drawShadow(ctx, pr.x, pr.y + 1, 16, 6, 0.32);
+          const sz = pr.kind === 'loose_stone' ? 28 : pr.kind === 'tall_grass' ? 38 : pr.kind === 'bush' ? 44 : isSmall ? 52 : 74;
+          if (pr.kind === 'loose_stone') drawShadow(ctx, pr.x, pr.y + 1, 9, 4, 0.32);
           else if (pr.kind !== 'tall_grass') drawShadow(ctx, pr.x, pr.y, isSmall ? 20 : 22, 8, 0.34);
           const sprKind = (pr.kind === 'bush' && zone.terrainStyle === 'snow') ? 'bush_snow' : pr.kind;
           const propImg = pr.kind === 'loose_stone' ? R.bakeLooseStone() : R.bakeTree(sprKind);
@@ -2574,7 +2658,7 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           }
           ctx.restore();
         }
-        const stText = (e.snaredTimer > 0 ? `🪢 TRÓI ${Math.ceil(e.snaredTimer)}s ` : '') + (e.trapped > 0 ? '⛩ BỊ BẪY' : e.sleeping ? `💤 Tỉnh: ${wakeFmt}` : e.hackable ? '⚡ EMP (E)' : e.fleeTimer > 0 ? '🏃 Chạy!' : e.isBaby ? '🍼 [Non]' : (e.element ? window.KNG.ELEMENTS[e.element].icon : '')) + (dotStr ? ' ' + dotStr : '');
+        const stText = (e.snaredTimer > 0 ? `🪢 TRÓI ${Math.ceil(e.snaredTimer)}s ` : '') + (e.trapped > 0 ? '⛩ BỊ BẪY' : e.sleeping ? `💤 Tỉnh: ${wakeFmt}` : e.hackable ? '⚡ EMP (E)' : e.fleeTimer > 0 ? '🏃 Chạy!' : e.isBaby ? (e.tameProg > 0 ? `🍼 [Non ${Math.round(e.tameProg)}%]` : '🍼 [Non]') : (e.element ? window.KNG.ELEMENTS[e.element].icon : '')) + (dotStr ? ' ' + dotStr : '');
         drawNameplate(ctx, ex, ey - sz * 0.8 + bob, e.lv, e.name, e.hp, e.maxHp, {
           prefix: e.isElite ? '★ TINH ANH' : '',
           wide: e.isBoss || e.isElite, gender: e.gender, mateBoost: e.mateBoost,
@@ -2809,7 +2893,10 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
             }
           }
         }
-        if (pDir === 'up' || Math.sin(wAng) < -0.55) drawHeldWeapon(ctx, p, activeWpn, handX, handY);
+        if (pDir === 'up' || Math.sin(wAng) < -0.55) {
+          if (state.equippedSnare && !state.mounted) drawHeldSnareSprite(ctx, state, handX, handY, t);
+          else drawHeldWeapon(ctx, p, activeWpn, handX, handY);
+        }
         ctx.save();
         ctx.globalAlpha = 1;
         ctx.translate(riderX, riderY);
@@ -2864,7 +2951,10 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
             moving, crouching: !!state.sitting, landed: !state.flying, inWater: mInWater || !!state.swimming, skipShadow: true
           });
         }
-        if (pDir !== 'up' && Math.sin(wAng) >= -0.55) drawHeldWeapon(ctx, p, activeWpn, handX, handY);
+        if (pDir !== 'up' && Math.sin(wAng) >= -0.55) {
+          if (state.equippedSnare && !state.mounted) drawHeldSnareSprite(ctx, state, handX, handY, t);
+          else drawHeldWeapon(ctx, p, activeWpn, handX, handY);
+        }
         if (p.respawnShield > 0) {
           const sa = 0.45 + 0.3 * Math.sin(t * 14);
           ctx.save();
@@ -2887,6 +2977,7 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       }
     }
     if (state.qAiming && state.qAiming.active) drawQAimingOverlay(ctx, state, hero, t, true);
+    if (state.equippedSnare && !state.mounted) drawSnareAimOverlay(ctx, state, p, t);
 
     // Spyglass locked target ring in world space
     const spy = state.spyglass;

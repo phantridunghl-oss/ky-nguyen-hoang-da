@@ -40,7 +40,8 @@ Người chơi khai thác tài nguyên, chế tạo vũ khí – yên cưỡi �
 | **🌙 Ánh Sáng Ban Đêm, Thời Tiết & Rung** | Lớp bóng đêm & hang động dịu mắt dùng mặt nạ Offscreen (0% `shadowBlur`) với vòng sáng ấm quanh Lửa Trại, Đuốc Đứng, Trụ Dịch Chuyển, Tế Đàn Boss, Pha Lê & Thú Cơ Khí Aether. **Mưa** dập lửa nhanh & hồi nhẹ thể lực; **Bão Tuyết** & **Khí Nóng** cảnh báo và hao đói nhẹ nếu thiếu giáp phù hợp hoặc lửa ấm. **Rung phản hồi Mobile** (`navigator.vibrate`) có nút bật/tắt trong Cài Đặt. |
 | **🧲 QoL: Hút Từ Rương, Ghim Bản Đồ & Đột Biến** | Nút **🧲 Hút Từ Rương** kiểu ARK S+ trong bàn chế tạo tại Doanh Trại; cắm tối đa **3 ghim chỉ đường** trên Bản Đồ Thế Giới kèm la bàn hướng & khoảng cách; **Đột Biến ấp trứng (`2% → 15%`)** gắn nhãn *Bạch Kim / Hỏa Ngục / Lõi Aether*; sự kiện thế giới mỗi 12 phút (*Mưa Thiên Thạch Aether* / *Thú Tinh Anh Di Cư*). |
 | **🔧 Độ Bền & Sửa Chữa (v2.2.7)** | Vũ khí/công cụ & giáp hao mòn khi chiến đấu và khai thác (hỏng **không** xóa đồ hay mất cường hóa `+1..+15`). Đồ **Thời Đá** sửa ngay trong **Balo** hoặc chạm lại ô **Hotbar**; đồ **Kim Khí/Hỏa Lực/Aether/Boss** sửa tại **Bàn Chế Tạo, Lò Rèn, Xưởng Lõi** (kéo nguyên liệu từ cả Balo + Rương Tổng tại Doanh Trại). |
-| **🛡️ Offline-First PWA** | Service Worker (`sw.js` — `knhd-cache-v2.2.7`) lưu đệm đầy đủ mã nguồn & tài nguyên để chơi mượt cả khi ngoại tuyến. Hệ thống lưu kép bảo vệ tiến trình từng thế giới. |
+| **🪢 Bola/Lưới Tụ Lực & Con Non (v2.2.8)** | Chọn Bola/Lưới để **cầm lên tay**, ngắm hướng và **giữ nút Đánh/Ném** tụ lực ném xa `260px → 560px` (vẽ dây quay/lưới sáng + đường ngắm pixel). **Con non hoang dã**: hạ cha/mẹ để nhận nuôi miễn phí, hoặc bấm **E** cho ăn theo bậc thức ăn để thu phục trực tiếp. Giảm mạnh thể lực tiêu hao khi bơi. |
+| **🛡️ Offline-First PWA** | Service Worker (`sw.js` — `knhd-cache-v2.2.8`) lưu đệm đầy đủ mã nguồn & tài nguyên để chơi mượt cả khi ngoại tuyến. Hệ thống lưu kép bảo vệ tiến trình từng thế giới. |
 
 ## 🌍 3. Quy Mô Thế Giới & Nội Dung Gameplay
 
@@ -129,7 +130,7 @@ python3 -m http.server 8080
 # hoặc: npx serve -l 8080 .
 ```
 
-Mở **`http://localhost:8080`** (hoặc truy cập trực tiếp GitHub Pages). Trên trình duyệt, chọn **Cài đặt ứng dụng / Thêm vào màn hình chính** để chơi toàn màn hình và hỗ trợ **Offline 100%** qua Service Worker `knhd-cache-v2.2.7`.
+Mở **`http://localhost:8080`** (hoặc truy cập trực tiếp GitHub Pages). Trên trình duyệt, chọn **Cài đặt ứng dụng / Thêm vào màn hình chính** để chơi toàn màn hình và hỗ trợ **Offline 100%** qua Service Worker `knhd-cache-v2.2.8`.
 
 <div align="center">
 

@@ -625,15 +625,69 @@ window.KNG = window.KNG || {};
     }
   };
 
+  T.hasLivingBabyParent = function(entity, state) {
+    if (!entity || !state || !Array.isArray(state.entities)) return false;
+    const ex = entity.x || 0, ey = entity.y || 0;
+    for (let i = 0; i < state.entities.length; i++) {
+      const o = state.entities[i];
+      if (!o || o.dead || o === entity || o.isBaby) continue;
+      if (Math.hypot((o.x || 0) - ex, (o.y || 0) - ey) > 550) continue;
+      if ((entity.parentId && o.id === entity.parentId) || o.creatureId === entity.creatureId) {
+        return true;
+      }
+    }
+    return false;
+  };
+
   T.interactWild = function(entity, state, api) {
     if (entity.isElite) { api.toast('★ Quái Tinh Anh quá hung dữ — không thể thuần hóa!', 'bad'); return true; }
     const spec = entity.spec;
     const chk = T.canTame(state.player.lv, spec);
     if (!chk.ok) { api.toast(chk.reason, 'bad'); return true; }
     if (entity.isBaby) {
-      if ((state.inv.capsule || 0) <= 0) { api.toast('Cần Viên Nang Thu Thú để bắt con non!', 'bad'); return true; }
-      state.inv.capsule -= 1; entity.dead = true;
-      api.addTamedPet(spec, entity.lv, entity.element, 'Bắt con non', 1.0, false, { gender: entity.gender }); return true;
+      if (!T.hasLivingBabyParent(entity, state)) {
+        entity.dead = true;
+        api.addTamedPet(spec, entity.lv, entity.element, 'Nhận nuôi con non', 1.0, false, { gender: entity.gender });
+        api.toast(`🍼 Đã nhận nuôi con non ${spec.name} (mồ côi — không tốn thức ăn)!`, 'good');
+        return true;
+      }
+      const nowMs = Date.now();
+      if (entity._babyFeedAt && nowMs - entity._babyFeedAt < 1200) {
+        return true;
+      }
+      const foods = T.getSpeciesTamingFoods(spec);
+      const ownedFood = foods.find(f => (state.inv && state.inv[f.id] || 0) > 0);
+      if (!ownedFood) {
+        const bestFood = foods[0];
+        const bestName = (bestFood && window.KNG.ITEMS && window.KNG.ITEMS[bestFood.id] && window.KNG.ITEMS[bestFood.id].name)
+          || (window.KNG.ITEMS && window.KNG.ITEMS[spec.preferredFood] && window.KNG.ITEMS[spec.preferredFood].name)
+          || 'thức ăn phù hợp';
+        api.toast(`🍼 Tiêu diệt cha/mẹ con non để nhận nuôi miễn phí, hoặc mang ${bestName} để cho ăn thuần hóa!`, 'info');
+        return true;
+      }
+      entity._babyFeedAt = nowMs;
+      state.inv[ownedFood.id] -= 1;
+      if (state.inv[ownedFood.id] <= 0) delete state.inv[ownedFood.id];
+      const mult = Number(ownedFood.mult) || 1.0;
+      let gain = 25;
+      if (mult >= 7.0) gain = 100;
+      else if (mult >= 5.0) gain = 90;
+      else if (mult >= 4.0) gain = 85;
+      else if (mult >= 2.6) gain = Math.round(50 + Math.min(1, (mult - 2.6) / 1.2) * 15);
+      else if (mult >= 1.3) gain = 36;
+      else gain = 22 + Math.floor(Math.random() * 7);
+      if (state.tameBoostTimer > 0) gain = Math.round(gain * 1.4);
+      entity.tameProg = Math.min(100, (Number(entity.tameProg) || 0) + gain);
+      if (api.floater) api.floater(entity.x, entity.y - 34, `🍖 +${gain}% Thuần hóa`, '#7cff9b');
+      if (entity.tameProg >= 100) {
+        entity.dead = true;
+        api.addTamedPet(spec, entity.lv, entity.element, 'Cho ăn con non', 1.0, false, { gender: entity.gender });
+        api.toast(`🍼 Đã thuần hóa thành công con non ${spec.name}!`, 'good');
+      } else {
+        const fName = (window.KNG.ITEMS && window.KNG.ITEMS[ownedFood.id] && window.KNG.ITEMS[ownedFood.id].name) || ownedFood.id;
+        api.toast(`🍖 Đã cho ${spec.name} con ăn ${fName} (${Math.round(entity.tameProg)}/100%)!`, 'good');
+      }
+      return true;
     }
     if (entity.sleeping) { api.openDinoInv(entity); return true; }
     if (entity.hackable && entity.mecha) {

@@ -1995,19 +1995,7 @@
     if (id === 'grappling_hook') { useGrapplingHook(); return true; }
     if (id === 'smoke_bomb') { useSmokeBomb(); return true; }
     if (it.type === 'snare') {
-      state.inv[id] -= 1;
-      if (state.inv[id] <= 0) delete state.inv[id];
-      const ang = state.player.aimAngle || 0;
-      const spd = id === 'bola' ? 540 : 480;
-      state.projectiles.push({
-        x: state.player.x, y: state.player.y - 10,
-        vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
-        life: 0.72, dmg: 0, radius: id === 'bola' ? 14 : 20,
-        snareId: id, snareTier: it.snareTier || 1, snareDur: it.snareDur || 12,
-        color: id === 'net_large' ? '#7ef2ff' : '#d9b57e'
-      });
-      if (window.KNG.Audio) window.KNG.Audio.play('bow');
-      toast(`${it.icon} Đã ném ${it.name}!`, 'info');
+      equipSnare(id);
       return true;
     }
     if (it.type === 'util') {
@@ -2026,6 +2014,106 @@
       return true;
     }
     return false;
+  }
+
+  function clearEquippedSnare() {
+    if (!state) return;
+    if (state.equippedSnare || state.snareCharging || state.snareCharge) {
+      state.equippedSnare = null;
+      state.snareCharging = false;
+      state.snareCharge = 0;
+    }
+  }
+
+  function equipSnare(id) {
+    const it = window.KNG.ITEMS && window.KNG.ITEMS[id];
+    if (!it || it.type !== 'snare') return false;
+    if ((state.inv[id] || 0) <= 0) {
+      clearEquippedSnare();
+      toast(`Hết ${it.name} trong túi!`, 'bad');
+      return false;
+    }
+    if (state.equippedSnare === id) {
+      clearEquippedSnare();
+      if (hotbarCtrl) hotbarCtrl.showItemToast(`Đã cất ${it.name}`);
+      updateHUD();
+      return true;
+    }
+    state.equippedSnare = id;
+    state.snareCharging = false;
+    state.snareCharge = 0;
+    state.ghostPlaceId = null;
+    if (currentModal === 'bag') closeModal();
+    const label = `${it.icon} Đang cầm ${it.name} — giữ NÉM để tụ lực xa!`;
+    if (hotbarCtrl) hotbarCtrl.showItemToast(label);
+    else toast(label, 'info');
+    updateHUD();
+    return true;
+  }
+
+  function releaseSnareThrow(forceQuick) {
+    const id = state.equippedSnare;
+    if (!id) { state.snareCharging = false; state.snareCharge = 0; return false; }
+    const it = window.KNG.ITEMS && window.KNG.ITEMS[id];
+    const charge = forceQuick ? 0 : Math.max(0, Math.min(1, Number(state.snareCharge) || 0));
+    state.snareCharging = false;
+    state.snareCharge = 0;
+    if (!it || (state.inv[id] || 0) <= 0) {
+      clearEquippedSnare();
+      updateHUD();
+      return false;
+    }
+    state.inv[id] -= 1;
+    if (state.inv[id] <= 0) delete state.inv[id];
+    const ang = state.player.aimAngle || 0;
+    const range = 260 + charge * 300;
+    const spd = 460 + charge * 280;
+    const life = range / spd;
+    state.projectiles.push({
+      x: state.player.x, y: state.player.y - 10,
+      vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+      life, maxLife: life, dmg: 0, radius: id === 'bola' ? 14 : 20,
+      snareId: id, snareTier: it.snareTier || 1, snareDur: it.snareDur || 12,
+      color: id === 'net_large' ? '#7ef2ff' : '#d9b57e'
+    });
+    state.player.swingT = 0.8;
+    if (window.KNG.Audio) window.KNG.Audio.play('bow');
+    if (charge >= 0.95) toast(`${it.icon} Ném tối đa (${Math.round(range)}px)!`, 'good');
+    if ((state.inv[id] || 0) <= 0) {
+      clearEquippedSnare();
+      if (Array.isArray(state.hotbar)) {
+        for (let i = 0; i < state.hotbar.length; i++) {
+          if (state.hotbar[i] && state.hotbar[i].kind === 'item' && state.hotbar[i].id === id) state.hotbar[i] = null;
+        }
+      }
+      toast(`Đã dùng hết ${it.name}!`, 'info');
+    }
+    saveGame(true);
+    updateHUD();
+    return true;
+  }
+
+  function startAttackInput() {
+    if (state.equippedSnare && !state.mounted) {
+      attackHold = true;
+      state.snareCharging = true;
+      state.snareCharge = 0;
+      return;
+    }
+    attackHold = true;
+    performAttack();
+  }
+
+  function endAttackInput(cancelled) {
+    attackHold = false;
+    if (state.snareCharging) {
+      if (cancelled) {
+        state.snareCharging = false;
+        state.snareCharge = 0;
+      } else {
+        releaseSnareThrow(false);
+      }
+    }
   }
 
   function assignTokenToHotbar(token, targetIdx) {
@@ -3254,7 +3342,7 @@
       };
     };
 
-    const spawnOne = (spec, x, y, el, forceBaby, forceSpecial, idxTag) => {
+    const spawnOne = (spec, x, y, el, forceBaby, forceSpecial, idxTag, parentId) => {
       const distRatio = Math.min(1, Math.hypot(x - zone.width / 2, y - zone.height / 2) / (Math.max(zone.width, zone.height) * 0.45));
       const elevBoost = el >= 2 ? 0.25 : el === 1 ? 0.12 : 0;
       let lv = Math.round(wMin + (wMax - wMin) * Math.min(1, Math.random() * 0.52 + distRatio * 0.23 + elevBoost));
@@ -3278,7 +3366,7 @@
       const ent = {
         id: 'ent_' + idxTag + '_' + Math.floor(Math.random() * 99999), spec, creatureId: spec.id,
         name: (isElite ? '★ ' : '') + (element ? window.KNG.ELEMENTS[element].name + ' ' : '') + spec.name,
-        habitat: spec.habitat, mecha: !!spec.mecha, element, isBaby, isElite, gender, mateBoost: false,
+        habitat: spec.habitat, mecha: !!spec.mecha, element, isBaby, parentId: isBaby ? (parentId || null) : null, isElite, gender, mateBoost: false,
         temperament: isElite ? 'apex_relentless' : (window.KNG.getTemperament ? window.KNG.getTemperament(spec) : 'predator_smart'),
         lv, hp: maxHp, maxHp, maxTorpor, atk: Math.round(spec.atk * baseMult), spd: spec.spd,
         x, y, prevX: x, prevY: y, faceX: 1, dir: 'right', seed: Math.random() * 6, scale: isBaby ? 0.72 : (isElite ? 1.35 : 1.0),
@@ -3296,6 +3384,7 @@
           x: x + 28, y: y + 18, color: spec.accent
         });
       }
+      return ent;
     };
 
     // Ecological Pyramid Budget: ~50% T1 Herds, ~34% T2 Pairs/Solo, ~12% T3 Apex Solo (1100px spacing), ~4% Special Rare (1-3 max)
@@ -3341,13 +3430,17 @@
       const pos = pickEcoPos(spec, 't1', false);
       if (!pos) continue;
       const herdSize = zone.isCave ? 1 : Math.min(targetTotal - count, 2 + Math.floor(Math.random() * 3));
+      let leadParentId = null;
       for (let k = 0; k < herdSize; k++) {
         const hx = Math.max(sm, Math.min(zone.width - sm, pos.x + (Math.random() - 0.5) * 160));
         const hy = Math.max(sm, Math.min(zone.height - sm, pos.y + (Math.random() - 0.5) * 160));
+        const makeBaby = herdSize > 1 && k === herdSize - 1 && Math.random() < 0.15;
         if (isPureAquaticSpecies(spec) && !isDeepWaterAt(zone, hx, hy)) {
-          spawnOne(spec, pos.x, pos.y, pos.el, k === herdSize - 1 && Math.random() < 0.15, false, count++);
+          const spawned = spawnOne(spec, pos.x, pos.y, pos.el, makeBaby, false, count++, makeBaby ? leadParentId : null);
+          if (!makeBaby && !leadParentId && spawned) leadParentId = spawned.id;
         } else {
-          spawnOne(spec, hx, hy, pos.el, k === herdSize - 1 && Math.random() < 0.15, false, count++);
+          const spawned = spawnOne(spec, hx, hy, pos.el, makeBaby, false, count++, makeBaby ? leadParentId : null);
+          if (!makeBaby && !leadParentId && spawned) leadParentId = spawned.id;
         }
       }
     }
@@ -3962,6 +4055,7 @@
 
   function performAttack() {
     const p = state.player; if (p.atkCd > 0) return;
+    if (state.equippedSnare && !state.mounted) return;
     // Mounted Primary Attack: strictly front cone Bite/Peck/Claw (95°-115°, Secondary = Tail Swipe / Stomp via RMB / Q)
     if (state.mounted && state.activePet && window.KNG.getAttackProfile) {
       const pet = state.activePet;
@@ -4929,8 +5023,13 @@
     // Priority 3 (-10): KO / Sleeping / EMP / Baby Wild Creatures
     const pWild = findPriorityWildTarget();
     if (pWild) {
-      const ic = pWild.sleeping ? '💤' : (pWild.hackable ? '⚡' : '🍼');
-      const lb = pWild.sleeping ? 'Thuần Hóa' : (pWild.hackable ? 'Giải Mã' : 'Nhận Nuôi');
+      let ic = pWild.sleeping ? '💤' : (pWild.hackable ? '⚡' : '🍼');
+      let lb = pWild.sleeping ? 'Thuần Hóa' : (pWild.hackable ? 'Giải Mã' : 'Nhận Nuôi');
+      if (pWild.isBaby && !pWild.sleeping && !pWild.hackable) {
+        const hasParent = !!(window.KNG.Taming && window.KNG.Taming.hasLivingBabyParent && window.KNG.Taming.hasLivingBabyParent(pWild, state));
+        ic = hasParent ? '🍖' : '🍼';
+        lb = hasParent ? 'Cho Ăn' : 'Nhận Nuôi';
+      }
       pushCand('wild', pWild, pWild.x, pWild.y, getBodyRadius(pWild, pWild.spec), -10, ic, lb, MAX_INTERACT_DIST);
     }
 
@@ -5431,6 +5530,21 @@
       const isDrowning = state.diving && !armInfOxy && (p.oxy || 0) <= 0;
       oWarn.classList.toggle('hidden', !isDrowning);
     }
+    const bAtkHud = document.getElementById('btn-attack');
+    if (bAtkHud) {
+      const aIc = bAtkHud.querySelector('.arc-icon');
+      const aKy = bAtkHud.querySelector('.arc-key');
+      if (state.equippedSnare && !state.mounted) {
+        const snIt = window.KNG.ITEMS && window.KNG.ITEMS[state.equippedSnare];
+        if (aIc) aIc.textContent = (snIt && snIt.icon) || '🪢';
+        if (aKy) aKy.textContent = 'NÉM';
+        bAtkHud.title = `Giữ để tụ lực ném ${(snIt && snIt.name) || 'Bola/Lưới'}`;
+      } else {
+        if (aIc) aIc.textContent = '⚔';
+        if (aKy) aKy.textContent = 'ĐÁNH';
+        bAtkHud.title = 'Đánh / Bắn / Khai thác (Twin-Stick 360°)';
+      }
+    }
     const qBtnHud = document.getElementById('btn-skill-q');
     if (qBtnHud) {
       const qIc = qBtnHud.querySelector('.arc-icon');
@@ -5927,8 +6041,13 @@
       p.waterSinkY = (p.waterSinkY || 0) * Math.max(0, 1 - dt * 12);
       if (Math.abs(p.waterSinkY) < 0.15) p.waterSinkY = 0;
     }
+    const isMovingNow = Math.hypot(p.vx || 0, p.vy || 0) > 8;
+    const hasDivingGear = p.armorId === 'diving_suit' || !!(armObj && armObj.waterStaMult);
     const swimMult = !inWaterNow ? 1.0 : isWaterMount ? 1.35 : (armObj && armObj.swimMult ? armObj.swimMult : hasFlippers ? 1.0 : 0.45);
-    const waterStaDrain = state.swimming ? (armObj && armObj.waterStaMult ? 10 * armObj.waterStaMult : hasFlippers ? 5 : 11) : 0;
+    const waterStaDrain = !state.swimming ? 0
+      : !isMovingNow ? ((hasFlippers || hasDivingGear) ? 0.3 : 0.8)
+      : sprinting ? (hasFlippers ? 2.6 : (armObj && armObj.waterStaMult ? 5.2 * armObj.waterStaMult : 5.5))
+      : (armObj && armObj.waterStaMult ? 3.2 * armObj.waterStaMult : (hasFlippers ? 1.6 : 3.5));
 
     // Deep-Sea Oxygen (O2) management (3.5/s drain, drowning = 5% maxHp + 4/s, surface regen = 25% maxOxy/s)
     const wOxy = getWeapon();
@@ -5959,7 +6078,6 @@
 
     // Streamlined ARK Survival: Food-costing HP/STA regen, HoT, Exhaustion & Starvation HP Drain!
     if (state.gmGodMode) { p.hp = p.maxHp; p.sta = p.maxSta; p.food = p.maxFood; p.oxy = 100; p.staExhausted = false; p.torpor = 0; }
-    const isMovingNow = Math.hypot(p.vx || 0, p.vy || 0) > 8;
     const coldZone = zone && zone.id === 'snow_peaks' && p.armorId !== 'fur_armor' && p.armorId !== 'quantum_armor';
     // Passive hunger drain (idle slow, walk medium, sprint/combat/cold faster)
     const passiveFoodDrain = (sprinting || p.atkCd > 0 || coldZone) ? 0.48 : (isMovingNow ? 0.22 : 0.10);
@@ -6372,8 +6490,19 @@
     state.camX += (p.x - state.camX) * camAlpha;
     state.camY += (p.y - state.camY) * camAlpha;
     clampCamera(zone);
+    if (state.equippedSnare && ((state.inv[state.equippedSnare] || 0) <= 0 || state.mounted)) {
+      clearEquippedSnare();
+    }
+    if (state.equippedSnare && state.snareCharging) {
+      state.snareCharge = Math.min(1.0, (Number(state.snareCharge) || 0) + dt / 1.4);
+    }
+    if (state.equippedSnare && joy.active && Math.hypot(joy.dx, joy.dy) > 0.12 && !(state.attackAim && state.attackAim.dragged)) {
+      p.aimAngle = Math.atan2(joy.dy, joy.dx);
+      p.faceX = joy.dx >= 0 ? 1 : -1;
+      p.dir = Math.abs(joy.dx) >= Math.abs(joy.dy) ? (joy.dx >= 0 ? 'right' : 'left') : (joy.dy >= 0 ? 'down' : 'up');
+    }
     checkEdgeTransition(zone, p);
-    if (attackHold) performAttack();
+    if (attackHold && !state.equippedSnare) performAttack();
 
     // All Tamed Pets currently in this zone: Aggressive/Defensive Chase AI + Leash + Smart Teleport + Follow/Stay/Wander + Breeding!
     const isValidPetEnemy = (ent) => !!(ent && !ent.dead && !ent.sleeping && !ent.hackable && (state.entities || []).includes(ent));
@@ -8816,7 +8945,7 @@
           <div class="form-row" style="margin-top:8px"><button class="pixel-btn green" id="ss">💾 Lưu Ngay</button><button class="pixel-btn cyan" id="se">📤 Xuất .json</button><label class="pixel-btn">📥 Nhập .json <input id="si" type="file" accept=".json,application/json,text/plain" style="display:none"></label><button class="pixel-btn gold" id="btn-hud-editor">🎛️ Chỉnh HUD</button></div>`;
       } else {
         tabHtml = `<div class="card" style="margin-bottom:6px"><div class="card-title">🏕 1. Sinh Tồn &amp; Cộng Điểm [+]</div><div class="card-sub">Thu hoạch gỗ/đá/quặng để chế công cụ &amp; vũ khí. Khi lên cấp nhân vật chỉ nhận <b>+3 Điểm Tiềm Năng</b> &amp; <b>+1 Học Thức</b> — mở <b>[C]</b> để cộng <b>[x1][x5][x10][MAX]</b>. Thú cưng cũng chỉ tăng Lv khi bạn bấm <b>[+]</b> nâng chỉ số cho thú!</div></div>
-          <div class="card" style="margin-bottom:6px"><div class="card-title">🦖 2. Thuần Hóa Đa Thức Ăn, Bola/Lưới Trói &amp; Ấp Trứng</div><div class="card-sub">• <b>Bola &amp; Lưới Trói:</b> Chế Bola (thú nhỏ, 15s), Lưới Vừa (14s), Lưới Lớn (12s) gán Hotbar ném trói sinh vật trước khi bắn mê! (Siêu Boss miễn nhiễm, hết trói kháng 10s.)<br>• <b>Đa thức ăn (1x → 8x):</b> Thú đang ngủ tự ưu tiên ăn món hệ số cao nhất trong túi thú (Quả/Thịt/Thịt Đùi Nướng/Ngọc Trai Đen/Tinh Thể/Kibble).<br>• <b>Lửa Trại:</b> Hỗ trợ nấu nhanh <b>×5</b> &amp; <b>Tất cả</b>. Bấm nút <b>📣</b> trên HUD để mở thanh Còi Nhanh 4 lệnh tức thì.</div></div>
+          <div class="card" style="margin-bottom:6px"><div class="card-title">🦖 2. Thuần Hóa Đa Thức Ăn, Bola Tụ Lực &amp; Con Non</div><div class="card-sub">• <b>Bola &amp; Lưới Trói Tụ Lực:</b> Chọn Bola (thú nhỏ, 15s), Lưới Vừa (14s), Lưới Lớn (12s) để <b>cầm trên tay</b>, ngắm hướng và <b>nhấn giữ nút Đánh/Ném</b> tụ lực ném xa <b>260px → 560px</b> (Siêu Boss miễn nhiễm, hết trói kháng 10s).<br>• <b>Thu phục Con Non chuẩn ARK:</b> Tiêu diệt cha/mẹ con non để <b>nhận nuôi miễn phí</b> (0 tốn thức ăn); nếu cha/mẹ còn sống, bấm <b>E</b> cho ăn trực tiếp bằng món ưa thích tới 100%.<br>• <b>Đa thức ăn (1x → 8x) &amp; Lửa Trại:</b> Thú đang ngủ tự ưu tiên ăn món hệ số cao nhất; Lửa Trại hỗ trợ nấu nhanh <b>×5</b> &amp; <b>Tất cả</b>. Bấm nút <b>📣</b> trên HUD để mở thanh Còi Nhanh 4 lệnh.</div></div>
           <div class="card" style="margin-bottom:6px"><div class="card-title">🔥 3. 6 Loại DoT, Chờ Hồi Máu 6s &amp; Đột Phá 5 Siêu Boss</div><div class="card-sub">Cháy, Độc, Xuất huyết, Tê cóng, Axit phá giáp, Điện giật. Nhân vật và thú phải rời sát thương đủ <b>6 giây</b> mới tự hồi máu thụ động (bình máu, thức ăn, Lửa Trại, Unicorn/Phoenix vẫn hồi ngay). Rương Ấn Cổ tự hồi lại sau <b>15 phút</b>; Quái Tinh Anh có <b>40%</b> rơi Ấn Cổ đúng vùng.</div></div>
           <div class="card" style="margin-bottom:6px"><div class="card-title">⚡ 4. Đội Hình 5–20 Thú, Kỹ Năng Loài &amp; Đột Biến Dòng Máu</div><div class="card-sub">Triển khai tối đa <b>20 thú</b> cùng ra trận đánh Boss (buff bầy đàn Raptor/Allo/Deinonychus/Megalodon..., đội hình giáp trụ Trike/Stego/Rhino). Mỗi loài có chiêu đặc biệt riêng (hồi máu, buff ATK/giáp, tàng hình, dịch chuyển, bắn tia, mở lĩnh vực). Khi ấp trứng tại <b>Lò Ấp Sinh Học</b> có thể bơm <b>🧬 Tinh Chất Đột Biến</b> để cộng dồn dòng máu Cha 0–20 / Mẹ 0–20 và quay màu hiếm!</div></div>
           <div class="card"><div class="card-title">🏰 5. Doanh Trại, Cryopod &amp; Bộ Lạc Chơi Chung</div><div class="card-sub">Nâng cấp 9 công trình Doanh Trại để mở rộng kho &amp; ấp trứng nhanh hơn. Cất thú an toàn trong <b>Cryopod</b>. Mở <b>[L]</b> để tạo <b>Bộ Lạc</b> (sinh mã mời 6 ký tự gửi bạn bè) hoặc nhập mã gia nhập cùng chơi chung, lập Tổ Đội &amp; <b>Giao dịch P2P 2 bước</b>.</div></div>`;
@@ -9281,7 +9410,7 @@
         triggerMountSecondaryAttack(state.player.aimAngle);
         return;
       }
-      attackHold = true; performAttack();
+      startAttackInput();
     });
     // ===== TRUE MULTI-TOUCH ID TRACKING (independent touch.identifier per control!) =====
     const findTouch = (list, id) => {
@@ -9400,6 +9529,8 @@
           if (state.ghostPlaceId) {
             const gid = state.ghostPlaceId; state.ghostPlaceId = null;
             deployFieldItem(gid);
+          } else if (state.equippedSnare && !state.mounted) {
+            releaseSnareThrow(true);
           } else {
             performAttack();
           }
@@ -9425,7 +9556,7 @@
     canvas.addEventListener('touchend', endCanvasNav, { passive: true });
     canvas.addEventListener('touchcancel', endCanvasNav, { passive: true });
     window.addEventListener('mouseup', () => {
-      attackHold = false;
+      endAttackInput(false);
       if (state.qAiming && state.qAiming.active && !qTouchActive) finishQAim();
       if (ePressActive && !eTouchActive) endInteractPress();
     });
@@ -9497,6 +9628,7 @@
         onSlotActivate: (idx, sl) => {
           if (!sl) return;
           if (sl.kind === 'weapon') {
+            clearEquippedSnare();
             if (!state.ownedWeapons.includes(sl.id)) { state.hotbar[idx] = null; updateHUD(); return; }
             const dV = window.KNG.ArkDurabilityV226;
             const wBroken = dV && dV.isBroken('weapon', sl.id, state);
@@ -9520,6 +9652,7 @@
             }
             updateHUD();
           } else if (sl.kind === 'place') {
+            clearEquippedSnare();
             if (state.ghostPlaceId === sl.id) {
               state.ghostPlaceId = null;
               deployFieldItem(sl.id);
@@ -9579,7 +9712,7 @@
     // Twin-Stick 360° Attack Button (Tap = Auto-Aim, Hold & Drag >12px = 360° Twin-Stick Aim!)
     const atkBtn = document.getElementById('btn-attack');
     let atkOriginX = 0, atkOriginY = 0, atkDragged = false;
-    atkBtn.addEventListener('mousedown', () => { attackHold = true; performAttack(); });
+    atkBtn.addEventListener('mousedown', () => { startAttackInput(); });
     atkBtn.addEventListener('touchstart', e => {
       e.preventDefault(); e.stopPropagation();
       const t = e.changedTouches[0];
@@ -9588,16 +9721,18 @@
       const br = atkBtn.getBoundingClientRect();
       atkOriginX = br.left + br.width / 2; atkOriginY = br.top + br.height / 2;
       atkDragged = false;
-      // Auto-aim to nearest alive enemy within 260px on quick tap
-      let nearE = null, nearD = 260;
-      (state.entities || []).forEach(en => {
-        if (en.dead || en.sleeping || en.hackable) return;
-        const d = Math.hypot(en.x - state.player.x, en.y - state.player.y);
-        if (d < nearD) { nearD = d; nearE = en; }
-      });
-      if (nearE) { state.player.aimAngle = Math.atan2(nearE.y - state.player.y, nearE.x - state.player.x); state.player.faceX = nearE.x >= state.player.x ? 1 : -1; }
+      if (!(state.equippedSnare && !state.mounted)) {
+        // Auto-aim to nearest alive enemy within 260px on quick tap
+        let nearE = null, nearD = 260;
+        (state.entities || []).forEach(en => {
+          if (en.dead || en.sleeping || en.hackable) return;
+          const d = Math.hypot(en.x - state.player.x, en.y - state.player.y);
+          if (d < nearD) { nearD = d; nearE = en; }
+        });
+        if (nearE) { state.player.aimAngle = Math.atan2(nearE.y - state.player.y, nearE.x - state.player.x); state.player.faceX = nearE.x >= state.player.x ? 1 : -1; }
+      }
       state.attackAim = { active: true, dragged: false, angle: state.player.aimAngle || 0 };
-      attackHold = true; performAttack();
+      startAttackInput();
     }, { passive: false });
 
     // Mobile & PC Hold-Q MOBA Skill Targeting Button (independent touch ID + Cancel Zone)
@@ -9799,7 +9934,7 @@
       if (findTouch(e.changedTouches, joyTouchId)) {
         joyTouchId = null; joy.active = false; joy.dx = 0; joy.dy = 0; knob.style.transform = 'translate(0,0)';
       }
-      if (findTouch(e.changedTouches, atkTouchId)) { atkTouchId = null; atkDragged = false; attackHold = false; state.attackAim = null; }
+      if (findTouch(e.changedTouches, atkTouchId)) { atkTouchId = null; atkDragged = false; state.attackAim = null; endAttackInput(false); }
       if (findTouch(e.changedTouches, sprintTouchId)) { sprintTouchId = null; state.sprintHold = false; }
       const qtEnd = findTouch(e.changedTouches, qTouchId);
       if (qtEnd) {
@@ -9821,7 +9956,7 @@
     window.addEventListener('touchend', onGlobalTouchEnd);
     window.addEventListener('touchcancel', e => {
       if (findTouch(e.changedTouches, joyTouchId)) { joyTouchId = null; joy.active = false; joy.dx = 0; joy.dy = 0; knob.style.transform = 'translate(0,0)'; }
-      if (findTouch(e.changedTouches, atkTouchId)) { atkTouchId = null; atkDragged = false; attackHold = false; state.attackAim = null; }
+      if (findTouch(e.changedTouches, atkTouchId)) { atkTouchId = null; atkDragged = false; state.attackAim = null; endAttackInput(true); }
       if (findTouch(e.changedTouches, sprintTouchId)) { sprintTouchId = null; state.sprintHold = false; }
       if (findTouch(e.changedTouches, qTouchId)) { qTouchId = null; qTouchActive = false; state.qAiming = null; setCancelUI(false, false); }
       if (findTouch(e.changedTouches, msTouchId)) { msTouchId = null; state.mountSkillAim = null; msTouch = false; setCancelUI(false, false); }

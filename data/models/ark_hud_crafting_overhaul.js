@@ -429,12 +429,13 @@
 
       const activeWpnId = (state.player && state.player.weaponId) || 'fists';
       const ghostId = state.ghostPlaceId || null;
+      const equippedSnare = state.equippedSnare || null;
       const bagOpen = !!snapshot.bagOpen;
-      const sig = JSON.stringify([resolved, activeWpnId, ghostId, bagOpen]);
+      const sig = JSON.stringify([resolved, activeWpnId, ghostId, bagOpen, equippedSnare]);
       this.slots = resolved;
       if (sig === this.lastSig) return;
       this.lastSig = sig;
-      this.render(activeWpnId, ghostId, bagOpen);
+      this.render(activeWpnId, ghostId, bagOpen, equippedSnare);
     }
 
     selectSlot(idx) {
@@ -444,7 +445,7 @@
       }
     }
 
-    render(activeWpnId, ghostId, bagOpen) {
+    render(activeWpnId, ghostId, bagOpen, equippedSnare) {
       if (!this.barEl || global.KNG.isDraggingItem) return;
       this.barEl.textContent = '';
 
@@ -456,8 +457,9 @@
         slotEl.dataset.dropZone = 'hotbar';
 
         const isActive = sl && (
-          (sl.kind === 'weapon' && sl.id === activeWpnId && activeWpnId !== 'fists') ||
-          (sl.kind === 'place' && sl.id === ghostId)
+          (!equippedSnare && sl.kind === 'weapon' && sl.id === activeWpnId && activeWpnId !== 'fists') ||
+          (sl.kind === 'place' && sl.id === ghostId) ||
+          (equippedSnare && sl.kind === 'item' && sl.id === equippedSnare)
         );
 
         slotEl.className = 'knhd-hb-slot' +
