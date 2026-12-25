@@ -46,7 +46,41 @@
   let activeEnhTab = 'upgrade', selectedEnhKey = 'w:fists';
   let adminUnlocked = false, currentModal = null, gmTab = 'player';
   let statAllocMult = 1, showResetConfirm = false;
-  const GAME_VERSION = '1.9.1';
+  const GAME_VERSION = '2.2.2';
+  const MAX_DEPLOYED_PETS = 20;
+  const CHEST_RESPAWN_MS = 15 * 60 * 1000;
+  const ELITE_SEAL_MAP = {
+    forest: 'seal_moc', cave_moss: 'seal_moc',
+    swamp: 'seal_doc', cave_poison: 'seal_doc',
+    redwood_steppe: 'seal_nham', rocky_mountains: 'seal_nham', cave_mountain: 'seal_nham', cave_core: 'seal_nham',
+    tropical_islands: 'seal_hai', deep_ocean: 'seal_hai', cave_coral: 'seal_hai',
+    snow_peaks: 'seal_bang', cave_ice: 'seal_bang', sky_islands: 'seal_bang',
+    volcano_ash: 'seal_hoa', steel_ruins: 'seal_hoa'
+  };
+  function countDeployedPets() {
+    return ((state && state.pets) || []).filter(pt => pt && pt.zoneId !== null).length;
+  }
+  function isChestOpened(key) {
+    if (!state || !state.openedChests) return false;
+    const val = state.openedChests[key];
+    if (!val) return false;
+    if (val === true) { delete state.openedChests[key]; return false; }
+    const ts = Number(val);
+    if (!Number.isFinite(ts) || ts <= Date.now()) { delete state.openedChests[key]; return false; }
+    return true;
+  }
+  function getSkillV222Api() {
+    return {
+      damageEntity, applyStatus, floater, toast, logChat, spawnParticles, resolveFreePosition,
+      dropAggroOn: (petRef, playerRef) => {
+        (state.entities || []).forEach(e => {
+          if (!e || e.dead || !e.aiTarget) return;
+          if (e.aiTarget.ref === petRef || (playerRef && e.aiTarget.ref === playerRef)) e.aiTarget = null;
+        });
+      },
+      playRoar: (tier) => { if (window.KNG.Audio) window.KNG.Audio.playCreature('roar', tier || 3); }
+    };
+  }
   function escHtml(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;')
@@ -339,6 +373,7 @@
       petStance: 'follow', // follow | stay | aggressive | passive
       bedSpawn: null, // { zoneId, x, y }
       pets: [], activePetUid: null, incubating: [], tribe: null,
+      mutationSerumCharges: 0,
       campLevels: { tent: 1, forge: 1, workbench: 1, incubator: 1, vault: 1, bio_hatchery: 1, cryo_depot: 1, mecha_foundry: 1, beacon_tower: 1 },
       activatedWaypoints: {}, ruinCrateCd: {},
       vaultStorage: {},
@@ -448,6 +483,7 @@
       merged.dummyPos = (parsed.dummyPos && typeof parsed.dummyPos.x === 'number') ? parsed.dummyPos : { x: 1200, y: 1290 };
       merged.droppedItems = Array.isArray(parsed.droppedItems) ? parsed.droppedItems.filter(b => b && b.expiresAt > Date.now()) : [];
       merged.gmInstantCraft = !!parsed.gmInstantCraft;
+      merged.mutationSerumCharges = Math.max(0, Math.floor(Number(parsed.mutationSerumCharges) || 0));
       merged.enhancements = Object.assign({}, parsed.enhancements || {});
       merged.settings = Object.assign(base.settings, parsed.settings || {});
       merged.unlockedTech = Array.isArray(parsed.unlockedTech) ? parsed.unlockedTech : ['w_stone_tools', 'a_cloth', 'tm_blowpipe', 'tl_campfire'];
@@ -493,6 +529,7 @@
         droppedItems: state.droppedItems || [],
         corpses: state.corpses || [],
         gmInstantCraft: !!state.gmInstantCraft,
+        mutationSerumCharges: Math.max(0, Math.floor(Number(state.mutationSerumCharges) || 0)),
         enhancements: state.enhancements || {},
         builds: state.builds, openedChests: state.openedChests,
         bestiary: state.bestiary, redeemedCodes: state.redeemedCodes, attendance: state.attendance,
@@ -587,11 +624,14 @@
     const totArm = (window.KNG.ArkBalance && window.KNG.ArkBalance.getTotalPlayerArmor)
       ? Math.max(p.def || 0, window.KNG.ArkBalance.getTotalPlayerArmor(p, state))
       : (p.totalArmor || p.def || 0);
-    if (window.KNG.ArkBalance && window.KNG.ArkBalance.computeDamageTaken) {
-      return window.KNG.ArkBalance.computeDamageTaken(rawDmg, totArm, Object.assign({ statusEffects: p.statusEffects }, opts));
+    let base = (window.KNG.ArkBalance && window.KNG.ArkBalance.computeDamageTaken)
+      ? window.KNG.ArkBalance.computeDamageTaken(rawDmg, totArm, Object.assign({ statusEffects: p.statusEffects }, opts))
+      : Math.max(1, Math.round(rawDmg * (100 / (100 + ((p.statusEffects && p.statusEffects.acid) ? totArm * 0.6 : totArm)))));
+    if (window.KNG.ArkCreatureSkillsV222) {
+      base = Math.max(1, Math.round(base * window.KNG.ArkCreatureSkillsV222.getActorDrMult(p)));
+      base = window.KNG.ArkCreatureSkillsV222.absorbWithSkillShield(p, base);
     }
-    const effArm = (p.statusEffects && p.statusEffects.acid) ? totArm * 0.6 : totArm;
-    return Math.max(1, Math.round(rawDmg * (100 / (100 + effArm))));
+    return base;
   }
 
   function computeArkMitigatedPetDmg(pet, rawDmg, opts) {
@@ -600,12 +640,14 @@
       ? window.KNG.ArkBalance.getTotalCreatureArmor(pet, opts)
       : (pet.saddle ? 25 : 0);
     const hasImprint = !!(opts && opts.imprintRiderBonus) || !!(state.mounted && state.activePet === pet && pet.imprinted);
-    if (window.KNG.ArkBalance && window.KNG.ArkBalance.computeDamageTaken) {
-      return window.KNG.ArkBalance.computeDamageTaken(rawDmg, totArm, Object.assign({ statusEffects: pet.statusEffects, imprintRiderBonus: hasImprint }, opts));
+    let taken = (window.KNG.ArkBalance && window.KNG.ArkBalance.computeDamageTaken)
+      ? window.KNG.ArkBalance.computeDamageTaken(rawDmg, totArm, Object.assign({ statusEffects: pet.statusEffects, imprintRiderBonus: hasImprint }, opts))
+      : Math.max(1, Math.round(rawDmg * (100 / (100 + totArm)) * (hasImprint ? 0.70 : 1)));
+    if (window.KNG.ArkCreatureSkillsV222) {
+      taken = Math.max(1, Math.round(taken * window.KNG.ArkCreatureSkillsV222.getActorDrMult(pet)));
+      taken = window.KNG.ArkCreatureSkillsV222.absorbWithSkillShield(pet, taken);
     }
-    let taken = rawDmg * (100 / (100 + totArm));
-    if (hasImprint) taken *= 0.70;
-    return Math.max(1, Math.round(taken));
+    return taken;
   }
 
   function toast(msg, kind) {
@@ -991,7 +1033,7 @@
         if (p.hp <= 0) triggerDeathRespawn();
       } else if (tKind === 'pet') {
         const petD = computeArkMitigatedPetDmg(tgt, dmg);
-        tgt.hp -= petD; tgt.hitFlash = 0.12;
+        if (petD > 0) { tgt.hp -= petD; tgt.hitFlash = 0.12; tgt.lastDamagedAt = state.time; }
         floater(tgt.x, tgt.y - 34, '-' + petD, col);
       }
     };
@@ -1276,6 +1318,10 @@
     const sp = window.KNG.CREATURE_MAP[pet.creatureId];
     if (!sp) return;
     ensurePetStamina(pet, sp);
+    if (window.KNG.ArkCreatureSkillsV222 && window.KNG.ArkCreatureSkillsV222.tryCastMountedSkill(state, pet, sp, overrideAng !== undefined ? overrideAng : (state.player.aimAngle || 0), getSkillV222Api())) {
+      updateHUD();
+      return;
+    }
     const spSkill = window.KNG.getCreatureSpecial && window.KNG.getCreatureSpecial(sp, pet.element);
     if (spSkill) {
       if ((pet.specialCd || 0) > 0) { toast(`⏳ Chiêu đang hồi (${pet.specialCd.toFixed(1)}s)!`, 'info'); return; }
@@ -1557,7 +1603,8 @@
     const ang = overrideAng !== undefined ? overrideAng : (state.player.aimAngle || 0);
     const p = state.player;
     const myR = getBodyRadius(p, msp);
-    const mAtk = Math.round(pet.atk * (state.tameAuraTimer > 0 ? 2 : 1) * (pet.mateBoost ? 1.15 : 1) * (sec ? sec.dmgMult : 1.45));
+    const mAtkBase = Math.round(pet.atk * (state.tameAuraTimer > 0 ? 2 : 1) * (pet.mateBoost ? 1.15 : 1) * (sec ? sec.dmgMult : 1.45));
+    const mAtk = window.KNG.ArkCreatureSkillsV222 ? Math.round(mAtkBase * window.KNG.ArkCreatureSkillsV222.getActorAtkMult(pet, false, null, state, getSkillV222Api())) : mAtkBase;
     const isTail = sec ? sec.type === 'tail_swipe' : (prof.attackStyle === 'tail_whip');
     const secName = sec ? sec.name : 'Đòn Nặng';
     const secIcon = sec ? sec.icon : '💥';
@@ -2434,6 +2481,7 @@
         target._lastDotX = target.x; target._lastDotY = target.y;
         if (isPlayer) {
           target.hp -= dmg;
+          if (dmg > 0) target.lastDamagedAt = state.time;
           floater(target.x, target.y - 36, `${def.icon}-${dmg}`, def.color);
           if (target.hp <= 0) triggerDeathRespawn();
         } else if (!target.dead) {
@@ -2530,16 +2578,17 @@
     pet.hatched = !!isHatched;
     const zNowAdd = window.KNG.ZONES[state.zoneId];
     const aqAddChk = validateAquaticDeploy(spec, zNowAdd, state.player.x + 40, state.player.y + 20);
-    if (!aqAddChk.ok) {
-      pet.zoneId = null; // Keep Pure Aquatic safely in Cryopod if hatched/added on dry land
+    if (!aqAddChk.ok || countDeployedPets() >= MAX_DEPLOYED_PETS) {
+      pet.zoneId = null; // Keep safely in Cryopod if pure aquatic on dry land or >= 20 deployed
       state.pets.push(pet);
       if (!state.activePet) state.activePet = pet;
       updateBestiary(spec.id, 'tamed', element);
       const gObjA = window.KNG.GENDERS && window.KNG.GENDERS[pet.gender];
-      toast(`❄ ${gObjA ? gObjA.symbol + ' ' : ''}${pet.name} [Lv.${pet.lv}] là thủy sinh — đã cất an toàn vào Cryopod!`, 'info');
+      const reason = !aqAddChk.ok ? 'là thủy sinh' : `đội hình ra trận đã đạt tối đa ${MAX_DEPLOYED_PETS} thú`;
+      toast(`❄ ${gObjA ? gObjA.symbol + ' ' : ''}${pet.name} [Lv.${pet.lv}] ${reason} — đã cất an toàn vào Cryopod!`, 'info');
       if (window.KNG.Audio) window.KNG.Audio.play(isHatched ? 'hatch' : 'tame');
       saveGame(true);
-      return;
+      return pet;
     }
     pet.zoneId = state.zoneId;
     pet.x = state.player.x + 40; pet.y = state.player.y + 20;
@@ -2554,6 +2603,7 @@
     logChat(`[Thuần hóa] ${spec.name} [Lv.${pet.lv}] gia nhập đội hình!`, 'sys');
     advanceTutorial(2);
     saveGame(true);
+    return pet;
   }
 
   const isInWater = (z, x, y) => state.terrain ? state.terrain.isWater(x, y) : false;
@@ -3242,7 +3292,7 @@
         }
         // Stay, Wander, Capsule (null), and pets in other zones remain completely untouched!
       });
-      state.chests = window.KNG.CHEST_SPAWNS.map((c, i) => Object.assign({}, c, { key: `${c.zoneId}_${i}`, opened: !!state.openedChests[`${c.zoneId}_${i}`] }));
+      state.chests = window.KNG.CHEST_SPAWNS.map((c, i) => Object.assign({}, c, { key: `${c.zoneId}_${i}`, opened: isChestOpened(`${c.zoneId}_${i}`) }));
       updateHUD(); ov.classList.remove('active');
     }, 200);
   }
@@ -3297,6 +3347,7 @@
     }
     if (ent.statusEffects && ent.statusEffects.acid) dmg = Math.round(dmg * 1.4); // 40% armor shred
     if (ent.intimidated > 0) dmg = Math.round(dmg * 1.15);
+    if (window.KNG.ArkCreatureSkillsV222) dmg = Math.round(dmg * window.KNG.ArkCreatureSkillsV222.getEnemyDamageTakenMult(ent));
     if (opts.crit) dmg = Math.round(dmg * 1.9);
     ent.hp -= dmg;
     ent.hitFlash = 0.1;
@@ -3477,7 +3528,14 @@
             state.weaponRarities[rw.id] = rar.id;
           }
           addItem('boss_tribute', 1); addItem('element_crystal', 3); addItem('energy_core', 1);
-          toast(`★ TINH ANH RƠI ĐỒ [${rar.name}]: ${rw ? rw.icon + ' ' + rw.name : ''} + Cổ Vật Boss!`, 'good');
+          const sealDrop = ELITE_SEAL_MAP[state.zoneId];
+          let sealMsg = '';
+          if (sealDrop && Math.random() < 0.40) {
+            addItem(sealDrop, 1);
+            const sIt = window.KNG.ITEMS[sealDrop];
+            sealMsg = sIt ? ` + ${sIt.icon} ${sIt.name}` : ` + ${sealDrop}`;
+          }
+          toast(`★ TINH ANH RƠI ĐỒ [${rar.name}]: ${rw ? rw.icon + ' ' + rw.name : ''} + Cổ Vật Boss${sealMsg}!`, 'good');
         }
         updateBestiary(ent.creatureId, 'killed', ent.element);
         progressQuest('hunt', 1);
@@ -3714,14 +3772,15 @@
       const msp = window.KNG.CREATURE_MAP[pet.creatureId];
       const prof = window.KNG.getAttackProfile(msp);
       ensurePetStamina(pet, msp);
-      p.atkCd = (prof.cd || 1) * ((pet.frenzyTimer || 0) > 0 ? 0.80 : 1);
+      p.atkCd = ((prof.cd || 1) * ((pet.frenzyTimer || 0) > 0 ? 0.80 : 1)) / (window.KNG.ArkCreatureSkillsV222 ? window.KNG.ArkCreatureSkillsV222.getActorAtkSpeedMult(pet) : 1);
       pet.sta = Math.max(0, pet.sta - 2);
       state.mountPreviewT = 0.45;
       const ang = p.aimAngle || 0;
       const myR = getBodyRadius(p, msp);
       const reach = prof.meleeReach || 52;
       const move = (window.KNG.getMeleeComboMove && window.KNG.getMeleeComboMove(msp, 0, false)) || { style: prof.attackStyle, fx: 'bite', arc: 1.0, dmgMult: 1, kbMult: 0.45 };
-      const mAtk = Math.round(pet.atk * (state.tameAuraTimer > 0 ? 2 : 1) * (pet.mateBoost ? 1.15 : 1) * (move.dmgMult || 1));
+      let mAtk = Math.round(pet.atk * (state.tameAuraTimer > 0 ? 2 : 1) * (pet.mateBoost ? 1.15 : 1) * (move.dmgMult || 1));
+      let consumedMountStealth = false;
       spawnAnatomicalFX(pet, msp, ang, p.x + Math.cos(ang) * (myR + reach * 0.55), p.y + Math.sin(ang) * (myR + reach * 0.55) - 6, move);
       let hit = false;
       const frontHalfArc = 0.96; // ~110° front cone
@@ -3734,7 +3793,12 @@
         while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
         if (Math.abs(da) > frontHalfArc) return;
         hit = true;
-        damageEntity(e, mAtk, { attackerId: pet.uid, elem: pet.element, bleed: Math.random() < (move.bleedChance || 0), torpor: move.torpor || undefined, color: prof.projColor });
+        let finalMAtk = mAtk;
+        if (window.KNG.ArkCreatureSkillsV222 && !consumedMountStealth) {
+          finalMAtk = Math.round(mAtk * window.KNG.ArkCreatureSkillsV222.getActorAtkMult(pet, true, e, state, getSkillV222Api()));
+          consumedMountStealth = true;
+        }
+        damageEntity(e, finalMAtk, { attackerId: pet.uid, elem: pet.element, bleed: Math.random() < (move.bleedChance || 0), torpor: move.torpor || undefined, color: prof.projColor });
         if (move.status && !e.dead) applyStatus(e, move.status, 1, pet.uid);
         if (move.stunChance && !e.isBoss && !e.isDummy && !e.immovable && Math.random() < move.stunChance) e.stunTimer = Math.max(e.stunTimer || 0, 0.6);
         if (!e.isDummy && !e.immovable) {
@@ -4454,7 +4518,11 @@
   }
 
   function summonBoss(bossId) {
-    const spec = window.KNG.BOSSES[bossId]; if (!spec) return;
+    const spec = window.KNG.BOSSES[bossId]; if (!spec) return false;
+    if ((state.entities || []).some(e => e && !e.dead && e.isBoss)) {
+      toast('⚠️ Khu vực này đang có Siêu Boss sống! Hãy hạ gục trước khi triệu hồi tiếp.', 'bad');
+      return false;
+    }
     const zNow = window.KNG.ZONES[state.zoneId];
     if (isPureAquaticSpecies(spec)) {
       const aqChk = validateAquaticDeploy(spec, zNow, state.player.x, state.player.y);
@@ -4484,6 +4552,7 @@
     const coopNote = extraPeers > 0 ? ` (Co-op +${extraPeers * 35}% máu)` : '';
     toast(`⚠️ SIÊU BOSS XUẤT HIỆN: ${spec.name}${coopNote}!`, 'bad');
     logChat(`[SỰ KIỆN] Siêu Boss ${spec.name} [Lv.${spec.lv}] thức tỉnh${coopNote}!`, 'sys');
+    return true;
   }
 
   function spawnSupplyDrop() {
@@ -4502,9 +4571,11 @@
     if (state.mounted && state.activePet && state.activePet.hp > 0) {
       const mt = state.activePet;
       const mDmg = computeArkMitigatedPetDmg(mt, rawDmg, { imprintRiderBonus: !!mt.imprinted });
-      mt.hp -= mDmg;
-      mt.hitFlash = 0.12;
-      if (attackerRef) { mt.lastAttacker = { ref: attackerRef, at: state.time }; state.lastPetAttacker = { ref: attackerRef, at: state.time }; }
+      if (mDmg > 0) { mt.hp -= mDmg; mt.hitFlash = 0.12; mt.lastDamagedAt = state.time; }
+      if (attackerRef) {
+        mt.lastAttacker = { ref: attackerRef, at: state.time }; state.lastPetAttacker = { ref: attackerRef, at: state.time };
+        if (window.KNG.ArkCreatureSkillsV222) window.KNG.ArkCreatureSkillsV222.handleThornsReflect(mt, attackerRef, mDmg, state, getSkillV222Api());
+      }
       floater(p.x, p.y - 42, `-${mDmg} 🐾`, col || '#ff8e72');
       if (mt.hp <= 0) {
         killTamedPetPermanently(mt, 'tử trận khi cưỡi');
@@ -4513,8 +4584,11 @@
     }
     let dmg = computeArkMitigatedPlayerDmg(rawDmg);
     if (p.shield > 0) { const ab = Math.min(p.shield, dmg); p.shield -= ab; dmg -= ab; }
-    p.hp -= dmg; p.hitFlash = 0.12; state.playerHurtTimer = 6;
-    if (attackerRef) state.lastPlayerAttacker = { ref: attackerRef, at: state.time };
+    if (dmg > 0) { p.hp -= dmg; p.hitFlash = 0.12; p.lastDamagedAt = state.time; state.playerHurtTimer = 6; }
+    if (attackerRef) {
+      state.lastPlayerAttacker = { ref: attackerRef, at: state.time };
+      if (window.KNG.ArkCreatureSkillsV222) window.KNG.ArkCreatureSkillsV222.handleThornsReflect(p, attackerRef, dmg, state, getSkillV222Api());
+    }
     spawnParticles(p.x, p.y - 10, 'dot', 4, '#ff4757');
     floater(p.x, p.y - 36, '-' + dmg, col || '#ff5e5e');
     if (p.hp <= 0) triggerDeathRespawn();
@@ -4606,6 +4680,13 @@
         }
       });
     }
+
+    // Priority 1.8 (-16): Tế Đàn Boss (sáng nút E trên Mobile & PC)
+    (window.KNG.SEAL_GATES || []).forEach(gate => {
+      if (gate && gate.zoneId === state.zoneId) {
+        pushCand('seal_gate', gate, gate.x, gate.y, 26, -16, '⛩️', 'Tế Đàn', 100);
+      }
+    });
 
     // Priority 2 (-15): Chests, Supply Drops, Structures (Vault/Forge/Incubator/Waypoint), Campfire/Workbench, Dummy
     (state.entities || []).forEach(e => {
@@ -4759,9 +4840,16 @@
         toast(`🛸 Mở Hòm Tiếp Tế [${sd.rarityName}]: ${rw.icon} ${rw.name} + Nguyên liệu hiếm!`, 'good');
         saveGame(true); return;
       }
+      if (best.kind === 'seal_gate') { openModal('seal_gate', best.ref); return; }
       if (best.kind === 'structure') {
         const st = best.ref;
-        if (st.interact === 'kraken_altar') { summonBoss('boss_leviathan'); return; }
+        if (st.interact === 'kraken_altar') {
+          openModal('seal_gate', {
+            id: 'altar_leviathan', zoneId: state.zoneId, name: 'Tế Đàn Thủy Thần Leviathan',
+            seals: ['seal_hai'], requireTribute: true, bossId: 'boss_leviathan'
+          });
+          return;
+        }
         if (st.interact === 'waypoint') {
           if (!state.activatedWaypoints) state.activatedWaypoints = {};
           if (!state.activatedWaypoints[st.wpId]) {
@@ -4808,12 +4896,13 @@
       }
       if (best.kind === 'chest') {
         const ch = best.ref;
-        ch.opened = true; state.openedChests[ch.key] = true;
+        ch.opened = true; state.openedChests[ch.key] = Date.now() + CHEST_RESPAWN_MS;
         const gold = ch.tier === 'gold' ? 400 : ch.tier === 'silver' ? 220 : 120;
         p.gold += gold; addItem('element_crystal', ch.tier === 'gold' ? 4 : 2); addItem('alloy', ch.tier === 'gold' ? 4 : 1);
         if (ch.tribute) addItem('boss_tribute', ch.tribute);
         let msg = `Rương ${ch.tier.toUpperCase()}: +${gold}G`;
         if (ch.seal) { addItem(ch.seal, 1); msg += ` + ${window.KNG.ITEMS[ch.seal].icon} ${window.KNG.ITEMS[ch.seal].name}`; }
+        msg += ' (hồi lại sau 15 phút)';
         toast(msg, 'good'); progressQuest('chest', 1); advanceTutorial(4); saveGame(true); return;
       }
     }
@@ -5342,10 +5431,27 @@
       pet.oxy = Math.min(pet.maxOxy, pet.oxy + 0.25 * pet.maxOxy * dt);
       if (pet.oxy > pet.maxOxy * 0.6) pet.surfacing = false;
     }
+    if (pet.statusEffects && Object.keys(pet.statusEffects).length) {
+      Object.keys(pet.statusEffects).forEach(dk => {
+        const st = pet.statusEffects[dk];
+        const def = window.KNG.DOT_DEFS && window.KNG.DOT_DEFS[dk];
+        if (!st || !def) { delete pet.statusEffects[dk]; return; }
+        st.timer -= dt; st.tickAcc = (st.tickAcc || 0) + dt;
+        if (st.tickAcc >= def.tick) {
+          st.tickAcc = 0;
+          const d = dk === 'bleed' ? Math.max(2, Math.round((pet.maxHp || 100) * def.pctHp * (st.stacks || 1))) : Math.max(2, Math.round((def.dmg || 6) * (st.stacks || 1)));
+          pet.hp = Math.max(0, pet.hp - d);
+          pet.lastDamagedAt = state.time;
+          if (pet.zoneId === state.zoneId) floater(pet.x, pet.y - 34, `${def.icon}-${d}`, def.color);
+          if (pet.hp <= 0) { killTamedPetPermanently(pet, 'tử trận vì hiệu ứng ' + dk); return; }
+        }
+        if (st.timer <= 0) delete pet.statusEffects[dk];
+      });
+    }
     const maxF = pet.maxFood || 100;
     const curF = pet.food !== undefined ? pet.food : maxF;
     const hasDot = pet.statusEffects && Object.keys(pet.statusEffects).some(k => pet.statusEffects[k] && pet.statusEffects[k].t > 0);
-    const outOfCombat = (state.time - (pet.lastCombatAt || -99)) >= 5.0;
+    const outOfCombat = (state.time - (pet.lastDamagedAt || -99)) >= 6.0;
     const isHealing = pet.hp < pet.maxHp && !hasDot && outOfCombat && curF > 0 && (pet.oxy || 0) > 0;
     if (_arkWS && _arkWS.tickCreatureFoodAndAutoEat) {
       const ae = _arkWS.tickCreatureFoodAndAutoEat(pet, dt, {
@@ -5394,6 +5500,12 @@
     if (state.ignoreMountCollisionTimer > 0) state.ignoreMountCollisionTimer = Math.max(0, state.ignoreMountCollisionTimer - dt);
     state.time += dt;
     state.playTimeSeconds = (Number(state.playTimeSeconds) || 0) + dt;
+    if (window.KNG.ArkCreatureSkillsV222) window.KNG.ArkCreatureSkillsV222.tick(dt, state, getSkillV222Api());
+    state._chestSyncCd = (state._chestSyncCd || 0) - dt;
+    if (state._chestSyncCd <= 0) {
+      state._chestSyncCd = 5.0;
+      (state.chests || []).forEach(ch => { if (ch && ch.opened && !isChestOpened(ch.key)) ch.opened = false; });
+    }
     const p = state.player, zone = window.KNG.ZONES[state.zoneId];
     if (p.qCd > 0) p.qCd = Math.max(0, p.qCd - dt);
     if (p.atkCd > 0) p.atkCd = Math.max(0, p.atkCd - dt);
@@ -5596,8 +5708,8 @@
       if (p.staExhausted && p.sta >= p.maxSta * 0.15) p.staExhausted = false;
     }
 
-    // Natural HP Regen (only after 3s out of combat, food > 0 AND oxy > 0; costs 0.15 Food per 1 HP!)
-    if (!isStarving && (p.oxy || 0) > 0 && p.hp < p.maxHp && (state.time - (p.lastDamagedAt || -99)) >= 3.0) {
+    // Natural HP Regen (only after 6s without taking damage, food > 0 AND oxy > 0; costs 0.15 Food per 1 HP!)
+    if (!isStarving && (p.oxy || 0) > 0 && p.hp < p.maxHp && (state.time - (p.lastDamagedAt || -99)) >= 6.0) {
       const hpGain = Math.min(p.maxHp - p.hp, p.maxHp * 0.01 * dt);
       const foodCost = hpGain * 0.15;
       if (p.food >= foodCost || state.gmGodMode) {
@@ -5652,6 +5764,7 @@
             const mDmg = Math.max(4, Math.round((mt.maxHp || 100) * 0.035));
             mt.hp = Math.max(0, (mt.hp || 0) - mDmg);
             mt.hitFlash = 0.14;
+            mt.lastDamagedAt = state.time;
             applyStatus(mt, 'burn', 1);
             spawnParticles(p.x, p.y + 4, 'dot', 5, '#ff5e1f');
             floater(p.x, p.y - 44, `-${mDmg} 🔥 Dung Nham`, '#ff7b2e');
@@ -5700,7 +5813,7 @@
         if (Math.hypot(p.x - lw.x, p.y - lw.y) < lw.r && !isPlayerImmune()) {
           applyStatus(p, 'shock', 1);
           const dmg = isTargetWet(p.x, p.y) ? 38 : 24;
-          p.hp -= dmg; floater(p.x, p.y - 40, `⚡SÉT -${dmg}`, '#ffe545');
+          p.hp -= dmg; p.lastDamagedAt = state.time; floater(p.x, p.y - 40, `⚡SÉT -${dmg}`, '#ffe545');
           if (p.hp <= 0) triggerDeathRespawn();
         }
         state.lightningWarnings.splice(i, 1);
@@ -6078,7 +6191,9 @@
         // Fire special skill from mid-range if ready & target is NOT KO'd!
         const closePat = !!(spSkill && (spSkill.pattern === 'wing_gust' || spSkill.pattern === 'earthshaker' || spSkill.pattern === 'death_roll' || spSkill.pattern === 'apex_roar'));
         const spInRange = spSkill && (closePat ? dTgt <= (spSkill.range || 150) * 0.85 : (dTgt >= Math.max(100, spSkill.minRange || 0) && dTgt <= (spSkill.range || 320)));
-        if (spSkill && pet.specialCd <= 0 && spInRange) {
+        if (window.KNG.ArkCreatureSkillsV222 && window.KNG.ArkCreatureSkillsV222.tryCastAiSkill(state, pet, sp, tgt, getSkillV222Api())) {
+          // Đã tung chiêu đặc biệt v2.2.2
+        } else if (spSkill && pet.specialCd <= 0 && spInRange) {
           pet.specialCd = spSkill.aiCd || 6.5;
           fireCreatureSpecial(pet, sp, pet.element, ang, {
             fromPlayerPet: true, attackerId: pet.uid, dmgScale: (state.tameAuraTimer > 0 ? 1.8 : 1) * (pet.mateBoost ? 1.15 : 1)
@@ -6096,6 +6211,12 @@
           const mvP = moveWithSlide(zone, pet.x, pet.y, Math.cos(aimAng) * chaseSpd * dt, Math.sin(aimAng) * chaseSpd * dt, pOpts);
           pet.x = mvP.x; pet.y = mvP.y; pet.moving = true;
         } else if (pet.atkCd <= 0 || (pet.atk2Cd || 0) <= 0) {
+          // Lực tách nhẹ giữa các thú đồng minh khi vây Boss để không chồng đè lên nhau
+          const sepRing = computeSeparation(pet, petsHere, 54);
+          if (Math.hypot(sepRing.x, sepRing.y) > 0.05) {
+            const mvSep = moveWithSlide(zone, pet.x, pet.y, sepRing.x * 46 * dt, sepRing.y * 46 * dt, pOpts);
+            pet.x = mvSep.x; pet.y = mvSep.y;
+          }
           if (pet.reactionDelay > 0) { pet.reactionDelay = Math.max(0, pet.reactionDelay - dt); return; }
           const secP = window.KNG.getCreatureSecondaryProfile ? window.KNG.getCreatureSecondaryProfile(sp) : null;
           let nearbyFoes = 0;
@@ -6120,14 +6241,15 @@
               if (!en.isBoss && secP.slowDur) en.slowTimer = Math.max(en.slowTimer || 0, secP.slowDur);
             });
           } else if (pet.atkCd <= 0) {
-            pet.atkCd = (prof.cd || 0.9) * ((pet.frenzyTimer || 0) > 0 ? 0.80 : 1);
+            pet.atkCd = ((prof.cd || 0.9) * ((pet.frenzyTimer || 0) > 0 ? 0.80 : 1)) / (window.KNG.ArkCreatureSkillsV222 ? window.KNG.ArkCreatureSkillsV222.getActorAtkSpeedMult(pet) : 1);
             pet.facingAngle = ang;
             const pMove = window.KNG.getMeleeComboMove ? window.KNG.getMeleeComboMove(sp, 0, false) : null;
-            const dmg = Math.round(pet.atk * (state.tameAuraTimer > 0 ? 2 : 1) * (pet.mateBoost ? 1.15 : 1) * (pMove ? pMove.dmgMult || 1 : 1));
+            const basePetDmg = pet.atk * (state.tameAuraTimer > 0 ? 2 : 1) * (pet.mateBoost ? 1.15 : 1) * (pMove ? pMove.dmgMult || 1 : 1);
             const pStrike = getMeleeStrikeOrigin(pet, sp, ang, pMove);
             spawnAnatomicalFX(pet, sp, ang, tgt.x, tgt.y - 10, pMove);
             const pHitDist = Math.hypot(tgt.x - pStrike.x, tgt.y - pStrike.y);
             if (pHitDist <= (prof.meleeReach || 48) * 0.95 + getBodyRadius(tgt, tgt.spec)) {
+              const dmg = Math.round(basePetDmg * (window.KNG.ArkCreatureSkillsV222 ? window.KNG.ArkCreatureSkillsV222.getActorAtkMult(pet, true, tgt, state, getSkillV222Api()) : 1));
               damageEntity(tgt, dmg, { attackerId: pet.uid, elem: pet.element, bleed: !!(pMove && Math.random() < (pMove.bleedChance || 0)), color: prof.projColor || '#7cffb2' });
               if (pMove && pMove.status && !tgt.dead) applyStatus(tgt, pMove.status, 1, pet.uid);
             }
@@ -6243,9 +6365,12 @@
                 fem.mateCdUntil = nowMs + bt.cooldownSec * 1000;
                 spawnParticles((pet.x + mate.x) / 2, Math.min(pet.y, mate.y) - 22, 'heart', 5, '#ff69b4');
                 if (bSp && !window.KNG.Taming.isEggLayer(bSp)) {
-                  const mutated = Math.random() < 0.12;
-                  const babyLv = Math.round(((pet.lv || 1) + (mate.lv || 1)) / 2) + (mutated ? 2 : 0);
-                  addTamedPet(bSp, babyLv, pet.element || mate.element || null, mutated ? 'Sinh Con Non (Đột biến!)' : 'Sinh Con Non', 1.0, true, { mutated });
+                  const babyLv = Math.round(((pet.lv || 1) + (mate.lv || 1)) / 2);
+                  const bornRes = window.KNG.ArkStatMutationV222 ? window.KNG.ArkStatMutationV222.buildBredEggInheritance(pet, mate, bSp) : {};
+                  const bornPet = addTamedPet(bSp, babyLv, pet.element || mate.element || null, 'Sinh Con Non', 1.0, true, { inheritedStats: bornRes.inheritedStats, inheritedMutations: bornRes.inheritedMutations });
+                  if (bornPet && window.KNG.ArkStatMutationV222) {
+                    window.KNG.ArkStatMutationV222.rollAndApplyHatchMutations(bornPet, { inheritedMutations: bornRes.inheritedMutations }, state, { toast, logChat });
+                  }
                 } else {
                   const incLv = (state.campLevels && state.campLevels.incubator) || 1;
                   const bioLv = (state.campLevels && state.campLevels.bio_hatchery) || 1;
@@ -6327,8 +6452,9 @@
         (state.pets || []).forEach(pt => {
           if (pt.zoneId === state.zoneId && pt.hp > 0 && !cs.hitIds.includes(pt.uid) && Math.hypot(pt.x - e.x, pt.y - e.y) < 38) {
             cs.hitIds.push(pt.uid);
-            pt.hp -= Math.round(cs.dmg * 0.78); pt.hitFlash = 0.14;
-            pt.x += Math.cos(cs.ang) * 38; pt.y += Math.sin(cs.ang) * 28;
+            const chDmg = Math.round(cs.dmg * 0.78);
+            pt.hp -= chDmg; pt.hitFlash = 0.14; pt.lastDamagedAt = state.time;
+            if (!pt._knockbackImmune) { pt.x += Math.cos(cs.ang) * 38; pt.y += Math.sin(cs.ang) * 28; }
           }
         });
         if (blocked || cs.timer <= 0) {
@@ -6419,6 +6545,7 @@
 
       const isTargetAlive = (t) => {
         if (!t || !t.ref) return false;
+        if (window.KNG.ArkCreatureSkillsV222 && window.KNG.ArkCreatureSkillsV222.isStealthed(t.ref, state)) return false;
         if (t.kind === 'player') return !(state.respawnTimer > 0 || state.flying || state.smokeTimer > 0 || p.respawnShield > 0);
         if (t.kind === 'pet') return t.ref.zoneId === state.zoneId && t.ref.hp > 0 && !(state.mounted && state.activePet === t.ref);
         if (t.kind === 'wild') return !t.ref.dead && !t.ref.sleeping && !t.ref.hackable;
@@ -6520,7 +6647,7 @@
           if (dw) { e.x = dw.x; e.y = dw.y; }
         }
         e.atkCd -= dt;
-        const boostAtk = e.atk * (e.mateBoost ? 1.15 : 1) * (e.intimidated > 0 ? 0.80 : 1);
+        const boostAtk = e.atk * (e.mateBoost ? 1.15 : 1) * (e.intimidated > 0 ? 0.80 : 1) * (window.KNG.ArkCreatureSkillsV222 ? window.KNG.ArkCreatureSkillsV222.getEnemyAtkMult(e) : 1);
 
         // 5th Boss Leviathan Kraken 3 Special Abilities (targets Player safely respecting shield & ARK armor)
         if (e.creatureId === 'boss_leviathan' && tKind === 'player' && !isPlayerImmune()) {
@@ -6531,10 +6658,10 @@
             if (pick === 0) {
               state.fx.push({ kind: 'roar', x: e.x, y: e.y, r: 280, color: '#36f5ff', life: 0.7, maxLife: 0.7 });
               const pa = Math.atan2(e.y - p.y, e.x - p.x); p.x += Math.cos(pa) * 95; p.y += Math.sin(pa) * 95;
-              p.hp -= computeArkMitigatedPlayerDmg(boostAtk * 0.7); floater(p.x, p.y - 42, '🌀 XOÁY NƯỚC!', '#36f5ff');
+              p.hp -= computeArkMitigatedPlayerDmg(boostAtk * 0.7); p.lastDamagedAt = state.time; floater(p.x, p.y - 42, '🌀 XOÁY NƯỚC!', '#36f5ff');
             } else if (pick === 1) {
               state.fx.push({ kind: 'slash', x: p.x, y: p.y, r: 68, ang: a, color: '#ff3b5c', lineW: 10, life: 0.35, maxLife: 0.35 });
-              applyStatus(p, 'bleed', 1); p.hp -= computeArkMitigatedPlayerDmg(boostAtk * 0.9);
+              applyStatus(p, 'bleed', 1); p.hp -= computeArkMitigatedPlayerDmg(boostAtk * 0.9); p.lastDamagedAt = state.time;
               floater(p.x, p.y - 42, '🐙 QUẤT XÚC TU!', '#ff3b5c');
             } else {
               state.fx.push({ x: p.x, y: p.y, r: 95, color: '#1b1026', lineW: 8, life: 0.8, maxLife: 0.8 });
@@ -6636,8 +6763,9 @@
           } else if (tKind === 'pet') {
             const petDef = tgt.saddle ? 0.25 : 0;
             const mateRed = tgt.mateBoost ? 0.15 : 0;
-            const dmg = Math.max(2, Math.round(boostAtk * moveMult * (1 - Math.min(0.45, petDef + mateRed))));
-            tgt.hp -= dmg; tgt.hitFlash = 0.12; tgt.lastCombatAt = state.time;
+            const dmg = computeArkMitigatedPetDmg(tgt, boostAtk * moveMult);
+            if (dmg > 0) { tgt.hp -= dmg; tgt.hitFlash = 0.12; tgt.lastCombatAt = state.time; tgt.lastDamagedAt = state.time; }
+            if (window.KNG.ArkCreatureSkillsV222) window.KNG.ArkCreatureSkillsV222.handleThornsReflect(tgt, e, dmg, state, getSkillV222Api());
             tgt.lastAttacker = { ref: e, at: state.time };
             state.lastPetAttacker = { ref: e, at: state.time };
             spawnParticles(tgt.x, tgt.y - 10, 'dot', 4, '#ff7675');
@@ -6700,7 +6828,8 @@
         }
         (state.pets || []).forEach(pt => {
           if (pt.zoneId === state.zoneId && pt.hp > 0 && Math.hypot(pt.x - bt.x, pt.y - bt.y) <= bt.r) {
-            pt.hp -= Math.round(bt.dmg * 0.72); pt.hitFlash = 0.12;
+            const bpd = computeArkMitigatedPetDmg(pt, bt.dmg * 0.72);
+            pt.hp -= bpd; pt.hitFlash = 0.12; pt.lastDamagedAt = state.time;
           }
         });
         state.bossTelegraphs.splice(i, 1);
@@ -6735,7 +6864,8 @@
           }
           (state.pets || []).forEach(pt => {
             if (pt.zoneId === state.zoneId && pt.hp > 0 && lineHit(pt.x, pt.y - 10)) {
-              pt.hp -= Math.round(cb.dmg * 0.78); pt.hitFlash = 0.14;
+              const rpd = computeArkMitigatedPetDmg(pt, cb.dmg * 0.78);
+              pt.hp -= rpd; pt.hitFlash = 0.14; pt.lastDamagedAt = state.time;
             }
           });
         }
@@ -7388,6 +7518,8 @@
     } else if (type === 'bio_hatchery') {
       const lv = (state.campLevels && state.campLevels.bio_hatchery) || 1;
       const spdPct = (lv - 1) * 15;
+      const mutPct = window.KNG.ArkStatMutationV222 ? window.KNG.ArkStatMutationV222.getHatchMutationChancePct(state) : Math.round((2 + ((lv - 1) / 9) * 13) * 10) / 10;
+      const serum = Math.max(0, Math.floor(Number(state.mutationSerumCharges) || 0));
       title.textContent = `🧬 Lò Ấp Sinh Học & Trạm Lai Tạo [Lv.${lv}/10]`;
       const eggHtml = (state.incubating || []).length
         ? state.incubating.map(eg => {
@@ -7396,7 +7528,9 @@
             return `<div class="stat-row"><span>🥚 ${sp ? sp.name : eg.creatureId} [Lv.${eg.eggLevel || 1}]</span><b>${rem > 0 ? rem + 's' : 'Sẵn sàng nở!'}</b></div>`;
           }).join('')
         : '<p class="card-sub">Chưa có trứng đang ấp. Trộm trứng ngoài tự nhiên hoặc cho 2 thú đi dạo gần nhau tại Doanh Trại!</p>';
-      body.innerHTML = `<p>Tăng tốc ấp trứng: <b style="color:var(--green)">+${spdPct}%</b> • Giữ ấm tự động: <b>BẬT</b> • Thưởng Imprint: <b>+${20 + Math.min(10, lv - 1)}%</b></p>${eggHtml}<div class="form-row" style="margin-top:8px"><button class="pixel-btn gold" id="bh-up">⛺ Nâng Cấp Lò Ấp</button><button class="pixel-btn cyan" id="bh-camp">🔥 Mở Lửa/Ấp Nhanh</button></div>`;
+      body.innerHTML = `<p>Tăng tốc ấp trứng: <b style="color:var(--green)">+${spdPct}%</b> • Tỉ lệ đột biến: <b style="color:#c78dff">${mutPct}%</b>${serum > 0 ? ` <span class="badge gold">Tinh chất: ${serum} trứng</span>` : ''} • Thưởng Imprint: <b>+${20 + Math.min(10, lv - 1)}%</b></p>${eggHtml}<div class="form-row" style="margin-top:8px"><button class="pixel-btn cyan" id="bh-serum">🧬 Bơm Tinh Chất Đột Biến (3 Pha Lê NT + 1 Lõi NL)</button><button class="pixel-btn gold" id="bh-up">⛺ Nâng Cấp Lò Ấp</button><button class="pixel-btn" id="bh-camp">🔥 Mở Lửa/Ấp Nhanh</button></div>`;
+      const sBtn = body.querySelector('#bh-serum');
+      if (sBtn) sBtn.onclick = () => { if (window.KNG.ArkStatMutationV222) window.KNG.ArkStatMutationV222.injectMutationSerum(state, { toast, saveGame, openModal }); };
       body.querySelector('#bh-up').onclick = () => openModal('camp');
       body.querySelector('#bh-camp').onclick = () => openModal('campfire');
     } else if (type === 'cryo_depot') {
@@ -7404,7 +7538,7 @@
       const cap = 10 + lv * 5;
       const pods = state.inv.cryopod || 0;
       title.textContent = `❄️ Kho Đông Lạnh Cryo [Lv.${lv}/10] — Cryopod: ${pods}`;
-      body.innerHTML = `<p>Sức chứa thú dự phòng: <b>${state.pets.length}/${cap}</b> • Mang thú gọn nhẹ trong Balo thả ra mọi nơi!</p>
+      body.innerHTML = `<p>Sức chứa thú dự phòng: <b>${state.pets.length}/${cap}</b> • Đội hình ra trận: <b style="color:var(--cyan)">${countDeployedPets()}/${MAX_DEPLOYED_PETS}</b> • Mang thú gọn nhẹ trong Balo!</p>
         <div class="form-row"><button class="pixel-btn cyan" id="cryo-buy">❄️ Nhận 1 Cryopod (3 Hợp Kim + 2 Tinh Thể Băng + 1 Lõi NL)</button><button class="pixel-btn gold" id="cryo-up">⛺ Nâng Cấp Kho</button></div>
         <div class="grid-cards" style="margin-top:8px">` +
         state.pets.map(pt => `<div class="card"><div class="card-title">[Lv.${pt.lv}] ${pt.name}</div><div class="card-sub">${pt.zoneId ? 'Ngoài bãi: ' + pt.zoneId : '❄️ Trong Viên Nang'}</div><button class="pixel-btn ${pt.zoneId ? 'danger' : 'green'}" data-cryop="${pt.uid}">${pt.zoneId ? 'Thu Đông Lạnh' : 'Thả Ra Cạnh Chủ'}</button></div>`).join('') + `</div>`;
@@ -7419,6 +7553,7 @@
         const pt = state.pets.find(x => x.uid === b.dataset.cryop); if (!pt) return;
         if (pt.zoneId) { pt.zoneId = null; pt.statusEffects = {}; if (state.activePet && state.activePet.uid === pt.uid) { state.activePet = null; state.mounted = false; state.flying = false; } toast(`❄️ Đã cất ${pt.name} vào Cryopod!`, 'info'); }
         else {
+          if (countDeployedPets() >= MAX_DEPLOYED_PETS) { toast(`⚠️ Đội hình ra trận đã đạt tối đa ${MAX_DEPLOYED_PETS} thú! Hãy thu bớt vào Cryopod.`, 'bad'); return; }
           const spC = window.KNG.CREATURE_MAP[pt.creatureId];
           const zNow = window.KNG.ZONES[state.zoneId];
           const aqChk = validateAquaticDeploy(spC || pt, zNow, state.player.x + 38, state.player.y + 18);
@@ -7618,7 +7753,11 @@
         const lv = eg.eggLevel || Math.max(1, Math.min(sp.lvMax, state.player.lv));
         spawnParticles(state.player.x + 28, state.player.y + 8, 'shell', 10, '#fff9e6');
         if (window.KNG.PixelFxVFX) window.KNG.PixelFxVFX.spawn('egg-hatch', state.player.x + 28, state.player.y + 8, { scale: 1.05, palette: 'gold' });
-        addTamedPet(sp, lv, eg.element || null, eg.mutated ? 'Ấp Trứng Đột Biến!' : 'Ấp Trứng (Hãy Imprint +20%!)', 1.0, true, { inheritedStats: eg.inheritedStats, mutated: eg.mutated });
+        const newPet = addTamedPet(sp, lv, eg.element || null, 'Ấp Trứng (Hãy Imprint +20%!)', 1.0, true, { inheritedStats: eg.inheritedStats, inheritedMutations: eg.inheritedMutations, mutated: eg.mutated });
+        if (newPet && window.KNG.ArkStatMutationV222) {
+          window.KNG.ArkStatMutationV222.rollAndApplyHatchMutations(newPet, eg, state, { toast, logChat });
+          saveGame(true);
+        }
         openModal('campfire', 'keep_tab');
       });
     } else if (type === 'craft') {
@@ -7775,7 +7914,7 @@
         bindArkV151Common(body, () => openModal('bag', 'keep_tab'), { stationId: 'workbench', petObj: mountedPet });
       }
     } else if (type === 'pets') {
-      title.textContent = `🐾 Quản Lý Thú Thuần Hóa & Đồ Giám (${state.pets.length})`;
+      title.textContent = `🐾 Quản Lý Thú Thuần Hóa (${state.pets.length}) — Ra trận: ${countDeployedPets()}/${MAX_DEPLOYED_PETS}`;
       const petTopBar = `<div class="form-row" style="margin-bottom:6px"><button class="pixel-btn cyan" id="pets-go-bestiary">📖 Mở Đồ Giám (Bestiary)</button><button class="pixel-btn gold" id="pets-go-whistle">📣 Còi Lệnh Cả Đàn</button></div>`;
       if (!state.pets.length) { body.innerHTML = petTopBar + '<p>Chưa có thú nuôi! Dùng 4 cách: Bắt con non (E), Bắn gây mê + Túi đồ thú (E), Trộm trứng + Ấp + Gắn kết Imprint, EMP + Bộ Giải Mã!</p>'; body.querySelector('#pets-go-bestiary').onclick = () => openModal('bestiary'); body.querySelector('#pets-go-whistle').onclick = () => openModal('whistle'); return; }
       const petMultBar = petTopBar + `<div class="stat-mult-bar">` + [[1,'x1'],[5,'x5'],[10,'x10'],['max','MAX']].map(([mv, lb]) =>
@@ -7817,6 +7956,7 @@
       body.querySelectorAll('[data-pcs]').forEach(s => s.onchange = () => { state.pets.find(x=>x.uid===s.dataset.pcs).combatStance = s.value; saveGame(true); openModal('pets'); });
       body.querySelectorAll('[data-ap]').forEach(b => b.onclick = () => {
         const pt = state.pets.find(x => x.uid === b.dataset.ap); if (!pt) return;
+        if (pt.zoneId === null && countDeployedPets() >= MAX_DEPLOYED_PETS) { toast(`⚠️ Đội hình ra trận đã đạt tối đa ${MAX_DEPLOYED_PETS} thú! Hãy thu bớt vào Nang trước.`, 'bad'); return; }
         pt.zoneId = state.zoneId; pt.x = state.player.x + 36; pt.y = state.player.y + 18;
         pt.anchorX = pt.x; pt.anchorY = pt.y;
         state.activePet = pt; state.mounted = false; state.flying = false;
@@ -8008,8 +8148,19 @@
       body.innerHTML = `<p>Yêu cầu: ${g.seals.map(s=>`${window.KNG.ITEMS[s].icon}${window.KNG.ITEMS[s].name}(${state.inv[s]||0})`).join(' • ')} + 🏺 Cổ Vật (${state.inv.boss_tribute||0})</p>
         <div class="form-row"><button class="pixel-btn gold" id="sg-1" ${hasMain?'':'disabled'}>Triệu Hồi ${window.KNG.BOSSES[g.bossId].name}</button>
         ${g.ultimateBossId?`<button class="pixel-btn danger" id="sg-2" ${hasUlt?'':'disabled'}>Hợp Nhất 6 Ấn: ${window.KNG.BOSSES[g.ultimateBossId].name}</button>`:''}</div>`;
-      body.querySelector('#sg-1').onclick = () => { g.seals.forEach(s=>state.inv[s]--); if(g.requireTribute) state.inv.boss_tribute--; closeModal(); summonBoss(g.bossId); };
-      const u = body.querySelector('#sg-2'); if (u) u.onclick = () => { g.ultimateSeals.forEach(s=>state.inv[s]--); state.inv.boss_tribute--; closeModal(); summonBoss(g.ultimateBossId); };
+      body.querySelector('#sg-1').onclick = () => {
+        if (summonBoss(g.bossId) === false) { closeModal(); return; }
+        g.seals.forEach(s => state.inv[s]--);
+        if (g.requireTribute) state.inv.boss_tribute--;
+        closeModal();
+      };
+      const u = body.querySelector('#sg-2');
+      if (u) u.onclick = () => {
+        if (summonBoss(g.ultimateBossId) === false) { closeModal(); return; }
+        g.ultimateSeals.forEach(s => state.inv[s]--);
+        state.inv.boss_tribute--;
+        closeModal();
+      };
     } else if (type === 'tribe') {
       const mp = window.KNG.MP;
       title.textContent = '🏰 Tổ Đội (Party) & Bộ Lạc (Tribe — [L])';
@@ -8257,8 +8408,9 @@
       } else {
         tabHtml = `<div class="card" style="margin-bottom:6px"><div class="card-title">🏕 1. Sinh Tồn &amp; Cộng Điểm [+]</div><div class="card-sub">Thu hoạch gỗ/đá/quặng để chế công cụ &amp; vũ khí. Khi lên cấp nhân vật chỉ nhận <b>+3 Điểm Tiềm Năng</b> &amp; <b>+1 Học Thức</b> — mở <b>[C]</b> để cộng <b>[x1][x5][x10][MAX]</b>. Thú cưng cũng chỉ tăng Lv khi bạn bấm <b>[+]</b> nâng chỉ số cho thú!</div></div>
           <div class="card" style="margin-bottom:6px"><div class="card-title">🦖 2. 4 Cách Thuần Hóa, Yên Cưỡi &amp; Ấp Trứng/Kibble</div><div class="card-sub">• <b>Con non:</b> Viên Nang Thu Thú (E)<br>• <b>Bắn gây mê:</b> Cung/Súng mê → xỉu → cho ăn/Kibble (Kibble tăng x2 tốc độ thuần!)<br>• <b>Trộm trứng:</b> Nhặt trứng đã thụ tinh → Lồng ấp → Gắn kết <b>Imprint +20%</b><br>• <b>Mecha:</b> Bắn EMP → Bộ Giải Mã.<br>Lắp Yên xong sẽ hiện ngay trên lưng thú — chạm trực tiếp thú gần <b>≤90px</b> để <b>Lên Cưỡi 1 chạm</b>! (8 loài tí hon &amp; con non không cưỡi được.)</div></div>
-          <div class="card" style="margin-bottom:6px"><div class="card-title">🔥 3. 6 Loại DoT &amp; Đột Phá 5 Siêu Boss (Lv.200 → 300)</div><div class="card-sub">Cháy, Độc, Xuất huyết, Tê cóng, Axit phá giáp, Điện giật. Hạ lần lượt <b>5 Siêu Boss</b> để đột phá giới hạn cấp độ <b>Lv.200 → Lv.300</b> (+20 Lv/Boss) và mở khóa miễn phí <b>Bản Vẽ Huyền Thoại</b>!</div></div>
-          <div class="card"><div class="card-title">🏰 4. Doanh Trại, Cryopod &amp; Bộ Lạc Chơi Chung</div><div class="card-sub">Nâng cấp 9 công trình Doanh Trại để mở rộng kho &amp; ấp trứng nhanh hơn. Cất thú an toàn trong <b>Cryopod</b>. Mở <b>[L]</b> để tạo <b>Bộ Lạc</b> (sinh mã mời 6 ký tự gửi bạn bè) hoặc nhập mã gia nhập cùng chơi chung, lập Tổ Đội &amp; <b>Giao dịch P2P 2 bước</b>.</div></div>`;
+          <div class="card" style="margin-bottom:6px"><div class="card-title">🔥 3. 6 Loại DoT, Chờ Hồi Máu 6s &amp; Đột Phá 5 Siêu Boss</div><div class="card-sub">Cháy, Độc, Xuất huyết, Tê cóng, Axit phá giáp, Điện giật. Nhân vật và thú phải rời sát thương đủ <b>6 giây</b> mới tự hồi máu thụ động (bình máu, thức ăn, Lửa Trại, Unicorn/Phoenix vẫn hồi ngay). Rương Ấn Cổ tự hồi lại sau <b>15 phút</b>; Quái Tinh Anh có <b>40%</b> rơi Ấn Cổ đúng vùng.</div></div>
+          <div class="card" style="margin-bottom:6px"><div class="card-title">⚡ 4. Đội Hình 5–20 Thú, Kỹ Năng Loài &amp; Đột Biến Dòng Máu</div><div class="card-sub">Triển khai tối đa <b>20 thú</b> cùng ra trận đánh Boss (buff bầy đàn Raptor/Allo/Deinonychus/Megalodon..., đội hình giáp trụ Trike/Stego/Rhino). Mỗi loài có chiêu đặc biệt riêng (hồi máu, buff ATK/giáp, tàng hình, dịch chuyển, bắn tia, mở lĩnh vực). Khi ấp trứng tại <b>Lò Ấp Sinh Học</b> có thể bơm <b>🧬 Tinh Chất Đột Biến</b> để cộng dồn dòng máu Cha 0–20 / Mẹ 0–20 và quay màu hiếm!</div></div>
+          <div class="card"><div class="card-title">🏰 5. Doanh Trại, Cryopod &amp; Bộ Lạc Chơi Chung</div><div class="card-sub">Nâng cấp 9 công trình Doanh Trại để mở rộng kho &amp; ấp trứng nhanh hơn. Cất thú an toàn trong <b>Cryopod</b>. Mở <b>[L]</b> để tạo <b>Bộ Lạc</b> (sinh mã mời 6 ký tự gửi bạn bè) hoặc nhập mã gia nhập cùng chơi chung, lập Tổ Đội &amp; <b>Giao dịch P2P 2 bước</b>.</div></div>`;
       }
       body.innerHTML = tabBar + `<div class="form-row" style="margin-bottom:6px"><button class="pixel-btn cyan" id="set-go-tech">🧠 Học Thức (T)</button><button class="pixel-btn" id="set-go-menu">☰ Menu Mở Rộng</button></div>` + tabHtml + `<div class="settings-footer"><span><b>Phiên bản: v${GAME_VERSION}</b></span><button class="pixel-btn cyan" id="btn-check-update">🔄 Kiểm tra &amp; Tải bản cập nhật mới</button></div>`;
       const sTech = body.querySelector('#set-go-tech'); if (sTech) sTech.onclick = () => openModal('tech');

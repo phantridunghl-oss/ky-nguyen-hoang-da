@@ -417,7 +417,7 @@ window.KNG.BOSSES = {
     id: 'boss_arachne', name: 'Nữ Hoàng Độc Tơ Arachne', title: 'Chúa Tể Đầm Lầy',
     shape: 'crab', diet: 'carn', sizeTier: 3, tier: 'boss', isBoss: true,
     color: '#59236e', accent: '#8aff42', elem: 'poison',
-    hp: 45000, atk: 260, spd: 124, armor: 45, lv: 160, scale: 2.3,
+    hp: 120000, atk: 280, spd: 124, armor: 45, lv: 160, scale: 2.3,
     torporImmune: true, empImmune: true, baseTorpor: 0, torporDrain: 0, foodDrain: 0,
     exp: 18000, xpReward: 18000, zoneId: 'swamp',
     drops: { chitin: 18, venom: 14, element_crystal: 18, energy_core: 6, boss_tribute: 1 }
@@ -426,7 +426,7 @@ window.KNG.BOSSES = {
     id: 'boss_wendigo', name: 'Cự Viên Wendigo Titan', title: 'Cự Viên Băng Đỉnh',
     shape: 'mammoth', diet: 'carn', sizeTier: 3, tier: 'boss', isBoss: true,
     color: '#386f99', accent: '#b8f7ff', elem: 'ice',
-    hp: 75000, atk: 360, spd: 126, armor: 55, lv: 200, scale: 2.35,
+    hp: 195000, atk: 380, spd: 126, armor: 55, lv: 200, scale: 2.35,
     torporImmune: true, empImmune: true, baseTorpor: 0, torporDrain: 0, foodDrain: 0,
     exp: 28000, xpReward: 28000, zoneId: 'snow_peaks',
     drops: { prime_meat: 12, fur: 18, hide: 14, ice_crystal: 16, element_crystal: 24, energy_core: 8, boss_tribute: 1 }
@@ -435,7 +435,7 @@ window.KNG.BOSSES = {
     id: 'boss_ignis_rex', name: 'Hỏa Long Vương Ignis Rex', title: 'Hỏa Long Vương',
     shape: 'rex', diet: 'carn', sizeTier: 3, tier: 'boss', isBoss: true,
     color: '#cf2a1b', accent: '#ffe04a', elem: 'fire',
-    hp: 115000, atk: 480, spd: 128, armor: 65, lv: 240, scale: 2.45,
+    hp: 290000, atk: 480, spd: 128, armor: 65, lv: 240, scale: 2.45,
     torporImmune: true, empImmune: true, baseTorpor: 0, torporDrain: 0, foodDrain: 0,
     exp: 42000, xpReward: 42000, zoneId: 'volcano_ash',
     drops: { prime_meat: 14, hide: 16, bone: 16, lava_stone: 16, element_crystal: 30, energy_core: 10, boss_tribute: 1 }
@@ -444,7 +444,7 @@ window.KNG.BOSSES = {
     id: 'boss_chronos_prime', name: 'Thần Lõi Chronos Prime', title: 'Thần Lõi Kỷ Nguyên Thép',
     shape: 'rex', diet: 'mecha', mecha: true, laserCannon: true, sizeTier: 3, tier: 'boss', isBoss: true,
     color: '#263854', accent: '#00f7ff', elem: 'lightning',
-    hp: 240000, atk: 740, spd: 136, armor: 90, lv: 320, scale: 2.7,
+    hp: 550000, atk: 720, spd: 136, armor: 90, lv: 320, scale: 2.7,
     torporImmune: true, empImmune: true, baseTorpor: 0, torporDrain: 0, foodDrain: 0,
     exp: 95000, xpReward: 95000, zoneId: 'steel_ruins',
     drops: { tech_scrap: 36, alloy: 40, oil: 16, element_crystal: 48, energy_core: 18, chip: 24, boss_tribute: 2 }
@@ -453,7 +453,7 @@ window.KNG.BOSSES = {
     id: 'boss_leviathan', name: 'Leviathan Kraken', title: 'Thủy Thần Vực Thẳm',
     shape: 'kraken', habitat: 'water', diet: 'carn', sizeTier: 3, tier: 'boss', isBoss: true,
     color: '#1b3b6f', accent: '#36f5ff', elem: 'ice',
-    hp: 155000, atk: 580, spd: 122, armor: 75, lv: 270, scale: 2.6,
+    hp: 380000, atk: 580, spd: 122, armor: 75, lv: 270, scale: 2.6,
     torporImmune: true, empImmune: true, baseTorpor: 0, torporDrain: 0, foodDrain: 0,
     exp: 58000, xpReward: 58000, zoneId: 'deep_ocean', underwaterOnly: true,
     drops: { prime_meat: 12, black_pearl: 20, pearl: 24, element_crystal: 36, energy_core: 12, boss_tribute: 2 }

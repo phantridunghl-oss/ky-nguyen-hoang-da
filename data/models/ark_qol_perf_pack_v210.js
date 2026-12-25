@@ -817,6 +817,7 @@
   }
 
   function checkNewlyHatchedMutations(state) {
+    if (KNG.ArkStatMutationV222) return;
     if (!state || !Array.isArray(state.pets)) return;
     if (!_petsBootstrapped) {
       for (let i = 0; i < state.pets.length; i++) {

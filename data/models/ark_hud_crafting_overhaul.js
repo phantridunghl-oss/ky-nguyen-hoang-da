@@ -979,6 +979,15 @@
         </div>`).join('')}
       </div>
       ${(pet.allocatedCount || 0) > 0 ? `<button type="button" class="pixel-btn danger" data-pet-reset="1" style="width:100%;margin-top:4px;font-size:10px">🔄 Tẩy điểm Thú</button>` : ''}
+      ${(() => {
+        const sk = global.KNG.ArkCreatureSkillsV222 && global.KNG.ArkCreatureSkillsV222.getSkillInfo ? global.KNG.ArkCreatureSkillsV222.getSkillInfo(pet.creatureId) : null;
+        if (!sk) return '';
+        return `<div style="margin-top:6px;padding:6px 8px;border:1px solid rgba(42,232,255,0.45);border-radius:6px;background:rgba(12,28,42,0.75);font-size:11px;line-height:1.4">
+          ${sk.skill ? `<div><b>${sk.skill.icon} ${sk.skill.name}</b> <small>(CD ${sk.skill.cd}s)</small></div><div style="opacity:0.88">${sk.skill.desc}</div>` : ''}
+          ${sk.passiveText ? `<div style="margin-top:3px;color:#ffd35c">★ ${sk.passiveText}</div>` : ''}
+        </div>`;
+      })()}
+      ${(global.KNG.ArkStatMutationV222 && global.KNG.ArkStatMutationV222.renderMutationSummaryHtml) ? global.KNG.ArkStatMutationV222.renderMutationSummaryHtml(pet) : ''}
     </div>`;
   }
 

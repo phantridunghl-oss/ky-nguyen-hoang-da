@@ -90,19 +90,21 @@ window.KNG = window.KNG || {};
       ? W.computePostTameBaseARK(spec, lv || 1, eff, 0)
       : { hp: Math.round(spec.hp * (1 + ((lv || 1) - 1) * 0.045)), sta: 140 + (spec.sizeTier || 2) * 30, oxy: 100, food: 100, weight: 140 + (spec.sizeTier || 2) * 140, atk: Math.round(spec.atk * (1 + ((lv || 1) - 1) * 0.045)), spd: spec.spd };
     const elemMult = element ? 1.25 : 1.0;
-    const mutMult = opts.mutated ? 1.08 : 1.0;
-    const maxHp = opts.inheritedStats && opts.inheritedStats.hp
-      ? Math.round(opts.inheritedStats.hp * (opts.mutated ? 1.08 : 0.96 + Math.random() * 0.08))
+    const useV222Mut = !!window.KNG.ArkStatMutationV222;
+    const mutMult = (!useV222Mut && opts.mutated) ? 1.08 : 1.0;
+    const inh = opts.inheritedStats || null;
+    const maxHp = inh && inh.hp
+      ? Math.round(inh.hp * (useV222Mut ? 1.0 : (opts.mutated ? 1.08 : 0.96 + Math.random() * 0.08)))
       : Math.round(ptb.hp * elemMult * mutMult);
-    const atk = opts.inheritedStats && opts.inheritedStats.atk
-      ? Math.round(opts.inheritedStats.atk * (opts.mutated ? 1.08 : 0.96 + Math.random() * 0.08))
+    const atk = inh && inh.atk
+      ? Math.round(inh.atk * (useV222Mut ? 1.0 : (opts.mutated ? 1.08 : 0.96 + Math.random() * 0.08)))
       : Math.round(ptb.atk * elemMult * mutMult);
     // Movement speed strictly locked at 100% species base speed (never scaled by wild/tame level!)
-    const spd = Math.round(Number(spec.spd) || 100);
-    const maxSta = Math.round(ptb.sta * mutMult);
+    const spd = inh && inh.spd ? Math.round(inh.spd) : Math.round(Number(spec.spd) || 100);
+    const maxSta = inh && inh.sta ? Math.round(inh.sta) : Math.round(ptb.sta * mutMult);
     const maxOxy = Math.round(ptb.oxy);
     const maxFood = Math.round(ptb.food * mutMult);
-    const maxWeight = Math.round(ptb.weight * mutMult);
+    const maxWeight = inh && inh.weight ? Math.round(inh.weight) : Math.round(ptb.weight * mutMult);
     const gender = opts.gender || (window.KNG.rollGender ? window.KNG.rollGender(spec) : 'male');
     const rec = {
       uid: 'pet_' + Date.now() + '_' + Math.floor(Math.random() * 9999),
@@ -131,6 +133,12 @@ window.KNG = window.KNG || {};
       W.initNewlyTamedCreatureARK(rec, rec.lv);
       rec.arkBaseStats = Object.assign({}, rec.postTameBase);
       rec.spd = spd; rec.spdPct = 100;
+    }
+    if (window.KNG.ArkStatMutationV222) {
+      if (opts.inheritedMutations) {
+        rec.mutations = JSON.parse(JSON.stringify(opts.inheritedMutations));
+      }
+      window.KNG.ArkStatMutationV222.ensureMutations(rec);
     }
     return rec;
   };
@@ -261,6 +269,19 @@ window.KNG = window.KNG || {};
 
   T.createBredEgg = function(petA, petB, hatchMs) {
     const baseLv = Math.round(((petA.lv || 1) + (petB.lv || 1)) / 2);
+    if (window.KNG.ArkStatMutationV222 && window.KNG.ArkStatMutationV222.buildBredEggInheritance) {
+      const sp = (window.KNG.CREATURE_MAP && window.KNG.CREATURE_MAP[petA.creatureId]) || {};
+      const res = window.KNG.ArkStatMutationV222.buildBredEggInheritance(petA, petB, sp);
+      return {
+        creatureId: petA.creatureId,
+        eggLevel: baseLv,
+        mutated: false,
+        inheritedStats: res.inheritedStats,
+        inheritedMutations: res.inheritedMutations,
+        element: petA.element || petB.element || null,
+        endsAt: Date.now() + (hatchMs || 12000)
+      };
+    }
     const mutated = Math.random() < 0.12;
     const eggLevel = baseLv + (mutated ? 2 : 0);
     const inheritedStats = {

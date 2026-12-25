@@ -20,10 +20,14 @@ Tỉnh dậy giữa lục địa tiền sử nơi sinh vật cổ đại cùng t
 
 Người chơi khai thác tài nguyên, chế tạo vũ khí – yên cưỡi – công trình dã chiến, bắn thuốc mê thuần hóa 59 loài sinh vật từ mặt đất, đầm lầy, đại dương sâu đến bầu trời, chinh phục **6 Hang Động Ngầm** để đoạt **6 Ấn Cổ Đại**, mở khóa các **Tế Đàn Boss** và đối đầu **5 Siêu Boss Huyền Thoại** đỉnh điểm là **Thần Lõi Chronos Prime**.
 
-## ⚡ 2. Điểm Mới Nổi Bật & Công Nghệ (v2.2.0)
+## ⚡ 2. Điểm Mới Nổi Bật & Công Nghệ (v2.2.2)
 
-| Hạng Mục | Chi Tiết Tính Năng (v2.2.0) |
+| Hạng Mục | Chi Tiết Tính Năng (v2.2.2) |
 | --- | --- |
+| **⚡ Đội Hình 5–20 Thú & Kỹ Năng Loài** | Triển khai tối đa **20 thú** ra trận cùng lúc (có lực tách mượt khi vây Boss). Kỹ năng đặc biệt cho cả cưỡi lẫn AI tự động: hồi máu (`unicorn`/`phoenix`), buff ST (`trex`/`giganotosaurus`), buff giảm ST & khiên (`mammoth`/`aether_trike`), tàng hình đánh lén (`rock_drake`/`swamp_spider`), dịch chuyển (`chrono_raptor`/`griffin`), bắn tia (`aether_rex`/`mecha_spino`/`recon_drone`), khống chế & mở lĩnh vực (`ice_wyvern`/`cerberus`/`mecha_megalodon`/`electric_ray`), giáp phản chấn (`stego`/`giant_turtle`/`mecha_stego`). Buff Bầy Đàn & Đội Hình Giáp Trụ tính mỗi 0.4s giữ 60FPS. |
+| **🧬 Đột Biến Chỉ Số & Dòng Máu Chuẩn ARK** | Lưu đầy đủ dòng máu **Cha 0–20 / Mẹ 0–20** (tối đa 40 tầng cộng dồn), cộng rõ từng chỉ số (`hp`/`atk`/`sta`/`weight`/`spd`) và 7 màu đột biến hiếm. Kế thừa 70% chỉ số cao hơn giữa bố mẹ, hỗ trợ **Đột Biến Kép (+2 tầng)** và nút **🧬 Bơm Tinh Chất Đột Biến** tại Lò Ấp Sinh Học (`3 Pha Lê NT + 1 Lõi NL` hoặc `1 Cổ Vật Boss`). |
+| **⏱️ Chờ Hồi Máu 6s & Tái Sinh Ấn Cổ** | Nhân vật & thú phải qua **6 giây** không nhận sát thương thực mới tự hồi máu thụ động (không chặn bình máu, thức ăn, Lửa Trại, Lều Chỉ Huy, Unicorn/Phoenix). Rương Ấn Cổ tự hồi lại sau **15 phút**; Quái Tinh Anh có **40%** rơi Ấn Cổ đúng vùng; Tế Đàn Boss hiện sáng nút **E** trên Mobile và chặn triệu hồi trùng. |
+| **🪨 Mảnh Đá Vụn Nhặt Tay & Khởi Đầu Mượt** | Rải rác `loose_stone` trên đất liền & rìa Doanh Trại (bấm **E** hoặc đấm tay không lấy đá + đá lửa + EXP, tự mọc lại sau 50s). Đồng bộ công thức Cuốc Đá & Ống Thổi Mê đầu game. |
 | **🎨 Engine 2.5D HD Pixel Art Thuần** | Tự viết bằng Vanilla JavaScript (`ctx.imageSmoothingEnabled = false`, khóa `DPR <= 1.5` trên Mobile, **0% `ctx.shadowBlur`** và **0% `ctx.filter`**). Offscreen Canvas Cache cho địa hình, cây cối, mỏ quặng, công trình, Trụ Dịch Chuyển, Hòm Đồ & 5 Tế Đàn Boss. |
 | **🚀 Tối Ưu 60–120FPS & Chế Độ Đồ Họa** | Tùy chọn **Đồ họa (`Thấp / Vừa / Cao`)** trong Cài Đặt (tự giảm hạt thời tiết & cỏ trang trí trên điện thoại tầm trung). Pipeline LRU Chunk Cache, Time-Sliced Pre-Warmer, Object Pooling VFX 160 slot, Auto-Unstuck 16 hướng chống kẹt địa hình/trụ dịch chuyển. |
 | **🌍 Đa Thế Giới, Sao Lưu `.json` & Admin** | Quản lý nhiều thế giới **Chơi Đơn & Online Co-op** độc lập (`ark_world_manager_v200.js`). Hỗ trợ **💾 Sao Lưu** & **📂 Khôi Phục Từ File `.json`** tạo thế giới mới an toàn. Phân quyền **Chủ Thế Giới**: mặc định tắt quyền Admin, bật/tắt bằng `/admin`, cấp/thu hồi bằng `/op <tên>`, `/deop <tên>`, xem danh sách `/admins`, chỉnh chờ hồi sinh `/respawn 0\|5\|10`, xem lệnh `/help`. |
@@ -32,7 +36,7 @@ Người chơi khai thác tài nguyên, chế tạo vũ khí – yên cưỡi �
 | **📖 Đồ Giám 64 Loài & 14 Thành Tựu** | Tự động ghi nhận **Đã Gặp / Đã Hạ / Đã Thuần / Cấp Cao Nhất** cho toàn bộ **64 loài** (59 sinh vật + 5 Siêu Boss) kèm tìm kiếm, lọc, khu vực sống, thức ăn ưa thích và điểm mạnh. **14 Thành Tựu** mở khóa **Danh Hiệu** đeo ngay cạnh tên nhân vật. |
 | **🌙 Ánh Sáng Ban Đêm, Thời Tiết & Rung** | Lớp bóng đêm & hang động dịu mắt dùng mặt nạ Offscreen (0% `shadowBlur`) với vòng sáng ấm quanh Lửa Trại, Đuốc Đứng, Trụ Dịch Chuyển, Tế Đàn Boss, Pha Lê & Thú Cơ Khí Aether. **Mưa** dập lửa nhanh & hồi nhẹ thể lực; **Bão Tuyết** & **Khí Nóng** cảnh báo và hao đói nhẹ nếu thiếu giáp phù hợp hoặc lửa ấm. **Rung phản hồi Mobile** (`navigator.vibrate`) có nút bật/tắt trong Cài Đặt. |
 | **🧲 QoL: Hút Từ Rương, Ghim Bản Đồ & Đột Biến** | Nút **🧲 Hút Từ Rương** kiểu ARK S+ trong bàn chế tạo tại Doanh Trại; cắm tối đa **3 ghim chỉ đường** trên Bản Đồ Thế Giới kèm la bàn hướng & khoảng cách; **Đột Biến ấp trứng (`2% → 15%`)** gắn nhãn *Bạch Kim / Hỏa Ngục / Lõi Aether*; sự kiện thế giới mỗi 12 phút (*Mưa Thiên Thạch Aether* / *Thú Tinh Anh Di Cư*). |
-| **🛡️ Offline-First PWA** | Service Worker (`sw.js` — `knhd-cache-v2.2.0`) lưu đệm đầy đủ mã nguồn & tài nguyên để chơi mượt cả khi ngoại tuyến. Hệ thống lưu kép bảo vệ tiến trình từng thế giới. |
+| **🛡️ Offline-First PWA** | Service Worker (`sw.js` — `knhd-cache-v2.2.2`) lưu đệm đầy đủ mã nguồn & tài nguyên để chơi mượt cả khi ngoại tuyến. Hệ thống lưu kép bảo vệ tiến trình từng thế giới. |
 
 ## 🌍 3. Quy Mô Thế Giới & Nội Dung Gameplay
 
@@ -47,15 +51,15 @@ Người chơi khai thác tài nguyên, chế tạo vũ khí – yên cưỡi �
 | **🗺️ Bản Đồ & Địa Hình** | **12 Vùng + 6 Hang + 6 Tầng** | Các khu vực đã được mở rộng không gian, liên kết đối xứng 2 chiều, dải chuyển giao sinh thái 240px mượt mà ở biên, **Dung Nham** đi qua được và gây bỏng mất máu theo thời gian (miễn nhiễm thú hệ Lửa & khi bay). |
 | **🏕️ Doanh Trại & Dã Chiến** | **9 Công Trình + 6 Dã Chiến** | 9 công trình Doanh Trại nâng cấp **Lv.1 ➔ Lv.10** + 6 công trình đặt tự do ngoài trời. |
 
-### 🔥 5 Siêu Boss Huyền Thoại (Đã Cân Bằng v2.1.5 — Scaling +35% HP/Đồng Đội Online)
+### 🔥 5 Siêu Boss Huyền Thoại (Đã Cân Bằng v2.2.2 cho Đội Hình 5–20 Thú — Scaling +35% HP/Đồng Đội Online)
 
 | Siêu Boss | Cấp | HP Cơ Bản | ATK | Giáp | Khu Vực Triệu Hồi |
 | --- | --- | --- | --- | --- | --- |
-| 🕷️ **Nữ Hoàng Độc Tơ Arachne** | `Lv.160` | `45.000` | `260` | `45` | Đầm Lầy Độc Chướng (`swamp`) |
-| 🦍 **Cự Viên Băng Đỉnh Wendigo** | `Lv.200` | `75.000` | `360` | `55` | Đỉnh Tuyết Vĩnh Cửu (`snow_peaks`) |
-| 🐉 **Hỏa Long Vương Ignis Rex** | `Lv.240` | `115.000` | `480` | `65` | Vùng Núi Lửa Tro Tàn (`volcano_ash`) |
-| 🦑 **Thủy Thần Vực Thẳm Leviathan** | `Lv.270` | `155.000` | `580` | `75` | Vùng Biển Sâu Thẳm (`deep_ocean`) |
-| ⚙️ **Thần Lõi Tối Thượng Chronos Prime** | `Lv.320` | `240.000` | `740` | `90` | Tàn Tích Kỷ Nguyên Thép (`steel_ruins`) |
+| 🕷️ **Nữ Hoàng Độc Tơ Arachne** | `Lv.160` | `120.000` | `280` | `45` | Đầm Lầy Độc Chướng (`swamp`) |
+| 🦍 **Cự Viên Băng Đỉnh Wendigo** | `Lv.200` | `195.000` | `380` | `55` | Đỉnh Tuyết Vĩnh Cửu (`snow_peaks`) |
+| 🐉 **Hỏa Long Vương Ignis Rex** | `Lv.240` | `290.000` | `480` | `65` | Vùng Núi Lửa Tro Tàn (`volcano_ash`) |
+| 🦑 **Thủy Thần Vực Thẳm Leviathan** | `Lv.270` | `380.000` | `580` | `75` | Vùng Biển Sâu Thẳm (`deep_ocean`) |
+| ⚙️ **Thần Lõi Tối Thượng Chronos Prime** | `Lv.320` | `550.000` | `720` | `90` | Tàn Tích Kỷ Nguyên Thép (`steel_ruins`) |
 
 ## 🎮 4. Hướng Dẫn Điều Khiển (PC & Mobile)
 
@@ -120,7 +124,7 @@ python3 -m http.server 8080
 # hoặc: npx serve -l 8080 .
 ```
 
-Mở **`http://localhost:8080`** (hoặc truy cập trực tiếp GitHub Pages). Trên trình duyệt, chọn **Cài đặt ứng dụng / Thêm vào màn hình chính** để chơi toàn màn hình và hỗ trợ **Offline 100%** qua Service Worker `knhd-cache-v2.2.0`.
+Mở **`http://localhost:8080`** (hoặc truy cập trực tiếp GitHub Pages). Trên trình duyệt, chọn **Cài đặt ứng dụng / Thêm vào màn hình chính** để chơi toàn màn hình và hỗ trợ **Offline 100%** qua Service Worker `knhd-cache-v2.2.2`.
 
 <div align="center">
 

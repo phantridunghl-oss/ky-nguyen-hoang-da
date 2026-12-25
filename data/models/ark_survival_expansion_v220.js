@@ -956,6 +956,14 @@
               📍 <b>Khu vực:</b> ${escHtml(zones)}<br>
               🍖 <b>Thuần hóa / Ưa thích:</b> ${escHtml(methodLbl)}${pref ? ` • ${pref.icon} ${escHtml(pref.name)}` : ''}<br>
               💪 <b>Điểm mạnh:</b> ${escHtml(inferStrengths(selSp))}<br>
+              ${(() => {
+                const sk = KNG.ArkCreatureSkillsV222 && KNG.ArkCreatureSkillsV222.getSkillInfo ? KNG.ArkCreatureSkillsV222.getSkillInfo(selSp.id) : null;
+                if (!sk) return '';
+                const line = [];
+                if (sk.skill) line.push(`${sk.skill.icon} <b>${escHtml(sk.skill.name)}</b> (CD ${sk.skill.cd}s): ${escHtml(sk.skill.desc)}`);
+                if (sk.passiveText) line.push(`★ ${escHtml(sk.passiveText)}`);
+                return `⚡ <b>Kỹ năng đặc biệt:</b> ${line.join(' • ')}<br>`;
+              })()}
               📊 <b>Ghi nhận:</b> Gặp <b>${rec.seen || 0}</b> • Hạ <b>${rec.killed || 0}</b> • Thuần <b>${rec.tamed || 0}</b> • Cấp cao nhất: <b>${rec.maxLv ? 'Lv.' + rec.maxLv : '—'}</b>
             </div>
           </div>

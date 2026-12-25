@@ -2055,6 +2055,9 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
     const cullX = effVw * 0.5 + 120;
     const cullY = effVh * 0.5 + 140;
     const plRef = state.player;
+    if (window.KNG.ArkCreatureSkillsV222 && window.KNG.ArkCreatureSkillsV222.renderDomains) {
+      window.KNG.ArkCreatureSkillsV222.renderDomains(ctx, state, t);
+    }
     const pushDraw = (y, kind, ref) => {
       let slot = _drawPool[drawCount];
       if (!slot) { slot = { y: 0, kind: 0, ref: null }; _drawPool[drawCount] = slot; }
@@ -2549,6 +2552,8 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           drawShadow(ctx, pet.x, pet.y, pet.resting ? 18 : 15, 6.5, isFly && !pet.resting ? 0.20 : 0.34);
         }
         const petSinkY = (pTf144 && petInWater) ? pTf144.waterSinkY : 0;
+        const petStealth = !!(pet._v222 && pet._v222.stealthTimer > 0);
+        if (petStealth) { ctx.save(); ctx.globalAlpha = 0.28; }
         const petCutY = (P1Pet && pTf144 && petInWater) ? P1Pet.beginWaterSubmersionClip(ctx, pet.y, pTf144.clipBottomRatio, sz) : null;
         const renderedPet = typeof R.tryDrawCustomCreature === 'function' && R.tryDrawCustomCreature(ctx, pet, {
           spec: sp, x: pet.x, y: pet.y, waterSinkY: petSinkY, time: t, quality: q,
@@ -2581,6 +2586,20 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
             }
           }
         }
+        if (petStealth) ctx.restore();
+        if (window.KNG.ArkCreatureSkillsV222 && window.KNG.ArkCreatureSkillsV222.renderPetSkillOverlays) {
+          window.KNG.ArkCreatureSkillsV222.renderPetSkillOverlays(ctx, pet, pet.x, pet.y + bob + petSinkY, t);
+        }
+        if (pet.mutations && pet.mutations.colorHex) {
+          ctx.save();
+          ctx.strokeStyle = pet.mutations.colorHex;
+          ctx.lineWidth = 1.6;
+          ctx.globalAlpha = 0.72;
+          ctx.beginPath();
+          ctx.ellipse(pet.x, pet.y + 3 + bob, 19, 7, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
         if (state.interactCandidate && state.interactCandidate === pet) {
           ctx.save();
           ctx.strokeStyle = 'rgba(255,224,102,0.88)'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
@@ -2592,8 +2611,10 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           ctx.restore();
         }
         const icons = window.KNG.Taming ? window.KNG.Taming.getBehaviorIcons(pet) : '';
+        const mutBadge = (pet.mutations && pet.mutations.colorHex) ? '🧬' : '';
+        const alphaBadge = pet._isPackAlpha ? '👑' : '';
         const hasPts = ((pet.pendingPts || 0) + (pet.statPts || 0)) > 0;
-        drawNameplate(ctx, pet.x, pet.y - sz * 0.76 + bob, pet.lv, (pet.imprinted ? '★' : '') + pet.name, pet.hp, pet.maxHp, { prefix: icons, gender: pet.gender, mateBoost: pet.mateBoost, hasPendingPts: hasPts, statusText: pet.resting ? '💤' : '', nameColor: '#7cffb2', barColor: '#42e88a' });
+        drawNameplate(ctx, pet.x, pet.y - sz * 0.76 + bob, pet.lv, (pet.imprinted ? '★' : '') + alphaBadge + mutBadge + pet.name, pet.hp, pet.maxHp, { prefix: icons, gender: pet.gender, mateBoost: pet.mateBoost, hasPendingPts: hasPts, statusText: pet.resting ? '💤' : '', nameColor: (pet.mutations && pet.mutations.colorHex) ? pet.mutations.colorHex : '#7cffb2', barColor: '#42e88a' });
       } else if (_kind === 10) {
         const peer = _ref;
         const h = window.KNG.HEROES.find(x => x.id === peer.heroId) || window.KNG.HEROES[0];
@@ -2715,6 +2736,9 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
             riderX = p.x; riderY = p.y - 30 + flyOff + dropOff + climbOff + swimBob + mSinkY;
           }
           renderMountSprite(msp);
+          if (window.KNG.ArkCreatureSkillsV222 && window.KNG.ArkCreatureSkillsV222.renderPetSkillOverlays) {
+            window.KNG.ArkCreatureSkillsV222.renderPetSkillOverlays(ctx, state.activePet, p.x, p.y + flyOff + dropOff + mSinkY, t);
+          }
           if (state.activePet._lockedBodyTf) {
             lockedMountTf = state.activePet._lockedBodyTf;
             if (lockedMountTf.saddle && Number.isFinite(lockedMountTf.saddle.x) && Number.isFinite(lockedMountTf.saddle.y)) {
@@ -3046,6 +3070,9 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       ctx.restore();
     });
     // Render Tactical Whistle Markers (ARK green chevron flash ~1.8s & red attack reticle ~2.0s)
+    if (window.KNG.ArkCreatureSkillsV222 && window.KNG.ArkCreatureSkillsV222.renderBeamsAndOverlays) {
+      window.KNG.ArkCreatureSkillsV222.renderBeamsAndOverlays(ctx, state, t);
+    }
     if (state.rallyPoint && state.rallyPoint.zoneId === state.zoneId && state.rallyPoint.until > state.time) {
       const rp = state.rallyPoint;
       const dur = rp.maxDur || 1.8;
