@@ -1,420 +1,718 @@
-﻿/**
+/**
  * Đường dẫn lưu file: data/models/model_boss_chronos_prime.js
- * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #49 (Đợt 10 — 5 Siêu Boss Huyền Thoại)
- * Siêu Boss: Thần Lõi Chronos Prime (id: 'boss_chronos_prime') — Hệ Cạn | Trùm Tối Thượng Lv.100 (Mecha Laser + Lôi Điện Lightning)
+ * Kỷ Nguyên Hoang Dã: Ký Ức Thép — Model Nâng Cấp #49 (5 Siêu Boss Huyền Thoại — Trùm Tối Thượng Thần Lõi Chronos Prime)
+ * Siêu Boss: Thần Lõi Chronos Prime (id: 'boss_chronos_prime') — Hệ Cạn | Trùm Tối Thượng Lv.100 | Mecha Laser & Lôi Điện (Lightning)
  * Chuẩn v1.8.9 HD Pixel Art 2.5D Tự Nhiên & Sống Động (120-240FPS+, 0% ctx.shadowBlur):
- * - Khai thác đầy đủ creature_model_engine.js v1.8.9: grid 64x64 (Siêu Boss Tối Thượng uy nghi nhất game, displayW/H = 128x128),
- *   weightClass 'colossal', limbCount 2 (cặp đùi piston Titan bọc giáp vàng kim + đôi tay 2 vuốt năng lượng), Pre-baked Sheet
- *   (6 frame) + drawLive qua Offscreen Canvas 64x64 tái sử dụng (0 cấp phát mỗi frame, 0% shadowBlur).
- * - Giải phẫu đặc trưng: Cánh tản nhiệt năng lượng Chronos xòe hình vương miện sau lưng + Cặp Đại Pháo Railgun Laser hạng nặng
- *   gắn 2 vai phát sáng lôi điện (#00f7ff, +15% điểm nhấn), hộp sọ Bạo Chúa Cơ Khí đội vương miện hoàng kim 3 nhánh (#f0c850),
- *   kính visor lôi điện sắc lạnh kèm điểm phản quang 1px, Lõi Thời Gian Chronos rực sáng giữa ngực & lưng, giáp titan xanh đêm
- *   3 sắc độ thể tích (#263854), đùi piston bên xa tối hơn ~20% tạo chiều sâu 2.5D và đuôi tụ điện lôi điện.
- * - Chuyển động cơ khí sống động Siêu Boss: Bước 2 chân piston nặng nề bám đất (gait.limbs), đuôi tụ điện phân đốt giữ thăng
- *   bằng lệch pha (tailSegments), nhịp xung Lõi Thời Gian & cánh tản nhiệt (breath.ribShiftY), xung quét kính visor khi blink
- *   (idle_b), đảo đầu quét mục tiêu (glance), đòn SONG PHÁO RAILGUN LASER & HÀM THỦY LỰC LÔI ĐIỆN 3 pha (Anticipation: gồng trụ
- *   tụ sáng Lõi Chronos & nạp điện nòng pháo vai -> Strike: chúi thân mở ngoác hàm thủy lực đồng bộ cặp Đại Pháo vai lóe chớp
- *   sét trắng-xanh cực nét ngay muzzleAnchor -> Recoil), hitFlash, KO (sập nguồn EMP đổ nghiêng, tắt toàn bộ cánh tản nhiệt,
- *   pháo vai, Lõi Chronos & kính visor) & xác Titan (isCorpse).
- * - Giữ trọn vẹn touchRadius (76px), headAnchor, spineAnchor/saddleAnchor, mouthAnchor & muzzleAnchor 4 hướng.
+ * - Khung chữ nhật Siêu Boss Tối Thượng 128x80 -> 204x128px đúng uy nghi vị Thần Cơ Khí Lv.100 (HP 26000, ATK 158, Scale 2.7):
+ *   cánh tản nhiệt năng lượng Chronos xòe hình vầng hào quang 5 lá viền vàng kim (#f0c850) sau lưng, cặp Đại Pháo Railgun
+ *   Laser gắn 2 vai phát sáng lôi điện (#00f7ff), hộp sọ Bạo Chúa Cơ Khí đội vương miện hoàng kim 3 nhánh, Lõi Thời Gian
+ *   Chronos lục giác rực sáng giữa ngực & lưng, giáp titan xanh đêm (#263854) đổ bóng 4 sắc độ thể tích, cặp đùi piston
+ *   Titan bọc giáp vàng kim và đuôi tụ điện chẻ đôi phát tia sét; 0% khối hộp chữ nhật thô.
+ * - Góc ngang (left/right): cặp đùi xa, pháo vai xa, dải cánh hào quang xa & tay 2 vuốt xa tối hơn 21% (0.79x) lệch pha 5px
+ *   tạo chiều sâu 2.5D; đáy bàn chân chạm chuẩn đáy khung (maxY = 78 = CELL_H - 2 -> footGap = 0 trên cả 4 hướng ở idle_a).
+ * - Đòn Song Pháo Railgun Laser & Hàm Lôi Điện 3 pha (Anticipation: gồng trụ tụ sáng Lõi Chronos & nạp điện nòng pháo ->
+ *   Strike: chúi thân há ngoác hàm thủy lực đồng bộ cặp Đại Pháo vai lóe chớp sét trắng-xanh ngay muzzleAnchor -> Recoil),
+ *   chuẩn hóa 4 hướng headAnchor / spineAnchor / saddleAnchor / mouthAnchor / muzzleAnchor.
+ * - Hỗ trợ đầy đủ dạng Mini-Chronos dễ thương (isBaby: vương miện vàng nhỏ, cánh hào quang mini, mắt visor to 2 đốm sáng,
+ *   đèn má hồng), phân biệt đực/cái, biến thể nguyên tố, HitFlash & KO sập nguồn EMP đổ nghiêng.
  */
-(function () {
+(function (global) {
   'use strict';
 
-  window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
+  global.CUSTOM_CREATURE_MODELS = global.CUSTOM_CREATURE_MODELS || {};
 
-  // Scratch Offscreen Canvas 64x64 tái sử dụng duy nhất cho drawLive (0 cấp phát mỗi frame, 0% shadowBlur)
-  const CELL_W = 64;
-  const CELL_H = 64;
-  const LIVE_CELL = document.createElement('canvas');
-  LIVE_CELL.width = CELL_W;
-  LIVE_CELL.height = CELL_H;
-  const LIVE_CELL_CTX = LIVE_CELL.getContext('2d');
-  if (LIVE_CELL_CTX) LIVE_CELL_CTX.imageSmoothingEnabled = false;
+  const CELL_W = 128;
+  const CELL_H = 80;
+  const DISPLAY_W = 204;
+  const DISPLAY_H = 128;
 
-  const LIVE_MASK = document.createElement('canvas');
-  LIVE_MASK.width = CELL_W;
-  LIVE_MASK.height = CELL_H;
-  const LIVE_MASK_CTX = LIVE_MASK.getContext('2d');
-  if (LIVE_MASK_CTX) LIVE_MASK_CTX.imageSmoothingEnabled = false;
+  // Scratch Offscreen Canvas tái sử dụng duy nhất cho drawLive (0 cấp phát mỗi frame, 0% shadowBlur)
+  const LIVE_CELL = (typeof document !== 'undefined') ? document.createElement('canvas') : null;
+  const LIVE_MASK = (typeof document !== 'undefined') ? document.createElement('canvas') : null;
+  const LIVE_OUT = (typeof document !== 'undefined') ? document.createElement('canvas') : null;
+  let LIVE_CELL_CTX = null;
+  let LIVE_MASK_CTX = null;
+  let LIVE_OUT_CTX = null;
 
-  const LIVE_OUT = document.createElement('canvas');
-  LIVE_OUT.width = CELL_W;
-  LIVE_OUT.height = CELL_H;
-  const LIVE_OUT_CTX = LIVE_OUT.getContext('2d');
-  if (LIVE_OUT_CTX) LIVE_OUT_CTX.imageSmoothingEnabled = false;
-
-  function px(ctx, x, y, w, h, color) {
-    ctx.fillStyle = color;
-    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  if (LIVE_CELL && LIVE_MASK && LIVE_OUT) {
+    LIVE_CELL.width = CELL_W; LIVE_CELL.height = CELL_H;
+    LIVE_MASK.width = CELL_W; LIVE_MASK.height = CELL_H;
+    LIVE_OUT.width = CELL_W;  LIVE_OUT.height = CELL_H;
+    LIVE_CELL_CTX = LIVE_CELL.getContext('2d');
+    LIVE_MASK_CTX = LIVE_MASK.getContext('2d');
+    LIVE_OUT_CTX = LIVE_OUT.getContext('2d');
+    if (LIVE_CELL_CTX) LIVE_CELL_CTX.imageSmoothingEnabled = false;
+    if (LIVE_MASK_CTX) LIVE_MASK_CTX.imageSmoothingEnabled = false;
+    if (LIVE_OUT_CTX) LIVE_OUT_CTX.imageSmoothingEnabled = false;
   }
 
-  /**
-   * Dựng hình giải phẫu Siêu Boss Thần Lõi Chronos Prime HD Pixel Art 2.5D vào cell 64x64
-   * (dùng chung cho Pre-baked Sheet 6 frame & drawLive 120-240FPS+)
-   */
-  function renderBossChronosPrimePose(ctx, dir, pose, pal, shading) {
-    const drawVRect = (shading && shading.drawVolumetricRect)
-      ? shading.drawVolumetricRect
-      : (c, x, y, w, h, p) => px(c, x, y, w, h, typeof p === 'string' ? p : p.base);
-    const drawVEllipse = (shading && shading.drawVolumetricEllipse)
-      ? shading.drawVolumetricEllipse
-      : (c, cx, cy, rx, ry, p) => px(c, cx - rx, cy - ry, rx * 2, ry * 2, typeof p === 'string' ? p : p.base);
-    const farColor = (shading && shading.farLimbColor) ? shading.farLimbColor : (hex) => hex;
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : (v > hi ? hi : v);
+  }
 
-    const hullTones = {
-      base: pal.base,
-      midShadow: pal.midShadow || pal.dark,
-      deep: pal.deep,
-      rimHighlight: pal.rimHighlight || pal.light,
-      farBase: pal.farBase || farColor(pal.base, 0.20),
-      farMidShadow: pal.farMidShadow || farColor(pal.midShadow || pal.dark, 0.20),
-      farRim: pal.farRim || farColor(pal.rimHighlight || pal.light, 0.20)
+  // Giữ toàn bộ pixel vẽ bên trong biên an toàn [1..CELL_W-2] x [1..CELL_H-2]
+  function px(ctx, x, y, w, h, color) {
+    let rx = Math.round(x);
+    let ry = Math.round(y);
+    let rw = Math.round(w);
+    let rh = Math.round(h);
+    if (rw <= 0 || rh <= 0) return;
+    if (rx < 1) { rw -= (1 - rx); rx = 1; }
+    if (ry < 1) { rh -= (1 - ry); ry = 1; }
+    if (rx + rw > CELL_W - 1) rw = (CELL_W - 1) - rx;
+    if (ry + rh > CELL_H - 1) rh = (CELL_H - 1) - ry;
+    if (rw <= 0 || rh <= 0) return;
+    ctx.fillStyle = color;
+    ctx.fillRect(rx, ry, rw, rh);
+  }
+
+  function hexToRgb(hex) {
+    if (!hex || typeof hex !== 'string' || hex[0] !== '#') return { r: 38, g: 56, b: 84 };
+    const h = hex.length === 4
+      ? hex[1] + hex[1] + hex[2] + hex[2] + hex[3] + hex[3]
+      : hex.slice(1, 7);
+    const n = parseInt(h, 16);
+    if (isNaN(n)) return { r: 38, g: 56, b: 84 };
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+  }
+
+  function rgbToHex(r, g, b) {
+    const cr = clamp(Math.round(r), 0, 255);
+    const cg = clamp(Math.round(g), 0, 255);
+    const cb = clamp(Math.round(b), 0, 255);
+    return '#' + ((1 << 24) | (cr << 16) | (cg << 8) | cb).toString(16).slice(1);
+  }
+
+  function scaleColor(hex, factor) {
+    const c = hexToRgb(hex);
+    return rgbToHex(c.r * factor, c.g * factor, c.b * factor);
+  }
+
+  function mixColor(hexA, hexB, t) {
+    const a = hexToRgb(hexA);
+    const b = hexToRgb(hexB);
+    const k = clamp(t, 0, 1);
+    return rgbToHex(
+      a.r + (b.r - a.r) * k,
+      a.g + (b.g - a.g) * k,
+      a.b + (b.b - a.b) * k
+    );
+  }
+
+  function buildPalette(pal) {
+    const p = pal || {};
+    const base = p.base || p.body || '#263854';
+    const rim = p.rimHighlight || p.light || mixColor(base, '#b8d4f7', 0.46);
+    const mid = p.midShadow || p.dark || scaleColor(base, 0.70);
+    const deep = p.deep || scaleColor(base, 0.42);
+    const steel = mixColor(base, '#e8f4ff', 0.64);
+    const belly = p.belly || mixColor(base, '#8caad1', 0.36);
+    const bellyDark = scaleColor(belly, 0.72);
+
+    const elemId = p.elemId || p.element || null;
+    let bolt = p.accent || '#00f7ff';
+    let boltCore = '#f2ffff';
+    let boltMid = '#00a3d6';
+    let boltDark = '#004c73';
+
+    if (elemId === 'fire') {
+      bolt = '#ff8533';
+      boltCore = '#fff2d9';
+      boltMid = '#d44615';
+      boltDark = '#701d05';
+    } else if (elemId === 'ice') {
+      bolt = '#9cfaff';
+      boltCore = '#f5ffff';
+      boltMid = '#28add6';
+      boltDark = '#115875';
+    } else if (elemId === 'poison' || elemId === 'shadow') {
+      bolt = '#cf7aff';
+      boltCore = '#f8eaff';
+      boltMid = '#8538bf';
+      boltDark = '#44146b';
+    }
+
+    return {
+      rim,
+      base,
+      mid,
+      deep,
+      steel,
+      belly,
+      bellyDark,
+      gold: '#f0c850',
+      goldHot: '#fff6c2',
+      goldMid: '#b5871b',
+      goldDeep: '#664907',
+      farGold: scaleColor('#f0c850', 0.79),
+      joint: '#101826',
+      piston: '#cce0f7',
+      pistonShadow: '#6d85a3',
+      teeth: '#edf6ff',
+      farRim: scaleColor(rim, 0.79),
+      farBase: scaleColor(base, 0.79),
+      farMid: scaleColor(mid, 0.79),
+      farDeep: scaleColor(deep, 0.79),
+      farSteel: scaleColor(steel, 0.79),
+      farBolt: scaleColor(bolt, 0.77),
+      bolt,
+      boltCore,
+      boltMid,
+      boltDark,
+      deadMetal: '#1d2736',
+      visorBg: '#09111f',
+      cheekPink: '#ff7aa8',
+      outline: p.outline || '#070b14'
     };
+  }
 
-    const gold = '#f0c850';          // Viền giáp & vương miện hoàng kim Kỷ Nguyên Thép
-    const goldDark = '#b8922e';      // Mặt bóng viền hoàng kim
-    const steel = '#b5d0e8';         // Viền thép sắc nét, nòng railgun & răng cưa titan
-    const neon = pal.accent || '#00f7ff';
-    const neonD = pal.accentDark || '#0099b8';
-    const core = '#ffffff';          // Lõi chùm tia laser / tia sét trắng chói
-
-    const isKO = !!pose.isKO;
-    const isPulse = !!pose.isBlink;
-    const isAtk = !!pose.isAtk;
-    const ant = pose.anticipation || 0;
-    const str = pose.strike || 0;
-    const rec = pose.recoil || 0;
-    const bobY = Math.round(pose.breathY || 0);
-    const glanceX = pose.glanceX || 0;
-    const glanceY = pose.glanceY || 0;
-    const legA = pose.legA || 0;
-    const legB = pose.legB || 0;
-    const tailSeg0 = pose.tailSeg0 || 0;
-    const tailSeg1 = pose.tailSeg1 || 0;
-
-    const laserPhase = isAtk && str > 0.18;
-    const chargePhase = isAtk && (ant > 0.15 || laserPhase);
-    const glow = (chargePhase || isPulse) ? core : neon;
-
-    // ========= 1. TRẠNG THÁI SẬP NGUỒN EMP / BẠI TRẬN (KO_DOWN) =========
-    // Thân Titan đổ nghiêng, cánh tản nhiệt lưng, đại pháo vai, Lõi Chronos & kính visor tắt tối hoàn toàn
-    if (isKO) {
-      if (dir === 'left') {
-        ctx.translate(CELL_W, 0);
-        ctx.scale(-1, 1);
+  // Vẽ khối elip hữu cơ 4 sắc độ thể tích (0% khối hộp thô)
+  function drawOrganicEllipse(ctx, cx, cy, rx, ry, rimC, baseC, midC, deepC) {
+    const irx = Math.max(1, Math.round(rx));
+    const iry = Math.max(1, Math.round(ry));
+    for (let dy = -iry; dy <= iry; dy++) {
+      const ny = dy / (iry + 0.35);
+      const span = Math.sqrt(Math.max(0, 1 - ny * ny));
+      const halfW = Math.round(irx * span);
+      if (halfW <= 0) continue;
+      const y = cy + dy;
+      let col = baseC;
+      if (ny < -0.52) col = rimC;
+      else if (ny > 0.56) col = deepC;
+      else if (ny > 0.18) col = midC;
+      px(ctx, cx - halfW, y, halfW * 2, 1, col);
+      if (ny >= -0.52 && ny < -0.15 && halfW >= 3) {
+        px(ctx, cx - halfW + 1, y, Math.max(1, Math.round(halfW * 0.9)), 1, rimC);
       }
-
-      // Đuôi tụ điện tắt tối bên trái
-      drawVRect(ctx, 2, 41, 15, 6, hullTones, { far: true, rimTop: false });
-      px(ctx, 5, 40, 9, 2, '#223142');
-
-      // Cánh tản nhiệt lưng & đại pháo vai tắt nguồn
-      px(ctx, 16, 22, 4, 10, hullTones.midShadow);
-      px(ctx, 22, 19, 4, 13, hullTones.midShadow);
-      px(ctx, 28, 22, 14, 6, hullTones.midShadow);
-      px(ctx, 38, 23, 6, 3, '#1a2533');
-
-      // Thân giáp Titan đổ nghiêng & Lõi Chronos tắt tối (đùi xa tối ~20%)
-      drawVRect(ctx, 14, 31, 27, 16, hullTones, { rimTop: true });
-      px(ctx, 16, 31, 23, 3, gold);
-      px(ctx, 15, 43, 25, 4, hullTones.midShadow);
-      px(ctx, 24, 36, 8, 6, '#1a2533');
-      drawVRect(ctx, 18, 46, 10, 9, hullTones, { far: true, rimTop: false });
-      drawVRect(ctx, 30, 46, 10, 9, hullTones, { rimTop: true });
-      px(ctx, 31, 53, 9, 2, gold);
-
-      // Hộp sọ Thần Lõi đội vương miện vàng & kính visor tắt tối bên phải
-      drawVRect(ctx, 38, 30, 18, 14, hullTones, { rimTop: true });
-      px(ctx, 40, 27, 12, 4, gold);
-      px(ctx, 45, 34, 6, 3, '#141d26');
-      px(ctx, 47, 40, 9, 4, hullTones.deep);
-      px(ctx, 48, 40, 2, 2, steel);
-      px(ctx, 52, 40, 2, 2, steel);
-      return;
     }
+  }
 
-    // ========= 2. HƯỚNG CHÍNH DIỆN (DOWN) =========
-    if (dir === 'down') {
-      const lY = Math.round(legA);
-      const rY = Math.round(legB);
-      const headX = Math.round(glanceX * 0.9);
-      const lungeY = Math.round(-ant * 1.2 + str * 2.4 - rec * 0.7);
-      const wingSpread = chargePhase ? 1 : 0;
-
-      // CÁNH TẢN NHIỆT NĂNG LƯỢNG CHRONOS XÒE SAU LƯNG (+15% ĐIỂM NHẤN!)
-      px(ctx, 4 - wingSpread,  8  + bobY, 15, 5, hullTones.midShadow);
-      px(ctx, 5 - wingSpread,  9  + bobY, 12, 3, neon);
-      px(ctx, 7 - wingSpread,  15 + bobY, 13, 4, hullTones.midShadow);
-      px(ctx, 8 - wingSpread,  16 + bobY, 10, 2, glow);
-
-      px(ctx, 45 + wingSpread, 8  + bobY, 15, 5, hullTones.midShadow);
-      px(ctx, 47 + wingSpread, 9  + bobY, 12, 3, neon);
-      px(ctx, 44 + wingSpread, 15 + bobY, 13, 4, hullTones.midShadow);
-      px(ctx, 46 + wingSpread, 16 + bobY, 10, 2, glow);
-
-      // CẶP ĐẠI PHÁO RAILGUN LASER HẠNG NẶNG GẮN 2 VAI CHĨA THẲNG PHÍA TRƯỚC!
-      const recoilY = Math.round(-rec * 1.5);
-      drawVRect(ctx, 10, 19 + bobY + recoilY, 8, 11, hullTones, { rimTop: true });
-      px(ctx, 11, 20 + bobY + recoilY, 6, 8, steel);
-      px(ctx, 12, 23 + bobY + recoilY, 4, 6, chargePhase ? core : neon);
-      px(ctx, 11, 19 + bobY + recoilY, 6, 2, gold);
-
-      drawVRect(ctx, 46, 19 + bobY + recoilY, 8, 11, hullTones, { rimTop: true });
-      px(ctx, 47, 20 + bobY + recoilY, 6, 8, steel);
-      px(ctx, 48, 23 + bobY + recoilY, 4, 6, chargePhase ? core : neon);
-      px(ctx, 47, 19 + bobY + recoilY, 6, 2, gold);
-
-      // Thân giáp Titan đồ sộ 2.5D & LÕI THỜI GIAN CHRONOS RỰC SÁNG GIỮA NGỰC
-      drawVEllipse(ctx, 32, 33 + bobY, 15, 11, hullTones, { rimTop: true });
-      px(ctx, 19, 22 + bobY, 26, 3, hullTones.rimHighlight);
-      px(ctx, 18, 39 + bobY, 28, 5, hullTones.midShadow);
-      // Khung vàng kim & Lõi Chronos trung tâm
-      px(ctx, 25, 29 + bobY, 14, 11, gold);
-      px(ctx, 25, 38 + bobY, 14, 2, goldDark);
-      px(ctx, 26, 30 + bobY, 12, 9, hullTones.deep);
-      px(ctx, 27, 31 + bobY, 10, 7, neon);
-      px(ctx, 29, 32 + bobY, 6, 5, glow);
-
-      // Cặp tay trước 2 vuốt năng lượng
-      drawVRect(ctx, 13, 33 + bobY, 6, 6, hullTones, { far: true, rimTop: true });
-      px(ctx, 12, 38 + bobY, 5, 4, neon);
-      drawVRect(ctx, 45, 33 + bobY, 6, 6, hullTones, { far: true, rimTop: true });
-      px(ctx, 47, 38 + bobY, 5, 4, neon);
-
-      // Cặp đùi piston Titan siêu nặng bọc giáp vàng kim
-      drawVRect(ctx, 15, 41 + bobY + lY, 11, 16, hullTones, { rimTop: true });
-      px(ctx, 16, 42 + bobY + lY, 9, 4, gold);
-      px(ctx, 19, 47 + bobY + lY, 3, 6, neon);
-      px(ctx, 14, 55 + bobY + lY, 12, 4, hullTones.deep);
-      px(ctx, 15, 57 + bobY + lY, 3, 2, steel);
-      px(ctx, 22, 57 + bobY + lY, 3, 2, steel);
-
-      drawVRect(ctx, 38, 41 + bobY + rY, 11, 16, hullTones, { rimTop: true });
-      px(ctx, 39, 42 + bobY + rY, 9, 4, gold);
-      px(ctx, 42, 47 + bobY + rY, 3, 6, neon);
-      px(ctx, 38, 55 + bobY + rY, 12, 4, hullTones.deep);
-      px(ctx, 39, 57 + bobY + rY, 3, 2, steel);
-      px(ctx, 46, 57 + bobY + rY, 3, 2, steel);
-
-      // HỘP SỌ THẦN LÕI ĐỘI VƯƠNG MIỆN HOÀNG KIM 3 NHÁNH (+15% ĐIỂM NHẤN!)
-      const hy = 9 + bobY + lungeY + Math.round(glanceY * 0.5);
-      // Vương miện hoàng kim 3 nhánh rực sáng lôi điện
-      px(ctx, 20 + headX, hy - 5, 4, 7, gold);
-      px(ctx, 29 + headX, hy - 7, 6, 9, gold);
-      px(ctx, 31 + headX, hy - 6, 2, 5, glow);
-      px(ctx, 40 + headX, hy - 5, 4, 7, gold);
-
-      // Khối hộp sọ Titan vuông dày 2.5D
-      drawVRect(ctx, 18 + headX, hy, 28, 16, hullTones, { rimTop: true });
-      px(ctx, 20 + headX, hy, 24, 3, steel);
-      // Kính visor ngang xuyên mặt sắc lạnh + điểm phản quang 1px & xung quét blink
-      px(ctx, 19 + headX, hy + 5, 26, 4, hullTones.deep);
-      if (isPulse && !isAtk) {
-        px(ctx, 20 + headX, hy + 6, 24, 1, neon);
-        px(ctx, 28 + headX, hy + 6, 8, 1, core);
-      } else {
-        px(ctx, 20 + headX, hy + 6, 24, 2, neon);
-        px(ctx, 26 + headX, hy + 6, 12, 2, core);
-        px(ctx, 21 + headX, hy + 6, 1, 1, core);
-      }
-
-      // Bộ hàm thủy lực tích hợp Lò Phóng Laser Lôi Điện ngay muzzleAnchor!
-      const jawOpen = laserPhase ? 8 : (ant > 0.15 ? 4 : (isPulse ? 3 : 2));
-      px(ctx, 21 + headX, hy + 14, 22, 3 + jawOpen, hullTones.deep);
-      if (laserPhase) {
-        // Chùm tia tụ năng lượng trong hàm & 2 đại pháo vai lóe chớp trắng-xanh!
-        px(ctx, 23 + headX, hy + 15, 18, 6, neon);
-        px(ctx, 27 + headX, hy + 16, 10, 5, core);
-        px(ctx, 11, 28 + bobY + recoilY, 6, 4, core);
-        px(ctx, 47, 28 + bobY + recoilY, 6, 4, core);
-      } else if (ant > 0.15) {
-        px(ctx, 26 + headX, hy + 15, 12, 3, neon);
-        px(ctx, 29 + headX, hy + 16, 6, 2, core);
-      }
-      // Răng cưa titan trên
-      px(ctx, 22 + headX, hy + 14, 3, 3, core);
-      px(ctx, 28 + headX, hy + 14, 2, 3, steel);
-      px(ctx, 34 + headX, hy + 14, 2, 3, steel);
-      px(ctx, 39 + headX, hy + 14, 3, 3, core);
-      // Hàm dưới viền vàng kim
-      px(ctx, 22 + headX, hy + 16 + jawOpen, 20, 4, hullTones.midShadow);
-      px(ctx, 24 + headX, hy + 17 + jawOpen, 16, 2, gold);
-      return;
+  function drawTapered(ctx, x0, y0, x1, y1, t0, t1, cMain, cTip) {
+    const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+    for (let s = 0; s <= steps; s++) {
+      const u = s / steps;
+      const sx = Math.round(x0 + (x1 - x0) * u);
+      const sy = Math.round(y0 + (y1 - y0) * u);
+      const th = Math.max(1, Math.round(t0 + (t1 - t0) * u));
+      px(ctx, sx, sy, th, th, u > 0.68 ? cTip : cMain);
     }
+  }
 
-    // ========= 3. HƯỚNG LƯNG (UP) =========
-    if (dir === 'up') {
-      const lY = Math.round(legA);
-      const rY = Math.round(legB);
-      const t0 = Math.round(tailSeg0 * 0.9);
-      const t1 = Math.round(tailSeg1 * 1.15);
-      const recoilY = Math.round(rec * 1.4);
-
-      // Vương miện hoàng kim & lóe tia laser phía trước khi attack
-      drawVRect(ctx, 21, 9 + bobY, 22, 12, hullTones, { rimTop: true });
-      px(ctx, 23, 7 + bobY, 18, 4, gold);
-      if (laserPhase) {
-        px(ctx, 26, 2 + bobY, 12, 5, neon);
-        px(ctx, 29, 2 + bobY, 6, 4, core);
-      } else if (ant > 0.15) {
-        px(ctx, 28, 4 + bobY, 8, 3, neon);
+  // Vẽ 1 lá cánh tản nhiệt hào quang Chronos viền vàng kim
+  function drawChronosHaloFin(ctx, x0, y0, dx, dy, colors, isFar, isKO, isCharged) {
+    const frameC = isFar ? colors.farGold : colors.gold;
+    const beamC = isKO ? colors.deadMetal : (isFar ? colors.farBolt : (isCharged ? colors.boltCore : colors.bolt));
+    const steps = Math.max(Math.abs(dx), Math.abs(dy), 5);
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps;
+      const sx = Math.round(x0 + dx * t);
+      const sy = Math.round(y0 + dy * t);
+      const w = Math.max(1, Math.round(4 * (1 - t * 0.6)));
+      px(ctx, sx, sy, w, w, frameC);
+      if (!isKO && w >= 2) {
+        px(ctx, sx + 1, sy, Math.max(1, w - 1), Math.max(1, w - 1), beamC);
       }
-
-      // Cặp Đại Pháo Railgun Laser vai hướng lên trên
-      drawVRect(ctx, 10, 12 + bobY + recoilY, 8, 13, hullTones, { rimTop: true });
-      px(ctx, 12, 7 + bobY + recoilY, 4, 7, steel);
-      px(ctx, 13, 6 + bobY + recoilY, 2, 4, chargePhase ? core : neon);
-
-      drawVRect(ctx, 46, 12 + bobY + recoilY, 8, 13, hullTones, { rimTop: true });
-      px(ctx, 48, 7 + bobY + recoilY, 4, 7, steel);
-      px(ctx, 49, 6 + bobY + recoilY, 2, 4, chargePhase ? core : neon);
-
-      // Cánh tản nhiệt năng lượng Chronos xòe 2 bên
-      px(ctx, 4,  18 + bobY, 14, 5, hullTones.midShadow);
-      px(ctx, 5,  19 + bobY, 11, 3, neon);
-      px(ctx, 46, 18 + bobY, 14, 5, hullTones.midShadow);
-      px(ctx, 48, 19 + bobY, 11, 3, neon);
-
-      // Thân lưng Titan rộng 2.5D & Lõi Phản Ứng Lưng viền vàng kim
-      drawVEllipse(ctx, 32, 30 + bobY, 16, 11, hullTones, { rimTop: true });
-      px(ctx, 18, 20 + bobY, 28, 3, hullTones.rimHighlight);
-      px(ctx, 26, 20 + bobY, 12, 16, gold);
-      px(ctx, 28, 22 + bobY, 8, 12, hullTones.deep);
-      px(ctx, 29, 23 + bobY, 6, 10, neon);
-      px(ctx, 31, 25 + bobY, 2, 6, glow);
-
-      // Cặp đùi sau Titan
-      drawVRect(ctx, 15, 39 + bobY + lY, 11, 16, hullTones, { rimTop: true });
-      px(ctx, 16, 41 + bobY + lY, 8, 3, gold);
-      px(ctx, 14, 53 + bobY + lY, 12, 4, hullTones.deep);
-
-      drawVRect(ctx, 38, 39 + bobY + rY, 11, 16, hullTones, { rimTop: true });
-      px(ctx, 40, 41 + bobY + rY, 8, 3, gold);
-      px(ctx, 38, 53 + bobY + rY, 12, 4, hullTones.deep);
-
-      // Đuôi tụ điện phân đốt lệch pha ở giữa
-      drawVRect(ctx, 27 + t0, 40 + bobY, 10, 10, hullTones, { far: true, rimTop: false });
-      drawVRect(ctx, 28 + t1, 48 + bobY, 8, 11, hullTones, { rimTop: true });
-      px(ctx, 30 + t1, 49 + bobY, 4, 9, neon);
-      px(ctx, 31 + t1, 56 + bobY, 2, 3, glow);
-      return;
     }
+  }
 
-    // ========= 4. HƯỚNG NGANG (LEFT & RIGHT — LẬT GƯƠNG ĐỐI XỨNG) =========
-    if (dir === 'right') {
+  // Vẽ Đại Pháo Railgun Laser gắn vai viền vàng kim
+  function drawRailgunCannon(ctx, mountX, mountY, colors, isFar, isKO, isCharged, strikeAmt, isBaby) {
+    const len = isBaby ? 13 : 23;
+    const h = isBaby ? 5 : 7;
+    const baseC = isFar ? colors.farBase : colors.base;
+    const goldC = isFar ? colors.farGold : colors.gold;
+    const deepC = isFar ? colors.farDeep : colors.deep;
+    const boltC = isKO ? colors.deadMetal : (isFar ? colors.farBolt : (isCharged ? colors.boltCore : colors.bolt));
+
+    px(ctx, mountX - 2, mountY + 2, 7, 5, colors.joint);
+    // 2 thanh ray pháo bọc vàng kim
+    px(ctx, mountX - len + 4, mountY - 2, len, h, baseC);
+    px(ctx, mountX - len + 1, mountY - 2, len + 3, 2, goldC);
+    px(ctx, mountX - len + 1, mountY + h - 3, len + 3, 2, deepC);
+    // Lõi lôi điện chạy dọc nòng pháo
+    px(ctx, mountX - len + 2, mountY, len - 2, Math.max(1, h - 4), boltC);
+    px(ctx, mountX - 5, mountY - 3, 2, h + 2, goldC);
+    px(ctx, mountX - 11, mountY - 3, 2, h + 2, goldC);
+
+    if (strikeAmt > 0.25 && !isKO && !isFar) {
+      const mx = mountX - len;
+      px(ctx, mx - 9, mountY - 2, 10, 6, colors.bolt);
+      px(ctx, mx - 13, mountY - 1, 14, 4, colors.boltCore);
+    }
+  }
+
+  // Vẽ đùi piston Titan bọc giáp vàng kim chạm chuẩn groundY
+  function drawTitanLeg(ctx, hipX, hipY, footX, groundY, isFar, colors, isKO, isBaby) {
+    const cRim = isFar ? colors.farRim : colors.rim;
+    const cBase = isFar ? colors.farBase : colors.base;
+    const cMid = isFar ? colors.farMid : colors.mid;
+    const cDeep = isFar ? colors.farDeep : colors.deep;
+    const cGold = isFar ? colors.farGold : colors.gold;
+    const cBolt = isKO ? colors.deadMetal : (isFar ? colors.farBolt : colors.bolt);
+
+    const thighRx = isBaby ? 6 : 9;
+    const kneeX = Math.round(hipX - (isBaby ? 2 : 3) + (footX - hipX) * 0.45);
+    const kneeY = hipY + Math.round((groundY - hipY) * 0.48);
+    const ankleX = Math.round(footX + 2);
+    const ankleY = groundY - 4;
+
+    drawOrganicEllipse(ctx, Math.round((hipX + kneeX) * 0.5), Math.round((hipY + kneeY) * 0.5), thighRx, Math.round((kneeY - hipY) * 0.65), cRim, cBase, cMid, cDeep);
+    // Viền giáp vàng kim trên đùi & khớp gối
+    px(ctx, Math.round((hipX + kneeX) * 0.5) - thighRx + 1, Math.round((hipY + kneeY) * 0.5) - 2, thighRx * 2 - 2, 2, cGold);
+    px(ctx, kneeX - 3, kneeY - 2, 7, 4, colors.joint);
+    px(ctx, kneeX - 1, kneeY - 1, 3, 2, cBolt);
+
+    // Ống piston cẳng chân
+    drawTapered(ctx, kneeX, kneeY + 1, ankleX, ankleY, isBaby ? 4 : 5, isBaby ? 3 : 4, cMid, cDeep);
+    drawTapered(ctx, kneeX - 1, kneeY + 1, ankleX - 1, ankleY, 1, 1, isFar ? colors.pistonShadow : colors.piston, colors.pistonShadow);
+
+    // Bàn chân Titan 3 móng bọc vàng kim chạm phẳng y = groundY
+    px(ctx, footX - 5, groundY - 3, 11, 2, cBase);
+    px(ctx, footX - 5, groundY - 3, 4, 1, cGold);
+    px(ctx, footX - 7, groundY - 1, 14, 2, cDeep);
+    px(ctx, footX - 7, groundY, 3, 1, cGold);
+    px(ctx, footX - 3, groundY, 3, 1, isFar ? colors.farSteel : colors.steel);
+    px(ctx, footX + 2, groundY, 3, 1, cMid);
+  }
+
+  // ==================== GÓC NGANG (LEFT / RIGHT) ====================
+  function renderSide(ctx, facingRight, pose, colors) {
+    ctx.save();
+    if (facingRight) {
       ctx.translate(CELL_W, 0);
       ctx.scale(-1, 1);
     }
+    // Hệ tọa độ chuẩn hóa: đầu Thần Lõi & song pháo hướng TRÁI (x nhỏ), đuôi tụ điện hướng PHẢI (x lớn)
+    const isBaby = !!pose.isBaby;
+    const isKO = !!pose.isKO;
+    const isMale = pose.sex === 'M' || pose.sex === 'male';
+    const isBlink = !!pose.isBlink;
+    const breathY = isKO ? 0 : Math.round(clamp(pose.breathY || 0, -2, 2));
+    const glanceX = isKO ? 0 : Math.round(clamp(pose.glanceX || 0, -2, 2));
+    const glanceY = isKO ? 0 : Math.round(clamp(pose.glanceY || 0, -2, 2));
+    const anti = clamp(pose.anticipation || 0, 0, 1);
+    const strike = clamp(pose.strike || 0, 0, 1);
+    const isCharged = (anti > 0.15 || strike > 0.15 || pose.isAtk) && !isKO;
+    const legA = isKO ? 0 : Math.round(clamp(pose.legA || 0, -4, 4));
+    const legB = isKO ? 0 : Math.round(clamp(pose.legB || 0, -4, 4));
+    const tailS0 = isKO ? 0 : Math.round(clamp(pose.tailSeg0 || 0, -3, 3));
+    const tailS1 = isKO ? 0 : Math.round(clamp(pose.tailSeg1 || 0, -4, 4));
 
-    const atkX = Math.round(ant * 1.4 - str * 2.2 + rec * 1.0);
-    const strideA = Math.round(legA);
-    const strideB = Math.round(legB);
-    const tWag0 = Math.round(tailSeg0 * 0.6);
-    const tWag1 = Math.round(tailSeg1 * 0.9);
-    const headGlanceY = Math.round(glanceY * 0.6);
+    const GROUND_Y = CELL_H - 2; // 78 -> footGap = 0
+    const bodyDrop = isKO ? 18 : (breathY + Math.round(anti * 1 + strike * 2));
+    const bodyShiftX = Math.round(anti * 2 - strike * 3);
 
-    // Đùi piston bên xa (tối hơn ~20% tạo chiều sâu 2.5D)
-    drawVRect(ctx, 31 + strideB, 39 + bobY, 10, 18, hullTones, { far: true, rimTop: false });
-    px(ctx, 28 + strideB, 55 + bobY, 13, 4, '#131d29');
+    const torsoCx = 58 + bodyShiftX;
+    const torsoCy = (isBaby ? 49 : 44) + bodyDrop;
+    const torsoRx = isBaby ? 18 : 25;
+    const torsoRy = isBaby ? 12 : 15;
 
-    // Đuôi tụ điện lôi điện phân đốt bên phải (giữ x <= 62 cho outline 1px)
-    drawVRect(ctx, 42, 31 + bobY + tWag0, 9, 9, hullTones, { far: true, rimTop: true });
-    drawVRect(ctx, 49, 32 + bobY + tWag1, 8, 7, hullTones, { rimTop: true });
-    px(ctx, 56, 33 + bobY + tWag1, 6, 5, gold);
-    px(ctx, 44, 34 + bobY + tWag1, 14, 2, neon);
-    px(ctx, 57, 34 + bobY + tWag1, 3, 2, glow);
+    // 1. DẢI CÁNH HÀO QUANG XA & ĐẠI PHÁO VAI XA (tối hơn 21%, lệch +5px)
+    const haloScale = isBaby ? 0.62 : 1;
+    drawChronosHaloFin(ctx, torsoCx + 4, torsoCy - torsoRy + 2, Math.round(14 * haloScale), Math.round(-18 * haloScale), colors, true, isKO, isCharged);
+    drawChronosHaloFin(ctx, torsoCx + 10, torsoCy - torsoRy + 4, Math.round(20 * haloScale), Math.round(-12 * haloScale), colors, true, isKO, isCharged);
+    drawRailgunCannon(ctx, torsoCx - 3 + 5, torsoCy - torsoRy - 2, colors, true, isKO, isCharged, strike, isBaby);
 
-    // CÁNH TẢN NHIỆT NĂNG LƯỢNG CHRONOS DỰNG NGHIÊNG SAU LƯNG (+15% ĐIỂM NHẤN!)
-    px(ctx, 32, 8  + bobY, 6, 15, hullTones.midShadow);
-    px(ctx, 33, 7  + bobY, 4, 13, neon);
-    px(ctx, 34, 9  + bobY, 2, 8, glow);
-    px(ctx, 39, 12 + bobY, 6, 14, hullTones.midShadow);
-    px(ctx, 40, 11 + bobY, 4, 12, neon);
-    px(ctx, 46, 18 + bobY, 5, 11, hullTones.farMidShadow);
-    px(ctx, 47, 18 + bobY, 3, 9, neonD);
-
-    // THÂN GIÁP TITAN SIÊU NẶNG 2.5D & LÕI CHRONOS BÊN NGỰC
-    drawVEllipse(ctx, 33, 32 + bobY, 13, 10, hullTones, { rimTop: true });
-    px(ctx, 22, 23 + bobY, 22, 3, hullTones.rimHighlight);
-    px(ctx, 21, 38 + bobY, 24, 4, hullTones.midShadow);
-    // Tấm giáp vàng kim & Lõi Chronos rực sáng
-    px(ctx, 24, 27 + bobY, 14, 9, gold);
-    px(ctx, 24, 34 + bobY, 14, 2, goldDark);
-    px(ctx, 25, 28 + bobY, 12, 7, hullTones.deep);
-    px(ctx, 26, 29 + bobY, 10, 5, neon);
-    px(ctx, 28, 30 + bobY, 6, 3, glow);
-
-    // Đùi gần Titan cơ bắp bọc giáp vàng kim & 3 móng thép
-    drawVRect(ctx, 32 + strideA, 34 + bobY, 12, 23, hullTones, { rimTop: true });
-    px(ctx, 33 + strideA, 35 + bobY, 10, 5, gold);
-    px(ctx, 36 + strideA, 42 + bobY, 3, 8, neon);
-    px(ctx, 29 + strideA, 55 + bobY, 15, 4, hullTones.deep);
-    px(ctx, 28 + strideA, 56 + bobY, 3, 3, steel);
-
-    // Tay trước 2 vuốt năng lượng
-    drawVRect(ctx, 17, 33 + bobY, 7, 5, hullTones, { rimTop: true });
-    px(ctx, 14, 37 + bobY, 5, 4, neon);
-
-    // ĐẠI PHÁO RAILGUN LASER HẠNG NẶNG GẮN VAI CHĨA THẲNG HƯỚNG TRÁI!
-    const railX = Math.max(8, 10 + atkX);
-    drawVRect(ctx, railX + 9, 11 + bobY, 17, 8, hullTones, { rimTop: true });
-    px(ctx, railX + 11, 11 + bobY, 13, 3, gold);
-    px(ctx, railX, 12 + bobY, 11, 5, steel);
-    px(ctx, railX + 1, 14 + bobY, 19, 2, chargePhase ? core : neon);
-    if (laserPhase) {
-      px(ctx, Math.max(2, railX - 4), 11 + bobY, 5, 6, neon);
-      px(ctx, Math.max(3, railX - 3), 12 + bobY, 4, 4, core);
-    } else if (ant > 0.15) {
-      px(ctx, Math.max(4, railX - 2), 13 + bobY, 3, 3, neon);
+    // 2. ĐÙI TITAN XA & TAY 2 VUỐT NĂNG LƯỢNG XA (tối hơn 21%, lệch +5px)
+    const farFootY = isKO ? GROUND_Y : GROUND_Y - (legB < -1 ? 2 : 0);
+    if (!isKO) {
+      drawTitanLeg(ctx, torsoCx + 8 + 5, torsoCy + 4, torsoCx + 6 + 5 + legB, farFootY, true, colors, isKO, isBaby);
+      drawTapered(ctx, torsoCx - 13 + 5, torsoCy + 4, torsoCx - 20 + 5, torsoCy + 10, 3, 2, colors.farBase, colors.farGold);
     }
 
-    // CỔ BỌC GIÁP & HỘP SỌ THẦN LÕI ĐỘI VƯƠNG MIỆN HOÀNG KIM HƯỚNG TRÁI (giữ x >= 2 khi atkX = -2)
-    const hx = Math.max(2, 4 + atkX);
-    const hy = 15 + bobY + headGlanceY;
-    const jawDrop = laserPhase ? 7 : (ant > 0.15 ? 3 : (isPulse ? 2 : 0));
+    // 3. ĐUÔI TỤ ĐIỆN LÔI ĐIỆN PHÂN ĐỐT CHẺ ĐÔI
+    const tailBaseX = torsoCx + torsoRx - 4;
+    const tailBaseY = torsoCy + 1;
+    const tLen = isBaby ? 24 : 39;
+    const segs = isBaby
+      ? [{ t: 0, r: 7 }, { t: 0.35, r: 5 }, { t: 0.7, r: 4 }, { t: 1, r: 2.5 }]
+      : [{ t: 0, r: 10 }, { t: 0.25, r: 8 }, { t: 0.52, r: 6 }, { t: 0.76, r: 4.5 }, { t: 1, r: 3 }];
 
-    drawVRect(ctx, hx + 13, hy + 4, 9, 11, hullTones, { rimTop: true });
-    px(ctx, hx + 14, hy + 5, 7, 5, hullTones.base);
+    let tipX = tailBaseX + tLen;
+    let tipY = tailBaseY + tailS1;
+    for (let i = 0; i < segs.length; i++) {
+      const sg = segs[i];
+      const sx = Math.round(tailBaseX + tLen * sg.t);
+      const sy = Math.round(tailBaseY + tailS0 * sg.t + (tailS1 - tailS0) * sg.t * sg.t + (isKO ? 5 * sg.t : 0));
+      drawOrganicEllipse(ctx, sx, sy, sg.r + 1, sg.r, colors.rim, colors.base, colors.mid, colors.deep);
+      if (i > 0) {
+        px(ctx, sx - sg.r, sy - Math.max(1, sg.r - 2), 1, Math.max(2, sg.r * 2 - 3), colors.gold);
+      }
+      if (!isKO && i > 0 && i < segs.length - 1) {
+        px(ctx, sx - 1, sy, 3, 1, colors.bolt);
+      }
+      if (i === segs.length - 1) { tipX = sx; tipY = sy; }
+    }
 
-    // Vương miện hoàng kim vút cao trên đỉnh đầu
-    px(ctx, hx + 10, hy - 8, 6, 8, gold);
-    px(ctx, hx + 11, hy - 9, 3, 4, glow);
+    // Chạc tụ điện chẻ đôi cuối đuôi + tia sét lôi điện
+    drawTapered(ctx, tipX, tipY - 1, tipX + 7, tipY - 5, 2, 1, colors.gold, colors.goldHot);
+    drawTapered(ctx, tipX, tipY + 1, tipX + 7, tipY + 5, 2, 1, colors.gold, colors.goldHot);
+    if (!isKO) {
+      px(ctx, tipX + 3, tipY - 2, 5, 4, colors.bolt);
+      px(ctx, tipX + 4, tipY - 1, 4, 2, colors.boltCore);
+    }
 
-    // Hộp sọ Titan vuông dày 2.5D
-    drawVRect(ctx, hx, hy, 18, 11, hullTones, { rimTop: true });
-    px(ctx, hx + 2, hy, 15, 3, steel);
-    // Kính visor lôi điện sắc lạnh + điểm phản quang 1px
-    px(ctx, hx + 5, hy + 3, 8, 4, hullTones.deep);
-    if (isPulse && !isAtk) {
-      px(ctx, hx + 5, hy + 4, 7, 1, neon);
-      px(ctx, hx + 6, hy + 4, 3, 1, core);
+    // 4. THÂN GIÁP TITAN XANH ĐÊM 4 SẮC ĐỘ + VIỀN VÀNG KIM + LÕI THỜI GIAN CHRONOS
+    drawOrganicEllipse(ctx, torsoCx, torsoCy, torsoRx, torsoRy, colors.rim, colors.base, colors.mid, colors.deep);
+    drawOrganicEllipse(ctx, torsoCx - 3, torsoCy + torsoRy - 3, Math.round(torsoRx * 0.7), 4, colors.belly, colors.belly, colors.bellyDark, colors.deep);
+    // Dải giáp vàng kim vắt ngang sườn
+    px(ctx, torsoCx - 9, torsoCy - 8, 2, 15, colors.gold);
+    px(ctx, torsoCx + 8, torsoCy - 8, 2, 15, colors.gold);
+
+    // Lõi Thời Gian Chronos lục giác rực sáng giữa ngực
+    const coreC = isKO ? colors.deadMetal : (isCharged ? colors.boltCore : colors.bolt);
+    px(ctx, torsoCx - 16, torsoCy - 4, 9, 9, colors.gold);
+    px(ctx, torsoCx - 15, torsoCy - 3, 7, 7, colors.joint);
+    px(ctx, torsoCx - 14, torsoCy - 2, 5, 5, coreC);
+    if (!isKO) px(ctx, torsoCx - 13, torsoCy - 1, 3, 3, colors.boltCore);
+
+    // 5. DẢI CÁNH HÀO QUANG CHRONOS PHÍA GẦN (xòe 3 lá hoàng kim rực lôi điện)
+    drawChronosHaloFin(ctx, torsoCx - 2, torsoCy - torsoRy + 2, Math.round(9 * haloScale), Math.round(-21 * haloScale), colors, false, isKO, isCharged);
+    drawChronosHaloFin(ctx, torsoCx + 4, torsoCy - torsoRy + 3, Math.round(18 * haloScale), Math.round(-16 * haloScale), colors, false, isKO, isCharged);
+    drawChronosHaloFin(ctx, torsoCx + 10, torsoCy - torsoRy + 5, Math.round(23 * haloScale), Math.round(-9 * haloScale), colors, false, isKO, isCharged);
+
+    // 6. CỔ TITAN & HỘP SỌ THẦN LÕI ĐỘI VƯƠNG MIỆN HOÀNG KIM 3 NHÁNH
+    const headX = (isBaby ? 29 : 27) + bodyShiftX + glanceX;
+    const headY = (isBaby ? 32 : 26) + bodyDrop + glanceY + (isKO ? 9 : 0);
+    const jawOpen = isKO ? 1 : (isBaby ? (strike > 0.2 ? 3 : 1) : Math.round(anti * 2 + strike * 7));
+
+    // Cổ bọc giáp đốt vàng kim
+    drawTapered(ctx, torsoCx - torsoRx + 5, torsoCy - 4, headX + 9, headY + 3, isBaby ? 8 : 11, isBaby ? 7 : 9, colors.base, colors.mid);
+    px(ctx, Math.round((torsoCx - torsoRx + headX + 12) * 0.5), headY + 2, 2, 7, colors.gold);
+
+    // Vương miện hoàng kim 3 nhánh uy nghi trên đỉnh sọ
+    const cH = isBaby ? 6 : (isMale ? 13 : 10);
+    drawTapered(ctx, headX + 3, headY - 7, headX + 6, headY - 7 - cH, 3, 1, colors.gold, colors.goldHot);
+    drawTapered(ctx, headX - 2, headY - 7, headX - 3, headY - 7 - Math.round(cH * 0.7), 2, 1, colors.gold, colors.goldHot);
+    drawTapered(ctx, headX + 8, headY - 6, headX + 13, headY - 6 - Math.round(cH * 0.7), 2, 1, colors.gold, colors.goldHot);
+
+    // Hộp sọ Bạo Chúa Cơ Khí đồ sộ
+    const skRx = isBaby ? 11 : 14;
+    const skRy = isBaby ? 7 : 8;
+    drawOrganicEllipse(ctx, headX, headY - 1, skRx, skRy, colors.rim, colors.base, colors.mid, colors.deep);
+    px(ctx, headX - skRx + 1, headY - skRy + 1, skRx + 5, 2, colors.gold);
+
+    // Khoang họng tụ điện khi há hàm
+    if (jawOpen >= 2 && !isKO) {
+      px(ctx, headX - skRx + 2, headY + 4, skRx + 7, jawOpen + 2, colors.visorBg);
+      px(ctx, headX - skRx + 4, headY + 5, skRx + 3, Math.max(1, jawOpen), isCharged ? colors.boltCore : colors.bolt);
+    }
+
+    // Hàm dưới & răng nanh titan
+    const jawY = headY + 5 + jawOpen;
+    drawOrganicEllipse(ctx, headX + 1, jawY + 1, Math.round(skRx * 0.85), 3, colors.mid, colors.base, colors.mid, colors.deep);
+    for (let t = 0; t < (isBaby ? 4 : 5); t++) {
+      const tx = headX - skRx + 2 + t * 4;
+      px(ctx, tx, headY + 4, 2, 2, colors.teeth);
+      px(ctx, tx + 1, jawY - 1, 2, 2, colors.teeth);
+    }
+
+    // Chớp sét Laser trắng-xanh cực nét ngay miệng muzzleAnchor khi Strike
+    if (strike > 0.25 && !isKO) {
+      const mx = headX - skRx - 2;
+      px(ctx, mx - 12, headY, 14, 9, colors.boltMid);
+      px(ctx, mx - 15, headY + 1, 17, 7, colors.bolt);
+      px(ctx, mx - 18, headY + 3, 20, 3, colors.boltCore);
+    }
+
+    // Kính Visor lôi điện (Baby dễ thương 2 đốm sáng + má hồng vs Adult sắc lạnh)
+    if (isBaby) {
+      px(ctx, headX - 3, headY - 4, 6, 5, colors.visorBg);
+      if (!isKO) {
+        if (isBlink) {
+          px(ctx, headX - 3, headY - 2, 6, 1, colors.bolt);
+        } else {
+          px(ctx, headX - 2, headY - 3, 4, 3, colors.bolt);
+          px(ctx, headX - 2, headY - 3, 2, 2, '#ffffff');
+          px(ctx, headX + 1, headY - 1, 1, 1, '#ffffff');
+        }
+        px(ctx, headX + 1, headY + 1, 3, 2, colors.cheekPink);
+      }
     } else {
-      px(ctx, hx + 5, hy + 4, 7, 2, neon);
-      px(ctx, hx + 6, hy + 4, 3, 1, core);
+      px(ctx, headX - 5, headY - 4, 9, 3, colors.visorBg);
+      if (!isKO) {
+        if (isBlink) {
+          px(ctx, headX - 4, headY - 3, 7, 1, colors.boltCore);
+        } else {
+          px(ctx, headX - 4, headY - 3, 7, 2, colors.bolt);
+          px(ctx, headX - 4, headY - 3, 2, 1, '#ffffff');
+        }
+      }
     }
 
-    // Bộ hàm thủy lực & Lò Phóng Laser Lôi Điện ngay muzzleAnchor khi attack!
-    px(ctx, hx + 1, hy + 10, 14, 3 + jawDrop, hullTones.deep);
-    if (laserPhase) {
-      px(ctx, hx + 3, hy + 11, 9, 5, neon);
-      px(ctx, 1, hy + 9, 6, 7, neon);
-      px(ctx, 1, hy + 10, 5, 5, core);
-    } else if (ant > 0.15) {
-      px(ctx, hx + 4, hy + 11, 6, 3, neon);
-      px(ctx, hx + 5, hy + 12, 3, 2, core);
+    // 7. ĐẠI PHÁO RAILGUN VAI GẦN, TAY 2 VUỐT NĂNG LƯỢNG GẦN & ĐÙI TITAN GẦN (chạm GROUND_Y = 78)
+    drawRailgunCannon(ctx, torsoCx - 5, torsoCy - torsoRy, colors, false, isKO, isCharged, strike, isBaby);
+
+    const nearFootY = isKO ? GROUND_Y : GROUND_Y - (legA > 1 ? 2 : 0);
+    if (!isKO) {
+      drawTapered(ctx, torsoCx - 15, torsoCy + 4, torsoCx - 22, torsoCy + 10, 4, 2, colors.base, colors.gold);
+      px(ctx, torsoCx - 25, torsoCy + 10, 3, 1, colors.bolt);
+      px(ctx, torsoCx - 25, torsoCy + 12, 3, 1, colors.bolt);
+      drawTitanLeg(ctx, torsoCx + 6, torsoCy + 4, torsoCx + 4 + legA, nearFootY, false, colors, isKO, isBaby);
+    } else {
+      drawOrganicEllipse(ctx, torsoCx + 3, GROUND_Y - 2, 13, 3, colors.rim, colors.base, colors.mid, colors.deep);
+      px(ctx, torsoCx - 9, GROUND_Y, 22, 1, colors.deadMetal);
     }
-    // Răng cưa titan trên & dưới
-    px(ctx, hx + 1, hy + 10, 2, 3, core);
-    px(ctx, hx + 5, hy + 10, 2, 3, steel);
-    px(ctx, hx + 9, hy + 10, 2, 3, core);
-    px(ctx, hx + 2, hy + 11 + jawDrop, 2, 2, steel);
-    px(ctx, hx + 6, hy + 11 + jawDrop, 2, 2, core);
-    px(ctx, hx + 10, hy + 11 + jawDrop, 2, 2, steel);
-    // Hàm dưới viền vàng kim
-    px(ctx, hx + 2, hy + 13 + jawDrop, 13, 4, hullTones.midShadow);
-    px(ctx, hx + 3, hy + 14 + jawDrop, 11, 2, gold);
+
+    ctx.restore();
   }
+
+  // ==================== GÓC CHÍNH DIỆN (DOWN) ====================
+  function renderDown(ctx, pose, colors) {
+    const cx = 64;
+    const isBaby = !!pose.isBaby;
+    const isKO = !!pose.isKO;
+    const isMale = pose.sex === 'M' || pose.sex === 'male';
+    const isBlink = !!pose.isBlink;
+    const breathY = isKO ? 0 : Math.round(clamp(pose.breathY || 0, -2, 2));
+    const glanceX = isKO ? 0 : Math.round(clamp(pose.glanceX || 0, -2, 2));
+    const anti = clamp(pose.anticipation || 0, 0, 1);
+    const strike = clamp(pose.strike || 0, 0, 1);
+    const isCharged = (anti > 0.15 || strike > 0.15 || pose.isAtk) && !isKO;
+    const legA = isKO ? 0 : Math.round(clamp(pose.legA || 0, -3, 3));
+    const legB = isKO ? 0 : Math.round(clamp(pose.legB || 0, -3, 3));
+
+    const GROUND_Y = CELL_H - 2; // 78 -> footGap = 0
+    const drop = isKO ? 14 : breathY;
+
+    // 1. Cánh tản nhiệt hào quang Chronos xòe đối xứng uy nghi sau 2 vai
+    const hSc = isBaby ? 0.65 : 1;
+    for (let side = -1; side <= 1; side += 2) {
+      drawChronosHaloFin(ctx, cx + side * 12, 30 + drop, side * Math.round(28 * hSc), Math.round(-20 * hSc), colors, false, isKO, isCharged);
+      drawChronosHaloFin(ctx, cx + side * 15, 36 + drop, side * Math.round(32 * hSc), Math.round(-10 * hSc), colors, true, isKO, isCharged);
+    }
+
+    // 2. Cặp Đại Pháo Railgun Laser gắn 2 vai
+    const gunY = (isBaby ? 26 : 21) + drop;
+    for (let side = -1; side <= 1; side += 2) {
+      const gx = cx + side * (isBaby ? 15 : 19);
+      px(ctx, gx - 3, gunY, 7, 10, colors.base);
+      px(ctx, gx - 3, gunY, 7, 2, colors.gold);
+      px(ctx, gx - 2, gunY + 2, 5, 6, colors.joint);
+      if (!isKO) {
+        px(ctx, gx - 1, gunY + 3, 3, 4, isCharged ? colors.boltCore : colors.bolt);
+        if (strike > 0.25) px(ctx, gx - 2, gunY + 8, 5, 5, colors.boltCore);
+      }
+    }
+
+    // 3. Thân Titan mặt trước + Lõi Thời Gian Chronos lục giác viền vàng kim
+    const bodyY = (isBaby ? 47 : 44) + drop;
+    const bodyRx = isBaby ? 16 : 20;
+    const bodyRy = isBaby ? 13 : 16;
+    drawOrganicEllipse(ctx, cx, bodyY, bodyRx, bodyRy, colors.rim, colors.base, colors.mid, colors.deep);
+    drawOrganicEllipse(ctx, cx, bodyY + 5, Math.round(bodyRx * 0.65), 8, colors.belly, colors.belly, colors.bellyDark, colors.deep);
+    // Lõi Chronos ngực
+    px(ctx, cx - 6, bodyY - 4, 12, 9, colors.gold);
+    px(ctx, cx - 5, bodyY - 3, 10, 7, colors.joint);
+    if (!isKO) {
+      px(ctx, cx - 4, bodyY - 2, 8, 5, isCharged ? colors.boltCore : colors.bolt);
+      px(ctx, cx - 2, bodyY - 1, 4, 3, colors.boltCore);
+    }
+
+    // 4. Hai chân piston Titan chạm phẳng GROUND_Y = 78 (footGap = 0)
+    if (!isKO) {
+      drawTitanLeg(ctx, cx - 12, bodyY + 8, cx - 14, GROUND_Y - (legA < -1 ? 2 : 0), false, colors, isKO, isBaby);
+      drawTitanLeg(ctx, cx + 12, bodyY + 8, cx + 14, GROUND_Y - (legB < -1 ? 2 : 0), false, colors, isKO, isBaby);
+    } else {
+      px(ctx, cx - 22, GROUND_Y - 2, 44, 3, colors.deadMetal);
+    }
+
+    // 5. Hộp sọ Thần Lõi đội vương miện hoàng kim 3 nhánh hướng thẳng phía trước
+    const headX = cx + glanceX;
+    const headY = (isBaby ? 35 : 32) + drop;
+    const cH = isBaby ? 7 : (isMale ? 14 : 11);
+    px(ctx, headX - 2, headY - 8 - cH, 4, cH, colors.gold);
+    px(ctx, headX - 1, headY - 8 - cH, 2, cH - 2, colors.goldHot);
+    drawTapered(ctx, headX - 6, headY - 7, headX - 10, headY - 7 - Math.round(cH * 0.75), 3, 1, colors.gold, colors.goldHot);
+    drawTapered(ctx, headX + 6, headY - 7, headX + 10, headY - 7 - Math.round(cH * 0.75), 3, 1, colors.gold, colors.goldHot);
+
+    drawOrganicEllipse(ctx, headX, headY, isBaby ? 11 : 13, isBaby ? 8 : 9, colors.rim, colors.base, colors.mid, colors.deep);
+
+    // Mắt / Visor
+    if (isBaby) {
+      px(ctx, headX - 8, headY - 3, 5, 5, colors.visorBg);
+      px(ctx, headX + 3, headY - 3, 5, 5, colors.visorBg);
+      if (!isKO) {
+        if (isBlink) {
+          px(ctx, headX - 8, headY - 1, 5, 1, colors.bolt);
+          px(ctx, headX + 3, headY - 1, 5, 1, colors.bolt);
+        } else {
+          px(ctx, headX - 7, headY - 2, 2, 2, '#ffffff');
+          px(ctx, headX - 5, headY, 1, 1, '#ffffff');
+          px(ctx, headX + 4, headY - 2, 2, 2, '#ffffff');
+          px(ctx, headX + 6, headY, 1, 1, '#ffffff');
+        }
+        px(ctx, headX - 10, headY + 2, 3, 2, colors.cheekPink);
+        px(ctx, headX + 7, headY + 2, 3, 2, colors.cheekPink);
+      }
+    } else {
+      px(ctx, headX - 10, headY - 3, 20, 3, colors.visorBg);
+      if (!isKO) {
+        if (isBlink) {
+          px(ctx, headX - 9, headY - 2, 18, 1, colors.boltCore);
+        } else {
+          px(ctx, headX - 9, headY - 3, 7, 2, colors.bolt);
+          px(ctx, headX + 2, headY - 3, 7, 2, colors.bolt);
+          px(ctx, headX - 9, headY - 3, 2, 1, '#ffffff');
+          px(ctx, headX + 2, headY - 3, 2, 1, '#ffffff');
+        }
+      }
+    }
+
+    // Hàm thủy lực & chớp sét Laser
+    const jawOpen = isKO ? 0 : Math.round(anti * 2 + strike * 6);
+    px(ctx, headX - 8, headY + 5, 16, 4 + jawOpen, colors.visorBg);
+    if (!isKO && strike > 0.25) {
+      px(ctx, headX - 6, headY + 6, 12, 10, colors.bolt);
+      px(ctx, headX - 3, headY + 7, 6, 10, colors.boltCore);
+    }
+    for (let t = -6; t <= 6; t += 3) {
+      px(ctx, headX + t, headY + 5, 2, 2, colors.teeth);
+    }
+  }
+
+  // ==================== GÓC SAU LƯNG (UP) ====================
+  function renderUp(ctx, pose, colors) {
+    const cx = 64;
+    const isBaby = !!pose.isBaby;
+    const isKO = !!pose.isKO;
+    const isMale = pose.sex === 'M' || pose.sex === 'male';
+    const breathY = isKO ? 0 : Math.round(clamp(pose.breathY || 0, -2, 2));
+    const anti = clamp(pose.anticipation || 0, 0, 1);
+    const strike = clamp(pose.strike || 0, 0, 1);
+    const isCharged = (anti > 0.15 || strike > 0.15 || pose.isAtk) && !isKO;
+    const legA = isKO ? 0 : Math.round(clamp(pose.legA || 0, -3, 3));
+    const legB = isKO ? 0 : Math.round(clamp(pose.legB || 0, -3, 3));
+    const tailS0 = isKO ? 0 : Math.round(clamp(pose.tailSeg0 || 0, -3, 3));
+    const tailS1 = isKO ? 0 : Math.round(clamp(pose.tailSeg1 || 0, -4, 4));
+
+    const GROUND_Y = CELL_H - 2; // 78 -> footGap = 0
+    const drop = isKO ? 14 : breathY;
+
+    // 1. Đỉnh đầu & vương miện hoàng kim 3 nhánh
+    const headY = 20 + drop;
+    const cH = isBaby ? 6 : (isMale ? 12 : 9);
+    px(ctx, cx - 2, headY - 5 - cH, 4, cH, colors.gold);
+    drawOrganicEllipse(ctx, cx, headY, isBaby ? 9 : 11, 6, colors.rim, colors.base, colors.mid, colors.deep);
+
+    // 2. Cánh tản nhiệt hào quang Chronos xòe đối xứng 2 bên lưng
+    const hSc = isBaby ? 0.65 : 1;
+    for (let side = -1; side <= 1; side += 2) {
+      drawChronosHaloFin(ctx, cx + side * 12, 32 + drop, side * Math.round(28 * hSc), Math.round(-18 * hSc), colors, false, isKO, isCharged);
+      drawChronosHaloFin(ctx, cx + side * 15, 38 + drop, side * Math.round(32 * hSc), Math.round(-8 * hSc), colors, true, isKO, isCharged);
+    }
+
+    // 3. Thân Titan mặt lưng + Lõi Thời Gian lưng (tại vị trí yên y=34)
+    const bodyY = (isBaby ? 43 : 41) + drop;
+    const bodyRx = isBaby ? 16 : 20;
+    const bodyRy = isBaby ? 13 : 16;
+    drawOrganicEllipse(ctx, cx, bodyY, bodyRx, bodyRy, colors.rim, colors.base, colors.mid, colors.deep);
+
+    // Lõi Thời Gian Chronos trên lưng
+    px(ctx, cx - 5, 32 + drop, 10, 8, colors.gold);
+    px(ctx, cx - 4, 33 + drop, 8, 6, colors.joint);
+    if (!isKO) {
+      px(ctx, cx - 3, 34 + drop, 6, 4, isCharged ? colors.boltCore : colors.bolt);
+    }
+
+    // 4. Hai chân piston Titan chạm phẳng GROUND_Y = 78 (footGap = 0)
+    if (!isKO) {
+      drawTitanLeg(ctx, cx - 12, bodyY + 7, cx - 14, GROUND_Y - (legA < -1 ? 2 : 0), false, colors, isKO, isBaby);
+      drawTitanLeg(ctx, cx + 12, bodyY + 7, cx + 14, GROUND_Y - (legB < -1 ? 2 : 0), false, colors, isKO, isBaby);
+    } else {
+      px(ctx, cx - 22, GROUND_Y - 2, 44, 3, colors.deadMetal);
+    }
+
+    // 5. Đuôi tụ điện vươn xuống giữa 2 chân
+    const swingX = isKO ? 3 : Math.round(tailS0 * 1.4 + strike * 5 - anti * 4);
+    const tipX = cx + swingX + Math.round(tailS1 * 0.8);
+    drawOrganicEllipse(ctx, cx + Math.round(swingX * 0.3), bodyY + 12, 7, 6, colors.rim, colors.base, colors.mid, colors.deep);
+    drawOrganicEllipse(ctx, tipX, Math.min(GROUND_Y - 8, bodyY + 21), 5, 6, colors.rim, colors.base, colors.mid, colors.deep);
+    px(ctx, tipX - 4, Math.min(GROUND_Y - 3, bodyY + 25), 3, 4, colors.gold);
+    px(ctx, tipX + 1, Math.min(GROUND_Y - 3, bodyY + 25), 3, 4, colors.gold);
+    if (!isKO) px(ctx, tipX - 1, Math.min(GROUND_Y - 4, bodyY + 24), 2, 5, colors.boltCore);
+  }
+
+  function renderBossChronosPrimePose(ctx, dir, pose, pal) {
+    const colors = buildPalette(pal);
+    const d = dir || 'right';
+    if (d === 'down') {
+      renderDown(ctx, pose, colors);
+    } else if (d === 'up') {
+      renderUp(ctx, pose, colors);
+    } else {
+      renderSide(ctx, d === 'right', pose, colors);
+    }
+  }
+
+  // Blit kết quả LIVE_CELL lên ctx đích kèm viền pixel 1px & HitFlash (0% shadowBlur)
+  function blitLiveWithOutline(ctx, tf, pal, fAlpha, opts) {
+    if (!LIVE_CELL || !LIVE_MASK || !LIVE_OUT || !LIVE_MASK_CTX || !LIVE_OUT_CTX) return;
+    const outlineColor = (pal && pal.outline) || '#070b14';
+
+    LIVE_MASK_CTX.clearRect(0, 0, CELL_W, CELL_H);
+    LIVE_MASK_CTX.globalCompositeOperation = 'source-over';
+    LIVE_MASK_CTX.drawImage(LIVE_CELL, 0, 0);
+    LIVE_MASK_CTX.globalCompositeOperation = 'source-in';
+    LIVE_MASK_CTX.fillStyle = outlineColor;
+    LIVE_MASK_CTX.fillRect(0, 0, CELL_W, CELL_H);
+    LIVE_MASK_CTX.globalCompositeOperation = 'source-over';
+
+    LIVE_OUT_CTX.clearRect(0, 0, CELL_W, CELL_H);
+    LIVE_OUT_CTX.drawImage(LIVE_MASK, -1, 0);
+    LIVE_OUT_CTX.drawImage(LIVE_MASK, 1, 0);
+    LIVE_OUT_CTX.drawImage(LIVE_MASK, 0, -1);
+    LIVE_OUT_CTX.drawImage(LIVE_MASK, 0, 1);
+    LIVE_OUT_CTX.drawImage(LIVE_CELL, 0, 0);
+
+    if (fAlpha > 0.01) {
+      LIVE_OUT_CTX.save();
+      LIVE_OUT_CTX.globalCompositeOperation = 'source-atop';
+      LIVE_OUT_CTX.globalAlpha = clamp(fAlpha, 0, 1);
+      LIVE_OUT_CTX.fillStyle = '#ffffff';
+      LIVE_OUT_CTX.fillRect(0, 0, CELL_W, CELL_H);
+      LIVE_OUT_CTX.restore();
+    }
+
+    const o = opts || {};
+    const dw = (o.drawW || (tf && tf.displayW) || DISPLAY_W) * ((tf && tf.scaleX) || 1);
+    const dh = (o.drawH || (tf && tf.displayH) || DISPLAY_H) * ((tf && tf.scaleY) || 1);
+    const dx = (tf && typeof tf.drawX === 'number') ? tf.drawX : -dw / 2;
+    const dy = (tf && typeof tf.drawY === 'number') ? tf.drawY : (-dh + 12);
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    if (o.isCorpse || (tf && tf.isCorpse)) ctx.globalAlpha = 0.72;
+    ctx.drawImage(LIVE_OUT, 0, 0, CELL_W, CELL_H, dx, dy, dw, dh);
+    ctx.restore();
+  }
+
+  function toAnchor(pxX, pxY) {
+    return {
+      x: Math.round((((pxX / CELL_W) - 0.5) * DISPLAY_W) * 10) / 10,
+      y: Math.round((((pxY / CELL_H) - 1.0) * DISPLAY_H + 12) * 10) / 10
+    };
+  }
+
+  // Chuẩn hóa 4 hướng: up yên giữa lưng (y=34), down đầu/hàm đè lên trước mũi yên
+  const HEAD_ANCHOR = {
+    down:  toAnchor(64, 32),
+    up:    toAnchor(64, 20),
+    left:  toAnchor(27, 26),
+    right: toAnchor(101, 26)
+  };
+  const SPINE_ANCHOR = {
+    down:  toAnchor(64, 25),
+    up:    toAnchor(64, 34),
+    left:  toAnchor(58, 30),
+    right: toAnchor(70, 30)
+  };
+  const MOUTH_ANCHOR = {
+    down:  toAnchor(64, 46),
+    up:    toAnchor(64, 10),
+    left:  toAnchor(7, 30),
+    right: toAnchor(121, 30)
+  };
 
   const BOSS_CHRONOS_PRIME_MODEL = {
     id: 'boss_chronos_prime',
@@ -424,181 +722,109 @@
     limbCount: 2,
     frameW: CELL_W,
     frameH: CELL_H,
-    displayW: 128,
-    displayH: 128,
+    displayW: DISPLAY_W,
+    displayH: DISPLAY_H,
     frames: ['idle_a', 'idle_b', 'walk_a', 'walk_b', 'attack', 'ko_down'],
 
-    // Hỗ trợ cảm ứng Mobile (Siêu Boss Tối Thượng Lv.100 lớn nhất game, bán kính chạm rộng ~24%)
     touchRadius: 76,
+    headOverlayRatio: 0.44,
+    tailOverlayRatio: 0.44,
 
-    // Tỷ lệ tách lớp Z-Order 4 hướng chuẩn v1.8.9 (đầu / đuôi che đúng lớp khi kỵ sĩ cưỡi hoặc đi sau vật cản)
-    headOverlayRatio: 0.48,
-    tailOverlayRatio: 0.38,
+    headAnchor: HEAD_ANCHOR,
+    spineAnchor: SPINE_ANCHOR,
+    saddleAnchor: SPINE_ANCHOR,
+    mouthAnchor: MOUTH_ANCHOR,
+    muzzleAnchor: MOUTH_ANCHOR,
 
-    // Điểm neo chuẩn 4 hướng cho Boss (tính từ tâm gốc entity.x, entity.y)
-    headAnchor: {
-      down:  { x: 0,   y: -68 },
-      up:    { x: 0,   y: -70 },
-      left:  { x: -36, y: -64 },
-      right: { x: 36,  y: -64 }
-    },
-    spineAnchor: {
-      down:  { x: 0,  y: -50 },
-      up:    { x: 0,  y: -50 },
-      left:  { x: 4,  y: -50 },
-      right: { x: -4, y: -50 }
-    },
-    saddleAnchor: {
-      down:  { x: 0,  y: -50 },
-      up:    { x: 0,  y: -50 },
-      left:  { x: 4,  y: -50 },
-      right: { x: -4, y: -50 }
-    },
-    mouthAnchor: {
-      down:  { x: 0,   y: -40 },
-      up:    { x: 0,   y: -60 },
-      left:  { x: -50, y: -48 },
-      right: { x: 50,  y: -48 }
-    },
-    // Khai báo muzzleAnchor chính xác ngay tâm phóng Laser Lôi Điện / đầu nòng pháo cho game.js!
-    muzzleAnchor: {
-      down:  { x: 0,   y: -34 },
-      up:    { x: 0,   y: -66 },
-      left:  { x: -58, y: -48 },
-      right: { x: 58,  y: -48 }
-    },
+    drawFrame(ctx, dirOrTf, frameNameOrPal, palArg, shadingArg, extraArg) {
+      let dir = 'right';
+      let frameName = 'idle_a';
+      let pal = palArg;
+      let extra = extraArg;
 
-    /**
-     * Vẽ 1 frame tĩnh vào cell 64x64 cho Pre-baked Sprite Sheet 6 frame (tương thích 100% v1.8.9 & v1.8.9)
-     */
-    drawFrame(ctx, dir, frameName, pal) {
-      const Engine = window.KNG && window.KNG.ModelEngine;
-      const shading = Engine ? Engine.Shading : null;
-      const isPulse = frameName === 'idle_b';
+      if (dirOrTf && typeof dirOrTf === 'object') {
+        const tf = dirOrTf;
+        dir = tf.dir || tf.facing || 'right';
+        frameName = tf.frame || tf.state || 'idle_a';
+        pal = frameNameOrPal || palArg;
+        extra = tf;
+      } else {
+        dir = dirOrTf || 'right';
+        frameName = frameNameOrPal || 'idle_a';
+      }
+
+      const isScan = frameName === 'idle_b';
       const isStepA = frameName === 'walk_a';
       const isStepB = frameName === 'walk_b';
       const isAtk = frameName === 'attack';
-      const isKO = frameName === 'ko_down';
+      const isSide = dir === 'left' || dir === 'right';
 
       const pose = {
-        isKO,
-        isBlink: isPulse,
+        isKO: frameName === 'ko_down' || !!(extra && (extra.isKO || extra.isCorpse)),
+        isBlink: isScan,
         isAtk,
         anticipation: 0,
-        strike: isAtk ? 1 : 0,
+        strike: isAtk ? 0.92 : 0,
         recoil: 0,
-        breathY: isPulse ? 1 : ((isStepA || isStepB) ? -1 : 0),
+        breathY: isScan ? 1 : ((isStepA || isStepB) ? -1 : 0),
         glanceX: 0,
         glanceY: 0,
-        legA: isStepA ? -4 : (isStepB ? 4 : (isAtk ? -2 : 0)),
-        legB: isStepA ? 4 : (isStepB ? -4 : (isAtk ? 2 : 0)),
-        tailSeg0: isStepA ? -2 : (isStepB ? 2 : 0),
-        tailSeg1: isStepA ? -4 : (isStepB ? 4 : 0)
+        legA: isStepA ? (isSide ? -4 : -3) : (isStepB ? (isSide ? 4 : 3) : (isAtk && isSide ? -2 : 0)),
+        legB: isStepA ? (isSide ? 4 : 3) : (isStepB ? (isSide ? -4 : -3) : (isAtk && isSide ? 2 : 0)),
+        tailSeg0: isStepA ? -1 : (isStepB ? 1 : 0),
+        tailSeg1: isStepA ? -2 : (isStepB ? 2 : 0),
+        isBaby: !!(extra && (extra.isBaby || extra.isCuteForm || extra.formKey === 'juv')),
+        sex: (extra && (extra.sex || extra.gender)) || (pal && pal.sex) || 'M'
       };
-
-      renderBossChronosPrimePose(ctx, dir, pose, pal, shading);
+      renderBossChronosPrimePose(ctx, dir, pose, pal);
     },
 
-    /**
-     * Kết xuất trực tiếp 120-240FPS+ qua Offscreen Canvas 64x64 tái sử dụng (0 cấp phát, 0% shadowBlur)
-     */
-    drawLive(ctx, entity, spec, dir, pal, tf, opt) {
-      const Engine = window.KNG && window.KNG.ModelEngine;
-      if (!LIVE_CELL_CTX || !LIVE_MASK_CTX || !LIVE_OUT_CTX) return false;
+    drawLive(ctx, tf, pal, Shading, _OrganicMotion, fAlphaOrOpts) {
+      if (!LIVE_CELL_CTX) return false;
+      const opts = (fAlphaOrOpts && typeof fAlphaOrOpts === 'object') ? fAlphaOrOpts : null;
+      const fAlpha = (typeof fAlphaOrOpts === 'number')
+        ? fAlphaOrOpts
+        : (opts && typeof opts.fAlpha === 'number' ? opts.fAlpha : ((tf && tf.hitFlashAlpha) || 0));
 
-      const shading = Engine ? Engine.Shading : null;
-      const o = opt || {};
-      const isKO = !!o.isKO || !!o.isCorpse || (tf && tf.isKO);
-      const isMoving = !!o.isMoving;
-      const atkTf = (tf && tf.atkTf) ? tf.atkTf : null;
-      const isAtk = !isKO && !!(atkTf && atkTf.active);
+      const org = (tf && tf.organic) || {};
+      const limbs = (org.gait && org.gait.limbs) || (tf && tf.limbs) || [];
+      const tailSegs = (org.tail && org.tail.segments) || org.tailSegments || [];
+      const atk = (tf && (tf.attackPhase || tf.atkTf)) || {};
 
-      const limbs = (tf && tf.gait && tf.gait.limbs) ? tf.gait.limbs : null;
-      const l0 = limbs && limbs[0] ? limbs[0] : null;
-      const l1 = limbs && limbs[1] ? limbs[1] : null;
-      const tailSegs = (tf && tf.tailSegments) ? tf.tailSegments : null;
-
-      let legA = 0;
-      let legB = 0;
-      if (isMoving && l0 && l1) {
-        legA = (l0.stride || 0) * 3.8;
-        legB = (l1.stride || 0) * 3.8;
-      } else if (isAtk && atkTf) {
-        legA = -2.2 * (atkTf.strike || 0) + 1.2 * (atkTf.anticipation || 0);
-        legB = 2.2 * (atkTf.strike || 0) - 1.2 * (atkTf.anticipation || 0);
-      }
+      const dir = (tf && (tf.dir || tf.facing)) || 'right';
+      const isSide = dir === 'left' || dir === 'right';
+      const l0 = limbs[0] || { x: 0, y: 0 };
+      const l1 = limbs[1] || { x: -l0.x, y: -l0.y };
+      const t0 = tailSegs[0] || { dx: 0, dy: 0 };
+      const t1 = tailSegs[1] || { dx: t0.dx, dy: t0.dy };
 
       const pose = {
-        isKO,
-        isBlink: !!(tf && tf.blink && tf.blink.isBlinking),
-        isAtk,
-        anticipation: isAtk ? (atkTf.anticipation || 0) : 0,
-        strike: isAtk ? (atkTf.strike || 0) : 0,
-        recoil: isAtk ? (atkTf.recoil || 0) : 0,
-        breathY: isKO ? 0 : ((tf && tf.breath ? (tf.breath.ribShiftY || 0) : 0) * 1.15),
-        glanceX: isKO ? 0 : (tf && tf.glance ? (tf.glance.yaw || 0) * 1.4 : 0),
-        glanceY: isKO ? 0 : (tf && tf.glance ? (tf.glance.pitch || 0) * 1.1 : 0),
-        legA,
-        legB,
-        tailSeg0: tailSegs && tailSegs[0] ? (tailSegs[0].offset || 0) * 1.4 : 0,
-        tailSeg1: tailSegs && tailSegs[1] ? (tailSegs[1].offset || 0) * 1.9 : 0
+        isKO: !!(tf && (tf.isKO || tf.isCorpse)) || !!(opts && (opts.isKO || opts.isCorpse)),
+        isBlink: !!(org.blink && org.blink.isBlinking),
+        isAtk: !!(tf && (tf.isAttacking || tf.isAttack)),
+        anticipation: atk.anticipation || 0,
+        strike: atk.strike || 0,
+        recoil: atk.recoil || 0,
+        breathY: (org.breath && org.breath.ribShiftY) || 0,
+        glanceX: (org.glance && org.glance.yaw) || 0,
+        glanceY: (org.glance && org.glance.pitch) || 0,
+        legA: isSide ? (l0.x * 1.8) : (l0.y * 1.5),
+        legB: isSide ? (l1.x * 1.8) : (l1.y * 1.5),
+        tailSeg0: isSide ? (t0.dy * 1.1) : (t0.dx * 1.1),
+        tailSeg1: isSide ? (t1.dy * 1.2) : (t1.dx * 1.2),
+        isBaby: !!(tf && (tf.isBaby || tf.isCuteForm || tf.formKey === 'juv')),
+        sex: (tf && (tf.sex || tf.gender)) || (pal && pal.sex) || 'M'
       };
 
-      // 1. Vẽ giải phẫu vào scratch cell 64x64
-      LIVE_CELL_CTX.setTransform(1, 0, 0, 1, 0, 0);
       LIVE_CELL_CTX.clearRect(0, 0, CELL_W, CELL_H);
       LIVE_CELL_CTX.save();
-      renderBossChronosPrimePose(LIVE_CELL_CTX, dir, pose, pal, shading);
+      renderBossChronosPrimePose(LIVE_CELL_CTX, dir, pose, pal);
       LIVE_CELL_CTX.restore();
 
-      // 2. Tạo viền outline 1px chuẩn pixel art trên LIVE_OUT (tái sử dụng 100%, 0 getImageData)
-      LIVE_MASK_CTX.setTransform(1, 0, 0, 1, 0, 0);
-      LIVE_MASK_CTX.globalCompositeOperation = 'source-over';
-      LIVE_MASK_CTX.clearRect(0, 0, CELL_W, CELL_H);
-      LIVE_MASK_CTX.drawImage(LIVE_CELL, 0, 0);
-      LIVE_MASK_CTX.globalCompositeOperation = 'source-in';
-      LIVE_MASK_CTX.fillStyle = pal.outline || '#0b0e14';
-      LIVE_MASK_CTX.fillRect(0, 0, CELL_W, CELL_H);
-      LIVE_MASK_CTX.globalCompositeOperation = 'source-over';
-
-      LIVE_OUT_CTX.setTransform(1, 0, 0, 1, 0, 0);
-      LIVE_OUT_CTX.clearRect(0, 0, CELL_W, CELL_H);
-      LIVE_OUT_CTX.drawImage(LIVE_MASK, -1, 0);
-      LIVE_OUT_CTX.drawImage(LIVE_MASK, 1, 0);
-      LIVE_OUT_CTX.drawImage(LIVE_MASK, 0, -1);
-      LIVE_OUT_CTX.drawImage(LIVE_MASK, 0, 1);
-      LIVE_OUT_CTX.drawImage(LIVE_CELL, 0, 0);
-
-      // 3. Hit-flash mượt không shadowBlur (nếu đang dính sát thương)
-      const fAlpha = typeof o.fAlpha === 'number' ? o.fAlpha : 0;
-      if (fAlpha > 0.01) {
-        LIVE_OUT_CTX.save();
-        LIVE_OUT_CTX.globalCompositeOperation = 'source-atop';
-        LIVE_OUT_CTX.fillStyle = `rgba(255,255,255,${Math.min(0.82, fAlpha).toFixed(2)})`;
-        LIVE_OUT_CTX.fillRect(0, 0, CELL_W, CELL_H);
-        LIVE_OUT_CTX.restore();
-      }
-
-      // 4. Vẽ lên canvas chính theo Bottom-Center Foot Anchor (imageSmoothingEnabled = false)
-      const drawW = (o.drawW || this.displayW) * (tf && tf.scaleX ? tf.scaleX : 1);
-      const drawH = (o.drawH || this.displayH) * (tf && tf.scaleY ? tf.scaleY : 1);
-      const offX = (tf && tf.offsetX) ? tf.offsetX : 0;
-      const offY = (tf && tf.offsetY) ? tf.offsetY : 0;
-      const rot = (tf && tf.rotation) ? tf.rotation : 0;
-
-      ctx.save();
-      ctx.imageSmoothingEnabled = false;
-      ctx.translate(Math.round(offX), Math.round(offY));
-      if (rot) ctx.rotate(rot);
-      if (o.isCorpse) ctx.globalAlpha = 0.72;
-      ctx.drawImage(LIVE_OUT, 0, 0, CELL_W, CELL_H, -drawW * 0.5, -drawH, drawW, drawH);
-      ctx.restore();
+      blitLiveWithOutline(ctx, tf, pal, fAlpha, opts);
       return true;
     }
   };
 
-  window.CUSTOM_CREATURE_MODELS['boss_chronos_prime'] = BOSS_CHRONOS_PRIME_MODEL;
-})();
-
-
-
+  global.CUSTOM_CREATURE_MODELS[BOSS_CHRONOS_PRIME_MODEL.id] = BOSS_CHRONOS_PRIME_MODEL;
+})(typeof window !== 'undefined' ? window : globalThis);
