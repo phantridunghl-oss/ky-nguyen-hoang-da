@@ -247,12 +247,44 @@
     aether: 3      // Mỏ Aether (Tinh thể nguyên tố / Lõi) cần ít nhất Thép/Công Nghệ hoặc Anky/Aether Trike
   };
 
+  var TREE_PROP_KINDS_V205 = {
+    tree: true, wood: true, log: true,
+    pine: true, oak: true, autumn: true, sakura: true, willow: true,
+    bamboo: true, palm: true, big_green: true, big_snow: true,
+    dead_tree: true, moss_log: true
+  };
+
+  var BUSH_PROP_KINDS_V205 = {
+    bush: true, tall_grass: true, glow_shroom: true,
+    berry: true, plant: true, fiber: true, shrub: true
+  };
+
+  /**
+   * Danh sách loài thú chuyên thu hoạch gỗ thực sự chuẩn ARK.
+   * Các loài thú KHÔNG nằm trong danh sách này (T-Rex, Spino, Mecha Spino, Carno, Raptor,
+   * Allo, Griffin, Roc...) vẫn đánh đổ được cây gỗ (tương tác môi trường) nhưng 0% rơi vật phẩm & 0 EXP.
+   */
+  var WOOD_HARVEST_DINOS = {
+    giant_beaver: true,
+    mammoth: true,
+    therizinosaurus: true,
+    brachiosaurus: true,
+    brontosaurus: true,
+    diplodocus: true,
+    stego: true,
+    triceratops: true,
+    ankylosaurus: true,
+    woolly_rhino: true,
+    mecha_stego: true,
+    aether_trike: true
+  };
+
   function normalizePropKind(propKind) {
     var k = String(propKind || 'tree').toLowerCase();
-    if (k === 'ore' || k === 'metal' || k === 'iron_node' || k === 'iron_ore') return 'iron';
-    if (k === 'stone' || k === 'boulder' || k === 'rock_node') return 'rock';
-    if (k === 'berry' || k === 'plant' || k === 'fiber' || k === 'shrub') return 'bush';
-    if (k === 'wood' || k === 'palm' || k === 'bamboo' || k === 'log') return 'tree';
+    if (TREE_PROP_KINDS_V205[k]) return 'tree';
+    if (BUSH_PROP_KINDS_V205[k]) return 'bush';
+    if (k === 'ore' || k === 'metal' || k === 'metal_node' || k === 'iron_node' || k === 'iron_ore') return 'iron';
+    if (k === 'stone' || k === 'boulder' || k === 'rock_node' || k === 'vine_rock') return 'rock';
     if (k === 'crystal_node' || k === 'gem') return 'crystal';
     if (k === 'sulfur_node') return 'sulfur';
     if (k === 'obsidian_node') return 'obsidian';
@@ -260,16 +292,10 @@
     if (k === 'lava_node' || k === 'volcanic') return 'lava';
     if (k === 'ice_node' || k === 'glacier') return 'ice';
     if (k === 'coral_node' || k === 'shell_node' || k === 'clam') return 'coral';
-    if (k === 'tech_node' || k === 'wreck' || k === 'mecha_wreck') return 'tech';
+    if (k === 'tech_node' || k === 'wreck' || k === 'mecha_wreck' || k === 'ruin_scrap' || k === 'alloy') return 'tech';
     return k;
   }
 
-  /**
-   * Tính sản lượng tài nguyên môi trường chuẩn ARK theo bậc công cụ, vai trò (Rìu vs Cuốc)
-   * và thú chuyên dụng. Đảm bảo:
-   * - Đầu game (T0–T1) giàu Gỗ, Rơm, Đá, Đá Lửa, Sợi, Quả.
-   * - Quặng Sắt, Lưu Huỳnh, Pha Lê, Hắc Diện Thạch, Aether tăng tiến rõ rệt từ Sắt -> Thép -> Aether.
-   */
   var NODE_SIZE_MULT_MAP = {
     small: 0.65,
     compact: 0.85,
@@ -305,6 +331,12 @@
     return 1.00;
   }
 
+  /**
+   * Tính sản lượng tài nguyên môi trường chuẩn ARK theo bậc công cụ, vai trò (Rìu vs Cuốc)
+   * và thú chuyên dụng. Đảm bảo:
+   * - Đầu game (T0–T1) giàu Gỗ, Rơm, Đá, Đá Lửa, Sợi, Quả.
+   * - Quặng Sắt, Lưu Huỳnh, Pha Lê, Hắc Diện Thạch, Aether tăng tiến rõ rệt từ Sắt -> Thép -> Aether.
+   */
   function buildNodeDropsV194(propKind, tool, petSpec, nodeSize) {
     var kind = normalizePropKind(propKind);
     var sizeMult = resolveNodeSizeMult(nodeSize);
@@ -329,6 +361,7 @@
 
     var isAxe = tool.role === 'axe';
     var isPick = tool.role === 'pick';
+    var isBareHands = !petId && (tool.tier === 0 || tool.role === 'hands');
     var out = {};
 
     function add(itemId, rawQty) {
@@ -342,6 +375,12 @@
     }
 
     if (kind === 'tree') {
+      // Tay không đấm cây: lấy ít Gỗ + Rơm tỉ lệ theo kích thước cây (ít hơn cầm Rìu/Cuốc)
+      if (isBareHands) {
+        add('wood', Math.max(1, 3.6 * baseScale));
+        add('thatch', Math.max(1, 3.2 * baseScale));
+        return out;
+      }
       // Đủ gỗ & rơm ngay từ đầu game; Rìu ưu tiên Gỗ, Cuốc ưu tiên Rơm
       var woodMult = isAxe ? 1.65 : isPick ? 0.72 : (petId === 'mammoth' || petId === 'giant_beaver' || petId === 'brachiosaurus' ? 1.45 : 1.0);
       var thatchMult = isPick ? 1.65 : isAxe ? 0.75 : (petId === 'stego' || petId === 'brontosaurus' ? 1.35 : 1.0);
@@ -357,12 +396,13 @@
     }
 
     if (kind === 'bush') {
-      // Quả, Sợi, Hạt dồi dào cho đầu game & nấu Kibble/Narcotic
+      // Quả, Sợi, Hạt dồi dào cho đầu game & nấu Kibble/Narcotic (tay không hái bụi bình thường)
+      var bushScale = isBareHands ? Math.max(0.85, baseScale * 1.65) : baseScale;
       var fiberMult = (petId === 'therizinosaurus' || petId === 'cave_bear' || isAxe) ? 1.5 : 1.0;
-      add('fiber', Math.max(2, 4.4 * baseScale * fiberMult));
-      add('berry', Math.max(2, 4.0 * baseScale));
-      if (Math.random() < rareChance(0.38)) add('seed', Math.max(1, 1.2 * baseScale));
-      if (effTier >= 1 && Math.random() < rareChance(0.20)) add('thatch', Math.max(1, 1.4 * baseScale));
+      add('fiber', Math.max(2, 4.4 * bushScale * fiberMult));
+      add('berry', Math.max(2, 4.0 * bushScale));
+      if (Math.random() < rareChance(0.38)) add('seed', Math.max(1, 1.2 * bushScale));
+      if (effTier >= 1 && Math.random() < rareChance(0.20)) add('thatch', Math.max(1, 1.4 * bushScale));
       return out;
     }
 
@@ -1188,14 +1228,74 @@
     };
     var ROCK_HAND_DMG_KINDS = { rock: true, coral: true };
 
+    // 1A. Bọc an toàn KNG.getCreatureHarvestProfile (1 lần duy nhất):
+    //     Mọi loài thú đều có canHarvest.wood = true để js/game.js:3466 không chặn đòn đánh đổ cây.
+    if (typeof KNG.getCreatureHarvestProfile === 'function' && !KNG.getCreatureHarvestProfile.__v205Wrapped) {
+      var origGetHarvestProfile = KNG.getCreatureHarvestProfile;
+      var wrappedGetHarvestProfile = function (specOrId) {
+        var prof = origGetHarvestProfile.apply(this, arguments);
+        if (!prof || typeof prof !== 'object') {
+          return { canHarvest: { wood: true } };
+        }
+        var nextCan = prof.canHarvest ? Object.assign({}, prof.canHarvest, { wood: true }) : { wood: true };
+        return Object.assign({}, prof, { canHarvest: nextCan });
+      };
+      wrappedGetHarvestProfile.__v205Wrapped = true;
+      wrappedGetHarvestProfile._orig = origGetHarvestProfile;
+      KNG.getCreatureHarvestProfile = wrappedGetHarvestProfile;
+    }
+
+    // 1B. Bọc an toàn KNG.PatchPart2V144.HarvestValidator.checkCanHarvest (1 lần duy nhất):
+    //     - Tay không luôn thu hoạch được cây gỗ & bụi quả.
+    //     - Cưỡi bất kỳ loài thú nào cũng đánh đổ được cây gỗ.
+    //     - Đá / quặng / pha lê / hắc diện thạch giữ nguyên luật yêu cầu Cuốc/Rìu hoặc thú khai khoáng.
+    var hv = KNG.PatchPart2V144 && KNG.PatchPart2V144.HarvestValidator;
+    if (hv && typeof hv.checkCanHarvest === 'function' && !hv.checkCanHarvest.__v205Wrapped) {
+      var origCheckCanHarvest = hv.checkCanHarvest;
+      var wrappedCheckCanHarvest = function (propKind, weapon, mountSpec) {
+        var pk = String(propKind || '').toLowerCase();
+        var isTreeProp = Boolean(TREE_PROP_KINDS_V205[pk]);
+        var isBushProp = Boolean(BUSH_PROP_KINDS_V205[pk]);
+        var isBareHands = !mountSpec && (!weapon || !weapon.id || weapon.id === 'fists');
+
+        if ((isTreeProp || isBushProp) && isBareHands) {
+          return { ok: true };
+        }
+        if (isTreeProp && mountSpec) {
+          return { ok: true };
+        }
+        return origCheckCanHarvest.apply(this, arguments);
+      };
+      wrappedCheckCanHarvest.__v205Wrapped = true;
+      wrappedCheckCanHarvest._orig = origCheckCanHarvest;
+      hv.checkCanHarvest = wrappedCheckCanHarvest;
+    }
+
     var computeHarvestResultV194 = function (opts) {
       var o = opts || {};
       var tool = classifyToolV194(o.weapon);
       var petSpec = o.mountSpec || o.pet || null;
+      var petId = petSpec && (petSpec.creatureId || petSpec.id) ? String(petSpec.creatureId || petSpec.id).toLowerCase() : '';
       var propKind = normalizePropKind(o.propKind || 'tree');
       var resolvedSizeMult = resolveNodeSizeMult(o.nodeSize);
-      var drops;
 
+      // Trường hợp A: Cưỡi thú KHÔNG chuyên lấy gỗ đánh vào cây -> phá đổ cây (tương tác môi trường) nhưng 0 đồ & 0 EXP
+      if (propKind === 'tree' && petSpec && !WOOD_HARVEST_DINOS[petId]) {
+        return {
+          blocked: false,
+          items: {},
+          drops: {},
+          exp: 0,
+          selfDamage: 0,
+          smashedOnly: true,
+          tool: tool,
+          propKind: propKind,
+          sizeMult: resolvedSizeMult,
+          petSpecialist: (petId && PET_HARVEST_SPECIALISTS_V194[petId]) || null
+        };
+      }
+
+      var drops;
       if (propKind === 'corpse') {
         drops = buildCorpseDropsV194(o.corpseSpec, tool, petSpec, o.nodeSize, o.corpseMeta);
       } else {
@@ -1223,10 +1323,18 @@
       }
       var computedExp = totalQty > 0 ? Math.max(2, Math.round(totalQty * 1.4 * resolvedSizeMult)) : 0;
 
-      // Sát thương nhẹ khi đấm tay không vào đá/quặng nặng chuẩn ARK (0 khi dùng công cụ hoặc thú cưỡi)
+      // Sát thương tay trần chuẩn ARK:
+      // - Tay không đấm cây gỗ -> 2 HP
+      // - Tay không hái bụi quả -> 0 HP
+      // - Tay không đấm đá/san hô -> 2 HP; quặng nặng -> 3 HP
+      // - Có công cụ hoặc thú cưỡi -> 0 HP
       var selfDmg = 0;
-      if (!petSpec && tool.role === 'hands') {
-        if (HEAVY_ORE_KINDS[propKind]) {
+      if (!petSpec && (tool.tier === 0 || tool.role === 'hands')) {
+        if (propKind === 'tree') {
+          selfDmg = 2;
+        } else if (propKind === 'bush') {
+          selfDmg = 0;
+        } else if (HEAVY_ORE_KINDS[propKind]) {
           selfDmg = 3;
         } else if (ROCK_HAND_DMG_KINDS[propKind]) {
           selfDmg = 2;
@@ -1242,19 +1350,21 @@
         tool: tool,
         propKind: propKind,
         sizeMult: resolvedSizeMult,
-        petSpecialist: (petSpec && PET_HARVEST_SPECIALISTS_V194[petSpec.creatureId || petSpec.id]) || null
+        petSpecialist: (petId && PET_HARVEST_SPECIALISTS_V194[petId]) || null
       };
     };
 
     KNG.ArkHarvestMatrix = KNG.ArkHarvestMatrix || {};
     KNG.ArkHarvestMatrix.TOOL_TIER_YIELD = TOOL_TIER_YIELD;
     KNG.ArkHarvestMatrix.PET_HARVEST_SPECIALISTS = PET_HARVEST_SPECIALISTS_V194;
+    KNG.ArkHarvestMatrix.WOOD_HARVEST_DINOS = WOOD_HARVEST_DINOS;
     KNG.ArkHarvestMatrix.classifyTool = classifyToolV194;
     KNG.ArkHarvestMatrix.resolveNodeSizeMult = resolveNodeSizeMult;
     KNG.ArkHarvestMatrix.computeHarvestResult = computeHarvestResultV194;
 
     if (KNG.ArkBalance) {
       KNG.ArkBalance.PET_HARVEST_SPECIALISTS = PET_HARVEST_SPECIALISTS_V194;
+      KNG.ArkBalance.WOOD_HARVEST_DINOS = WOOD_HARVEST_DINOS;
       KNG.ArkBalance.classifyTool = classifyToolV194;
       KNG.ArkBalance.computeHarvestResult = computeHarvestResultV194;
     }
@@ -1327,6 +1437,7 @@
       SPECIES_SADDLE_OVERRIDE: SPECIES_SADDLE_OVERRIDE,
       RECIPE_BALANCE: RECIPE_BALANCE_V194,
       ARMOR_PART_WEIGHTS: ARMOR_PART_WEIGHTS,
+      WOOD_HARVEST_DINOS: WOOD_HARVEST_DINOS,
       classifyTool: classifyToolV194,
       resolveNodeSizeMult: resolveNodeSizeMult,
       getCampUpgradeCost: getCampUpgradeCostV194,
