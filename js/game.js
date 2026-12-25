@@ -5573,24 +5573,7 @@
       if (relCd) relCd.style.height = (rs && rs.isReloading ? Math.round((1 - rs.reloadProg) * 100) : 0) + '%';
     }
     const bAtk2 = document.getElementById('btn-mount-atk2');
-    if (bAtk2) {
-      if (state.mounted && state.activePet) {
-        const spA2 = window.KNG.CREATURE_MAP[state.activePet.creatureId] || {};
-        const prA2 = (window.KNG.getAttackProfile && window.KNG.getAttackProfile(spA2)) || {};
-        const cdA2 = state.activePet.atk2Cd || 0;
-        const maxA2 = state.activePet.atk2MaxCd || 2.4;
-        bAtk2.classList.remove('hidden');
-        bAtk2.classList.toggle('low-sta', cdA2 > 0);
-        const icA2 = document.getElementById('mount-atk2-icon');
-        if (icA2) icA2.textContent = prA2.attackStyle === 'horn_ram' ? '🦏' : prA2.attackStyle === 'tail_whip' ? '🌀' : '💥';
-        const cdElA2 = document.getElementById('mount-atk2-cd');
-        if (cdElA2) cdElA2.style.height = (cdA2 > 0 ? Math.min(100, (cdA2 / maxA2) * 100) : 0) + '%';
-        const csA2 = document.getElementById('mount-atk2-cd-sec');
-        if (csA2) csA2.textContent = cdA2 > 0 ? cdA2.toFixed(1) + 's' : '';
-      } else {
-        bAtk2.classList.add('hidden');
-      }
-    }
+    if (bAtk2) bAtk2.classList.add('hidden');
     const bMS = document.getElementById('btn-mount-skill');
     if (bMS) {
       if (state.mounted && state.activePet) {
@@ -9335,8 +9318,22 @@
       if (eHoldTimer) { clearTimeout(eHoldTimer); eHoldTimer = null; }
       if (eHoldFired) return;
       closeRadialWheel();
-      if (state.mounted && state.activePet) toggleMount();
-      else interactE();
+      if (state.mounted && state.activePet) {
+        const pNow = state.player;
+        const mtNow = state.activePet;
+        const nearBoss = (state.entities || []).some(e => e && !e.dead && e.isBoss && Math.hypot((e.x || 0) - pNow.x, (e.y || 0) - pNow.y) <= 750);
+        const recentHurt = ((state.time - (pNow.lastDamagedAt || -99)) <= 4.0) || ((state.time - (mtNow.lastDamagedAt || -99)) <= 4.0);
+        if (state.flying || nearBoss || recentHurt) {
+          const nowMs = performance.now();
+          if (!state._dismountConfirmUntil || nowMs > state._dismountConfirmUntil) {
+            state._dismountConfirmUntil = nowMs + 1500;
+            toast('🐎 Chạm Xuống lần nữa để xuống thú!', 'info');
+            return;
+          }
+          state._dismountConfirmUntil = 0;
+        }
+        toggleMount();
+      } else interactE();
     };
 
     window.addEventListener('keydown', e => {
@@ -9627,7 +9624,18 @@
           window.KNG.Taming.whistleFollowAll(state.pets, state.zoneId, state.player.x, state.player.y);
           toast('📣 Cả đàn: Đi Theo!', 'good');
         } else if (act === 'attack') {
-          const tgt = state.lastHitEntity && !state.lastHitEntity.dead ? state.lastHitEntity : (state.entities || []).find(e => !e.dead && !e.sleeping && Math.hypot(e.x - state.player.x, e.y - state.player.y) < 420);
+          let tgt = (state.lastHitEntity && !state.lastHitEntity.dead && !state.lastHitEntity.sleeping && !state.lastHitEntity.hackable) ? state.lastHitEntity : null;
+          if (!tgt) {
+            let bestBoss = null, bestBossD = 950;
+            let bestNear = null, bestNearD = 520;
+            (state.entities || []).forEach(e => {
+              if (!e || e.dead || e.sleeping || e.hackable) return;
+              const d = Math.hypot((e.x || 0) - state.player.x, (e.y || 0) - state.player.y);
+              if (e.isBoss && d <= 950 && d < bestBossD) { bestBossD = d; bestBoss = e; }
+              else if (!e.isBoss && d <= 520 && d < bestNearD) { bestNearD = d; bestNear = e; }
+            });
+            tgt = bestBoss || bestNear;
+          }
           if (tgt) {
             window.KNG.Taming.whistleAttackTarget(state.pets, state.zoneId, state.player.x, state.player.y, tgt);
             toast(`📣 Cả đàn tấn công ${tgt.name}!`, 'good');
@@ -9782,6 +9790,7 @@
       }
       state.attackAim = { active: true, dragged: false, angle: state.player.aimAngle || 0 };
       startAttackInput();
+      if (state.equippedSnare && !state.mounted) setCancelUI(true, false);
     }, { passive: false });
 
     // Mobile & PC Hold-Q MOBA Skill Targeting Button (independent touch ID + Cancel Zone)
@@ -9789,6 +9798,10 @@
     qBtn.addEventListener('mousedown', e => { e.preventDefault(); e.stopPropagation(); startQAim(); });
     qBtn.addEventListener('touchstart', e => {
       e.preventDefault(); e.stopPropagation();
+      if (state.mounted && state.activePet) {
+        triggerMountSecondaryAttack(state.player && state.player.aimAngle);
+        return;
+      }
       const t0 = e.changedTouches[0];
       if (!t0 || qTouchId !== null) return;
       qTouchId = t0.identifier; qTouchActive = true;
@@ -9951,6 +9964,7 @@
       const at = findTouch(e.changedTouches, atkTouchId);
       if (at) {
         e.preventDefault();
+        if (state.snareCharging) setCancelUI(true, isInCancelZone(at.clientX, at.clientY));
         const dx = at.clientX - atkOriginX, dy = at.clientY - atkOriginY;
         if (Math.hypot(dx, dy) > 12) {
           atkDragged = true;
@@ -9983,7 +9997,15 @@
       if (findTouch(e.changedTouches, joyTouchId)) {
         joyTouchId = null; joy.active = false; joy.dx = 0; joy.dy = 0; knob.style.transform = 'translate(0,0)';
       }
-      if (findTouch(e.changedTouches, atkTouchId)) { atkTouchId = null; atkDragged = false; state.attackAim = null; endAttackInput(false); }
+      const atEnd = findTouch(e.changedTouches, atkTouchId);
+      if (atEnd) {
+        const wasCharging = !!state.snareCharging;
+        const cancelledSnare = wasCharging && isInCancelZone(atEnd.clientX, atEnd.clientY);
+        atkTouchId = null; atkDragged = false; state.attackAim = null;
+        if (wasCharging) setCancelUI(false, false);
+        if (cancelledSnare) { endAttackInput(true); toast('✕ Đã hủy ném!', 'info'); }
+        else endAttackInput(false);
+      }
       if (findTouch(e.changedTouches, sprintTouchId)) { sprintTouchId = null; state.sprintHold = false; }
       const qtEnd = findTouch(e.changedTouches, qTouchId);
       if (qtEnd) {
@@ -10005,7 +10027,7 @@
     window.addEventListener('touchend', onGlobalTouchEnd);
     window.addEventListener('touchcancel', e => {
       if (findTouch(e.changedTouches, joyTouchId)) { joyTouchId = null; joy.active = false; joy.dx = 0; joy.dy = 0; knob.style.transform = 'translate(0,0)'; }
-      if (findTouch(e.changedTouches, atkTouchId)) { atkTouchId = null; atkDragged = false; state.attackAim = null; endAttackInput(true); }
+      if (findTouch(e.changedTouches, atkTouchId)) { atkTouchId = null; atkDragged = false; state.attackAim = null; setCancelUI(false, false); endAttackInput(true); }
       if (findTouch(e.changedTouches, sprintTouchId)) { sprintTouchId = null; state.sprintHold = false; }
       if (findTouch(e.changedTouches, qTouchId)) { qTouchId = null; qTouchActive = false; state.qAiming = null; setCancelUI(false, false); }
       if (findTouch(e.changedTouches, msTouchId)) { msTouchId = null; state.mountSkillAim = null; msTouch = false; setCancelUI(false, false); }
