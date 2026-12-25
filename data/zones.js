@@ -19,9 +19,10 @@ window.KNG.ANCIENT_SEALS = [
 ];
 
 window.KNG.SEAL_GATES = [
-  { id: 'gate_swamp_forest', zoneId: 'swamp', x: 2300, y: 1120, name: 'Cổng Phong Ấn Mộc Độc', seals: ['seal_moc', 'seal_doc'], requireTribute: true, bossId: 'boss_arachne', color: '#94ff42' },
-  { id: 'gate_snow_coast', zoneId: 'snow_peaks', x: 3400, y: 1480, name: 'Cổng Phong Ấn Băng Hải', seals: ['seal_hai', 'seal_bang'], requireTribute: true, bossId: 'boss_wendigo', color: '#4ee6ff' },
-  { id: 'gate_volcano_steel', zoneId: 'steel_ruins', x: 3800, y: 1520, name: 'Cổng Phong Ấn Hỏa Thép', seals: ['seal_nham', 'seal_hoa'], requireTribute: true, bossId: 'boss_ignis_rex', ultimateBossId: 'boss_chronos_prime', ultimateSeals: ['seal_moc', 'seal_doc', 'seal_nham', 'seal_hai', 'seal_bang', 'seal_hoa'], color: '#ff9a36' }
+  { id: 'altar_arachne', zoneId: 'swamp', x: 2300, y: 1120, name: 'Tế Đàn Độc Tơ Arachne', seals: ['seal_moc', 'seal_doc'], requireTribute: true, bossId: 'boss_arachne', color: '#94ff42' },
+  { id: 'altar_wendigo', zoneId: 'snow_peaks', x: 3400, y: 1480, name: 'Tế Đàn Băng Đỉnh Wendigo', seals: ['seal_hai', 'seal_bang'], requireTribute: true, bossId: 'boss_wendigo', color: '#4ee6ff' },
+  { id: 'altar_ignis_rex', zoneId: 'volcano_ash', x: 2400, y: 1850, name: 'Tế Đàn Dung Nham Ignis Rex', seals: ['seal_nham', 'seal_hoa'], requireTribute: true, bossId: 'boss_ignis_rex', color: '#ff5e2b' },
+  { id: 'altar_chronos_prime', zoneId: 'steel_ruins', x: 3800, y: 1520, name: 'Tế Đàn Lõi Thời Gian Chronos', seals: ['seal_moc', 'seal_doc', 'seal_nham', 'seal_hai', 'seal_bang', 'seal_hoa'], requireTribute: true, bossId: 'boss_chronos_prime', color: '#ff9a36' }
 ];
 
 // Central Hunter's Camp (2200x2200) + 12 Multi-Scale Zones (Grand / Corridor / Compact) on a seamless 4-way grid + 6 Underground Caves
@@ -35,19 +36,23 @@ window.KNG.ZONES = {
     safeZone: true, recommendedLv: 1, spawnX: 1100, spawnY: 1100,
     structures: [
       { type: 'stone_gate', x: 1100, y: 1970, label: 'Cổng Nam — Bờ Biển' },
-      { type: 'tent', x: 820, y: 940, label: 'Lều Chỉ Huy', interact: 'camp', campId: 'tent' },
-      { type: 'vault', x: 1380, y: 920, label: 'Rương Tổng', interact: 'vault', campId: 'vault' },
-      { type: 'workbench', x: 820, y: 1260, label: 'Bàn Chế Tạo', interact: 'craft', campId: 'workbench' },
-      { type: 'forge', x: 1380, y: 1260, label: 'Lò Rèn Cổ', interact: 'craft', campId: 'forge' },
-      { type: 'incubator', x: 1100, y: 840, label: 'Lồng Ấp Trứng', interact: 'campfire', campId: 'incubator' },
-      { type: 'campfire', x: 1100, y: 1020, label: 'Lửa Trại Chính', interact: 'campfire' },
-      { type: 'hero_pedestal', x: 940, y: 1060, label: 'Đài Chuyển Chức Tướng', interact: 'heroes' },
-      { type: 'teleporter', x: 1260, y: 1060, label: 'Trạm Dịch Chuyển (12 Khu)', interact: 'teleporter' },
-      { type: 'enhancer', x: 1100, y: 1300, label: 'Bàn Nâng Cấp Chỉ Số', interact: 'enhance' },
-      { type: 'bio_hatchery', x: 640, y: 1080, label: 'Lò Ấp Sinh Học', interact: 'bio_hatchery', campId: 'bio_hatchery' },
-      { type: 'cryo_depot', x: 1560, y: 1080, label: 'Kho Đông Lạnh Cryo', interact: 'cryo_depot', campId: 'cryo_depot' },
-      { type: 'mecha_foundry', x: 1540, y: 1340, label: 'Xưởng Lõi Aether', interact: 'mecha_foundry', campId: 'mecha_foundry' },
-      { type: 'beacon_tower', x: 660, y: 1340, label: 'Tháp Radar & Dịch Chuyển', interact: 'beacon_tower', campId: 'beacon_tower' }
+      { type: 'campfire', x: 1030, y: 1030, label: 'Lửa Trại Chính', interact: 'campfire' },
+      // Góc Tây Bắc (Khu Chỉ Huy & Nhân Vật)
+      { type: 'tent', x: 800, y: 840, label: 'Lều Chỉ Huy', interact: 'camp', campId: 'tent' },
+      { type: 'hero_pedestal', x: 950, y: 900, label: 'Đài Chuyển Chức Tướng', interact: 'heroes' },
+      { type: 'enhancer', x: 780, y: 980, label: 'Bàn Nâng Cấp Chỉ Số', interact: 'enhance' },
+      // Góc Đông Bắc (Khu Kho & Dịch Chuyển)
+      { type: 'vault', x: 1260, y: 840, label: 'Rương Tổng', interact: 'vault', campId: 'vault' },
+      { type: 'teleporter', x: 1240, y: 970, label: 'Trạm Dịch Chuyển (12 Khu)', interact: 'teleporter' },
+      { type: 'beacon_tower', x: 1430, y: 910, label: 'Tháp Radar & Dịch Chuyển', interact: 'beacon_tower', campId: 'beacon_tower' },
+      // Góc Tây Nam (Khu Chăn Nuôi & Ấp Trứng)
+      { type: 'incubator', x: 940, y: 1250, label: 'Lồng Ấp Trứng', interact: 'campfire', campId: 'incubator' },
+      { type: 'bio_hatchery', x: 760, y: 1250, label: 'Lò Ấp Sinh Học', interact: 'bio_hatchery', campId: 'bio_hatchery' },
+      { type: 'cryo_depot', x: 840, y: 1410, label: 'Kho Đông Lạnh Cryo', interact: 'cryo_depot', campId: 'cryo_depot' },
+      // Góc Đông Nam (Khu Rèn Đúc & Công Nghệ)
+      { type: 'workbench', x: 1260, y: 1250, label: 'Bàn Chế Tạo', interact: 'craft', campId: 'workbench' },
+      { type: 'forge', x: 1420, y: 1250, label: 'Lò Rèn Cổ', interact: 'craft', campId: 'forge' },
+      { type: 'mecha_foundry', x: 1350, y: 1410, label: 'Xưởng Lõi Aether', interact: 'mecha_foundry', campId: 'mecha_foundry' }
     ],
     portals: [],
     creatures: []
