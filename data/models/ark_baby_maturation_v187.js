@@ -59,8 +59,8 @@
   // 1. HẰNG SỐ & BẢNG GIAI ĐOẠN TRƯỞNG THÀNH CHUẨN ARK
   // ==========================================================================
   const STAGES = {
-    baby:       { id: 'baby',       label: 'Sơ sinh',     icon: '🍼', min: 0.00, max: 0.10, scaleMin: 0.38, scaleMax: 0.48, hungerMult: 2.20, color: '#ffb8df' },
-    juvenile:   { id: 'juvenile',   label: 'Ấu niên',     icon: '🐣', min: 0.10, max: 0.50, scaleMin: 0.48, scaleMax: 0.72, hungerMult: 1.40, color: '#ffe07d' },
+    baby:       { id: 'baby',       label: 'Sơ sinh',     icon: '🍼', min: 0.00, max: 0.10, scaleMin: 0.38, scaleMax: 0.48, hungerMult: 1.75, color: '#ffb8df' },
+    juvenile:   { id: 'juvenile',   label: 'Ấu niên',     icon: '🐣', min: 0.10, max: 0.50, scaleMin: 0.48, scaleMax: 0.72, hungerMult: 1.30, color: '#ffe07d' },
     adolescent: { id: 'adolescent', label: 'Thiếu niên',  icon: '🦖', min: 0.50, max: 1.00, scaleMin: 0.72, scaleMax: 0.99, hungerMult: 1.10, color: '#8ef5c2' },
     adult:      { id: 'adult',      label: 'Trưởng thành', icon: '👑', min: 1.00, max: 1.01, scaleMin: 1.00, scaleMax: 1.00, hungerMult: 1.00, color: '#7cffb2' }
   };
@@ -192,10 +192,17 @@
   function getMatureSecForSpec(spec) {
     const sp = getSpec(spec);
     const tier = Number(sp && sp.sizeTier) || 1;
-    // Cân đối 90s - 300s tùy sizeTier cho trải nghiệm game mượt mà
-    if (tier >= 3) return 300;
-    if (tier === 2) return 180;
-    return 90;
+    // Cân đối 3 - 5 - 8 phút tùy sizeTier cho trải nghiệm chăm thú tự nhiên
+    if (tier >= 3) return 480;
+    if (tier === 2) return 300;
+    return 180;
+  }
+
+  function getMaturationSpeedFactor(m) {
+    if (m >= 1.0) return 1.0;
+    if (m < 0.10) return lerp(0.48, 0.56, m / 0.10);
+    if (m < 0.50) return lerp(0.56, 0.74, (m - 0.10) / 0.40);
+    return lerp(0.74, 0.95, (m - 0.50) / 0.50);
   }
 
   function isImmatureBaby(pet) {
@@ -361,7 +368,8 @@
     const newMaxHp = Math.max(15, Math.round(base.maxHp * impMult * matStatFactor));
     const baseAtkWithMat = Math.max(2, Math.round(base.atk * impMult * matStatFactor));
     const newMaxWeight = Math.max(18, Math.round(base.maxWeight * impMult * weightFactor));
-    const newSpd = Math.max(45, Math.round(base.spd * impMult));
+    const speedFactor = getMaturationSpeedFactor(m);
+    const newSpd = Math.max(38, Math.round(base.spd * impMult * speedFactor));
 
     // Áp dụng Rider Imprint Buff (+30% ATK khi đúng chủ Imprint cưỡi lúc trưởng thành)
     const riderBuff = getRiderImprintBuff(pet, state);
@@ -456,18 +464,16 @@
   // 4. HỆ THỐNG CUDDLE / IMPRINTING (35-60s / ĐỢT)
   // ==========================================================================
   function rollNextCareInterval(matureSec) {
-    // 35s - 60s; với loài lớn nhanh (90s) giữ gần 35-42s để kịp 2-3 đợt Imprint đạt 100%
-    const maxAllowed = matureSec <= 105 ? 40 : (matureSec <= 190 ? 50 : CARE_INTERVAL_MAX);
-    const minAllowed = CARE_INTERVAL_MIN;
-    return Math.round(minAllowed + Math.random() * Math.max(2, maxAllowed - minAllowed));
+    if (matureSec <= 200) return Math.round(45 + Math.random() * 10);
+    if (matureSec <= 340) return Math.round(60 + Math.random() * 15);
+    return Math.round(80 + Math.random() * 20);
   }
 
   function computeImprintGainPerCare(pet) {
     const matureSec = pet.matureSec || getMatureSecForSpec(pet);
-    const avgInterval = matureSec <= 105 ? 37 : (matureSec <= 190 ? 45 : 52);
-    const expectedCares = Math.max(2, Math.floor(matureSec / avgInterval));
-    // Đảm bảo nếu chăm đủ các đợt thì đạt trọn vẹn 100% trước khi trưởng thành
-    return clamp(Math.ceil(100 / expectedCares), 20, 50);
+    if (matureSec <= 200) return 50;
+    if (matureSec <= 340) return 34;
+    return 25;
   }
 
   function rollCareRequest(pet, spec) {
@@ -1345,7 +1351,8 @@
           if (stat === 'hp' && pet.maxHp > beforeHp) pet._arkAdultBase.maxHp += Math.round((pet.maxHp - beforeHp) / Math.max(0.15, f * impM));
           if (stat === 'atk' && pet.atk > beforeAtk) pet._arkAdultBase.atk += Math.round((pet.atk - beforeAtk) / Math.max(0.15, f * impM));
           if (stat === 'weight' && pet.maxWeight > beforeW) pet._arkAdultBase.maxWeight += Math.round((pet.maxWeight - beforeW) / Math.max(0.15, wf * impM));
-          if (stat === 'spd' && pet.spd > beforeSpd) pet._arkAdultBase.spd += Math.round((pet.spd - beforeSpd) / Math.max(0.15, impM));
+          const sf = getMaturationSpeedFactor(m);
+          if (stat === 'spd' && pet.spd > beforeSpd) pet._arkAdultBase.spd += Math.round((pet.spd - beforeSpd) / Math.max(0.15, sf * impM));
           if (wasBaby) syncPetStatsForMaturation(pet, null, _latestState);
         }
         return spent;

@@ -461,7 +461,7 @@ window.KNG = window.KNG || {};
       matingSec: t >= 3 ? 45 : t === 2 ? 28 : 18,
       cooldownSec: t >= 3 ? 480 : t === 2 ? 270 : 150,
       incubateSec: t >= 3 ? 210 : t === 2 ? 120 : 60,
-      matureSec: t >= 3 ? 270 : t === 2 ? 150 : 75,
+      matureSec: t >= 3 ? 480 : t === 2 ? 300 : 180,
       unfertInterval: isDodo ? (110 + Math.random() * 30) : (t >= 3 ? (360 + Math.random() * 120) : t === 2 ? (270 + Math.random() * 90) : (180 + Math.random() * 60))
     };
   };

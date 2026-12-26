@@ -6795,7 +6795,7 @@
           ? _p2.CreatureCombatAIFixer.isWithinEdgeReach(pet, tgt, getBodyRadius(pet, sp), getBodyRadius(tgt, tgt.spec), prof.meleeReach || 48)
           : effD <= (prof.meleeReach || 48) * 0.88;
         if (!pEdgeOk && effD > (prof.meleeReach || 48) * 0.88) {
-          const chaseSpd = Math.max(120, pet.spd * 1.15);
+          const chaseSpd = pet.isBaby ? Math.max(38, pet.spd * 1.08) : Math.max(120, pet.spd * 1.15);
           const sep = computeSeparation(pet, petsHere, 56);
           const aimAng = steerAroundObstacles(zone, pet.x, pet.y, Math.atan2(dy + sep.y * 42, dx + sep.x * 42), chaseSpd * dt, pOpts);
           const mvP = moveWithSlide(zone, pet.x, pet.y, Math.cos(aimAng) * chaseSpd * dt, Math.sin(aimAng) * chaseSpd * dt, pOpts);
@@ -6859,7 +6859,10 @@
         if (d > 22) {
           const sep = computeSeparation(pet, petsHere, 56);
           const decel = d < 60 ? Math.max(0.28, d / 60) : 1.0;
-          const matchSpd = (state.sprinting || Math.hypot(p.x - pet.x, p.y - pet.y) > 220) ? Math.max(pet.spd * 1.25, 225) : pet.spd;
+          const fastFollow = state.sprinting || Math.hypot(p.x - pet.x, p.y - pet.y) > 220;
+          const matchSpd = pet.isBaby
+            ? (fastFollow ? pet.spd * 1.08 : pet.spd)
+            : (fastFollow ? Math.max(pet.spd * 1.25, 225) : pet.spd);
           const petPureAq = isPureAquaticSpecies(sp);
           const fOpts = { flying: pet.habitat === 'air', pureAquatic: petPureAq, canClimb: !!(window.KNG.canSpeciesClimb && window.KNG.canSpeciesClimb(sp)), radius: 12 };
           const aimAng = steerAroundObstacles(zone, pet.x, pet.y, Math.atan2(dy + sep.y * 48, dx + sep.x * 48), matchSpd * decel * dt, fOpts);
