@@ -695,7 +695,9 @@
     ent.maxHp = newMaxHp;
     ent.hp = Math.max(1, Math.round(newMaxHp * hpRatio));
     ent.atk = Math.max(5, Math.round((spec.atk || 15) * baseMult));
-    ent.maxTorpor = 100 + Math.round(lv * 1.2);
+    ent.maxTorpor = (typeof KNG.getCreatureMaxTorpor === 'function')
+      ? KNG.getCreatureMaxTorpor(spec, lv)
+      : (100 + Math.round(lv * 1.2));
     ent.scale = ent.isBaby ? clamp(0.42 + (ent.maturation || 0.08) * 0.45, 0.40, 0.72) : (ent.isElite ? 1.35 : 1.0);
     var baseName = spec.name || ent.creatureId || 'Sinh vật';
     var elemPrefix = (ent.element && KNG.ELEMENTS && KNG.ELEMENTS[ent.element]) ? (KNG.ELEMENTS[ent.element].name + ' ') : '';

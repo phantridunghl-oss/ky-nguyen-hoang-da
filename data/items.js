@@ -147,8 +147,8 @@ window.KNG.WEAPONS = [
   { id: 'shotgun', name: 'Shotgun', icon: '💥', era: 'Hỏa Lực', mode: 'spread', pellets: 5, dmg: 26, damage: 26, range: 270, speed: 640, cd: 0.62, durability: 190, weight: 6.0, reqLv: 92, ammo: 'ammo', color: '#ffae42' },
   { id: 'sniper', name: 'Sniper', icon: '🎯', era: 'Hỏa Lực', mode: 'ranged', dmg: 125, damage: 125, range: 720, speed: 1020, cd: 0.88, durability: 220, weight: 7.0, reqLv: 110, crit: 0.4, ammo: 'ammo', color: '#fff3a1' },
   { id: 'grenade_launcher', name: 'Súng Phóng Lựu', icon: '💣', era: 'Hỏa Lực', mode: 'ranged', dmg: 105, damage: 105, range: 480, speed: 460, cd: 0.85, durability: 180, weight: 7.5, reqLv: 92, elem: 'fire', ammo: 'ammo', color: '#ff8a3d' },
-  { id: 'air_tranq', name: 'Súng Hơi Gây Mê', icon: '💉', era: 'Kim Khí', mode: 'tranq', dmg: 14, damage: 14, torpor: 63, torporDamage: 63, range: 420, speed: 580, cd: 0.46, durability: 120, weight: 3.0, reqLv: 26, ammo: 'tranq_dart', color: '#8dff75' },
-  { id: 'tranq_rifle', name: 'Súng Điện Từ Gây Mê', icon: '💉', era: 'Hỏa Lực', mode: 'tranq', dmg: 16, damage: 16, torpor: 136, torporDamage: 136, range: 480, speed: 660, cd: 0.42, durability: 180, weight: 4.5, reqLv: 65, ammo: 'tranq_dart', color: '#5eff9e' },
+  { id: 'air_tranq', name: 'Súng Hơi Gây Mê', icon: '💉', era: 'Kim Khí', mode: 'tranq', dmg: 14, damage: 14, torpor: 95, torporDamage: 95, range: 420, speed: 580, cd: 0.46, durability: 120, weight: 3.0, reqLv: 20, ammo: 'tranq_dart', color: '#8dff75' },
+  { id: 'tranq_rifle', name: 'Súng Điện Từ Gây Mê', icon: '💉', era: 'Hỏa Lực', mode: 'tranq', dmg: 16, damage: 16, torpor: 240, torporDamage: 240, range: 480, speed: 660, cd: 0.42, durability: 180, weight: 4.5, reqLv: 65, ammo: 'tranq_dart', color: '#5eff9e' },
   { id: 'acid_gun', name: 'Súng Axit', icon: '🧪', era: 'Hỏa Lực', mode: 'ranged', dmg: 58, damage: 58, range: 440, speed: 540, cd: 0.35, durability: 185, weight: 5.0, reqLv: 110, ammo: 'acid_flask', elem: 'poison', color: '#6dff45' },
   { id: 'emp_gun', name: 'Súng Xung Điện EMP', icon: '⚡', era: 'Quang Tử', mode: 'emp', dmg: 24, damage: 24, emp: 120, empDamage: 120, range: 470, speed: 660, cd: 0.48, durability: 200, weight: 5.0, reqLv: 131, ammo: 'emp_cell', color: '#2ae8ff' },
   { id: 'plasma_sword', name: 'Kiếm Quang Tử', icon: '🗡', era: 'Quang Tử', mode: 'melee', dmg: 110, damage: 110, range: 96, cd: 0.26, durability: 320, weight: 4.5, reqLv: 131, toolTier: 3, color: '#00f2ff', elem: 'lightning' },
@@ -224,6 +224,196 @@ window.KNG.ARMORS = [
   }
 ];
 
+// === v2.3.5: SINH ĐỦ 55 MẢNH GIÁP RỜI (11 BỘ × 5 Ô: NÓN, ÁO, QUẦN, GĂNG TAY, GIÀY) ===
+(function initModularArmorPiecesV235() {
+  const SLOT_KEYS = ['head', 'chest', 'legs', 'hands', 'feet'];
+  const SLOT_ICONS = { head: '🪖', chest: '🦺', legs: '👖', hands: '🧤', feet: '🥾' };
+  const SLOT_PREFIX = { head: 'Nón', chest: 'Áo', legs: 'Quần', hands: 'Găng Tay', feet: 'Giày' };
+  const SET_SHORT_NAMES = {
+    armor_cloth: 'Vải Thô',
+    armor_hide: 'Da Thú',
+    armor_fur: 'Lông Thú',
+    armor_chitin: 'Vỏ Cứng',
+    diving_suit: 'Đồ Lặn Hải Triều',
+    armor_steel: 'Thép',
+    armor_quantum: 'Quang Tử',
+    armor_arachne: 'Tơ Bóng Đêm',
+    armor_wendigo: 'Lông Bão Tuyết',
+    armor_leviathan: 'Thâm Hải',
+    armor_aether: 'Cơ Khí Aether'
+  };
+  const baseSets = window.KNG.ARMORS.slice();
+  window.KNG.BASE_ARMORS = baseSets;
+  window.KNG.ARMOR_PART_WEIGHTS = { head: 0.20, chest: 0.30, legs: 0.24, hands: 0.13, feet: 0.13 };
+
+  const splitStat = (total, shares) => {
+    const t = Number(total) || 0;
+    const out = {};
+    let used = 0;
+    SLOT_KEYS.forEach(sk => {
+      if (sk === 'chest') return;
+      const v = Math.round(t * shares[sk]);
+      out[sk] = v;
+      used += v;
+    });
+    out.chest = t - used;
+    return out;
+  };
+
+  baseSets.forEach(base => {
+    base.setId = base.id;
+    base.slot = 'chest';
+    base.isLegacyBase = true;
+    const parts = base.parts || {
+      head: Math.round(base.def * 0.20),
+      chest: Math.round(base.def * 0.30),
+      legs: Math.round(base.def * 0.24),
+      hands: Math.round(base.def * 0.13),
+      feet: Math.max(1, base.def - Math.round(base.def * 0.20) - Math.round(base.def * 0.30) - Math.round(base.def * 0.24) - Math.round(base.def * 0.13))
+    };
+    const totalDef = Math.max(1, SLOT_KEYS.reduce((s, k) => s + (Number(parts[k]) || 0), 0));
+    const shares = {};
+    SLOT_KEYS.forEach(k => { shares[k] = (Number(parts[k]) || 0) / totalDef; });
+
+    const hpMap = splitStat(base.hp || 0, shares);
+    const spdMap = splitStat(base.spd || 0, shares);
+    const heatMap = splitStat(base.heatResist || 0, shares);
+    const coldMap = splitStat(base.coldResist || 0, shares);
+    const shortName = SET_SHORT_NAMES[base.id] || base.name.replace(/^Giáp\s+/i, '');
+
+    SLOT_KEYS.forEach(sk => {
+      const pieceId = `${base.id}_${sk}`;
+      if (window.KNG.ARMORS.some(a => a.id === pieceId)) return;
+      const pieceName = (base.id === 'armor_steel' && (sk === 'chest' || sk === 'legs'))
+        ? `${SLOT_PREFIX[sk]} Giáp ${shortName}`
+        : `${SLOT_PREFIX[sk]} ${shortName}`;
+      const piece = {
+        id: pieceId,
+        name: pieceName,
+        icon: SLOT_ICONS[sk],
+        def: Number(parts[sk]) || 1,
+        armor: Number(parts[sk]) || 1,
+        hp: hpMap[sk],
+        spd: spdMap[sk],
+        durability: Math.max(60, Math.round((base.durability || 120) * 0.85)),
+        weight: Math.max(0.4, Math.round((base.weight || 4) * shares[sk] * 10) / 10),
+        heatResist: heatMap[sk],
+        coldResist: coldMap[sk],
+        reqLv: base.reqLv || 1,
+        color: base.color,
+        bossKey: base.bossKey || null,
+        isPiece: true,
+        slot: sk,
+        setId: base.id,
+        setName: base.name
+      };
+      // Gắn đặc tính đặc biệt đúng từng mảnh hợp lý
+      if (base.id === 'diving_suit') {
+        if (sk === 'head') { piece.infOxy = true; piece.diveLight = true; }
+        else if (sk === 'feet') { piece.swimMult = 1.25; }
+        else if (sk === 'chest') { piece.waterStaMult = 0.3; }
+      } else if (base.id === 'armor_quantum') {
+        if (sk === 'head') { piece.diveLight = true; }
+        else if (sk === 'feet') { piece.swimMult = 1.35; }
+        else if (sk === 'chest') { piece.waterStaMult = 0.2; piece.diveLight = true; }
+      } else if (base.id === 'armor_arachne') {
+        if (sk === 'head' || sk === 'chest') { piece.poisonImmune = true; }
+        if (sk === 'legs' || sk === 'feet') { piece.sneakSpdBonus = 0.08; }
+      } else if (base.id === 'armor_wendigo') {
+        if (sk === 'head' || sk === 'chest') { piece.frostImmune = true; }
+      } else if (base.id === 'armor_leviathan') {
+        if (sk === 'head') { piece.infOxy = true; piece.diveLight = true; }
+        else if (sk === 'feet') { piece.swimMult = 1.5; }
+        else if (sk === 'chest') { piece.waterStaMult = 0.12; }
+      } else if (base.id === 'armor_aether') {
+        if (sk === 'head') { piece.infOxy = true; piece.diveLight = true; }
+        else if (sk === 'feet') { piece.swimMult = 1.4; piece.dashCdMult = 0.5; }
+        else if (sk === 'chest') { piece.waterStaMult = 0.15; }
+      }
+      window.KNG.ARMORS.push(piece);
+    });
+  });
+
+  window.KNG.computePlayerArmorStats = function(player, state) {
+    const SLOT_KEYS_LOCAL = ['head', 'chest', 'hands', 'legs', 'feet'];
+    const result = {
+      def: 0, hp: 0, spd: 0, heatResist: 0, coldResist: 0, weight: 0,
+      traits: { poisonImmune: false, frostImmune: false, infOxy: false, diveLight: false, swimMult: 0, waterStaMult: 1, dashCdMult: 1, sneakSpdBonus: 0 },
+      setCounts: {},
+      fullSetBonus: false,
+      fullSetId: null,
+      fullSetName: null,
+      equippedCount: 0
+    };
+    if (!player) return result;
+    const eq = player.equipSlots || { head: null, chest: player.armorId || null, hands: null, legs: null, feet: null };
+    const armors = window.KNG.ARMORS || [];
+    const rars = window.KNG.RARITIES || [];
+    const getRarMult = (id) => {
+      const rId = state && state.armorRarities ? state.armorRarities[id] : null;
+      const ro = rars.find(r => r.id === rId);
+      return ro ? ro.mult : 1.0;
+    };
+    const getEnhLv = (id) => (state && state.enhancements && state.enhancements['a:' + id] ? (Number(state.enhancements['a:' + id].lv) || 0) : 0);
+    const isArmBroken = (id) => !!(window.KNG.ArkDurabilityV226 && window.KNG.ArkDurabilityV226.isBroken('armor', id, state));
+
+    const entries = [];
+    SLOT_KEYS_LOCAL.forEach(sk => {
+      const id = eq[sk];
+      if (!id) return;
+      const obj = armors.find(a => a.id === id);
+      if (obj) entries.push({ sk, obj });
+    });
+    if (!entries.length && player.armorId) {
+      const legObj = armors.find(a => a.id === player.armorId);
+      if (legObj) entries.push({ sk: 'chest', obj: legObj, legacyOnly: true });
+    }
+    result.equippedCount = entries.length;
+    const setHealthy = {};
+
+    entries.forEach(({ sk, obj, legacyOnly }) => {
+      const broken = isArmBroken(obj.id);
+      const rMult = getRarMult(obj.id);
+      const eMult = 1 + getEnhLv(obj.id) * 0.10;
+      const share = obj.isPiece ? 1.0 : ((legacyOnly || entries.length === 1) ? 1.0 : 0.30);
+      const setId = obj.setId || obj.id;
+      result.setCounts[setId] = (result.setCounts[setId] || 0) + 1;
+      if (!broken) setHealthy[setId] = (setHealthy[setId] || 0) + 1;
+
+      result.hp += Math.round((obj.hp || 0) * rMult * eMult * share);
+      result.spd += Math.round((obj.spd || 0) * share);
+      result.heatResist += Math.round((obj.heatResist || 0) * share);
+      result.coldResist += Math.round((obj.coldResist || 0) * share);
+      result.weight += (Number(obj.weight) || 0) * share;
+      if (!broken) {
+        result.def += Math.round((obj.def || obj.armor || 0) * rMult * eMult * share);
+        if (obj.poisonImmune) result.traits.poisonImmune = true;
+        if (obj.frostImmune) result.traits.frostImmune = true;
+        if (obj.infOxy) result.traits.infOxy = true;
+        if (obj.diveLight) result.traits.diveLight = true;
+        if (obj.swimMult && obj.swimMult > result.traits.swimMult) result.traits.swimMult = obj.swimMult;
+        if (obj.waterStaMult && obj.waterStaMult < result.traits.waterStaMult) result.traits.waterStaMult = obj.waterStaMult;
+        if (obj.dashCdMult && obj.dashCdMult < result.traits.dashCdMult) result.traits.dashCdMult = obj.dashCdMult;
+        if (obj.sneakSpdBonus) result.traits.sneakSpdBonus += obj.sneakSpdBonus;
+      }
+    });
+
+    // Thưởng đủ bộ 5/5 cùng set (+15% tổng giáp & +15% kháng nhiệt)
+    const fullEntry = Object.keys(result.setCounts).find(sid => result.setCounts[sid] >= 5 && (setHealthy[sid] || 0) > 0);
+    if (fullEntry) {
+      const baseSet = (window.KNG.BASE_ARMORS || armors).find(a => a.id === fullEntry);
+      result.fullSetBonus = true;
+      result.fullSetId = fullEntry;
+      result.fullSetName = baseSet ? baseSet.name : fullEntry;
+      result.def = Math.round(result.def * 1.15);
+      result.heatResist = result.heatResist >= 0 ? Math.round(result.heatResist * 1.15) : Math.round(result.heatResist * 0.85);
+      result.coldResist = result.coldResist >= 0 ? Math.round(result.coldResist * 1.15) : Math.round(result.coldResist * 0.85);
+    }
+    result.weight = Math.round(result.weight * 10) / 10;
+    return result;
+  };
+})();
+
 // 5-Tab Node-by-Node Tech Tree (incl. Boss Tekgrams!)
 window.KNG.TECH_TABS = [
   { id: 'weapons', name: 'Vũ Khí', icon: '⚔️' },
@@ -260,14 +450,14 @@ window.KNG.TECH_NODES = [
   { id: 'a_quantum', tab: 'armor', era: 'Quang Tử', name: 'Giáp Phản Lực Quang Tử', icon: '💠', reqLv: 135, req: 'a_steel', cost: 5 },
 
   // TAB 3: THUẦN THÚ & YÊN CƯỠI
-  { id: 'tm_blowpipe', tab: 'taming', era: 'Đồ Đá', name: 'Ống Thổi Mê & Đạn Mê', icon: '🎋', reqLv: 1, req: null, cost: 0 },
+  { id: 'tm_blowpipe', tab: 'taming', era: 'Đồ Đá', name: 'Ống Thổi Mê, Đạn Mê & Thuốc Mê', icon: '🎋', reqLv: 1, req: null, cost: 0 },
   { id: 'tm_saddle_land', tab: 'taming', era: 'Đồ Đá', name: 'Yên Da Thô (Cạn)', icon: '🐎', reqLv: 6, req: 'tm_blowpipe', cost: 1 },
-  { id: 'tm_air_tranq', tab: 'taming', era: 'Kim Khí', name: 'Súng Hơi Mê & Thuốc Mê', icon: '💉', reqLv: 26, req: 'tm_saddle_land', cost: 2 },
-  { id: 'tm_saddle_water', tab: 'taming', era: 'Kim Khí', name: 'Yên Bọc Thép (Nước)', icon: '🐬', reqLv: 38, req: 'tm_air_tranq', cost: 2 },
+  { id: 'tm_air_tranq', tab: 'taming', era: 'Kim Khí', name: 'Súng Hơi Mê & Kibble Trung Cấp', icon: '💉', reqLv: 20, req: 'tm_saddle_land', cost: 2 },
+  { id: 'tm_kibble', tab: 'taming', era: 'Kim Khí', name: 'Bánh Dinh Dưỡng (Kibble)', icon: '🧁', reqLv: 26, req: 'tm_air_tranq', cost: 2 },
+  { id: 'tm_saddle_air', tab: 'taming', era: 'Kim Khí', name: 'Yên Hạng Nặng (Bay)', icon: '🪽', reqLv: 34, req: 'tm_kibble', cost: 2 },
+  { id: 'tm_saddle_water', tab: 'taming', era: 'Kim Khí', name: 'Yên Bọc Thép (Nước)', icon: '🐬', reqLv: 38, req: 'tm_saddle_air', cost: 2 },
   { id: 'tm_tranq_rifle', tab: 'taming', era: 'Hỏa Lực', name: 'Súng Điện Từ Gây Mê', icon: '💉', reqLv: 65, req: 'tm_saddle_water', cost: 3 },
-  { id: 'tm_kibble', tab: 'taming', era: 'Hỏa Lực', name: 'Bánh Dinh Dưỡng (Kibble)', icon: '🧁', reqLv: 80, req: 'tm_tranq_rifle', cost: 3 },
-  { id: 'tm_saddle_air', tab: 'taming', era: 'Hỏa Lực', name: 'Yên Hạng Nặng (Bay)', icon: '🪽', reqLv: 98, req: 'tm_kibble', cost: 3 },
-  { id: 'tm_emp_hacker', tab: 'taming', era: 'Quang Tử', name: 'Súng EMP & Bộ Giải Mã', icon: '⚡', reqLv: 131, req: 'tm_saddle_air', cost: 4 },
+  { id: 'tm_emp_hacker', tab: 'taming', era: 'Quang Tử', name: 'Súng EMP & Bộ Giải Mã', icon: '⚡', reqLv: 131, req: 'tm_tranq_rifle', cost: 4 },
   { id: 'tm_capsule', tab: 'taming', era: 'Quang Tử', name: 'Viên Nang Thu Thú', icon: '🔮', reqLv: 150, req: 'tm_emp_hacker', cost: 4 },
   { id: 'tm_saddle_q', tab: 'taming', era: 'Quang Tử', name: 'Yên Quang Tử & Lắp Mecha', icon: '💠', reqLv: 170, req: 'tm_capsule', cost: 5 },
 
@@ -315,7 +505,7 @@ window.KNG.RECIPES = [
   { outWeapon: 'repeat_xbow', techNode: 'w_repeat_xbow', craftExp: 78, cost: { wood: 6, iron_ingot: 3 } },
   { outWeapon: 'harpoon_gun', techNode: 'w_harpoon', craftExp: 90, cost: { iron_ingot: 4, wood: 4 } },
   { out: 'ammo', qty: 15, techNode: 'w_pistol', craftExp: 20, cost: { iron_ore: 1, sulfur: 1 } },
-  { outWeapon: 'pistol', techNode: 'w_pistol', craftExp: 95, cost: { iron_ingot: 4 } },
+  { outWeapon: 'pistol', techNode: 'w_pistol', craftExp: 95, cost: { iron_ingot: 5, wood: 2, sulfur: 2 } },
   { outWeapon: 'fire_xbow', techNode: 'w_elem_xbow', craftExp: 120, cost: { wood: 6, lava_stone: 2, red_crystal: 2 } },
   { outWeapon: 'ice_xbow', techNode: 'w_elem_xbow', craftExp: 120, cost: { wood: 6, ice_crystal: 2, blue_crystal: 2 } },
   { outWeapon: 'volt_xbow', techNode: 'w_elem_xbow', craftExp: 125, cost: { wood: 6, chip: 2, element_crystal: 2 } },
@@ -338,19 +528,19 @@ window.KNG.RECIPES = [
   { outArmor: 'armor_steel', techNode: 'a_steel', craftExp: 175, cost: { iron_ingot: 10, alloy: 3 } },
   { outArmor: 'armor_quantum', techNode: 'a_quantum', craftExp: 420, cost: { alloy: 12, black_pearl: 2, energy_core: 3 } },
   // Taming & Saddles
-  { outWeapon: 'blowpipe', techNode: 'tm_blowpipe', craftExp: 15, cost: { bamboo: 2, fiber: 2 } },
+  { outWeapon: 'blowpipe', techNode: 'tm_blowpipe', craftExp: 15, cost: { wood: 4, fiber: 3 } },
   { out: 'tranq_dart', qty: 8, techNode: 'tm_blowpipe', craftExp: 12, cost: { wood: 2, berry: 2 } },
   { out: 'saddle_land', qty: 1, techNode: 'tm_saddle_land', craftExp: 42, cost: { hide: 6, wood: 5 } },
-  { out: 'narcotic', qty: 2, techNode: 'tm_air_tranq', craftExp: 18, cost: { berry: 4, resin: 1 } },
+  { out: 'narcotic', qty: 2, techNode: 'tm_blowpipe', craftExp: 18, cost: { berry: 4, resin: 1 } },
   { outWeapon: 'air_tranq', techNode: 'tm_air_tranq', craftExp: 62, cost: { iron_ingot: 5, narcotic: 2 } },
   { out: 'saddle_water', qty: 1, techNode: 'tm_saddle_water', craftExp: 95, cost: { hide: 6, chitin: 4, iron_ingot: 3 } },
   { outWeapon: 'tranq_rifle', techNode: 'tm_tranq_rifle', craftExp: 145, cost: { alloy: 6, chip: 2, narcotic: 3 } },
   { out: 'kibble', qty: 2, techNode: 'tm_kibble', craftExp: 55, cost: { cooked_meat: 2, berry: 4, element_crystal: 1 } },
   { out: 'kibble_basic', qty: 2, techNode: 'tm_blowpipe', craftExp: 18, cost: { egg_small: 1, berry: 4, fiber: 3, cooked_meat: 1 } },
-  { out: 'kibble_regular', qty: 2, techNode: 'tm_kibble', craftExp: 35, cost: { egg_med: 1, berry: 5, fiber: 4, cooked_meat: 2 } },
+  { out: 'kibble_regular', qty: 2, techNode: 'tm_air_tranq', craftExp: 35, cost: { egg_med: 1, berry: 5, fiber: 4, cooked_meat: 2 } },
   { out: 'kibble_superior', qty: 2, techNode: 'tm_kibble', craftExp: 58, cost: { egg_large: 1, berry: 6, fiber: 5, prime_meat: 1 } },
   { out: 'kibble_exceptional', qty: 2, techNode: 'tm_kibble', craftExp: 82, cost: { egg_special: 1, berry: 6, fiber: 5, prime_meat: 2 } },
-  { out: 'saddle_air', qty: 1, techNode: 'tm_saddle_air', craftExp: 165, cost: { hide: 6, feather: 8, alloy: 3 } },
+  { out: 'saddle_air', qty: 1, techNode: 'tm_saddle_air', craftExp: 165, cost: { hide: 14, feather: 14, iron_ingot: 8, fiber: 8 } },
   { out: 'emp_cell', qty: 6, techNode: 'tm_emp_hacker', craftExp: 45, cost: { chip: 1, element_crystal: 1 } },
   { outWeapon: 'emp_gun', techNode: 'tm_emp_hacker', craftExp: 290, cost: { alloy: 6, chip: 4, energy_core: 1 } },
   { out: 'hacker_tool', qty: 1, techNode: 'tm_emp_hacker', craftExp: 220, cost: { alloy: 4, optic_wire: 2, energy_core: 1 } },
@@ -393,6 +583,42 @@ window.KNG.RECIPES = [
   { out: 'energy_core', qty: 1, techNode: 'tm_emp_hacker', eraTier: 3, craftTime: 5.0, craftExp: 65, cost: { element_crystal: 3, blue_crystal: 2, alloy: 2 } },
   { out: 'acid_gland', qty: 2, techNode: 'w_iron_tools', eraTier: 2, craftTime: 2.5, craftExp: 26, cost: { venom: 2, sulfur: 2, berry: 4 } }
 ];
+
+// === v2.3.5: TÁCH 11 CÔNG THỨC BỘ GIÁP THÀNH 55 CÔNG THỨC MẢNH RỜI (NÓN/ÁO/QUẦN/GĂNG/GIÀY) ===
+(function expandArmorPieceRecipesV235() {
+  const SLOT_KEYS = ['head', 'chest', 'legs', 'hands', 'feet'];
+  const PART_RATIOS = window.KNG.ARMOR_PART_WEIGHTS || { head: 0.20, chest: 0.30, legs: 0.24, hands: 0.13, feet: 0.13 };
+  const baseIds = new Set((window.KNG.BASE_ARMORS || []).map(a => a.id));
+  const nextRecipes = [];
+  window.KNG.RECIPES.forEach(r => {
+    if (r && r.outArmor && baseIds.has(r.outArmor)) {
+      const baseId = r.outArmor;
+      SLOT_KEYS.forEach(sk => {
+        const ratio = PART_RATIOS[sk] || 0.20;
+        const pCost = {};
+        Object.keys(r.cost || {}).forEach(k => {
+          const v = Number(r.cost[k]) || 0;
+          if (v <= 0) return;
+          if (k === 'boss_tribute') {
+            if (sk === 'chest') pCost[k] = 1;
+            return;
+          }
+          pCost[k] = Math.max(1, Math.round(v * ratio));
+        });
+        nextRecipes.push({
+          outArmor: `${baseId}_${sk}`,
+          techNode: r.techNode,
+          craftExp: Math.max(4, Math.round((r.craftExp || 20) * ratio)),
+          craftTime: Math.max(1.2, Math.round((r.craftTime || 3) * (0.45 + ratio) * 10) / 10),
+          cost: pCost
+        });
+      });
+    } else {
+      nextRecipes.push(r);
+    }
+  });
+  window.KNG.RECIPES = nextRecipes;
+})();
 
 // 8 Substat Reroll / Elemental Infuse options for Equipment & Saddles
 window.KNG.ENHANCE_SUBSTATS = [

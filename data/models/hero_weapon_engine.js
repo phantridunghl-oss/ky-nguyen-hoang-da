@@ -445,7 +445,7 @@
   // ------------------------------------------------------------------------
   function normalizeArmorId(id) {
     if (!id || id === 'none' || id === 'null') return null;
-    return String(id);
+    return String(id).replace(/_(head|chest|legs|hands|feet)$/, '');
   }
 
   // Giải mã từ string armorId cũ HOẶC object equipSlots rời thành loadout chuẩn 6 slot

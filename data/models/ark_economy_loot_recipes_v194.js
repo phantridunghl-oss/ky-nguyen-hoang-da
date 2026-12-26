@@ -874,7 +874,7 @@
     'weapon:bone_spear':     { era: 1, qty: 1, craftTime: 2.5, cost: { wood: 6, fiber: 4, bone: 2 } },
     'weapon:spiked_club':    { era: 1, qty: 1, craftTime: 2.5, cost: { wood: 7, fiber: 4, flint: 3 } },
     'weapon:bow':            { era: 1, qty: 1, craftTime: 3.0, cost: { wood: 9, fiber: 8, hide: 3 } },
-    'weapon:blowpipe':       { era: 1, qty: 1, craftTime: 2.5, cost: { wood: 4, fiber: 4, thatch: 2 } },
+    'weapon:blowpipe':       { era: 1, qty: 1, craftTime: 2.5, cost: { wood: 4, fiber: 3 } },
     'item:tranq_dart':       { era: 1, qty: 12, craftTime: 2.0, cost: { wood: 2, fiber: 2, berry: 4 } },
     'item:narcotic':         { era: 1, qty: 4, craftTime: 2.0, cost: { berry: 6, resin: 1 } },
     'armor:armor_cloth':     { era: 1, qty: 1, craftTime: 3.0, cost: { fiber: 14, thatch: 6 } },
@@ -893,7 +893,7 @@
     'weapon:repeat_xbow':    { era: 2, qty: 1, craftTime: 5.0, cost: { iron_ingot: 6, wood: 8, fiber: 8, resin: 2 } },
     'weapon:harpoon_gun':    { era: 2, qty: 1, craftTime: 5.5, cost: { iron_ingot: 7, wood: 6, fiber: 8, chitin: 4 } },
     'item:ammo':             { era: 2, qty: 24, craftTime: 2.5, cost: { iron_ingot: 2, sulfur: 2, flint: 2 } },
-    'weapon:pistol':         { era: 2, qty: 1, craftTime: 5.5, cost: { iron_ingot: 8, wood: 4, sulfur: 3 } },
+    'weapon:pistol':         { era: 2, qty: 1, craftTime: 5.5, cost: { iron_ingot: 5, wood: 2, sulfur: 2 } },
     'weapon:air_tranq':      { era: 2, qty: 1, craftTime: 5.0, cost: { iron_ingot: 6, wood: 4, narcotic: 4 } },
     'weapon:fire_xbow':      { era: 2, qty: 1, craftTime: 6.0, cost: { iron_ingot: 7, wood: 6, lava_stone: 5, red_crystal: 3 } },
     'weapon:ice_xbow':       { era: 2, qty: 1, craftTime: 6.0, cost: { iron_ingot: 7, wood: 6, ice_crystal: 5, blue_crystal: 3 } },
@@ -902,7 +902,7 @@
     'armor:diving_suit':     { era: 2, qty: 1, craftTime: 6.5, cost: { hide: 14, chitin: 12, pearl: 6, iron_ingot: 6 } },
     'armor:armor_steel':     { era: 2, qty: 1, craftTime: 7.5, cost: { iron_ingot: 20, alloy: 6, hide: 10 } },
     'item:saddle_water':     { era: 2, qty: 1, craftTime: 5.0, cost: { hide: 14, chitin: 8, iron_ingot: 6, pearl: 3 } },
-    'item:saddle_air':       { era: 2, qty: 1, craftTime: 6.0, cost: { hide: 14, feather: 14, iron_ingot: 6, alloy: 4 } },
+    'item:saddle_air':       { era: 2, qty: 1, craftTime: 6.0, cost: { hide: 14, feather: 14, iron_ingot: 8, fiber: 8 } },
     'item:kibble_regular':   { era: 2, qty: 3, craftTime: 3.5, cost: { egg_med: 1, berry: 6, fiber: 5, cooked_meat: 2 } },
     'item:kibble_superior':  { era: 2, qty: 2, craftTime: 4.0, cost: { egg_large: 1, berry: 6, fiber: 5, prime_meat: 2 } },
     'item:grappling_hook':   { era: 2, qty: 3, craftTime: 3.5, cost: { iron_ingot: 4, fiber: 10, resin: 2 } },
@@ -1190,20 +1190,49 @@
     }
 
     // Đồng bộ chi phí 5 mảnh giáp rời cho toàn bộ 11 bộ giáp trong KNG.ARMORS
-    if (Array.isArray(KNG.ARMORS)) {
-      for (var a = 0; a < KNG.ARMORS.length; a++) {
-        var armor = KNG.ARMORS[a];
-        if (!armor || !armor.id) continue;
-        var aBal = RECIPE_BALANCE_V194['armor:' + armor.id];
-        if (!aBal) continue;
-        armor.eraTier = aBal.era;
-        armor.partCosts = {
-          head: computeArmorPartCost(aBal.cost, 'head'),
-          chest: computeArmorPartCost(aBal.cost, 'chest'),
-          legs: computeArmorPartCost(aBal.cost, 'legs'),
-          hands: computeArmorPartCost(aBal.cost, 'hands'),
-          feet: computeArmorPartCost(aBal.cost, 'feet')
-        };
+    var SLOT_KEYS_AR = ['head', 'chest', 'legs', 'hands', 'feet'];
+    var baseList = Array.isArray(KNG.BASE_ARMORS) ? KNG.BASE_ARMORS : (Array.isArray(KNG.ARMORS) ? KNG.ARMORS : []);
+    for (var a = 0; a < baseList.length; a++) {
+      var armor = baseList[a];
+      if (!armor || !armor.id) continue;
+      var aBal = RECIPE_BALANCE_V194['armor:' + armor.id];
+      if (!aBal) continue;
+      armor.eraTier = aBal.era;
+      armor.partCosts = {
+        head: computeArmorPartCost(aBal.cost, 'head'),
+        chest: computeArmorPartCost(aBal.cost, 'chest'),
+        legs: computeArmorPartCost(aBal.cost, 'legs'),
+        hands: computeArmorPartCost(aBal.cost, 'hands'),
+        feet: computeArmorPartCost(aBal.cost, 'feet')
+      };
+      if (Array.isArray(KNG.RECIPES)) {
+        for (var s = 0; s < SLOT_KEYS_AR.length; s++) {
+          var sk = SLOT_KEYS_AR[s];
+          var pid = armor.id + '_' + sk;
+          var pCost = cloneCost(armor.partCosts[sk]);
+          var pTime = Math.max(1.2, Math.round((aBal.craftTime || 3) * (0.45 + (ARMOR_PART_WEIGHTS[sk] || 0.2)) * 10) / 10);
+          var existing = null;
+          for (var ri = 0; ri < KNG.RECIPES.length; ri++) {
+            if (KNG.RECIPES[ri] && KNG.RECIPES[ri].outArmor === pid) { existing = KNG.RECIPES[ri]; break; }
+          }
+          if (existing) {
+            existing.cost = pCost;
+            existing.craftTime = pTime;
+            existing.eraTier = aBal.era;
+            patchedRecipes++;
+          } else {
+            var baseRec = KNG.RECIPES.find(function (r) { return r && r.outArmor && r.outArmor.indexOf(armor.id + '_') === 0; });
+            KNG.RECIPES.push({
+              outArmor: pid,
+              techNode: (baseRec && baseRec.techNode) || 'a_cloth',
+              craftExp: Math.max(4, Math.round(18 * aBal.era * (ARMOR_PART_WEIGHTS[sk] || 0.2))),
+              craftTime: pTime,
+              eraTier: aBal.era,
+              cost: pCost
+            });
+            patchedRecipes++;
+          }
+        }
       }
     }
 

@@ -465,7 +465,9 @@ window.KNG.getCreatureMaxTorpor = function(spec, level) {
   if (!spec || spec.torporImmune || spec.mecha || spec.isBoss || (spec.id && spec.id.startsWith('boss_'))) return 0;
   const lv = Math.max(1, Math.floor(Number(level) || 1));
   const base = Number(spec.baseTorpor) || 100;
-  return Math.round(base * (1 + (lv - 1) * 0.06));
+  const tier = Number(spec.sizeTier) || 2;
+  const capByTier = tier <= 1 ? 650 : tier === 2 ? 1900 : tier === 3 ? 4200 : 5800;
+  return Math.min(capByTier, Math.round(base * (1 + (lv - 1) * 0.028)));
 };
 
 window.KNG.getCreatureTorporDrain = function(spec, level) {

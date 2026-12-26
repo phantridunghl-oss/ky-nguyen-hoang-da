@@ -390,10 +390,18 @@
     'armor_quantum', 'armor_arachne', 'armor_wendigo', 'armor_leviathan', 'armor_aether',
     'net_large'
   ];
+  const GLOW_ARMOR_SETS = ['armor_quantum', 'armor_arachne', 'armor_wendigo', 'armor_leviathan', 'armor_aether'];
+  for (let i = 0; i < GLOW_ARMOR_SETS.length; i++) {
+    const sid = GLOW_ARMOR_SETS[i];
+    ['head', 'chest', 'legs', 'hands', 'feet'].forEach(function (sl) {
+      GLOW_IDS.push(sid + '_' + sl);
+    });
+  }
   for (let i = 0; i < GLOW_IDS.length; i++) {
     const id = GLOW_IDS[i];
+    const baseSetId = id.replace(/_(head|chest|legs|hands|feet)$/, '');
     if (E._registry[id]) {
-      E._registry[id].meta.glow = (ARMOR_PALS[id] && ARMOR_PALS[id].glow) || '#38f9ff';
+      E._registry[id].meta.glow = (ARMOR_PALS[baseSetId] && ARMOR_PALS[baseSetId].glow) || '#38f9ff';
     }
   }
 })(typeof window !== 'undefined' ? window : globalThis);

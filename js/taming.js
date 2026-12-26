@@ -570,7 +570,7 @@ window.KNG = window.KNG || {};
     if (!entity || !entity.sleeping || !entity.tameInv) return;
     entity._tameEatCd = (entity._tameEatCd === undefined ? 1.2 : entity._tameEatCd) - dt;
     if (entity._tameEatCd > 0) return;
-    entity._tameEatCd = 1.6;
+    entity._tameEatCd = 2.0;
     const foods = T.getSpeciesTamingFoods(entity.spec);
     const best = foods.find(f => (entity.tameInv[f.id] || 0) > 0);
     if (!best) return;
@@ -584,6 +584,13 @@ window.KNG = window.KNG || {};
     const resolvedId = (foodId === 'raw_meat' && window.KNG.ITEMS.meat) ? 'meat' : foodId;
     const it = window.KNG.ITEMS[resolvedId];
     if (!it) return;
+    if (!opts.fromTameInv && resolvedId !== 'narcotic') {
+      const nowMs = Date.now();
+      if (entity._manualFeedAt && (nowMs - entity._manualFeedAt) < 900) {
+        return;
+      }
+      entity._manualFeedAt = nowMs;
+    }
     if (!opts.fromTameInv) {
       if ((state.inv[resolvedId] || 0) <= 0) return;
       state.inv[resolvedId] -= 1;
@@ -608,15 +615,22 @@ window.KNG = window.KNG || {};
     const auraBonus = state.tameAuraTimer > 0 ? 1.25 : 1.0;
     const boostBonus = state.tameBoostTimer > 0 ? 2.0 : 1.0;
     const statBonus = 1 + (state.player.stats.tame || 0) * 0.04;
-    const baseGain = matched ? 16 : 9;
-    const progAdd = Math.max(4, Math.round(baseGain * tierMult * auraBonus * boostBonus * statBonus));
+    const baseGain = matched ? 17.5 : 8.5;
+    const tier = Math.max(1, Math.min(4, Number((entity.spec && entity.spec.sizeTier) || 2)));
+    const tierDiv = tier <= 1 ? 1.0 : tier === 2 ? 2.35 : tier === 3 ? 3.9 : 4.5;
+    const lvScale = Math.min(2.2, 1 + (Math.max(1, Number(entity.lv) || 1)) / 140);
+    const effMult = tierMult <= 3.5 ? tierMult : (3.5 + (tierMult - 3.5) * 0.45);
+    const rawProg = (baseGain * effMult * auraBonus * boostBonus * statBonus) / (tierDiv * lvScale);
+    const progAdd = Math.max(1.2, Math.round(rawProg * 10) / 10);
     if (effKeep < 0.96) {
-      entity.tameEff = Math.max(25, (entity.tameEff || 100) - Math.round((1 - effKeep) * 26));
+      const effLoss = Math.max(1, Math.round((1 - effKeep) * 26 * Math.min(1.5, progAdd / 16)));
+      entity.tameEff = Math.max(25, (entity.tameEff || 100) - effLoss);
     }
-    entity.tameProg = Math.min(100, (entity.tameProg || 0) + progAdd);
+    entity.tameProg = Math.min(100, Math.round(((entity.tameProg || 0) + progAdd) * 10) / 10);
     entity.eatT = 0.65;
     const lbl = matched ? `${tierMult}x` : 'Không hợp';
-    api.floater(entity.x, entity.y - 28, `+${progAdd}% (${lbl})`, tierMult >= 4.5 ? '#ffe066' : '#8cff9d');
+    const progTxt = progAdd >= 10 ? Math.round(progAdd) : progAdd.toFixed(1);
+    api.floater(entity.x, entity.y - 28, `+${progTxt}% (${lbl})`, tierMult >= 4.5 ? '#ffe066' : '#8cff9d');
     if (entity.tameProg >= 100) {
       entity.dead = true; api.closeModal();
       const effPct = (entity.tameEff || 100);

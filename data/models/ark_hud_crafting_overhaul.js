@@ -70,9 +70,10 @@
     if (!armorObj) return 'chest';
     if (armorObj.slot) return armorObj.slot;
     const id = String(armorObj.id || '').toLowerCase();
-    if (/helm|hat|mask|hood|head/.test(id)) return 'head';
-    if (/glove|gaunt|hand|pants|leg/.test(id)) return 'hands';
-    if (/boot|shoe|feet|flipper/.test(id)) return 'feet';
+    if (/helm|hat|mask|hood|_head$|head/.test(id)) return 'head';
+    if (/_legs$|pants|greave|legging|leg/.test(id)) return 'legs';
+    if (/_hands$|glove|gaunt|hand/.test(id)) return 'hands';
+    if (/_feet$|boot|shoe|feet|flipper/.test(id)) return 'feet';
     return 'chest';
   }
 
@@ -293,7 +294,7 @@
     const eqSlots = (state.player && state.player.equipSlots) || {};
     const equippedArmors = new Set([
       state.player && state.player.armorId,
-      eqSlots.head, eqSlots.chest, eqSlots.hands, eqSlots.feet, eqSlots.offhand
+      eqSlots.head, eqSlots.chest, eqSlots.hands, eqSlots.legs, eqSlots.feet, eqSlots.offhand
     ].filter(Boolean));
 
     const matchSearch = (name, id) => {
@@ -962,6 +963,14 @@
     };
 
     const defBosses = Array.isArray(p.defeatedBosses) ? p.defeatedBosses.length : 0;
+    const aStats = (typeof global.KNG.computePlayerArmorStats === 'function')
+      ? global.KNG.computePlayerArmorStats(p, state)
+      : null;
+    const setBanner = (aStats && aStats.fullSetBonus && aStats.fullSetName)
+      ? `<div class="ark-set-bonus-pill">✨ Đủ bộ 5/5 ${escHtml(aStats.fullSetName)}: +15% Giáp &amp; Kháng nhiệt</div>`
+      : '';
+    const heatTxt = aStats ? Math.round(aStats.heatResist || 0) : 0;
+    const coldTxt = aStats ? Math.round(aStats.coldResist || 0) : 0;
     return `<div class="ark-col ark-center">
       ${switchBar}
       <div class="ark-you-layout">
@@ -984,9 +993,10 @@
       <div class="ark-summary-strip">
         <span>Lv.<b>${p.lv || 1}</b></span>
         <span>Giáp <b>${p.def || 0}</b></span>
-        <span>Kháng <b>${Math.round((p.dotResist || 0) * 100)}%</b></span>
+        <span>🔥<b>${heatTxt}</b> ❄️<b>${coldTxt}</b></span>
         <span>Ấn <b>${defBosses}/5</b></span>
       </div>
+      ${setBanner}
     </div>`;
   }
 

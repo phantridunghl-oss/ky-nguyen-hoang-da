@@ -395,7 +395,10 @@
 
     const maxTorpor = (sp.torporImmune || sp.mecha)
       ? 0
-      : Math.round((Number(sp.baseTorpor) || 100) * (1 + (L - 1) * 0.06));
+      : (typeof KNG.getCreatureMaxTorpor === 'function'
+        ? KNG.getCreatureMaxTorpor(sp, L)
+        : Math.min((sp.sizeTier || 2) <= 1 ? 650 : (sp.sizeTier || 2) === 2 ? 1900 : (sp.sizeTier || 2) === 3 ? 4200 : 5800,
+            Math.round((Number(sp.baseTorpor) || 100) * (1 + (L - 1) * 0.028))));
     const maxEmp = (!sp.mecha || sp.empImmune)
       ? 0
       : Math.round((Number(sp.baseEmp) || 180) * (1 + (L - 1) * 0.045));
@@ -798,7 +801,9 @@
     const spdPts = (p.stats && p.stats.spd) || 0;
     const spdPct = Math.min(CONFIG.PLAYER_MAX_SPEED_PCT, 100 + spdPts * 1.5);
     const heroSpdAdd = ((hero && hero.baseBonus && hero.baseBonus.spd) || 0) * 3.5;
-    const armorSpdAdd = (chestObj && chestObj.spd) ? Math.round(chestObj.spd * 0.65) : 0;
+    const armorSpdAdd = (typeof KNG.computePlayerArmorStats === 'function')
+      ? Math.round((KNG.computePlayerArmorStats(p, state).spd || 0) * 0.65)
+      : ((chestObj && chestObj.spd) ? Math.round(chestObj.spd * 0.65) : 0);
     const targetWalk = Math.round((CONFIG.PLAYER_BASE_WALK_SPEED + heroSpdAdd + armorSpdAdd) * (spdPct / 100));
     if (p.spd !== targetWalk) {
       p.spd = targetWalk;
@@ -1207,11 +1212,12 @@
 
       const origFeed = T.feedSleeping;
       if (typeof origFeed === 'function') {
-        T.feedSleeping = function (entity, foodId, state, api) {
+        T.feedSleeping = function (entity, foodId, state, api, opts) {
           // Chặn hoàn tất cũ để tính BonusLevels không bị kẹp 60 cấp (Lv.500 -> Lv.749)
           const it = KNG.ITEMS && KNG.ITEMS[foodId];
-          if (!it || !state || !state.inv || (state.inv[foodId] || 0) <= 0 || foodId === 'narcotic') {
-            return origFeed.call(this, entity, foodId, state, api);
+          const fromTameInv = !!(opts && opts.fromTameInv);
+          if (!it || !state || (!fromTameInv && (!state.inv || (state.inv[foodId] || 0) <= 0)) || foodId === 'narcotic') {
+            return origFeed.call(this, entity, foodId, state, api, opts);
           }
           const wrappedApi = Object.assign({}, api, {
             addTamedPet: function (spec, _oldLv, element, reason, effFrac, hatched, extraOpts) {
@@ -1222,7 +1228,7 @@
               return api.addTamedPet(spec, finalPostLv, element, reason, te, hatched, mergedOpts);
             }
           });
-          return origFeed.call(this, entity, foodId, state, wrappedApi);
+          return origFeed.call(this, entity, foodId, state, wrappedApi, opts);
         };
       }
 

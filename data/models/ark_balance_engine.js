@@ -231,7 +231,11 @@
     if (!player) return 0;
     let total = 0;
 
-    if (player.equippedArmorParts && typeof player.equippedArmorParts === 'object') {
+    if (typeof KNG.computePlayerArmorStats === 'function') {
+      total = KNG.computePlayerArmorStats(player, state).def || 0;
+    }
+
+    if (total <= 0 && player.equippedArmorParts && typeof player.equippedArmorParts === 'object') {
       Object.values(player.equippedArmorParts).forEach(part => {
         if (part && typeof part.armor === 'number' && (part.durability == null || part.durability > 0)) {
           total += part.armor;

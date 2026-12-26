@@ -686,28 +686,10 @@
     const eq = p.equipSlots || { head: null, chest: p.armorId || null, hands: null, legs: null, feet: null, offhand: null, seal: null };
     if (!('legs' in eq)) eq.legs = null;
     p.equipSlots = eq;
-    // Sum HP & Armor across ALL equipped modular armor slots (head, chest, hands, legs, feet)
-    const armorSlotKeys = ['head', 'chest', 'hands', 'legs', 'feet'];
-    let eqArmorHp = 0, eqArmorDef = 0, hasAnyArmor = false;
-    armorSlotKeys.forEach(sk => {
-      const aId = eq[sk];
-      if (!aId) return;
-      const aObj = (window.KNG.ARMORS || []).find(a => a.id === aId);
-      if (!aObj) return;
-      hasAnyArmor = true;
-      const aBroken = window.KNG.ArkDurabilityV226 && window.KNG.ArkDurabilityV226.isBroken('armor', aObj.id, state);
-      const aMult = getRarityObj((state.armorRarities || {})[aObj.id]).mult;
-      const aEnh = 1 + getEnh('a:' + aObj.id).lv * 0.1;
-      // Full set gives 100% stat split across 5 pieces (chest 30%, legs 22%, head 20%, hands 14%, feet 14%)
-      const share = sk === 'chest' ? 0.30 : sk === 'legs' ? 0.22 : sk === 'head' ? 0.20 : 0.14;
-      eqArmorHp += Math.round((aObj.hp || 0) * aMult * aEnh * share);
-      if (!aBroken) eqArmorDef += Math.round((aObj.def || 0) * aMult * aEnh * share);
-    });
-    const legacyChest = (!hasAnyArmor && p.armorId) ? (window.KNG.ARMORS || []).find(a => a.id === p.armorId) : null;
-    const legacyBroken = !!(legacyChest && window.KNG.ArkDurabilityV226 && window.KNG.ArkDurabilityV226.isBroken('armor', legacyChest.id, state));
-    const legMult = legacyChest ? getRarityObj((state.armorRarities || {})[legacyChest.id]).mult : 1;
-    const legEnh = legacyChest ? (1 + getEnh('a:' + legacyChest.id).lv * 0.1) : 1;
-    const chestObj = (window.KNG.ARMORS || []).find(a => a.id === (eq.chest || p.armorId));
+    // Sum HP, Def, Spd, Heat/Cold Resist & Full-Set 5/5 (+15%) via shared helper
+    const armorStats = (typeof window.KNG.computePlayerArmorStats === 'function')
+      ? window.KNG.computePlayerArmorStats(p, state)
+      : { def: 0, hp: 0, spd: 0, heatResist: 0, coldResist: 0, weight: 0, traits: {}, setCounts: {}, fullSetBonus: false, fullSetId: null, fullSetName: null };
     const sadKey = getActiveSaddleKey();
     const sadLv = sadKey ? getEnh(sadKey).lv : 0;
     const bb = getBestiaryBonuses();
@@ -718,8 +700,13 @@
     const staPerPt = lvNow >= 100 ? 12 : 10;
     const lvBonusHp = Math.max(0, lvNow - 1) * 6;
     const lvBonusDef = Math.min(20, Math.floor(Math.max(0, lvNow - 1) * 0.5));
-    const totalArmHp = hasAnyArmor ? eqArmorHp : (legacyChest ? Math.round(legacyChest.hp * legMult * legEnh) : 0);
-    const totalArmDef = hasAnyArmor ? eqArmorDef : ((legacyChest && !legacyBroken) ? Math.round(legacyChest.def * legMult * legEnh) : 0);
+    const totalArmHp = armorStats.hp || 0;
+    const totalArmDef = armorStats.def || 0;
+    const totalArmSpd = armorStats.spd || 0;
+    p.heatResist = armorStats.heatResist || 0;
+    p.coldResist = armorStats.coldResist || 0;
+    p.armorSetBonus = armorStats.fullSetBonus ? { id: armorStats.fullSetId, name: armorStats.fullSetName } : null;
+    p.armorTraits = armorStats.traits || {};
     p.maxHp = 100 + hero.baseBonus.hp + lvBonusHp + (p.stats.hp || 0) * hpPerPt + totalArmHp + sadLv * 18;
     p.maxSta = 100 + hero.baseBonus.sta + (p.stats.sta || 0) * staPerPt + bb.staBonus;
     p.maxOxy = 100 + (p.stats.oxy || 0) * 20;
@@ -731,7 +718,7 @@
       ? Math.max(p.def, window.KNG.ArkBalance.getTotalPlayerArmor(p, state))
       : p.def;
     const spdPct = Math.min(175, 100 + (p.stats.spd || 0) * 1.5);
-    p.spd = Math.round((205 + hero.baseBonus.spd * 7 + (chestObj && chestObj.spd ? chestObj.spd : 0)) * (spdPct / 100));
+    p.spd = Math.round((205 + hero.baseBonus.spd * 7 + totalArmSpd) * (spdPct / 100));
     p.craftSpeedMult = 1 + (p.stats.craft || 0) * 0.10;
     p.fortitude = (p.stats.fort || 0) * 2;
     p.dotResist = Math.min(0.6, p.fortitude * 0.01);
@@ -2219,11 +2206,20 @@
     if (!a || !state.ownedArmors.includes(armorId)) return false;
     if (!state.player.equipSlots) state.player.equipSlots = { head: null, chest: state.player.armorId || null, hands: null, legs: null, feet: null, offhand: null, seal: null };
     if (!('legs' in state.player.equipSlots)) state.player.equipSlots.legs = null;
-    const slotKey = (preferredSlot && ['head', 'chest', 'hands', 'legs', 'feet', 'offhand'].includes(preferredSlot))
-      ? preferredSlot
-      : (_v151 ? _v151.inferEquipSlot(a) : 'chest');
+    let slotKey;
+    if (a.isPiece && a.slot) {
+      if (preferredSlot && preferredSlot !== a.slot && ['head', 'chest', 'hands', 'legs', 'feet'].includes(preferredSlot)) {
+        const slNames = { head: 'Nón', chest: 'Áo', legs: 'Quần', hands: 'Găng Tay', feet: 'Giày' };
+        toast(`Mảnh này thuộc ô ${slNames[a.slot] || a.slot} — đã tự gắn đúng ô!`, 'info');
+      }
+      slotKey = a.slot;
+    } else {
+      slotKey = (preferredSlot && ['head', 'chest', 'hands', 'legs', 'feet', 'offhand'].includes(preferredSlot))
+        ? preferredSlot
+        : (_v151 ? _v151.inferEquipSlot(a) : 'chest');
+    }
     state.player.equipSlots[slotKey] = armorId;
-    if (slotKey === 'chest') state.player.armorId = armorId;
+    state.player.armorId = state.player.equipSlots.chest || null;
     if (window.KNG.HeroEngine && typeof window.KNG.HeroEngine.clearCache === 'function') window.KNG.HeroEngine.clearCache();
     recalcStats(); saveGame(true); updateHUD();
     return true;
@@ -2741,9 +2737,10 @@
     if (!target || !window.KNG.DOT_DEFS || !window.KNG.DOT_DEFS[type]) return;
     if (target === state.player) {
       if (isPlayerImmune()) return;
+      const tr = state.player.armorTraits || {};
       const armNow = window.KNG.ARMORS.find(a => a.id === state.player.armorId);
-      if (armNow && armNow.poisonImmune && (type === 'poison' || type === 'acid')) return;
-      if (armNow && armNow.frostImmune && type === 'frost') return;
+      if ((tr.poisonImmune || (armNow && armNow.poisonImmune)) && (type === 'poison' || type === 'acid')) return;
+      if ((tr.frostImmune || (armNow && armNow.frostImmune) || (state.player.coldResist || 0) >= 60) && type === 'frost') return;
     }
     const def = window.KNG.DOT_DEFS[type];
     if (!target.statusEffects) target.statusEffects = {};
@@ -3493,7 +3490,9 @@
       const eliteMult = isElite ? 2.5 : 1.0;
       const baseMult = (1 + (lv - 1) * 0.045) * elemMult * eliteMult * (isBaby ? 0.65 : 1.0);
       const maxHp = Math.max(30, Math.round(spec.hp * baseMult));
-      const maxTorpor = 100 + Math.round(lv * 1.2);
+      const maxTorpor = (typeof window.KNG.getCreatureMaxTorpor === 'function')
+        ? window.KNG.getCreatureMaxTorpor(spec, lv)
+        : (100 + Math.round(lv * 1.2));
       const gender = window.KNG.rollGender ? window.KNG.rollGender(spec) : 'male';
       const ent = {
         id: 'ent_' + idxTag + '_' + Math.floor(Math.random() * 99999), spec, creatureId: spec.id,
@@ -4285,7 +4284,7 @@
     }
     const ang = p.aimAngle, rar = getRarityObj((state.weaponRarities || {})[w.id]);
     const baseDmg = p.atk + Math.round(w.dmg * rar.mult * wEnhMult);
-    let bonusTorpor = (w.torpor ? Math.round(w.torpor * wEnhMult) : 0) + (hasSub(wk, 'torpor_plus') ? 22 : 0);
+    let bonusTorpor = (w.torpor ? Math.round(w.torpor * rar.mult * wEnhMult) : 0) + (hasSub(wk, 'torpor_plus') ? 22 : 0);
     let bonusEmp = w.emp || 0;
     let projColor = w.color;
     // Quick Ammo Mode Toggle for ranged weapons (Normal <-> Tranq <-> EMP)
@@ -4558,8 +4557,9 @@
   function performDash() {
     const p = state.player, zone = window.KNG.ZONES[state.zoneId]; if (p.dashCd > 0 || p.sta < 18 || !zone) return;
     const arm = window.KNG.ARMORS.find(a => a.id === p.armorId);
+    const dashMult = (p.armorTraits && p.armorTraits.dashCdMult) || (arm && arm.dashCdMult) || 1;
     state.sitting = false;
-    p.sta -= 18; p.dashCd = 0.85 * ((arm && arm.dashCdMult) || 1); p.dashIframes = 0.20;
+    p.sta -= 18; p.dashCd = 0.85 * dashMult; p.dashIframes = 0.20;
     const ang = p.aimAngle || 0;
     state.dashState = { t: 0.20, maxT: 0.20, ang, ghostCd: 0 };
     // Backward footstep dust burst at launch point
@@ -6221,18 +6221,21 @@
       if (Math.abs(p.waterSinkY) < 0.15) p.waterSinkY = 0;
     }
     const isMovingNow = Math.hypot(p.vx || 0, p.vy || 0) > 8;
-    const hasDivingGear = p.armorId === 'diving_suit' || !!(armObj && armObj.waterStaMult);
-    const swimMult = !inWaterNow ? 1.0 : isWaterMount ? 1.35 : (armObj && armObj.swimMult ? armObj.swimMult : hasFlippers ? 1.0 : 0.45);
+    const tr = p.armorTraits || {};
+    const hasDivingGear = p.armorId === 'diving_suit' || !!(armObj && armObj.waterStaMult) || (tr.waterStaMult !== undefined && tr.waterStaMult < 1);
+    const effSwimMult = tr.swimMult || (armObj && armObj.swimMult) || 0;
+    const effWaterStaMult = (tr.waterStaMult !== undefined && tr.waterStaMult < 1) ? tr.waterStaMult : (armObj && armObj.waterStaMult ? armObj.waterStaMult : 1);
+    const swimMult = !inWaterNow ? 1.0 : isWaterMount ? 1.35 : (effSwimMult > 0 ? effSwimMult : hasFlippers ? 1.0 : 0.45);
     const waterStaDrain = !state.swimming ? 0
       : !isMovingNow ? ((hasFlippers || hasDivingGear) ? 0.3 : 0.8)
-      : sprinting ? (hasFlippers ? 2.6 : (armObj && armObj.waterStaMult ? 5.2 * armObj.waterStaMult : 5.5))
-      : (armObj && armObj.waterStaMult ? 3.2 * armObj.waterStaMult : (hasFlippers ? 1.6 : 3.5));
+      : sprinting ? (hasFlippers ? 2.6 : (hasDivingGear ? 5.2 * effWaterStaMult : 5.5))
+      : (hasDivingGear ? 3.2 * effWaterStaMult : (hasFlippers ? 1.6 : 3.5));
 
     // Deep-Sea Oxygen (O2) management (3.5/s drain, drowning = 5% maxHp + 4/s, surface regen = 25% maxOxy/s)
     const wOxy = getWeapon();
     p.maxOxy = Math.max(100, p.maxOxy || 100);
     if (p.oxy === undefined) p.oxy = p.maxOxy;
-    const infOxy = p.armorId === 'diving_suit' || p.armorId === 'quantum_armor' || !!(armObj && armObj.infOxy) || !!(wOxy && wOxy.infOxy);
+    const infOxy = p.armorId === 'diving_suit' || p.armorId === 'quantum_armor' || !!tr.infOxy || !!(armObj && armObj.infOxy) || !!(wOxy && wOxy.infOxy);
     if (state.diving) {
       if (Math.random() < 0.08) spawnParticles(p.x + (Math.random() - 0.5) * 14, p.y - 18, 'bubble', 1, '#c8f8ff');
       if (infOxy) p.oxy = p.maxOxy;
@@ -6257,7 +6260,8 @@
 
     // Streamlined ARK Survival: Food-costing HP/STA regen, HoT, Exhaustion & Starvation HP Drain!
     if (state.gmGodMode) { p.hp = p.maxHp; p.sta = p.maxSta; p.food = p.maxFood; p.oxy = 100; p.staExhausted = false; p.torpor = 0; }
-    const coldZone = zone && zone.id === 'snow_peaks' && p.armorId !== 'fur_armor' && p.armorId !== 'quantum_armor';
+    const coldProtected = (p.coldResist || 0) >= 50 || !!(p.armorTraits && p.armorTraits.frostImmune);
+    const coldZone = zone && zone.id === 'snow_peaks' && !coldProtected;
     // Passive hunger drain (idle slow, walk medium, sprint/combat/cold faster)
     const passiveFoodDrain = (sprinting || p.atkCd > 0 || coldZone) ? 0.48 : (isMovingNow ? 0.22 : 0.10);
     if (!state.gmGodMode) p.food = Math.max(0, (p.food === undefined ? p.maxFood : p.food) - passiveFoodDrain * dt);
@@ -6380,8 +6384,10 @@
     if (state.envHazardCd <= 0 && !zone.safeZone && !zone.isCave) {
       state.envHazardCd = 3.2;
       const nearFire = (state.builds[state.zoneId] || []).some(b => (b.type === 'campfire' || (b.type === 'standing_torch' && b.lit !== false)) && Math.hypot(b.x - p.x, b.y - p.y) < 160);
-      if (zone.id === 'swamp' && p.armorId !== 'chitin_armor' && p.armorId !== 'steel_armor' && p.armorId !== 'quantum_armor') applyStatus(p, 'poison', 1);
-      else if (zone.id === 'snow_peaks' && !nearFire && p.armorId !== 'fur_armor' && p.armorId !== 'quantum_armor') applyStatus(p, 'frost', 1);
+      const poisonProtected = !!((p.armorTraits && p.armorTraits.poisonImmune) || (p.totalArmor || 0) >= 65);
+      const frostProtected = (p.coldResist || 0) >= 50 || !!(p.armorTraits && p.armorTraits.frostImmune);
+      if (zone.id === 'swamp' && !poisonProtected) applyStatus(p, 'poison', 1);
+      else if (zone.id === 'snow_peaks' && !nearFire && !frostProtected) applyStatus(p, 'frost', 1);
     }
     if (!state.diving && state.weather === 'storm' && !zone.safeZone && !zone.isCave) {
       state.lightningCd = (state.lightningCd || 5) - dt;
@@ -7979,7 +7985,8 @@
     }
     currentModal = type;
     const isArk3 = (type === 'pet_detail' || type === 'bag' || type === 'craft' || type === 'vault' || type === 'campfire' || type === 'worldmap');
-    const keepHotbar = (type === 'bag' || type === 'vault' || type === 'campfire' || type === 'craft' || type === 'pet_detail' || type === 'dino_inv');
+    const compactMobile = isTouchUI() || window.innerHeight <= 580 || window.innerWidth <= 960;
+    const keepHotbar = !compactMobile && (type === 'bag' || type === 'vault' || type === 'campfire' || type === 'craft' || type === 'pet_detail' || type === 'dino_inv');
     if (document.body) {
       document.body.classList.toggle('knhd-modal-hotbar-keep', keepHotbar);
       document.body.classList.toggle('knhd-modal-hide-hotbar', !keepHotbar);
@@ -9557,7 +9564,7 @@
             name: (isElite ? '★ ' : '') + (elem ? window.KNG.ELEMENTS[elem].name + ' ' : '') + spec.name,
             habitat: spec.habitat, mecha: !!spec.mecha, element: elem, isBaby, isElite, gender, mateBoost: false,
             temperament: isElite ? 'apex_relentless' : (window.KNG.getTemperament ? window.KNG.getTemperament(spec) : 'predator_smart'),
-            lv, hp: maxHp, maxHp, maxTorpor: 100 + Math.round(lv * 1.2), atk: Math.round(spec.atk * mult), spd: spec.spd,
+            lv, hp: maxHp, maxHp, maxTorpor: (typeof window.KNG.getCreatureMaxTorpor === 'function' ? window.KNG.getCreatureMaxTorpor(spec, lv) : (100 + Math.round(lv * 1.2))), atk: Math.round(spec.atk * mult), spd: spec.spd,
             x: state.player.x + 90, y: state.player.y, prevX: state.player.x + 90, prevY: state.player.y,
             faceX: -1, dir: 'left', seed: Math.random() * 6, scale: isBaby ? 0.72 : (isElite ? 1.35 : 1.0),
             torpor: 0, emp: 0, sleeping: false, hackable: false, tameProg: 0, tameEff: 100,

@@ -51,6 +51,7 @@
   let _capturedDropHandlers = { onDropHotbar: null, onDropZone: null };
 
   let _selected = null; // { src, token, id, kind, qty, chunkIdx, slotKey }
+  let _inspectorCollapsed = false;
   let _hovered = null;  // { src, token, id, kind, qty, chunkIdx, slotKey, cellEl }
   let _lastTap = { key: null, time: 0 };
 
@@ -663,12 +664,19 @@
       const canRepHere = !!(dV && durInfo && !durInfo.infinite && durInfo.cur < durInfo.max && dV.canRepairHere('armor', a.id, st, repCtx));
       const repCost = (dV && durInfo && !durInfo.infinite && durInfo.cur < durInfo.max) ? dV.getRepairCost('armor', a.id, st) : null;
       const canAffRep = !!(dV && repCost && dV.canAffordRepair('armor', a.id, st, repCtx));
+      const slotLabels = { head: '🪖 Nón', chest: '🦺 Áo', legs: '👖 Quần', hands: '🧤 Găng Tay', feet: '🥾 Giày' };
+      const armorSlotKey = a.slot || (KNG.ArkHudOverhaul && KNG.ArkHudOverhaul.inferEquipSlot ? KNG.ArkHudOverhaul.inferEquipSlot(a) : 'chest');
+      const setId = a.setId || a.id;
+      const setStats = (typeof KNG.computePlayerArmorStats === 'function') ? KNG.computePlayerArmorStats(st.player, st) : null;
+      const setCount = (setStats && setStats.setCounts && setStats.setCounts[setId]) || 0;
+      const setName = a.setName || a.name;
       const stats = [];
+      if (a.isPiece) stats.push(`📍 ${slotLabels[armorSlotKey] || armorSlotKey}`);
       if (a.def || a.armor) stats.push(`🛡️ Giáp: ${durInfo && durInfo.broken ? '0 (HỎNG)' : (a.def || a.armor)}`);
       if (a.hp) stats.push(`❤️ +${a.hp} HP`);
       if (a.spd) stats.push(`🏃 Tốc: ${a.spd > 0 ? '+' : ''}${a.spd}`);
-      if (a.coldResist) stats.push(`❄️ Lạnh: ${a.coldResist}`);
-      if (a.heatResist) stats.push(`🔥 Nóng: ${a.heatResist}`);
+      if (a.coldResist) stats.push(`❄️ Lạnh: ${a.coldResist > 0 ? '+' : ''}${a.coldResist}`);
+      if (a.heatResist) stats.push(`🔥 Nóng: ${a.heatResist > 0 ? '+' : ''}${a.heatResist}`);
       if (durInfo && !durInfo.infinite) stats.push(`🔧 Độ bền: ${Math.ceil(durInfo.cur)}/${durInfo.max} (${durInfo.broken ? 'HỎNG 0%' : durInfo.pct + '%'})`);
       else if (a.durability) stats.push(`🔧 Bền: ${a.durability}`);
       const traits = [];
@@ -676,17 +684,22 @@
       if (a.frostImmune) traits.push('Miễn nhiễm băng');
       if (a.infOxy) traits.push('Thở vô hạn dưới nước');
       if (a.swimMult && a.swimMult > 1) traits.push(`Bơi nhanh x${a.swimMult}`);
+      if (a.dashCdMult && a.dashCdMult < 1) traits.push(`Giảm hồi lướt ${Math.round((1 - a.dashCdMult) * 100)}%`);
+      if (a.sneakSpdBonus) traits.push(`+${Math.round(a.sneakSpdBonus * 100)}% tốc độ lén lút`);
+      const setInfo = a.isPiece
+        ? `Bộ ${setName}: ${setCount}/5${setStats && setStats.fullSetBonus && setStats.fullSetId === setId ? ' ✨ (ĐỦ BỘ +15% Giáp & Kháng nhiệt)' : ' (Đủ 5/5: +15% Giáp & Kháng nhiệt)'}`
+        : `Giáp trọn bộ cũ (tương thích save) — mặc đủ 5 mảnh rời để nhận +15% Giáp & Kháng nhiệt`;
       return {
         name: `${a.name}${enh.lv > 0 ? ` +${enh.lv}` : ''}`,
         iconHtml: getIconHTML(a.id, a.icon || '🛡️', 30, rar.id),
         rarity: rar,
-        category: getItemCategoryLabel('armor'),
+        category: `${getItemCategoryLabel('armor')}${a.isPiece ? ` • ${slotLabels[armorSlotKey] || ''}` : ''}`,
         unitWeight: unitW,
         stackWeight: unitW,
         weightRedPct: 0,
         qty: 1,
         stats,
-        desc: traits.length ? traits.join(' • ') : 'Giáp bảo hộ giảm sát thương nhận vào theo công thức ARK.',
+        desc: `${traits.length ? traits.join(' • ') + ' • ' : ''}${setInfo}`,
         spoil: { perishable: false, text: (durInfo && !durInfo.infinite) ? (durInfo.broken ? '🔧 Đã hỏng' : `🔧 ${Math.ceil(durInfo.cur)}/${durInfo.max} (${durInfo.pct}%)`) : '♾ Không hỏng' },
         durInfo,
         repCost,
@@ -1083,9 +1096,11 @@
 
     if (sel.kind === 'armor') {
       const a = getArmorObj(sel.id);
-      const slotKey = (KNG.ArkHudOverhaul && typeof KNG.ArkHudOverhaul.inferEquipSlot === 'function')
-        ? KNG.ArkHudOverhaul.inferEquipSlot(a)
-        : 'chest';
+      const slotKey = (a && a.slot)
+        ? a.slot
+        : ((KNG.ArkHudOverhaul && typeof KNG.ArkHudOverhaul.inferEquipSlot === 'function')
+          ? KNG.ArkHudOverhaul.inferEquipSlot(a)
+          : 'chest');
       if (typeof _capturedDropHandlers.onDropZone === 'function') {
         _capturedDropHandlers.onDropZone(`equip:${slotKey}`, {
           src: 'player',
@@ -1382,8 +1397,10 @@
       }
     }
 
-    const detail = _selected ? buildItemDetailData(_selected, ctx) : null;
+    const detail = (_selected && !_inspectorCollapsed) ? buildItemDetailData(_selected, ctx) : null;
     if (!detail) {
+      host.classList.add('is-empty');
+      host.classList.toggle('is-collapsed', !!_inspectorCollapsed);
       const hintTarget = ctx && ctx.hasTarget
         ? 'Nhấn đơn để xem chi tiết • Nhấn đúp để chuyển nhanh (Shift+Đúp = 1 cái) • Kéo thả (>8px) • Phím PC: [T] Chuyển, [O] Vứt, [E] Dùng'
         : 'Nhấn đơn vào ô vật phẩm để xem thông tin chi tiết & hành động • Kéo thả (>8px) để sắp xếp / gắn Hotbar • Phím PC: [O] Vứt, [E] Dùng';
@@ -1392,6 +1409,7 @@
       </div>`;
       return;
     }
+    host.classList.remove('is-empty', 'is-collapsed');
 
     const srcBadge = _selected.src === 'target'
       ? `<span class="v194-src-pill is-target">${escHtml(ctx.targetLabel || 'Kho đích')}</span>`
@@ -1454,6 +1472,7 @@
     }
 
     host.innerHTML = `
+      <button type="button" class="v194-ins-close" id="v194-ins-close" aria-label="Đóng chi tiết" title="Thu gọn bảng chi tiết">✕</button>
       <div class="v194-ins-top">
         <div class="v194-ins-icon" style="border-color:${escHtml(detail.rarity.color)}">${detail.iconHtml}</div>
         <div class="v194-ins-meta">
@@ -1474,6 +1493,19 @@
       </div>
       <div class="v194-ins-actions">${btns.join('')}</div>
     `;
+
+    const closeBtn = host.querySelector('#v194-ins-close');
+    if (closeBtn) {
+      closeBtn.onclick = (ev) => {
+        ev.stopPropagation();
+        _selected = null;
+        _inspectorCollapsed = true;
+        body.querySelectorAll('.v194-selected, .ark-item-cell.sel, .ark-item-cell.selected').forEach(el => {
+          el.classList.remove('v194-selected', 'sel', 'selected');
+        });
+        renderInspectorPanel(body, detectModalContext(body));
+      };
+    }
 
     // Gắn sự kiện cho các nút ngữ cảnh
     host.querySelectorAll('[data-v194-act]').forEach(btn => {
@@ -1525,6 +1557,7 @@
   function selectCellElement(cellEl, body) {
     const b = body || getModalBody();
     if (!b || !cellEl) return;
+    _inspectorCollapsed = false;
     b.querySelectorAll('.v194-selected, .ark-item-cell.sel, .ark-item-cell.selected').forEach(el => {
       el.classList.remove('v194-selected', 'sel', 'selected');
     });
@@ -2116,7 +2149,19 @@
         return;
       }
 
-      // Nhấn đơn: CHỈ chọn ô & mở bảng Thông tin chi tiết (TUYỆT ĐỐI không tự chuyển đồ!)
+      // Nhấn đơn: bấm lại chính ô đang chọn -> thu gọn inspector; chọn ô mới -> mở inspector
+      const tappedKey = pd.isEq ? pd.slotKey : (pd.slotKey || pd.id);
+      const sameAsSelected = !!(_selected && _selected.src === pd.src && (_selected.slotKey || _selected.id) === tappedKey);
+      if (sameAsSelected) {
+        _lastTap = { key: null, time: 0 };
+        _selected = null;
+        _inspectorCollapsed = true;
+        body.querySelectorAll('.v194-selected, .ark-item-cell.sel, .ark-item-cell.selected').forEach(el => {
+          el.classList.remove('v194-selected', 'sel', 'selected');
+        });
+        renderInspectorPanel(body, detectModalContext(body));
+        return;
+      }
       _lastTap = { key: tapKey, time: now };
       selectCellElement(pd.srcEl, body);
     };
@@ -2316,6 +2361,7 @@
         text-shadow: 1px 1px 2px #000;
       }
       .v194-inspector {
+        position: relative;
         margin-top: 8px;
         padding: 8px 10px;
         background: linear-gradient(180deg, rgba(13, 21, 35, 0.96), rgba(9, 14, 24, 0.98));
@@ -2324,6 +2370,37 @@
         color: #e4eefc;
         font-size: 11px;
         box-shadow: inset 0 1px 0 rgba(120, 210, 255, 0.14);
+      }
+      .v194-inspector.is-collapsed {
+        display: none !important;
+      }
+      @media (max-width: 960px), (max-height: 580px), (pointer: coarse) {
+        .v194-inspector.is-empty {
+          display: none !important;
+        }
+      }
+      .v194-ins-close {
+        position: absolute;
+        top: 6px;
+        right: 6px;
+        min-width: 30px;
+        min-height: 30px;
+        border-radius: 6px;
+        border: 1px solid rgba(248, 113, 113, 0.55);
+        background: rgba(127, 29, 29, 0.72);
+        color: #ffe4e6;
+        font-weight: 900;
+        font-size: 13px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        touch-action: manipulation;
+        z-index: 3;
+      }
+      .v194-ins-close:active {
+        transform: scale(0.94);
+        background: rgba(185, 28, 28, 0.9);
       }
       .v194-ins-empty {
         color: #9ab2d1;
@@ -2357,6 +2434,7 @@
         align-items: center;
         gap: 6px;
         margin-bottom: 3px;
+        padding-right: 36px;
       }
       .v194-ins-name {
         font-size: 12.5px;

@@ -178,7 +178,15 @@
   function findBaseRecipe(kind, id) {
     const list = KNG.RECIPES || [];
     if (kind === 'weapon') return list.find(r => r && r.outWeapon === id) || null;
-    if (kind === 'armor') return list.find(r => r && r.outArmor === id) || null;
+    if (kind === 'armor') {
+      const direct = list.find(r => r && r.outArmor === id);
+      if (direct) return direct;
+      const chestFallback = list.find(r => r && r.outArmor === id + '_chest');
+      if (chestFallback) return chestFallback;
+      const baseSet = (KNG.BASE_ARMORS || KNG.ARMORS || []).find(a => a && a.id === id);
+      if (baseSet && baseSet.partCosts && baseSet.partCosts.chest) return { cost: baseSet.partCosts.chest };
+      return null;
+    }
     return null;
   }
 
@@ -187,7 +195,8 @@
       const w = getWeaponObj(id);
       if (w && w.era === 'Đồ Đá') return true;
     } else if (kind === 'armor') {
-      if (STONE_ARMOR_IDS.has(id)) return true;
+      const baseId = String(id || '').replace(/_(head|chest|legs|hands|feet)$/, '');
+      if (STONE_ARMOR_IDS.has(id) || STONE_ARMOR_IDS.has(baseId)) return true;
     }
     const rec = findBaseRecipe(kind, id);
     if (rec && rec.techNode) {

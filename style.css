@@ -1916,3 +1916,44 @@ body.force-touch #hud-top-right .hud-icon-btn[data-modal="bag"] {
 body.force-touch #chat-panel {
   margin-bottom: 16px !important;
 }
+
+/* === v2.3.5 MOBILE MODAL HOTBAR CLEARANCE & ARMOR SET BADGE === */
+body.knhd-modal-hotbar-keep #modal-box {
+  max-height: calc(100vh - 88px) !important;
+}
+#modal-content {
+  padding-bottom: 12px;
+}
+@media (max-width: 960px), (max-height: 580px), (pointer: coarse) {
+  body.knhd-modal-hotbar-keep #knhd-hotbar-wrap {
+    display: none !important;
+  }
+  body.knhd-modal-hotbar-keep #modal-overlay {
+    z-index: 82 !important;
+    padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  body.knhd-modal-hotbar-keep #modal-box {
+    max-height: calc(100vh - 16px) !important;
+  }
+}
+body.force-touch.knhd-modal-hotbar-keep #knhd-hotbar-wrap {
+  display: none !important;
+}
+body.force-touch.knhd-modal-hotbar-keep #modal-overlay {
+  z-index: 82 !important;
+  padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+}
+body.force-touch.knhd-modal-hotbar-keep #modal-box {
+  max-height: calc(100vh - 16px) !important;
+}
+.ark-set-bonus-pill {
+  margin-top: 5px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(240, 192, 96, 0.14);
+  border: 1px solid rgba(240, 192, 96, 0.55);
+  color: #fde68a;
+  font-size: 10.5px;
+  font-weight: 800;
+  text-align: center;
+}

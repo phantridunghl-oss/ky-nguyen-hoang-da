@@ -474,7 +474,7 @@
       const rec = this._registry[id];
       if (rec && rec.meta && rec.meta.rarity) return rec.meta.rarity;
       const s = String(id);
-      if (/^boss_|aether|chronos|kibble_exceptional|egg_special|saddle_quantum|super_emp/.test(s)) return 'legendary';
+      if (/^boss_|aether|chronos|arachne|wendigo|leviathan|kibble_exceptional|egg_special|saddle_quantum|super_emp/.test(s)) return 'legendary';
       if (/quantum|plasma|ion_|cryopod|energy_core|element_crystal|black_pearl|kibble_superior|seal_|tribute/.test(s)) return 'epic';
       if (/steel|alloy|chip|crystal|amber|gold_ore|kibble_regular|sniper|shotgun|rifle|tranq|emp_|acid_|diving_suit/.test(s)) return 'rare';
       if (/iron_|chitin|fur|pearl|obsidian|resin|sulfur|venom|kibble_basic|xbow|pistol|harpoon|saddle_/.test(s)) return 'uncommon';

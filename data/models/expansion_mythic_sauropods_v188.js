@@ -1212,11 +1212,11 @@
 
     if (typeof T.feedSleeping === 'function') {
       const origFeed = T.feedSleeping;
-      T.feedSleeping = function (entity, foodId, state, api) {
+      T.feedSleeping = function (entity, foodId, state, api, opts) {
         if (state && state.activePet && state.activePet.creatureId === 'unicorn' && state.activePet.hp > 0) {
           state.tameAuraTimer = Math.max(state.tameAuraTimer || 0, 10.0);
         }
-        return origFeed.call(this, entity, foodId, state, api);
+        return origFeed.call(this, entity, foodId, state, api, opts);
       };
     }
 

@@ -684,9 +684,9 @@
     // 5B. Hook T.feedSleeping -> đảm bảo thú thuần hóa xong có thái độ 'neutral'
     if (typeof T.feedSleeping === 'function') {
       const origFeedSleeping = T.feedSleeping;
-      T.feedSleeping = function patchedFeedSleeping(entity, foodId, state, api) {
+      T.feedSleeping = function patchedFeedSleeping(entity, foodId, state, api, opts) {
         const prevCount = (state && Array.isArray(state.pets)) ? state.pets.length : 0;
-        const res = origFeedSleeping.call(this, entity, foodId, state, api);
+        const res = origFeedSleeping.call(this, entity, foodId, state, api, opts);
         if (state && Array.isArray(state.pets) && state.pets.length > prevCount) {
           for (let i = prevCount; i < state.pets.length; i++) {
             const newPet = state.pets[i];
