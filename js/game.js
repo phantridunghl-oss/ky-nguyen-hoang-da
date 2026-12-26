@@ -713,17 +713,20 @@
     const bb = getBestiaryBonuses();
     // Balanced ARK v1.8.9 formulas (Lv.1 -> Lv.100+ -> Lv.220) — NEVER auto-fill current HP/STA!
     const lvNow = p.lv || 1;
-    const hpPerPt = lvNow >= 200 ? 14 : lvNow >= 100 ? 12 : 10;
+    const heroHpPerPt = (hero.perPointGrowth && hero.perPointGrowth.hp) ? hero.perPointGrowth.hp : 10;
+    const hpPerPt = lvNow >= 200 ? Math.max(heroHpPerPt, 14) : lvNow >= 100 ? Math.max(heroHpPerPt, 12) : heroHpPerPt;
     const staPerPt = lvNow >= 100 ? 12 : 10;
+    const lvBonusHp = Math.max(0, lvNow - 1) * 6;
+    const lvBonusDef = Math.min(20, Math.floor(Math.max(0, lvNow - 1) * 0.5));
     const totalArmHp = hasAnyArmor ? eqArmorHp : (legacyChest ? Math.round(legacyChest.hp * legMult * legEnh) : 0);
     const totalArmDef = hasAnyArmor ? eqArmorDef : ((legacyChest && !legacyBroken) ? Math.round(legacyChest.def * legMult * legEnh) : 0);
-    p.maxHp = 100 + hero.baseBonus.hp + (p.stats.hp || 0) * hpPerPt + totalArmHp + sadLv * 18;
+    p.maxHp = 100 + hero.baseBonus.hp + lvBonusHp + (p.stats.hp || 0) * hpPerPt + totalArmHp + sadLv * 18;
     p.maxSta = 100 + hero.baseBonus.sta + (p.stats.sta || 0) * staPerPt + bb.staBonus;
     p.maxOxy = 100 + (p.stats.oxy || 0) * 20;
     p.maxFood = 100 + (p.stats.food || 0) * 10;
     const atkPct = 100 + (p.stats.atk || 0) * 5;
     p.atk = Math.round((10 + hero.baseBonus.atk) * (atkPct / 100) * bb.atkMult);
-    p.def = 2 + totalArmDef + sadLv * 2;
+    p.def = 2 + lvBonusDef + totalArmDef + sadLv * 2;
     p.totalArmor = (window.KNG.ArkBalance && window.KNG.ArkBalance.getTotalPlayerArmor)
       ? Math.max(p.def, window.KNG.ArkBalance.getTotalPlayerArmor(p, state))
       : p.def;
@@ -3485,6 +3488,7 @@
         }
       }
       if (wMax <= 40) lv = Math.min(lv, Math.round(wMax * 1.25));
+      const lowAtkCurve = (!spec.isBoss && lv <= 80) ? (lv <= 25 ? (0.68 + 0.008 * lv) : (0.88 + ((lv - 25) / 55) * 0.12)) : 1.0;
       const elemMult = element ? 1.5 : 1.0;
       const eliteMult = isElite ? 2.5 : 1.0;
       const baseMult = (1 + (lv - 1) * 0.045) * elemMult * eliteMult * (isBaby ? 0.65 : 1.0);
@@ -3496,7 +3500,7 @@
         name: (isElite ? '★ ' : '') + (element ? window.KNG.ELEMENTS[element].name + ' ' : '') + spec.name,
         habitat: spec.habitat, mecha: !!spec.mecha, element, isBaby, parentId: isBaby ? (parentId || null) : null, isElite, gender, mateBoost: false,
         temperament: isElite ? 'apex_relentless' : (window.KNG.getTemperament ? window.KNG.getTemperament(spec) : 'predator_smart'),
-        lv, hp: maxHp, maxHp, maxTorpor, atk: Math.round(spec.atk * baseMult), spd: spec.spd,
+        lv, hp: maxHp, maxHp, maxTorpor, atk: Math.round(spec.atk * baseMult * lowAtkCurve), spd: spec.spd,
         x, y, prevX: x, prevY: y, faceX: 1, dir: 'right', seed: Math.random() * 6, scale: isBaby ? 0.72 : (isElite ? 1.35 : 1.0),
         torpor: 0, emp: 0, sleeping: false, hackable: false, tameProg: 0, tameEff: 100,
         hitFlash: 0, lungeT: 0, lungeAng: 0, roarT: 0, eatT: 0, intimidated: 0, statusEffects: {},
@@ -5080,6 +5084,11 @@
     return best;
   }
 
+  function isTouchUI() {
+    if (typeof document !== 'undefined' && document.body && document.body.classList.contains('force-touch')) return true;
+    try { return !!(typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (_) { return false; }
+  }
+
   function setInteractBtnState(icon, label, active) {
     const btn = document.getElementById('btn-interact');
     if (!btn) return;
@@ -5087,7 +5096,7 @@
     const ic = document.getElementById('interact-icon');
     const lb = document.getElementById('interact-label');
     if (ic) ic.textContent = icon || '✋';
-    if (lb) lb.textContent = label || 'E';
+    if (lb) lb.textContent = label || (isTouchUI() ? 'Dùng' : 'E');
   }
 
   // ===== v1.6.8: Edge-to-Edge Smart Interact Priority (Bag/Egg > Chest/Station > KO Wild > Tamed Pet) =====
@@ -5739,8 +5748,8 @@
         document.getElementById('skill-q-cd').style.height = (cdQ > 0 ? Math.min(100, (cdQ / maxQ) * 100) : 0) + '%';
       } else {
         if (qIc) qIc.textContent = '⚡';
-        if (qKy) qKy.textContent = 'Q';
-        qBtnHud.title = 'Kỹ năng Tướng (Q)';
+        if (qKy) qKy.textContent = isTouchUI() ? 'Chiêu' : 'Q';
+        qBtnHud.title = isTouchUI() ? 'Kỹ năng Tướng' : 'Kỹ năng Tướng (Q)';
         document.getElementById('skill-q-cd').style.height = (p.qCd > 0 ? Math.min(100, (p.qCd / hero.skillCd) * 100) : 0) + '%';
       }
     }
@@ -7940,6 +7949,9 @@
   function closeModal() {
     _modalRenderSkip = 0;
     document.getElementById('modal-overlay').classList.add('hidden');
+    if (document.body) {
+      document.body.classList.remove('knhd-modal-hotbar-keep', 'knhd-modal-hide-hotbar');
+    }
     const mb = document.getElementById('modal-box');
     if (mb) mb.classList.remove('ark-split-mode');
     currentModal = null;
@@ -7967,6 +7979,11 @@
     }
     currentModal = type;
     const isArk3 = (type === 'pet_detail' || type === 'bag' || type === 'craft' || type === 'vault' || type === 'campfire' || type === 'worldmap');
+    const keepHotbar = (type === 'bag' || type === 'vault' || type === 'campfire' || type === 'craft' || type === 'pet_detail' || type === 'dino_inv');
+    if (document.body) {
+      document.body.classList.toggle('knhd-modal-hotbar-keep', keepHotbar);
+      document.body.classList.toggle('knhd-modal-hide-hotbar', !keepHotbar);
+    }
     const mbEl = document.getElementById('modal-box');
     if (mbEl) mbEl.classList.toggle('ark-split-mode', isArk3);
     ov.classList.remove('hidden');
@@ -8383,6 +8400,15 @@
           : (wpLit ? '<span class="wm-badge is-ok">🗼 Đã mở Trụ Tín Hiệu</span>' : '<span class="wm-badge is-lock">🔒 Chưa mở Trụ</span>');
         const resHint = (z.subBiomes && z.subBiomes.length) ? z.subBiomes.join(' • ') : `${z.width}×${z.height}px`;
 
+        const TERRAIN_STYLE_VI = {
+          camp: 'Doanh trại', valley: 'Thung lũng rừng', forest: 'Rừng rậm',
+          forest_glade: 'Bìa rừng', coastal_meadow: 'Đồng cỏ ven biển', lake: 'Hồ nước ngọt',
+          swamp: 'Đầm lầy', canyon: 'Thảo nguyên đá đỏ', charred_canyon: 'Hẻm núi tro cháy',
+          mountain: 'Núi đá', frost_foothills: 'Sườn núi sương giá', beach: 'Bờ biển',
+          archipelago: 'Quần đảo nhiệt đới', ocean: 'Biển sâu', snow: 'Núi tuyết',
+          volcano: 'Núi lửa', ruins: 'Tàn tích thép', sky: 'Đảo bay', cave: 'Hang động'
+        };
+        const terrainVi = TERRAIN_STYLE_VI[z.terrainStyle] || 'Đất liền';
         infoPane.innerHTML = `
           <div class="wm-info-head">
             <div>
@@ -8392,7 +8418,7 @@
           </div>
           <div class="wm-meta">
             <div><b>Cấp quái:</b> ${lvTxt}</div>
-            <div><b>Địa hình:</b> ${envTags.length ? envTags.join(', ') : (z.terrainStyle || 'Đất liền')} • ${resHint}</div>
+            <div><b>Địa hình:</b> ${envTags.length ? envTags.join(', ') + ' • ' + terrainVi : terrainVi} • ${resHint}</div>
             <div><b>Tín hiệu:</b> ${wpBadge}</div>
             ${z.desc ? `<div class="wm-desc">${escHtml(z.desc)}</div>` : ''}
           </div>

@@ -55,11 +55,11 @@
   // 1. 5 BẬC KÍCH THƯỚC CHUẨN TỶ LỆ SINH TỒN ARK & BÁN KÍNH VA CHẠM GỐC THÂN
   // ------------------------------------------------------------------------
   const SIZE_TIERS = [
-    { id: 'small',   scale: 0.90, trunkR: 8,  canopyFade: false },
-    { id: 'compact', scale: 1.15, trunkR: 10, canopyFade: false },
-    { id: 'medium',  scale: 1.42, trunkR: 12, canopyFade: true  },
-    { id: 'large',   scale: 1.78, trunkR: 15, canopyFade: true  },
-    { id: 'giant',   scale: 2.25, trunkR: 19, canopyFade: true  }
+    { id: 'small',   scale: 1.55, trunkR: 11, canopyFade: true },
+    { id: 'compact', scale: 1.78, trunkR: 13, canopyFade: true },
+    { id: 'medium',  scale: 2.02, trunkR: 16, canopyFade: true },
+    { id: 'large',   scale: 2.24, trunkR: 19, canopyFade: true },
+    { id: 'giant',   scale: 2.45, trunkR: 22, canopyFade: true }
   ];
 
   // Phân bố tự nhiên: Medium phổ biến nhất, Small/Large vừa, Giant hiếm nổi bật
@@ -1340,7 +1340,7 @@
       const seedPhase = (traits.hash % 628) * 0.01;
       const shake = node.shakeT > 0 ? Math.sin(time * 52) * 3 : 0;
       const sway = Math.sin(time * 2.4 + seedPhase) * 1.2;
-      const scale = Math.max(0.85, Math.min(1.28, traits.scale * 0.72));
+      const scale = Math.max(0.68, Math.min(0.95, 0.72 + (traits.hash % 24) * 0.01));
       const x = Math.round((node.x || 0) + shake + sway);
       const y = Math.round(node.y || 0);
       const bw = Math.round(44 * scale);

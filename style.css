@@ -1856,3 +1856,63 @@ body:has(#title-screen:not(.hidden)) #knhd-hotbar-wrap { display: none !importan
   touch-action: manipulation;
   margin-top: 2px;
 }
+
+/* === v2.3.4 MOBILE HUD, HOTBAR Z-INDEX & THUMB ERGONOMICS === */
+body.knhd-modal-hide-hotbar #knhd-hotbar-wrap {
+  display: none !important;
+}
+body.knhd-modal-hide-hotbar #modal-overlay {
+  z-index: 82 !important;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+}
+body.knhd-modal-hotbar-keep #modal-overlay {
+  z-index: 70 !important;
+  padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px)) !important;
+}
+body.knhd-modal-hotbar-keep #modal-box {
+  max-height: calc(100vh - 82px) !important;
+}
+
+@media (max-width: 960px) {
+  #hud-top-center {
+    max-width: calc(100vw - 290px) !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+  }
+  #hud-top-center .zone-banner {
+    font-size: 10px !important;
+    padding: 2px 7px !important;
+    gap: 4px !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    max-width: 100% !important;
+  }
+  #hud-top-center #hud-coords,
+  #hud-top-center #hud-fps,
+  #hud-top-center .zone-banner .sep:nth-of-type(n+2) {
+    display: none !important;
+  }
+  #chat-panel {
+    margin-bottom: 14px !important;
+    align-self: flex-start !important;
+  }
+  #hud-bottom-left .joystick-and-mount {
+    margin-top: 4px !important;
+  }
+}
+
+@media (pointer: coarse) {
+  #hud-top-right .hud-icon-btn[data-modal="bag"] {
+    display: none !important;
+  }
+  #chat-panel {
+    margin-bottom: 16px !important;
+  }
+}
+body.force-touch #hud-top-right .hud-icon-btn[data-modal="bag"] {
+  display: none !important;
+}
+body.force-touch #chat-panel {
+  margin-bottom: 16px !important;
+}

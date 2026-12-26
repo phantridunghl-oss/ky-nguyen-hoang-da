@@ -651,7 +651,7 @@
         const seedPhase = (traits.hash % 628) * 0.01;
         const shake = node.shakeT > 0 ? Math.sin(time * 52) * 3 : 0;
         const sway = Math.sin(time * 2.4 + seedPhase) * 1.1;
-        const scale = Math.max(0.82, Math.min(1.25, traits.scale * 0.78));
+        const scale = Math.max(0.68, Math.min(0.95, 0.72 + (traits.hash % 24) * 0.01));
         const x = Math.round((node.x || 0) + shake + sway);
         const y = Math.round(node.y || 0);
         const shadowY = y + 1;

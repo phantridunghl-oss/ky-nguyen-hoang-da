@@ -289,7 +289,7 @@ window.KNG.CREATURES = [
   {
     id: 'terror_bird', name: 'Chim Khủng Bố', habitat: 'air', shape: 'bird', diet: 'carn', sizeTier: 1, tier: 'small',
     color: '#8f5e3b', accent: '#f7d894',
-    hp: 180, atk: 20, spd: 146, weight: 165, sta: 185, food: 900, oxy: 150,
+    hp: 180, atk: 18, spd: 146, weight: 165, sta: 185, food: 900, oxy: 150,
     baseTorpor: 155, torporDrain: 3.2, foodDrain: 1.8,
     lvMin: 6, lvMax: 30, requiredLevel: 8, method: 'baby', preferredFood: 'cooked_meat', grabbable: true,
     exp: 68, xpReward: 68, drops: { meat: 2, feather: 3 }, icon: '🦤'
@@ -305,7 +305,7 @@ window.KNG.CREATURES = [
   {
     id: 'argentavis', name: 'Đại Bàng Argentavis', habitat: 'air', shape: 'bird', diet: 'carn', sizeTier: 2, tier: 'medium',
     color: '#6e5849', accent: '#f5d293',
-    hp: 340, atk: 30, spd: 148, weight: 480, sta: 360, food: 1500, oxy: 150,
+    hp: 340, atk: 26, spd: 148, weight: 480, sta: 360, food: 1500, oxy: 150,
     baseTorpor: 290, torporDrain: 2.2, foodDrain: 2.2,
     lvMin: 18, lvMax: 52, requiredLevel: 22, method: 'tranq', preferredFood: 'prime_meat',
     exp: 142, xpReward: 142, drops: { feather: 5, meat: 3 }, icon: '🦅'
@@ -842,18 +842,18 @@ window.KNG.isRideable = window.KNG.canSpeciesRide;
 
 // Realistic visual height ratio relative to 48px hero across all 50 species
 const SPECIES_HERO_RATIO = {
-  // Tiny / Small (0.55x - 0.80x)
-  compy: 0.60, dodo: 0.68, coelacanth: 0.62, dilo: 0.80, giant_frog: 0.76, swamp_spider: 0.78, recon_drone: 0.75, lava_beetle: 0.76,
-  // Medium Mounts (1.05x - 1.35x)
-  raptor: 1.12, deinonychus: 1.15, sabertooth: 1.22, pachy: 1.08, parasaur: 1.28, elk: 1.28, giant_beaver: 1.08,
-  emperor_scorp: 1.22, terror_bird: 1.15, pteranodon: 1.28, chrono_raptor: 1.20, cyber_ptera: 1.32,
-  // Heavy / Armored (1.45x - 1.75x)
-  triceratops: 1.56, stego: 1.58, ankylosaurus: 1.48, woolly_rhino: 1.62, cave_bear: 1.52, sarco: 1.55,
-  giant_turtle: 1.46, argentavis: 1.56, carno: 1.60, allosaurus: 1.70, aether_trike: 1.66, mecha_stego: 1.66,
-  // Giant Apex (1.90x - 2.35x)
-  trex: 2.15, spinosaurus: 2.20, mammoth: 2.10, quetzal: 2.25, fire_drake: 2.22, ice_wyvern: 2.22,
-  megalodon: 2.12, plesiosaur: 2.08, tusoteuthis: 2.25, mecha_spino: 2.25, mecha_megalodon: 2.18, aether_rex: 2.30,
-  // 5 Super Bosses (2.50x - 3.00x)
+  // Tiny / Small (0.50x - 0.75x)
+  compy: 0.54, dodo: 0.62, coelacanth: 0.56, dilo: 0.74, giant_frog: 0.70, swamp_spider: 0.72, recon_drone: 0.68, lava_beetle: 0.72,
+  // Medium Mounts (1.00x - 1.25x)
+  raptor: 1.08, deinonychus: 1.12, sabertooth: 1.16, pachy: 1.02, parasaur: 1.22, elk: 1.22, giant_beaver: 1.02,
+  emperor_scorp: 1.14, terror_bird: 1.10, pteranodon: 1.18, argentavis: 1.25, chrono_raptor: 1.16, cyber_ptera: 1.22,
+  // Heavy / Armored (1.35x - 1.55x)
+  triceratops: 1.46, stego: 1.48, ankylosaurus: 1.38, woolly_rhino: 1.50, cave_bear: 1.42, sarco: 1.44,
+  giant_turtle: 1.36, carno: 1.48, allosaurus: 1.55, aether_trike: 1.52, mecha_stego: 1.52,
+  // Giant Apex (1.95x - 2.25x)
+  trex: 2.08, spinosaurus: 2.12, mammoth: 2.02, quetzal: 2.10, fire_drake: 2.12, ice_wyvern: 2.12,
+  megalodon: 2.05, plesiosaur: 2.00, tusoteuthis: 2.18, mecha_spino: 2.18, mecha_megalodon: 2.10, aether_rex: 2.22,
+  // 5 Super Bosses (2.55x - 2.95x)
   boss_arachne: 2.55, boss_wendigo: 2.65, boss_ignis_rex: 2.75, boss_leviathan: 2.85, boss_chronos_prime: 2.95
 };
 window.KNG.SPECIES_HERO_RATIO = SPECIES_HERO_RATIO;

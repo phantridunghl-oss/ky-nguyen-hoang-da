@@ -290,11 +290,11 @@ window.KNG.TECH_NODES = [
 
 // 5-Step Beginner Tutorial Chain (shown at top of Quest Tracker)
 window.KNG.TUTORIAL_STEPS = [
-  { id: 'tut_tools', title: '1. Chế tạo Rìu hoặc Cuốc Đá', desc: 'Nhặt Đá vụn [E] & đấm cây lấy Gỗ rồi mở Chế Tạo [K].', rewardExp: 120, rewardItems: { cooked_meat: 3, fiber: 6 } },
-  { id: 'tut_cook', title: '2. Đặt Lửa Trại & Nấu Thịt', desc: 'Bấm 🔥 đặt Lửa Trại, nhấn E để nướng thịt.', rewardExp: 160, rewardItems: { tranq_dart: 10, berry: 8 } },
+  { id: 'tut_tools', title: '1. Chế tạo Rìu hoặc Cuốc Đá', desc: 'Nhặt Đá vụn & đấm cây lấy Gỗ rồi mở Chế Tạo.', rewardExp: 120, rewardItems: { cooked_meat: 3, fiber: 6 } },
+  { id: 'tut_cook', title: '2. Đặt Lửa Trại & Nấu Thịt', desc: 'Đặt Lửa Trại (🔥) rồi chạm nút Tương tác để nướng thịt.', rewardExp: 160, rewardItems: { tranq_dart: 10, berry: 8 } },
   { id: 'tut_tame', title: '3. Thuần hóa sinh vật đầu tiên', desc: 'Dùng Ống thổi mê (hoặc bắt con non) thuần hóa 1 thú.', rewardExp: 260, rewardItems: { hide: 8, wood: 10, capsule: 2 } },
-  { id: 'tut_ride', title: '4. Chế tạo Yên & Cưỡi Thú (R)', desc: 'Mở học Yên Da Thô [T], gắn yên và bấm R cưỡi thú.', rewardExp: 320, rewardItems: { kibble: 2, spyglass: 1 } },
-  { id: 'tut_chest', title: '5. Mở 1 Rương Báu Ấn Ký', desc: 'Khám phá vùng đất mới và bấm E mở Rương Báu.', rewardExp: 500, rewardItems: { alloy: 6, element_crystal: 4, boss_tribute: 1 } }
+  { id: 'tut_ride', title: '4. Chế tạo Yên & Cưỡi Thú', desc: 'Mở học Yên Da Thô trong Học Thức, gắn yên rồi cưỡi thú.', rewardExp: 320, rewardItems: { kibble: 2, spyglass: 1 } },
+  { id: 'tut_chest', title: '5. Mở 1 Rương Báu Ấn Ký', desc: 'Khám phá vùng đất mới và chạm mở 1 Rương Báu.', rewardExp: 500, rewardItems: { alloy: 6, element_crystal: 4, boss_tribute: 1 } }
 ];
 
 // Crafting Bench Recipes mapped to individual techNode IDs (with ARK v1.8.5 craftExp)

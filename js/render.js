@@ -2420,7 +2420,8 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         const shakeX = pr.shakeT > 0 ? Math.sin(t * 58) * 5 * Math.min(1, pr.shakeT * 4) : 0;
         const shakeRot = pr.shakeT > 0 ? Math.sin(t * 48) * 0.08 * Math.min(1, pr.shakeT * 4) : 0;
         if (isImgReady(tsNat) && nr) {
-          const sc = nr.sw >= 48 ? 2.4 : 3.0;
+          const isSmallNat = _smallPropSet.has(pr.kind);
+          const sc = pr.kind === 'loose_stone' ? 1.5 : pr.kind === 'tall_grass' ? 1.9 : isSmallNat ? (nr.sw >= 48 ? 2.0 : 2.3) : (nr.sw >= 48 ? 3.8 : 4.4);
           const dw = Math.round(nr.sw * sc), dh = Math.round(nr.sh * sc);
           if (pr.kind !== 'tall_grass') drawShadow(ctx, pr.x, pr.y, Math.min(42, dw * 0.36), Math.max(7, dh * 0.10), 0.32);
           const swayable = _swayableSet.has(pr.kind);
@@ -2436,9 +2437,9 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           }
         } else {
           const isSmall = _smallPropSet.has(pr.kind);
-          const sz = pr.kind === 'loose_stone' ? 28 : pr.kind === 'tall_grass' ? 38 : pr.kind === 'bush' ? 44 : isSmall ? 52 : 74;
-          if (pr.kind === 'loose_stone') drawShadow(ctx, pr.x, pr.y + 1, 9, 4, 0.32);
-          else if (pr.kind !== 'tall_grass') drawShadow(ctx, pr.x, pr.y, isSmall ? 20 : 22, 8, 0.34);
+          const sz = pr.kind === 'loose_stone' ? 24 : pr.kind === 'tall_grass' ? 30 : pr.kind === 'bush' ? 34 : isSmall ? 44 : 142;
+          if (pr.kind === 'loose_stone') drawShadow(ctx, pr.x, pr.y + 1, 8, 3.5, 0.32);
+          else if (pr.kind !== 'tall_grass') drawShadow(ctx, pr.x, pr.y, isSmall ? 16 : 36, isSmall ? 6 : 12, 0.34);
           const sprKind = (pr.kind === 'bush' && zone.terrainStyle === 'snow') ? 'bush_snow' : pr.kind;
           const propImg = pr.kind === 'loose_stone' ? R.bakeLooseStone() : R.bakeTree(sprKind);
           ctx.drawImage(propImg, Math.round(pr.x + shakeX - sz / 2), Math.round(pr.y - sz + 8), sz, sz);

@@ -284,12 +284,21 @@
   function syncZoneLevelRanges(maxWildOverride) {
     if (!KNG.ZONES) return;
     const maxWild = maxWildOverride || getDynamicWildMaxLevel();
-    const step = getWildLevelStep(maxWild);
     Object.keys(KNG.ZONES).forEach(zid => {
       const z = KNG.ZONES[zid];
       if (!z || z.safeZone) return;
-      z.wildLvMin = step;
-      z.wildLvMax = maxWild;
+      if (z._origWildLvMin === undefined) z._origWildLvMin = Number(z.wildLvMin) || 5;
+      if (z._origWildLvMax === undefined) z._origWildLvMax = Number(z.wildLvMax) || 80;
+      const origMin = z._origWildLvMin;
+      const origMax = z._origWildLvMax;
+      if (origMax >= 180 && maxWild > 500) {
+        const mult = maxWild / 500;
+        z.wildLvMin = origMin;
+        z.wildLvMax = Math.round(origMax * mult);
+      } else {
+        z.wildLvMin = Math.min(origMin, Math.max(1, maxWild));
+        z.wildLvMax = Math.min(origMax, maxWild);
+      }
     });
   }
 
@@ -372,9 +381,11 @@
     const elemMult = opts.element ? 1.35 : 1.0;
     const eliteMult = opts.isElite ? 2.25 : 1.0;
     const babyMult = opts.isBaby ? 0.65 : 1.0;
+    const lowAtkCurve = L <= 25 ? (0.68 + 0.008 * L) : (L <= 80 ? (0.88 + ((L - 25) / 55) * 0.12) : 1.0);
+    const lowHpCurve = L <= 25 ? (0.78 + 0.004 * L) : (L <= 80 ? (0.88 + ((L - 25) / 55) * 0.12) : 1.0);
 
-    const hp = Math.max(30, Math.round(base.hp * (1 + wp.hp * Iw.hp) * elemMult * eliteMult * babyMult));
-    const atk = Math.round(base.atk * (1 + wp.atk * Iw.atk) * elemMult * (opts.isElite ? 1.75 : 1.0) * babyMult);
+    const hp = Math.max(30, Math.round(base.hp * (1 + wp.hp * Iw.hp) * elemMult * eliteMult * babyMult * lowHpCurve));
+    const atk = Math.round(base.atk * (1 + wp.atk * Iw.atk) * elemMult * (opts.isElite ? 1.75 : 1.0) * babyMult * lowAtkCurve);
     const sta = Math.round(base.sta * (1 + wp.sta * Iw.sta));
     const oxy = base.oxy >= 999 ? 999 : Math.round(base.oxy * (1 + wp.oxy * Iw.oxy));
     const food = Math.round(base.food * (1 + wp.food * Iw.food));
@@ -679,9 +690,9 @@
     dodo:            { hp: 45,   atk: 4,   spd: 75,  walkMult: 0.52, sprintMult: 0.82 },
     compy:           { hp: 55,   atk: 9,   spd: 125, walkMult: 0.85, sprintMult: 1.32 },
     dilo:            { hp: 110,  atk: 14,  spd: 120, walkMult: 0.82, sprintMult: 1.28 },
-    raptor:          { hp: 185,  atk: 24,  spd: 185, walkMult: 1.24, sprintMult: 1.98 },
+    raptor:          { hp: 185,  atk: 20,  spd: 185, walkMult: 1.24, sprintMult: 1.98 },
     deinonychus:     { hp: 220,  atk: 28,  spd: 188, walkMult: 1.25, sprintMult: 2.02 },
-    sabertooth:      { hp: 270,  atk: 32,  spd: 182, walkMult: 1.22, sprintMult: 1.96 },
+    sabertooth:      { hp: 270,  atk: 28,  spd: 182, walkMult: 1.22, sprintMult: 1.96 },
     pachy:           { hp: 175,  atk: 16,  spd: 122, walkMult: 0.84, sprintMult: 1.34 },
     parasaur:        { hp: 210,  atk: 14,  spd: 142, walkMult: 0.96, sprintMult: 1.54 },
     stego:           { hp: 580,  atk: 34,  spd: 88,  walkMult: 0.58, sprintMult: 1.06 },
@@ -694,7 +705,7 @@
     lava_beetle:     { hp: 320,  atk: 30,  spd: 92,  walkMult: 0.62, sprintMult: 1.05 },
     ankylosaurus:    { hp: 660,  atk: 42,  spd: 84,  walkMult: 0.56, sprintMult: 1.02 },
     allosaurus:      { hp: 640,  atk: 52,  spd: 148, walkMult: 0.98, sprintMult: 1.62 },
-    carno:           { hp: 480,  atk: 44,  spd: 158, walkMult: 1.04, sprintMult: 1.72 },
+    carno:           { hp: 480,  atk: 38,  spd: 158, walkMult: 1.04, sprintMult: 1.72 },
     spinosaurus:     { hp: 920,  atk: 62,  spd: 148, walkMult: 0.98, sprintMult: 1.66, waterMult: 1.68 },
     trex:            { hp: 1180, atk: 74,  spd: 142, walkMult: 0.95, sprintMult: 1.62 },
 
@@ -711,9 +722,9 @@
     tusoteuthis:     { hp: 1450, atk: 78,  spd: 136, walkMult: 0.58, sprintMult: 0.85, waterMult: 1.60 },
 
     // --- HỆ BAY (7 gốc) ---
-    terror_bird:     { hp: 210,  atk: 24,  spd: 172, walkMult: 1.15, sprintMult: 1.88, flyMult: 1.40 },
+    terror_bird:     { hp: 210,  atk: 20,  spd: 172, walkMult: 1.15, sprintMult: 1.88, flyMult: 1.40 },
     pteranodon:      { hp: 220,  atk: 20,  spd: 162, walkMult: 0.84, sprintMult: 1.24, flyMult: 1.68 },
-    argentavis:      { hp: 410,  atk: 36,  spd: 150, walkMult: 0.80, sprintMult: 1.18, flyMult: 1.48 },
+    argentavis:      { hp: 410,  atk: 28,  spd: 150, walkMult: 0.80, sprintMult: 1.18, flyMult: 1.48 },
     quetzal:         { hp: 1050, atk: 46,  spd: 138, walkMult: 0.72, sprintMult: 1.06, flyMult: 1.40 },
     fire_drake:      { hp: 1380, atk: 84,  spd: 168, walkMult: 0.88, sprintMult: 1.32, flyMult: 1.64 },
     ice_wyvern:      { hp: 1420, atk: 86,  spd: 170, walkMult: 0.88, sprintMult: 1.32, flyMult: 1.66 },

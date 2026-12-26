@@ -257,7 +257,8 @@
     if (total <= 0 && typeof player.def === 'number') {
       total = Math.max(0, player.def);
     }
-    return Math.max(0, total);
+    const fortResist = Math.min(18, Math.floor((player.fortitude || 0) * 0.4));
+    return Math.max(0, total + fortResist);
   }
 
   function getTotalCreatureArmor(creature, opts) {
