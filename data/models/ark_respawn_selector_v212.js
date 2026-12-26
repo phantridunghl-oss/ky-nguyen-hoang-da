@@ -62,8 +62,11 @@
   }
 
   function getRespawnDelaySec() {
+    if (KNG.getWorldSettings && KNG.getWorldSettings().instantRespawn === true) return 0;
     const aw = KNG.ActiveWorld;
-    if (!aw || aw.mode === 'single' || (aw.mode !== 'multi_host' && aw.mode !== 'multi_join')) return 0;
+    if (!aw) return 0;
+    if (aw.settings && aw.settings.instantRespawn === true) return 0;
+    if (aw.mode === 'single' || (aw.mode !== 'multi_host' && aw.mode !== 'multi_join')) return 0;
     if (aw.mode === 'multi_host') {
       if (KNG.WorldManagerV200 && typeof KNG.WorldManagerV200.getWorldRespawnDelay === 'function') {
         return normalizeDelay(KNG.WorldManagerV200.getWorldRespawnDelay(getActiveUsername(), aw.id), 5);

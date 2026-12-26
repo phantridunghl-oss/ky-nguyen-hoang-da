@@ -666,7 +666,7 @@
     giganotosaurus:  { bodyRadius: 40, meleeReach: 118, range: 158, arc: 155 * DEG, cd: 1.28, style: 'aoe',    attackStyle: 'bite_crunch',knockback: 68,  canRoar: true,  projColor: '#ff5e3a' },
     griffin:         { bodyRadius: 26, meleeReach: 74,  range: 100, arc: 130 * DEG, cd: 0.92, style: 'cleave', attackStyle: 'claw_smash', knockback: 44,  canRoar: true,  projColor: '#fff0c2' },
     phoenix:         { bodyRadius: 28, meleeReach: 82,  range: 110, arc: 145 * DEG, cd: 0.96, style: 'aoe',    attackStyle: 'sting_peck', knockback: 48,  canRoar: true,  projColor: '#ffea61' },
-    unicorn:         { bodyRadius: 24, meleeReach: 70,  range: 94,  arc: 120 * DEG, cd: 0.92, style: 'cleave', attackStyle: 'horn_ram',   knockback: 66,  canRoar: true,  projColor: '#ffe878' },
+    unicorn:         { bodyRadius: 24, meleeReach: 94,  range: 118, arc: 120 * DEG, cd: 0.92, style: 'cleave', attackStyle: 'horn_ram',   knockback: 66,  canRoar: true,  projColor: '#ffe878' },
     kirin:           { bodyRadius: 26, meleeReach: 78,  range: 104, arc: 135 * DEG, cd: 0.90, style: 'cleave', attackStyle: 'horn_ram',   knockback: 60,  canRoar: true,  projColor: '#ffe94d' },
     roc:             { bodyRadius: 38, meleeReach: 106, range: 144, arc: 160 * DEG, cd: 1.24, style: 'aoe',    attackStyle: 'claw_smash', knockback: 96,  canRoar: true,  projColor: '#ffbf59' },
     cerberus:        { bodyRadius: 30, meleeReach: 88,  range: 118, arc: 140 * DEG, cd: 0.96, style: 'aoe',    attackStyle: 'bite_crunch',knockback: 54,  canRoar: true,  projColor: '#ff5226' },
@@ -855,62 +855,62 @@
     switch (spec.id) {
       case 'brontosaurus':
         return {
-          id: 'bronto_tail_quake', name: 'Quét Đuôi Địa Chấn', icon: '🦕', cls: 'ms-roar', color: '#d8c593',
-          cd: 6.5, aiCd: 7.5, staCost: 32, range: 210, dmgMult: 1.65, stunDur: 1.1, knockback: 120,
+          id: 'bronto_tail_quake', name: 'Quét Đuôi Địa Chấn', shortLabel: 'Quét', icon: '🦕', cls: 'ms-roar', color: '#d8c593',
+          cd: 6.5, aiCd: 7.5, staCost: 32, range: 210, minRange: 0, dmgMult: 1.65, stunDur: 1.1, knockback: 120,
           pattern: 'earthshaker'
         };
       case 'brachiosaurus':
         return {
           id: 'brachio_stomp_quake', name: 'Dậm Chân Chấn Động', icon: '💥', cls: 'ms-roar', color: '#e6c98a',
-          cd: 7.0, aiCd: 8.0, staCost: 36, range: 235, dmgMult: 1.85, stunDur: 1.4, knockback: 135,
+          cd: 7.0, aiCd: 8.0, staCost: 36, range: 235, minRange: 0, dmgMult: 1.85, stunDur: 1.4, knockback: 135,
           status: 'acid', pattern: 'earthshaker'
         };
       case 'diplodocus':
         return {
           id: 'diplo_herd_ram', name: 'Húc Đẩy Bảo Vệ Đàn', icon: '💨', cls: 'ms-roar', color: '#cfe5d8',
-          cd: 5.5, aiCd: 6.8, staCost: 26, range: 300, minRange: 90, speed: 470, dur: 0.48,
+          cd: 5.5, aiCd: 6.8, staCost: 26, range: 300, minRange: 0, speed: 470, dur: 0.48,
           dmgMult: 1.25, stunDur: 0.85, knockback: 145, pattern: 'physics_charge'
         };
       case 'therizinosaurus':
         return {
           id: 'theri_sickle_flurry', name: 'Loạn Trảm Móng Liềm', icon: '🗡️', cls: 'ms-fire', color: '#f2b84b',
-          cd: 5.8, aiCd: 6.8, staCost: 28, range: 155, dmgMult: 0.72, hits: 3,
+          cd: 5.8, aiCd: 6.8, staCost: 28, range: 185, minRange: 0, dmgMult: 0.72, hits: 3,
           status: 'bleed', status2: 'acid', armorPierce: true, pattern: 'death_roll'
         };
       case 'doedicurus':
         return {
           id: 'doedi_roll_charge', name: 'Cuộn Tròn Lăn Húc', icon: '🪨', cls: 'ms-roar', color: '#d9c6a5',
-          cd: 5.5, aiCd: 6.8, staCost: 26, range: 320, minRange: 95, speed: 520, dur: 0.65,
+          cd: 5.5, aiCd: 6.8, staCost: 26, range: 320, minRange: 0, speed: 520, dur: 0.65,
           dmgMult: 1.55, stunDur: 0.90, knockback: 110, dmgReduction: 0.75, pattern: 'physics_charge'
         };
       case 'giganotosaurus':
         return {
           id: 'giga_rage_roar', name: 'Gầm Cuồng Nộ Giga', icon: '🩸', cls: 'ms-fire', color: '#ff5e3a',
-          cd: 7.5, aiCd: 8.5, staCost: 30, range: 320, frenzyDur: 7.0, rageBoost: 1.45,
+          cd: 7.5, aiCd: 8.5, staCost: 30, range: 320, minRange: 0, frenzyDur: 7.0, rageBoost: 1.45,
           status: 'bleed', pattern: 'apex_roar'
         };
       case 'griffin':
         return {
           id: 'griffin_dive_bomb', name: 'Lao Dốc Bổ Nhào', icon: '🦅', cls: 'ms-fire', color: '#fff0c2',
-          cd: 6.0, aiCd: 7.0, staCost: 34, range: 310, minRange: 90, speed: 740, dur: 0.44,
-          dmgMult: 2.35, knockback: 115, status: 'bleed', pattern: 'barrel_roll'
+          cd: 7.5, aiCd: 8.5, staCost: 34, range: 310, minRange: 0, speed: 740, dur: 0.44,
+          dmgMult: 1.80, knockback: 115, status: 'bleed', pattern: 'barrel_roll'
         };
       case 'roc':
         return {
           id: 'roc_tempest_wings', name: 'Bão Tố Sải Cánh Roc', icon: '🌪️', cls: 'ms-ice', color: '#ffbf59',
-          cd: 6.2, aiCd: 7.2, staCost: 34, range: 280, dmgMult: 1.48, knockback: 210,
+          cd: 6.2, aiCd: 7.2, staCost: 34, range: 280, minRange: 0, dmgMult: 1.48, knockback: 210,
           pattern: 'wing_gust'
         };
       case 'rock_drake':
         return {
           id: 'rock_drake_cloak_pounce', name: 'Tàng Hình Lao Vồ', icon: '🦎', cls: 'ms-mecha', color: '#ff7a45',
-          cd: 5.8, aiCd: 7.0, staCost: 28, range: 280, minRange: 80, speed: 680, dur: 0.38,
-          dmgMult: 1.95, slowDur: 2.5, status: 'bleed', stealthCloak: true, pattern: 'predator_pounce'
+          cd: 5.8, aiCd: 7.0, staCost: 28, range: 280, minRange: 0, speed: 680, dur: 0.38,
+          dmgMult: 1.95, slowDur: 2.5, status: 'bleed', stealthCloak: true, capAmbushTotal: 2.4, pattern: 'predator_pounce'
         };
       case 'mosasaurus':
         return {
           id: 'mosa_abyss_crush', name: 'Cú Đớp Nghiền Nát Đại Dương', icon: '🐋', cls: 'ms-ice', color: '#63e2ff',
-          cd: 6.5, aiCd: 7.4, staCost: 34, range: 185, dmgMult: 0.80, hits: 3,
+          cd: 6.5, aiCd: 7.4, staCost: 34, range: 220, minRange: 0, dmgMult: 0.80, hits: 3,
           status: 'bleed', status2: 'acid', pattern: 'death_roll'
         };
       default:
@@ -936,13 +936,13 @@
       case 'kirin':
         return {
           id: 'kirin_thunder_arc', name: 'Hồ Quang Thiên Lôi', icon: '⚡', cls: 'ms-lightning', color: '#ffe94d',
-          cd: 5.5, aiCd: 6.5, staCost: 32, range: 380, minRange: 110,
+          cd: 5.5, aiCd: 6.5, staCost: 32, range: 380, minRange: 30,
           dmgMult: 1.75, pattern: 'lightning_arc', status: 'shock', chainCount: 4, chainRange: 175
         };
       case 'cerberus':
         return {
           id: 'cerberus_hell_fangs', name: 'Tam Đầu Liên Trảm Hỏa Độc', icon: '🔥', cls: 'ms-fire', color: '#ff5226',
-          cd: 6.0, aiCd: 6.8, staCost: 32, range: 165, dmgMult: 0.75, hits: 3,
+          cd: 6.0, aiCd: 6.8, staCost: 32, range: 190, minRange: 0, dmgMult: 0.75, hits: 3,
           status: 'burn', status2: 'poison', pattern: 'death_roll'
         };
       default:

@@ -111,7 +111,7 @@ window.KNG = window.KNG || {};
       creatureId: spec.id,
       name: (element ? window.KNG.ELEMENTS[element].name + ' ' : '') + spec.name,
       habitat: spec.habitat, mecha: !!spec.mecha, element: element || null, gender,
-      lv: lv || 1, exp: 0, maxExp: Math.round(60 * Math.pow(1.07, (lv || 1) - 1)),
+      lv: lv || 1, exp: 0, maxExp: (window.KNG.getPetExpRequired ? window.KNG.getPetExpRequired(0, 300) : Math.round(70 + 20 + 4.8 + 0.011)),
       statPts: 0, pendingPts: 0, stats: { hp: 0, sta: 0, oxy: 0, food: 0, weight: 0, atk: 0, spd: 0, def: 0 },
       hp: maxHp, maxHp, atk, spd, spdPct: 100, sta: maxSta, maxSta, oxy: maxOxy, maxOxy, food: maxFood, maxFood,
       baseLv: lv || 1, tamedBaseLevel: lv || 1, baseMaxHp: maxHp, baseAtk: atk, baseSpd: spd, baseMaxSta: maxSta, baseMaxOxy: maxOxy, baseMaxFood: maxFood, baseMaxWeight: maxWeight, baseDef: 0, allocatedCount: 0,
@@ -344,7 +344,9 @@ window.KNG = window.KNG || {};
     while (pet.exp >= pet.maxExp && (pet.lv + (pet.pendingPts || 0)) < 450) {
       pet.exp -= pet.maxExp;
       pet.pendingPts = (pet.pendingPts || 0) + 1;
-      pet.maxExp = Math.round(60 * Math.pow(1.07, Math.min(pet.lv + pet.pendingPts, 450) - 1));
+      pet.maxExp = window.KNG.getPetExpRequired
+        ? window.KNG.getPetExpRequired(Math.max(0, (pet.lv + pet.pendingPts) - (pet.baseLv || 1)), 300)
+        : Math.round(70 + 20 * (pet.lv + pet.pendingPts) + 4.8 * Math.pow(pet.lv + pet.pendingPts, 2));
       gained += 1;
     }
     if (gained > 0 && toastFn) toastFn(`⬆️ ${pet.name} đầy EXP (+${gained} điểm chờ — nhấn E cộng chỉ số để tăng cấp)!`, 'good');
@@ -457,11 +459,14 @@ window.KNG = window.KNG || {};
   T.getBreedingTimers = function(spec) {
     const t = (spec && spec.sizeTier) || 1;
     const isDodo = spec && spec.id === 'dodo';
+    const breedRate = Math.max(0.25, (window.KNG.getWorldRates && Number(window.KNG.getWorldRates().breed)) || 1.0);
+    const rawInc = t >= 3 ? 210 : t === 2 ? 120 : 60;
+    const rawMat = t >= 3 ? 480 : t === 2 ? 300 : 180;
     return {
       matingSec: t >= 3 ? 45 : t === 2 ? 28 : 18,
       cooldownSec: t >= 3 ? 480 : t === 2 ? 270 : 150,
-      incubateSec: t >= 3 ? 210 : t === 2 ? 120 : 60,
-      matureSec: t >= 3 ? 480 : t === 2 ? 300 : 180,
+      incubateSec: Math.max(10, Math.round(rawInc / breedRate)),
+      matureSec: Math.max(30, Math.round(rawMat / breedRate)),
       unfertInterval: isDodo ? (110 + Math.random() * 30) : (t >= 3 ? (360 + Math.random() * 120) : t === 2 ? (270 + Math.random() * 90) : (180 + Math.random() * 60))
     };
   };
@@ -620,7 +625,8 @@ window.KNG = window.KNG || {};
     const tierDiv = tier <= 1 ? 1.0 : tier === 2 ? 2.35 : tier === 3 ? 3.9 : 4.5;
     const lvScale = Math.min(2.2, 1 + (Math.max(1, Number(entity.lv) || 1)) / 140);
     const effMult = tierMult <= 3.5 ? tierMult : (3.5 + (tierMult - 3.5) * 0.45);
-    const rawProg = (baseGain * effMult * auraBonus * boostBonus * statBonus) / (tierDiv * lvScale);
+    const worldTameRate = Math.max(0.25, (window.KNG.getWorldRates && Number(window.KNG.getWorldRates().tame)) || 1.0);
+    const rawProg = (baseGain * effMult * auraBonus * boostBonus * statBonus * worldTameRate) / (tierDiv * lvScale);
     const progAdd = Math.max(1.2, Math.round(rawProg * 10) / 10);
     if (effKeep < 0.96) {
       const effLoss = Math.max(1, Math.round((1 - effKeep) * 26 * Math.min(1.5, progAdd / 16)));
@@ -696,6 +702,8 @@ window.KNG = window.KNG || {};
       else if (mult >= 1.3) gain = 36;
       else gain = 22 + Math.floor(Math.random() * 7);
       if (state.tameBoostTimer > 0) gain = Math.round(gain * 1.4);
+      const babyTameRate = Math.max(0.25, (window.KNG.getWorldRates && Number(window.KNG.getWorldRates().tame)) || 1.0);
+      gain = Math.max(1, Math.round(gain * babyTameRate));
       entity.tameProg = Math.min(100, (Number(entity.tameProg) || 0) + gain);
       if (api.floater) api.floater(entity.x, entity.y - 34, `🍖 +${gain}% Thuần hóa`, '#7cff9b');
       if (entity.tameProg >= 100) {

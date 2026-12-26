@@ -47,7 +47,60 @@
   let activeEnhTab = 'upgrade', selectedEnhKey = 'w:fists';
   let adminUnlocked = false, currentModal = null, gmTab = 'player';
   let statAllocMult = 1, showResetConfirm = false;
-  const GAME_VERSION = '2.2.4';
+  const GAME_VERSION = '2.3.6';
+  const DEFAULT_WORLD_RATES = { exp: 1.0, harvest: 1.0, tame: 1.0, breed: 1.0, wildDmg: 1.0, playerDmg: 1.0, drain: 1.0 };
+  const DEFAULT_WORLD_SETTINGS = { wildMaxLevel: 500, keepInvOnDeath: true, harshWeather: true, worldEvents: true, instantRespawn: false };
+  function getWorldRates() {
+    const aw = window.KNG && window.KNG.ActiveWorld;
+    const src = (aw && aw.rates && typeof aw.rates === 'object') ? aw.rates : {};
+    const num = (k, lo, hi) => {
+      const n = Number(src[k]);
+      return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : DEFAULT_WORLD_RATES[k];
+    };
+    return {
+      exp: num('exp', 0.5, 5.0),
+      harvest: num('harvest', 0.5, 5.0),
+      tame: num('tame', 0.5, 5.0),
+      breed: num('breed', 0.5, 5.0),
+      wildDmg: num('wildDmg', 0.5, 2.5),
+      playerDmg: num('playerDmg', 0.5, 2.5),
+      drain: num('drain', 0.5, 2.0)
+    };
+  }
+  function getWorldSettings() {
+    const aw = window.KNG && window.KNG.ActiveWorld;
+    const src = (aw && aw.settings && typeof aw.settings === 'object') ? aw.settings : {};
+    const cap = Number(src.wildMaxLevel);
+    return {
+      wildMaxLevel: [150, 300, 450, 500].includes(cap) ? cap : DEFAULT_WORLD_SETTINGS.wildMaxLevel,
+      keepInvOnDeath: typeof src.keepInvOnDeath === 'boolean' ? src.keepInvOnDeath : DEFAULT_WORLD_SETTINGS.keepInvOnDeath,
+      harshWeather: typeof src.harshWeather === 'boolean' ? src.harshWeather : DEFAULT_WORLD_SETTINGS.harshWeather,
+      worldEvents: typeof src.worldEvents === 'boolean' ? src.worldEvents : DEFAULT_WORLD_SETTINGS.worldEvents,
+      instantRespawn: typeof src.instantRespawn === 'boolean' ? src.instantRespawn : DEFAULT_WORLD_SETTINGS.instantRespawn
+    };
+  }
+  window.KNG.getWorldRates = getWorldRates;
+  window.KNG.getWorldSettings = getWorldSettings;
+
+  const CLOSE_SKILL_PATTERNS = new Set([
+    'cone_breath', 'aoe_pulse', 'predator_pounce', 'barrel_roll', 'physics_charge',
+    'earthshaker', 'death_roll', 'wing_gust', 'apex_roar', 'alarm_roar',
+    'tranq_tongue', 'tail_knockback', 'sonic_screech', 'shield_brace', 'melee',
+    'tail_sweep', 'stomp_quake', 'pounce_rend', 'charge', 'dash', 'quake'
+  ]);
+  const CLOSE_SKILL_IDS = new Set([
+    'theri_sickle_flurry', 'cerberus_hell_fangs', 'mosa_abyss_crush', 'bronto_tail_quake',
+    'brachio_stomp_quake', 'diplo_herd_ram', 'doedi_roll_charge', 'phys_charge',
+    'emp_charge', 'kirin_thunder_arc', 'plesio_whirlpool_bite', 'parasaur_alarm_roar',
+    'terror_flash_peck', 'frog_tranq_tongue', 'beaver_tail_knock'
+  ]);
+  function isSpecialInRange(spSkill, dist) {
+    if (!spSkill) return false;
+    const isClose = CLOSE_SKILL_PATTERNS.has(spSkill.pattern) || CLOSE_SKILL_IDS.has(spSkill.id);
+    const minR = typeof spSkill.minRange === 'number' ? spSkill.minRange : (isClose ? 0 : 45);
+    const maxR = Math.max(95, Number(spSkill.range) || 240);
+    return dist >= minR && dist <= maxR;
+  }
   const GIANT_STEP_PREF_KEY = 'KNG_GIANT_STEP_SHAKE';
   const GIANT_LAND_SPECIES = new Set([
     'giganotosaurus', 'trex', 'spinosaurus', 'mammoth', 'aether_rex',
@@ -394,13 +447,13 @@
     return {
       version: SAVE_VERSION,
       player: {
-        name: 'Thợ Săn', heroId: 'hunter', lv: 1, exp: 0, maxExp: 100,
+        name: 'Thợ Săn', heroId: 'hunter', lv: 1, exp: 0, maxExp: (window.KNG.getPlayerExpRequired ? window.KNG.getPlayerExpRequired(1) : 120),
         statPts: 0, techPts: 1,
         stats: { hp: 0, sta: 0, food: 0, oxy: 0, weight: 0, atk: 0, spd: 0, craft: 0 },
         hp: 150, maxHp: 150, sta: 100, maxSta: 100, food: 100, maxFood: 100,
         oxy: 100, maxOxy: 100, craftSpeedMult: 1.0, dotResist: 0,
         shield: 0, gold: 0, score: 0,
-        x: 1100, y: 1080, vx: 0, vy: 0, faceX: 1, dir: 'down', aimAngle: 0,
+        x: 1100, y: 1148, vx: 0, vy: 0, faceX: 1, dir: 'down', aimAngle: 0,
         hitFlash: 0, eatT: 0, statusEffects: {},
         weaponId: 'fists', armorId: null,
         equipSlots: { head: null, chest: null, hands: null, legs: null, feet: null, offhand: null, seal: null },
@@ -1154,7 +1207,17 @@
     const spSkill = opts.overrideSkill || (window.KNG.getCreatureSpecial && window.KNG.getCreatureSpecial(spec, element));
     if (!spSkill) return false;
     const origin = getMouthOrigin(caster, spec, ang);
-    const baseAtk = Math.max(8, Math.round((caster.atk || 20) * (spSkill.dmgMult || 1.25) * (opts.dmgScale || 1)));
+    const skillMultRaw = spSkill.dmgMult || 1.25;
+    let ambushFactor = 1.0;
+    if (opts.petRef && window.KNG.ArkCreatureSkillsV222 && window.KNG.ArkCreatureSkillsV222.consumeAmbushForSkill) {
+      ambushFactor = window.KNG.ArkCreatureSkillsV222.consumeAmbushForSkill(opts.petRef, skillMultRaw, spSkill.capAmbushTotal || 2.4);
+    }
+    const baseAtk = Math.max(8, Math.round((caster.atk || 20) * skillMultRaw * ambushFactor * (opts.dmgScale || 1)));
+    const lockOwner = opts.petRef || caster;
+    if (lockOwner) {
+      lockOwner.v222SkillCd = Math.max(lockOwner.v222SkillCd || 0, 3.0);
+      lockOwner._crossSkillLockUntil = (state.time || 0) + 3.0;
+    }
     const fromPlayerPet = !!opts.fromPlayerPet;
     const isWild = !!opts.isWild;
     const attackerId = opts.attackerId || (isWild ? caster.id : caster.uid || 'player');
@@ -1285,8 +1348,77 @@
       forEachFoe(anchor.x, anchor.y, R0, (t, k) => {
         hitTargetDirect(t, baseAtk, k);
         if (k === 'wild' && !t.isBoss && ((t.spec && t.spec.sizeTier) || 2) <= 2) {
-          t.stunTimer = Math.max(t.stunTimer || 0, spSkill.stunDur || 1.0);
-          floater(t.x, t.y - 44, '💫 CHOÁNG', '#ffd27d');
+          const stunDur = Math.min(1.6, spSkill.stunDur || 1.2);
+          const didStun = (window.KNG.ArkCreatureSkillsV222 && window.KNG.ArkCreatureSkillsV222.applyStun)
+            ? window.KNG.ArkCreatureSkillsV222.applyStun(t, stunDur, state)
+            : ((t.stunTimer = Math.max(t.stunTimer || 0, stunDur)), true);
+          if (didStun) floater(t.x, t.y - 44, '💫 CHOÁNG', '#ffd27d');
+        }
+      });
+      return true;
+    }
+
+    if (spSkill.pattern === 'alarm_roar') {
+      const R0 = spSkill.range || 260;
+      const boostDur = spSkill.speedBoostSec || 5.5;
+      if (selfRef) { selfRef.alarmBoostTimer = boostDur; selfRef.alarmBoostMult = spSkill.speedBoostMult || 1.32; selfRef.roarT = 0.6; }
+      if (fromPlayerPet && state.player) { state.player.speedBuff = Math.max(state.player.speedBuff || 0, boostDur); }
+      state.fx.push({ kind: 'roar', x: anchor.x, y: anchor.y, r: Math.max(R0, 320), color: col, life: 0.6, maxLife: 0.6 });
+      let spotted = 0;
+      forEachFoe(anchor.x, anchor.y, 520, (t, k) => {
+        if (k === 'wild') {
+          if (t._v222 && t._v222.stealthTimer > 0) t._v222.stealthTimer = 0;
+          t.intimidated = Math.max(t.intimidated || 0, 4.0);
+          spotted++;
+          if (Math.hypot(t.x - anchor.x, t.y - anchor.y) <= R0) {
+            hitTargetDirect(t, baseAtk, k);
+            pushWild(t, anchor.x, anchor.y, 55);
+          }
+        }
+      });
+      if (fromPlayerPet) floater(anchor.x, anchor.y - 46, `📣 +Tốc chạy • Quét ${spotted} địch!`, col);
+      return true;
+    }
+
+    if (spSkill.pattern === 'tranq_tongue') {
+      const R0 = spSkill.range || 185;
+      let best = null, bd = R0 + attackerR + 30;
+      forEachFoe(origin.x, origin.y, R0, (t, k) => {
+        if (k !== 'wild') { hitTargetDirect(t, baseAtk, k); return; }
+        const d = Math.hypot(t.x - origin.x, t.y - origin.y);
+        if (d < bd) { bd = d; best = t; }
+      });
+      if (best) {
+        state.fx.push({ line: true, x: origin.x, y: origin.y - 6, tx: best.x, ty: best.y - 10, color: '#ff7aa2', lineW: 5, life: 0.22, maxLife: 0.22 });
+        hitTargetDirect(best, baseAtk, 'wild');
+        best.slowTimer = Math.max(best.slowTimer || 0, spSkill.slowSec || 2.8);
+        if (!best.isBoss && !best.mecha && !best.dead) {
+          const tAdd = spSkill.torporAdd || 42;
+          best.torpor = Math.min(best.maxTorpor || 100, (best.torpor || 0) + tAdd);
+          floater(best.x, best.y - 44, `💤 +${tAdd} Gây Mê`, '#86efac');
+          if (best.torpor >= (best.maxTorpor || 100) && !best.sleeping) {
+            best.sleeping = true; best.tameProg = best.tameProg || 0; best.tameEff = best.tameEff || 100;
+            floater(best.x, best.y - 58, '😴 XỈU!', '#a5f3fc');
+          }
+        }
+      } else {
+        state.fx.push({ line: true, x: origin.x, y: origin.y - 6, tx: origin.x + Math.cos(ang) * R0, ty: origin.y + Math.sin(ang) * R0, color: '#ff7aa2', lineW: 4, life: 0.18, maxLife: 0.18 });
+      }
+      return true;
+    }
+
+    if (spSkill.pattern === 'tail_knockback') {
+      const R0 = spSkill.range || 145;
+      state.fx.push({ kind: 'tail_arc', x: anchor.x, y: anchor.y, r: R0, ang, color: col, life: 0.34, maxLife: 0.34 });
+      if (selfRef) { selfRef.attackStyle = 'tail_whip'; selfRef.lungeT = 1.0; selfRef.lungeAng = ang; }
+      forEachFoe(anchor.x, anchor.y, R0, (t, k) => {
+        hitTargetDirect(t, baseAtk, k);
+        if (k === 'wild' && !t.isBoss) {
+          pushWild(t, anchor.x, anchor.y, spSkill.knockDist || 145);
+          const didStun = (window.KNG.ArkCreatureSkillsV222 && window.KNG.ArkCreatureSkillsV222.applyStun)
+            ? window.KNG.ArkCreatureSkillsV222.applyStun(t, spSkill.stunSec || 1.2, state)
+            : ((t.stunTimer = Math.max(t.stunTimer || 0, spSkill.stunSec || 1.2)), true);
+          if (didStun) floater(t.x, t.y - 44, '💫 CHOÁNG', '#ffd27d');
         }
       });
       return true;
@@ -1309,9 +1441,11 @@
     if (spSkill.pattern === 'death_roll') {
       const R0 = spSkill.range || 220;
       const hits = spSkill.hits || 3;
+      const startZoneId = state.zoneId;
       for (let i = 0; i < hits; i++) {
         setTimeout(() => {
-          if (!running) return;
+          if (!running || !state || state.zoneId !== startZoneId) return;
+          if (!selfRef || selfRef.dead || (selfRef.hp !== undefined && selfRef.hp <= 0)) return;
           state.fx.push({ kind: 'death_roll', x: anchor.x, y: anchor.y - 8, r: Math.round(R0 * 0.65), color: col, life: 0.34, maxLife: 0.34 });
           if (selfRef) { selfRef.attackStyle = 'bite_crunch'; selfRef.lungeT = 1.0; selfRef.lungeAng = ang + i * 2.1; }
           forEachFoe(anchor.x, anchor.y, R0, (t, k) => hitTargetDirect(t, baseAtk, k));
@@ -1473,7 +1607,10 @@
     }
     const spSkill = window.KNG.getCreatureSpecial && window.KNG.getCreatureSpecial(sp, pet.element);
     if (spSkill) {
-      if ((pet.specialCd || 0) > 0) { toast(`⏳ Chiêu đang hồi (${pet.specialCd.toFixed(1)}s)!`, 'info'); return; }
+      if ((pet.specialCd || 0) > 0 || (pet._crossSkillLockUntil || 0) > (state.time || 0)) {
+        const rem = Math.max(pet.specialCd || 0, (pet._crossSkillLockUntil || 0) - (state.time || 0));
+        toast(`⏳ Chiêu đang hồi (${Math.max(0.1, rem).toFixed(1)}s)!`, 'info'); return;
+      }
       const cost = getSpecialStaCost(spSkill, pet);
       if (pet.sta < cost) { flashStaBar(); toast(`⚡ ${pet.name} không đủ Thể lực (${Math.round(pet.sta)}/${cost})!`, 'bad'); return; }
       pet.sta = Math.max(0, pet.sta - cost);
@@ -1512,7 +1649,10 @@
     const bio = sp && window.KNG.getCreatureBioSkill && window.KNG.getCreatureBioSkill(sp);
     if (!bio) return;
     ensurePetStamina(pet, sp);
-    if ((pet.bioCd || 0) > 0) { toast(`⏳ ${bio.name} đang hồi (${pet.bioCd.toFixed(1)}s)!`, 'info'); return; }
+    if ((pet.bioCd || 0) > 0 || (pet._crossSkillLockUntil || 0) > (state.time || 0)) {
+      const rem = Math.max(pet.bioCd || 0, (pet._crossSkillLockUntil || 0) - (state.time || 0));
+      toast(`⏳ ${bio.name} đang hồi (${Math.max(0.1, rem).toFixed(1)}s)!`, 'info'); return;
+    }
     const cost = getSpecialStaCost(bio, pet);
     if (pet.sta < cost) { flashStaBar(); toast(`⚡ ${pet.name} không đủ Thể lực (${Math.round(pet.sta)}/${cost})!`, 'bad'); return; }
     pet.sta = Math.max(0, pet.sta - cost);
@@ -1649,7 +1789,8 @@
       pool[k] -= take;
       if (pool[k] <= 0) delete pool[k];
       const bonusFromArk = (arkCorpseRes && arkCorpseRes.items && arkCorpseRes.items[k]) ? Math.max(0, Math.min(2, Math.round(arkCorpseRes.items[k] * 0.25))) : 0;
-      const give = ((isPick && isMeat) || (isAxeOrBlade && isHidePart) ? Math.min(take + 1, take * 2) : take) + bonusFromArk;
+      const wHarvestRate = getWorldRates().harvest;
+      const give = Math.max(1, Math.round((((isPick && isMeat) || (isAxeOrBlade && isHidePart) ? Math.min(take + 1, take * 2) : take) + bonusFromArk) * wHarvestRate));
       if (pet) {
         if (window.KNG.Taming && window.KNG.Taming.addItemToPet) window.KNG.Taming.addItemToPet(pet, sp, k, give);
         else { pet.inv = pet.inv || {}; pet.inv[k] = (pet.inv[k] || 0) + give; }
@@ -2819,7 +2960,8 @@
     const ev = window.KNG.MP.getActiveEvent();
     const bmMult = (state.worldEvent && state.worldEvent.type === 'blood_moon') ? 1.5 : 1.0;
     const bbExp = getBestiaryBonuses().expMult;
-    const total = Math.round(amount * (ev && ev.id === 'x2_exp' ? 2 : 1) * bmMult * bbExp);
+    const wExpMult = opts.worldRateApplied ? 1.0 : getWorldRates().exp;
+    const total = Math.round(amount * (ev && ev.id === 'x2_exp' ? 2 : 1) * bmMult * bbExp * wExpMult);
     const p = state.player;
     const cap = getPlayerMaxLevel();
     const prevLv = p.lv || 1;
@@ -2849,7 +2991,9 @@
         p.exp -= p.maxExp; p.lv += 1;
         p.statPts += 3;
         p.techPts += 1;
-        p.maxExp = Math.round(100 * Math.pow(1.065, Math.min(p.lv, 220) - 1));
+        p.maxExp = window.KNG.getPlayerExpRequired
+          ? window.KNG.getPlayerExpRequired(p.lv)
+          : Math.round(88 + 26 * p.lv + 6.25 * p.lv * p.lv + 0.0155 * p.lv * p.lv * p.lv);
         toast(`🎉 Lên Lv.${p.lv}! (+3 Điểm Tiềm Năng, +1 Học Thức — mở [C] để cộng chỉ số)`, 'good');
         if (window.KNG.Audio) window.KNG.Audio.play('levelup');
         logChat(`[Thế giới] ${p.name} đạt cấp độ Lv.${p.lv}!`, 'sys');
@@ -3661,7 +3805,7 @@
       state.zoneInitialized = true;
       // Spawn immortal, immovable, relocatable DPS Training Dummy in Hunter's Camp
       if (zoneId === 'camp') {
-        const dp = (state.dummyPos && typeof state.dummyPos.x === 'number') ? state.dummyPos : { x: 1200, y: 1290 };
+        const dp = (state.dummyPos && typeof state.dummyPos.x === 'number') ? state.dummyPos : { x: 1100, y: 880 };
         const exDum = state.entities.find(e => e.isDummy);
         if (!exDum) {
           state.entities.push({
@@ -3757,6 +3901,9 @@
     }
     if (ent.sleeping) ent.tameEff = Math.max(20, (ent.tameEff || 100) - 18);
     let dmg = Math.max(1, Math.round(rawDmg));
+    if (atkKind === 'player' || atkKind === 'pet') {
+      dmg = Math.max(1, Math.round(dmg * getWorldRates().playerDmg));
+    }
     if (opts.armorPierce) {
       dmg = Math.round(dmg * (ent.spec.domeShield || ent.mecha ? 1.25 : 1.0));
     } else {
@@ -3876,8 +4023,12 @@
         });
       }
       state.fx.push({ x: ent.x, y: ent.y, r: 44, color: ent.element ? window.KNG.ELEMENTS[ent.element].color : '#ffe169', life: 0.35, maxLife: 0.35 });
-      const expGain = ent.isBoss ? ent.spec.exp : Math.round(ent.spec.exp * (1 + ent.lv * 0.06));
-      grantExp(expGain, { skipPet: true });
+      const rawKillXp = (window.KNG.getCreatureKillXP)
+        ? window.KNG.getCreatureKillXP(ent.spec, ent.lv, { isElite: !!ent.isElite, element: ent.element || null, isBaby: !!ent.isBaby })
+        : (ent.isBoss ? ent.spec.exp : Math.round(ent.spec.exp * (1 + ent.lv * 0.14)));
+      const expGain = Math.max(10, Math.round(rawKillXp * getWorldRates().exp));
+      ent._v236KillXpGranted = true;
+      grantExp(expGain, { source: 'combat', worldRateApplied: true, skipPet: true });
       // STRICT damageContributors check: only pets that dealt damage earn EXP!
       const contribs = ent.damageContributors || {};
       (state.pets || []).forEach(pet => {
@@ -4090,8 +4241,9 @@
           const hPre = harvestPet ? '🐾 ' : '';
           const putH = (id, q) => routeLoot(id, q, harvestPet, pr.x, pr.y, true);
           const gotParts = [];
+          const wHarvestRate = getWorldRates().harvest;
           Object.entries(hRes.items || {}).forEach(([id, q]) => {
-            const qty = Math.max(1, Math.round(q * toolMult));
+            const qty = Math.max(1, Math.round(q * toolMult * wHarvestRate));
             putH(id, qty);
             const iName = (window.KNG.ITEMS && window.KNG.ITEMS[id] && window.KNG.ITEMS[id].name) || id;
             gotParts.push(`+${qty} ${iName}`);
@@ -4117,7 +4269,7 @@
         const isMin = MINERAL_NODES.has(k);
         const trikeBoost = (mountSpec && mountSpec.gatherBonus === 'wood_berry' && isOrg) ? 3 : 1;
         const ankyloBoost = (mountSpec && mountSpec.gatherBonus === 'stone_alloy' && isMin) ? 3 : 1;
-        const mult = Math.max(1, Math.round(Math.max(trikeBoost, ankyloBoost) * toolMult));
+        const mult = Math.max(1, Math.round(Math.max(trikeBoost, ankyloBoost) * toolMult * getWorldRates().harvest));
         pr.hp -= dmg;
         pr.shakeT = 0.24;
         if (!mountSpec) wearWeaponDurability(w, 1);
@@ -5019,6 +5171,7 @@
   function applyIncomingDamageToPlayerOrMount(rawDmg, col, attackerRef) {
     const p = state.player;
     if (isPlayerImmune()) return;
+    rawDmg = Math.max(1, rawDmg * getWorldRates().wildDmg);
     if (state.mounted && state.activePet && state.activePet.hp > 0) {
       const mt = state.activePet;
       const mDmg = computeArkMitigatedPetDmg(mt, rawDmg, { imprintRiderBonus: !!mt.imprinted });
@@ -5050,28 +5203,49 @@
     if (state.gmGodMode) { cleansePlayerStatuses({ refill: true, shield: 0 }); return; }
     if (state.respawnTimer > 0) return;
     cleansePlayerStatuses({ refill: false, shield: 0 });
+    const wCfg = getWorldSettings();
+    let droppedBagCount = 0;
+    if (!wCfg.keepInvOnDeath && state.inv && typeof state.inv === 'object') {
+      const entries = Object.entries(state.inv).filter(([, q]) => q > 0);
+      if (entries.length > 0) {
+        if (!Array.isArray(state.droppedItems)) state.droppedItems = [];
+        const bagItems = {};
+        entries.forEach(([k, q]) => { bagItems[k] = q; droppedBagCount += q; });
+        state.droppedItems.push({
+          id: 'dbag_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+          zoneId: state.zoneId,
+          x: Math.round(state.player.x),
+          y: Math.round(state.player.y),
+          items: bagItems,
+          expiresAt: Date.now() + 600000
+        });
+        state.inv = {};
+        toast(`💀 Túi đồ (${droppedBagCount} vật phẩm) đã rơi tại (${Math.round(state.player.x)}, ${Math.round(state.player.y)})!`, 'bad');
+        logChat(`[Sinh tồn] ${state.player.name} đánh rơi túi đồ tại ${state.zoneId} (${Math.round(state.player.x)}, ${Math.round(state.player.y)}).`, 'sys');
+      }
+    }
     if (window.KNG.ArkRespawnV212 && typeof window.KNG.ArkRespawnV212.openDeathSelector === 'function') {
       window.KNG.ArkRespawnV212.openDeathSelector({ state, enterZone, cleansePlayerStatuses, collidesAt, toast, logChat });
       return;
     }
     const awNow = window.KNG.ActiveWorld;
-    const isSingleInstant = !awNow || awNow.mode === 'single' || (awNow.mode !== 'multi_host' && awNow.mode !== 'multi_join');
+    const isSingleInstant = wCfg.instantRespawn || !awNow || awNow.mode === 'single' || (awNow.mode !== 'multi_host' && awNow.mode !== 'multi_join');
     if (isSingleInstant) {
       state.respawnTimer = 0;
       const ov = document.getElementById('respawn-overlay');
       if (ov) ov.classList.add('hidden');
       cleansePlayerStatuses({ refill: true, shield: 3.0 });
       state.player.food = Math.max(75, state.player.food);
-      const dest = state.bedSpawn || { zoneId: 'camp', x: 1100, y: 1080 };
+      const dest = state.bedSpawn || { zoneId: 'camp', x: 1100, y: 1148 };
       enterZone(dest.zoneId, dest.x, dest.y);
       toast('⚡ Đã hồi sinh tức thì (0s)! Miễn nhiễm sát thương 3s.', 'good');
-      logChat(`[Sinh tồn] ${state.player.name} gục ngã — hồi sinh tức thì (chơi đơn 0s chờ, giữ nguyên 100% đồ).`, 'sys');
+      logChat(`[Sinh tồn] ${state.player.name} gục ngã — hồi sinh tức thì${wCfg.keepInvOnDeath ? ', giữ nguyên 100% đồ' : ', đã rơi túi đồ tại nơi ngã xuống'}.`, 'sys');
       return;
     }
     state.respawnTimer = 5;
     document.getElementById('respawn-overlay').classList.remove('hidden');
     document.getElementById('respawn-sec').textContent = '5';
-    logChat(`[Sinh tồn] ${state.player.name} gục ngã — hồi sinh sau 5s (giữ nguyên 100% đồ, đã xóa DoT).`, 'sys');
+    logChat(`[Sinh tồn] ${state.player.name} gục ngã — hồi sinh sau 5s${wCfg.keepInvOnDeath ? ' (giữ nguyên 100% đồ)' : ' (đã rơi túi đồ)'}.`, 'sys');
   }
 
   function findPriorityWildTarget() {
@@ -6263,7 +6437,8 @@
     const coldProtected = (p.coldResist || 0) >= 50 || !!(p.armorTraits && p.armorTraits.frostImmune);
     const coldZone = zone && zone.id === 'snow_peaks' && !coldProtected;
     // Passive hunger drain (idle slow, walk medium, sprint/combat/cold faster)
-    const passiveFoodDrain = (sprinting || p.atkCd > 0 || coldZone) ? 0.48 : (isMovingNow ? 0.22 : 0.10);
+    const wDrainRate = getWorldRates().drain;
+    const passiveFoodDrain = ((sprinting || p.atkCd > 0 || coldZone) ? 0.48 : (isMovingNow ? 0.22 : 0.10)) * wDrainRate;
     if (!state.gmGodMode) p.food = Math.max(0, (p.food === undefined ? p.maxFood : p.food) - passiveFoodDrain * dt);
 
     // Smooth HoT (Healing over Time from food & potions)
@@ -6282,11 +6457,11 @@
     if ((p.lastDamagedAt || -99) > state.time) p.lastDamagedAt = -99;
     const isStarving = (p.food || 0) <= 0;
     if (sprinting && !p.staExhausted && !state.swimming) {
-      p.sta = Math.max(0, p.sta - 14 * dt);
+      p.sta = Math.max(0, p.sta - 14 * wDrainRate * dt);
       p.lastStaUseAt = state.time;
       if (p.sta <= 0.05) p.staExhausted = true;
     } else if (state.swimming) {
-      p.sta = Math.max(0, p.sta - waterStaDrain * dt);
+      p.sta = Math.max(0, p.sta - waterStaDrain * wDrainRate * dt);
       p.lastStaUseAt = state.time;
       if (p.sta <= 0.05) p.staExhausted = true;
     } else if ((state.time - (p.lastStaUseAt || -99)) >= 0.85 && p.sta < p.maxSta) {
@@ -6381,7 +6556,7 @@
       state.lavaTickCd = 0.15;
     }
     state.envHazardCd = (state.envHazardCd || 2.5) - dt;
-    if (state.envHazardCd <= 0 && !zone.safeZone && !zone.isCave) {
+    if (getWorldSettings().harshWeather && state.envHazardCd <= 0 && !zone.safeZone && !zone.isCave) {
       state.envHazardCd = 3.2;
       const nearFire = (state.builds[state.zoneId] || []).some(b => (b.type === 'campfire' || (b.type === 'standing_torch' && b.lit !== false)) && Math.hypot(b.x - p.x, b.y - p.y) < 160);
       const poisonProtected = !!((p.armorTraits && p.armorTraits.poisonImmune) || (p.totalArmor || 0) >= 65);
@@ -6389,7 +6564,7 @@
       if (zone.id === 'swamp' && !poisonProtected) applyStatus(p, 'poison', 1);
       else if (zone.id === 'snow_peaks' && !nearFire && !frostProtected) applyStatus(p, 'frost', 1);
     }
-    if (!state.diving && state.weather === 'storm' && !zone.safeZone && !zone.isCave) {
+    if (getWorldSettings().harshWeather && !state.diving && state.weather === 'storm' && !zone.safeZone && !zone.isCave) {
       state.lightningCd = (state.lightningCd || 5) - dt;
       if (state.lightningCd <= 0) {
         state.lightningCd = 5.5 + Math.random() * 4;
@@ -6794,14 +6969,14 @@
         const ang = Math.atan2(dy, dx);
         pet.dir = Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 'right' : 'left') : (dy >= 0 ? 'down' : 'up');
         // Fire special skill from mid-range if ready & target is NOT KO'd!
-        const closePat = !!(spSkill && (spSkill.pattern === 'wing_gust' || spSkill.pattern === 'earthshaker' || spSkill.pattern === 'death_roll' || spSkill.pattern === 'apex_roar'));
-        const spInRange = spSkill && (closePat ? dTgt <= (spSkill.range || 150) * 0.85 : (dTgt >= Math.max(100, spSkill.minRange || 0) && dTgt <= (spSkill.range || 320)));
+        const spInRange = spSkill && isSpecialInRange(spSkill, dTgt);
+        const crossReady = (pet._crossSkillLockUntil || 0) <= (state.time || 0);
         if (window.KNG.ArkCreatureSkillsV222 && window.KNG.ArkCreatureSkillsV222.tryCastAiSkill(state, pet, sp, tgt, getSkillV222Api())) {
           // Đã tung chiêu đặc biệt v2.2.2
-        } else if (spSkill && pet.specialCd <= 0 && spInRange) {
+        } else if (spSkill && pet.specialCd <= 0 && crossReady && spInRange) {
           pet.specialCd = spSkill.aiCd || 6.5;
           fireCreatureSpecial(pet, sp, pet.element, ang, {
-            fromPlayerPet: true, attackerId: pet.uid, dmgScale: (state.tameAuraTimer > 0 ? 1.8 : 1) * (pet.mateBoost ? 1.15 : 1)
+            fromPlayerPet: true, attackerId: pet.uid, petRef: pet, dmgScale: (state.tameAuraTimer > 0 ? 1.8 : 1) * (pet.mateBoost ? 1.15 : 1)
           });
         }
         const pOpts = { flying: pet.habitat === 'air', canClimb: !!(window.KNG.canSpeciesClimb && window.KNG.canSpeciesClimb(sp)), radius: 14 };
@@ -7297,32 +7472,23 @@
           }
         }
 
-        // Smart Range AI Decision (Far: lob/railgun/lightning/charge | Mid: cone breath/ranged | Close: anatomical melee; AoE only when >=2 targets)
+        // Smart Range AI Decision (no forced 100px minRange lockout on melee/cone/aoe/pounce/charge skills)
         e.specialCd = Math.max(0, (e.specialCd || 0) - dt);
         const eSpSkill = window.KNG.getCreatureSpecial && window.KNG.getCreatureSpecial(e.spec, e.element);
-        if (eSpSkill && e.specialCd <= 0) {
+        if (eSpSkill && e.specialCd <= 0 && (e._crossSkillLockUntil || 0) <= (state.time || 0)) {
           const pat = eSpSkill.pattern;
           const spMax = eSpSkill.range || 320;
-          const spMin = eSpSkill.minRange !== undefined ? eSpSkill.minRange : 95;
           let allowUse = false;
           if (pat === 'aoe_pulse') {
             let crowd = (Math.hypot(p.x - e.x, p.y - e.y) <= 180 ? 1 : 0);
             petsHere.forEach(pt => { if (pt.hp > 0 && Math.hypot(pt.x - e.x, pt.y - e.y) <= 180) crowd++; });
-            allowUse = crowd >= 2 && d <= spMax;
-          } else if (pat === 'parabolic_lob' || pat === 'railgun' || pat === 'lightning_arc' || pat === 'physics_charge') {
-            allowUse = d >= Math.max(110, spMin) && d <= Math.min(420, spMax);
-          } else if (pat === 'predator_pounce' || pat === 'barrel_roll') {
-            allowUse = d >= Math.max(60, spMin) && d <= spMax;
-          } else if (pat === 'wing_gust' || pat === 'earthshaker' || pat === 'death_roll' || pat === 'apex_roar') {
-            allowUse = d <= spMax * 0.8;
-          } else if (pat === 'cone_breath') {
-            allowUse = d >= Math.max(60, spMin) && d <= Math.min(280, spMax);
+            allowUse = (crowd >= 2 || CLOSE_SKILL_IDS.has(eSpSkill.id)) && isSpecialInRange(eSpSkill, d);
           } else {
-            allowUse = d >= 95 && d <= spMax;
+            allowUse = isSpecialInRange(eSpSkill, d) && d <= Math.min(430, spMax);
           }
           if (allowUse) {
             e.specialCd = eSpSkill.aiCd || 6.5;
-            fireCreatureSpecial(e, e.spec, e.element, a, { isWild: true, attackerId: e.id, targetX: tgt.x, targetY: tgt.y, targetDist: d });
+            fireCreatureSpecial(e, e.spec, e.element, a, { isWild: true, attackerId: e.id, petRef: e, targetX: tgt.x, targetY: tgt.y, targetDist: d });
           }
         }
 
@@ -7387,9 +7553,7 @@
               }
             }
           } else if (tKind === 'pet') {
-            const petDef = tgt.saddle ? 0.25 : 0;
-            const mateRed = tgt.mateBoost ? 0.15 : 0;
-            const dmg = computeArkMitigatedPetDmg(tgt, boostAtk * moveMult);
+            const dmg = computeArkMitigatedPetDmg(tgt, boostAtk * moveMult * getWorldRates().wildDmg);
             if (dmg > 0) { tgt.hp -= dmg; tgt.hitFlash = 0.12; tgt.lastCombatAt = state.time; tgt.lastDamagedAt = state.time; }
             if (window.KNG.ArkCreatureSkillsV222) window.KNG.ArkCreatureSkillsV222.handleThornsReflect(tgt, e, dmg, state, getSkillV222Api());
             tgt.lastAttacker = { ref: e, at: state.time };
@@ -7711,14 +7875,18 @@
       }
     }
     resolveCreatureCollisions(zone);
-    // Dynamic World Event scheduler (every 6-9 min real time)
-    if (state.nextWorldEventAt === undefined) state.nextWorldEventAt = state.time + 360 + Math.random() * 180;
-    if (state.worldEvent && state.time >= state.worldEvent.endsAt) {
-      toast(`Sự kiện ${state.worldEvent.name} đã kết thúc.`, 'info');
+    // Dynamic World Event scheduler (every 6-9 min real time; respects worldEvents toggle)
+    if (getWorldSettings().worldEvents) {
+      if (state.nextWorldEventAt === undefined) state.nextWorldEventAt = state.time + 360 + Math.random() * 180;
+      if (state.worldEvent && state.time >= state.worldEvent.endsAt) {
+        toast(`Sự kiện ${state.worldEvent.name} đã kết thúc.`, 'info');
+        state.worldEvent = null;
+        state.nextWorldEventAt = state.time + 360 + Math.random() * 180;
+      } else if (!state.worldEvent && state.time >= state.nextWorldEventAt) {
+        triggerWorldEvent();
+      }
+    } else if (state.worldEvent) {
       state.worldEvent = null;
-      state.nextWorldEventAt = state.time + 360 + Math.random() * 180;
-    } else if (!state.worldEvent && state.time >= state.nextWorldEventAt) {
-      triggerWorldEvent();
     }
     window.KNG.MP.tick(dt, state);
     if (window.KNG.MP.interpolatePeers) window.KNG.MP.interpolatePeers(dt, state);
@@ -8105,25 +8273,24 @@
       body.querySelector('#go-hero').onclick = () => { showResetConfirm = false; openModal('heroes'); };
       body.querySelector('#go-tech').onclick = () => { showResetConfirm = false; openModal('tech'); };
     } else if (type === 'guide') {
-      title.textContent = '❓ Cẩm Nang Sinh Tồn & Hướng Dẫn (H)';
+      title.textContent = '❓ Cẩm Nang Sinh Tồn & Hướng Dẫn';
       body.innerHTML = `<div class="guide-grid">
-        <div class="guide-card"><h4>🌍 Thế Giới Đơn, Online &amp; Lệnh Chat</h4>
-          • <b>Đa thế giới:</b> Tạo, chuyển và quản lý riêng nhiều thế giới Chơi Đơn hoặc Phòng Online.<br>
-          • <b>Sao lưu &amp; Khôi phục (.json):</b> Xuất/nhập file thế giới an toàn ngay tại màn hình Chọn Thế Giới.<br>
-          • <b>Quyền Chủ Thế Giới:</b> Mặc định tắt chế độ quản trị. Dùng lệnh chat: <code>/admin</code> (bật/tắt), <code>/op &lt;tên&gt;</code>, <code>/deop &lt;tên&gt;</code>, <code>/admins</code>, <code>/respawn 0|5|10</code>, <code>/help</code>.</div>
-        <div class="guide-card"><h4>🎮 Điều Khiển PC &amp; Điện Thoại</h4>
-          • <b>PC:</b> <code>WASD</code> Di chuyển • <code>Shift</code> Chạy nhanh • <code>Chuột trái / Z</code> Đánh &amp; Khai thác • <code>Q</code> Kỹ năng Tướng (giữ để ngắm) • <code>E</code> Tương tác / Cưỡi (giữ mở vòng lệnh) • <code>R</code> Chiêu thú / Nạp đạn • <code>F</code> Bay • <code>C</code> Lặn • <code>G</code> Quắp • <code>Space</code> Lướt né • <code>T</code> Học Thức • <code>K</code> Chế Tạo • <code>I</code> Túi Đồ • <code>M</code> Bản Đồ • <code>V</code> Còi Thú • <code>L</code> Bộ Lạc • <code>O</code> Vứt đồ • <code>H</code> Cẩm Nang.<br>
-          • <b>Điện thoại:</b> <b>Chạm</b> để xem • <b>Chạm đúp</b> để chuyển/trang bị nhanh • <b>Nhấn giữ</b> để kéo thả hoặc mở vòng lệnh thú. Chỉnh <b>Đồ họa (Thấp/Vừa/Cao)</b> &amp; <b>Bật/Tắt Rung</b> trong Cài Đặt.</div>
-        <div class="guide-card"><h4>🐾 Thuần Hóa, Đột Biến &amp; Đồ Giám</h4>
-          • <b>4 cách thuần hóa:</b> Bắt con non [E], Bắn gây mê + cho ăn món ưa thích, Trộm trứng &amp; Ấp + Gắn kết, EMP + Giải mã thú Cơ Khí.<br>
-          • <b>Đột Biến ấp trứng (2% → 15%):</b> Nâng cấp Lò Ấp Sinh Học để nở thú hiếm (+2 chỉ số thưởng &amp; nhãn Bạch Kim / Hỏa Ngục / Lõi Aether).<br>
-          • <b>Đồ Giám 64 loài &amp; Thành Tựu:</b> Mở trong bảng Đàn Thú hoặc Menu để tra cứu nơi sống, thức ăn ưa thích, điểm mạnh và đeo Danh Hiệu.</div>
-        <div class="guide-card"><h4>⛺ Dã Chiến, Hồi Sinh &amp; 5 Siêu Boss</h4>
-          • <b>6 Công trình dã chiến:</b> Lửa Trại, Cổng Bẫy, Giường Dã Chiến (đặt điểm hồi sinh), Rương Gỗ Dã Chiến, Hàng Rào Gai (bẫy thú), Đuốc Đứng (thắp sáng &amp; giữ ấm).<br>
-          • <b>Tiện ích &amp; Sinh tồn:</b> Nút <b>Hút Từ Rương</b> khi chế tạo tại Doanh Trại • <b>Chọn Điểm Hồi Sinh</b> khi ngã xuống • Cắm tối đa <b>3 ghim</b> trên Bản Đồ Thế Giới • Lội <b>Dung Nham</b> sẽ bị bỏng mất máu (miễn nhiễm thú hệ Lửa &amp; bay).<br>
-          • <b>Ánh sáng &amp; Thời tiết:</b> Mưa dập lửa nhanh &amp; hồi thể lực; Bão Tuyết và Khí Nóng gây hao đói nếu thiếu giáp hoặc lửa ấm.<br>
-          • <b>Độ bền &amp; Sửa chữa:</b> Vũ khí/công cụ &amp; giáp hao mòn khi chiến đấu và khai thác (hỏng không mất đồ hay cường hóa). Đồ Thời Đá bấm <b>🔧 Sửa</b> ngay trong Balo hoặc chạm lại Hotbar; đồ Kim Khí/Hỏa Lực/Aether/Boss sửa tại <b>Bàn Chế Tạo, Lò Rèn, Xưởng Lõi</b> (kéo nguyên liệu từ cả Balo + Rương Tổng ở Doanh Trại).<br>
-          • <b>5 Siêu Boss:</b> Arachne (Đầm Lầy), Wendigo (Đỉnh Tuyết), Ignis Rex (Núi Lửa), Leviathan (Biển Sâu), Chronos Prime (Tàn Tích Thép).</div>
+        <div class="guide-card"><h4>🌍 Thế Giới 23 Khu, 64 Loài &amp; Quản Lý Thế Giới</h4>
+          • <b>23 Khu vực:</b> 17 khu mặt đất (gồm 4 khu giao thoa sinh thái: Đồng Cỏ Ven Biển, Bìa Rừng Sương Sớm, Sườn Núi Sương Giá, Hẻm Núi Tro Cháy) và 6 hang động.<br>
+          • <b>Bản Đồ Thế Giới Tương Tác:</b> Chạm trực tiếp vào <b>Minimap</b> (ĐT/PC) hoặc nhấn <b>M</b> (PC) để xem 4 hướng giáp ranh, tài nguyên &amp; dịch chuyển nhanh.<br>
+          • <b>Thuộc Tính Thế Giới &amp; Chọn Tướng:</b> Tùy chỉnh hệ số EXP, Thu hoạch, Thuần hóa, Ấp/Trưởng thành, Sát thương, Trần cấp quái (150–500), Đói/Thể lực và các công tắc sinh tồn (Giữ đồ khi chết, Thời tiết khắc nghiệt, Sự kiện Thế Giới, Hồi sinh tức thì). Người chơi mới vào thế giới được chọn <b>1 trong 4 Tướng</b> khởi đầu.<br>
+          • <b>Sao lưu &amp; Quản trị:</b> Xuất/nhập file <code>.json</code> tại màn hình Chọn Thế Giới. Lệnh chat chủ phòng: <code>/admin</code>, <code>/op &lt;tên&gt;</code>, <code>/deop &lt;tên&gt;</code>, <code>/admins</code>, <code>/respawn 0|5|10</code>, <code>/help</code>.</div>
+        <div class="guide-card"><h4>🎮 Điều Khiển Điện Thoại &amp; PC</h4>
+          • <b>📱 Điện Thoại:</b> <b>Joystick trái</b> di chuyển (kéo sát rìa để chạy nhanh) • <b>Cụm nút phải</b> (Đánh/Ném tụ lực, Kỹ năng tướng, Lướt né/ngồi rình, Tương tác/Lên-xuống thú) • <b>Chạm Minimap</b> mở Bản Đồ Thế Giới • <b>Nút ✕</b> góc trên phải bảng chi tiết vật phẩm để đóng gọn nhanh • <b>Chạm</b> để xem, <b>chạm đúp</b> chuyển/mặc nhanh, <b>nhấn giữ</b> mở vòng lệnh thú.<br>
+          • <b>💻 PC:</b> <code>WASD</code> Di chuyển • <code>Shift</code> Chạy nhanh • <code>Chuột trái / Z</code> Đánh &amp; Khai thác • <code>Q</code> Kỹ năng Tướng • <code>E</code> Tương tác / Cưỡi • <code>R</code> Chiêu thú / Nạp đạn • <code>F</code> Bay • <code>C</code> Nhân vật / Lặn • <code>G</code> Quắp • <code>Space</code> Lướt né • <code>I</code> Túi đồ • <code>K</code> Chế tạo • <code>T</code> Học thức / Chuyển cả ô • <code>M</code> Bản đồ • <code>V</code> Còi thú • <code>L</code> Bộ lạc • <code>H</code> Cẩm nang.</div>
+        <div class="guide-card"><h4>🛡️ Giáp Rời 5 Mảnh &amp; Độ Bền Trang Bị</h4>
+          • <b>Đủ 5 mảnh rời:</b> Nón, Áo, Quần, Găng Tay, Giày cho các bộ giáp (Vải Thô → Da Thú → Lông Thú → Vỏ Cứng → Lặn → Thép → Quang Tử &amp; Giáp Boss). Cộng dồn đầy đủ Giáp, +HP, kháng Nóng/Lạnh, Tốc độ và <b>thưởng +15% tổng giáp &amp; kháng nhiệt</b> khi mặc đủ bộ <b>5/5</b>.<br>
+          • <b>Sửa chữa &amp; Bảo quản:</b> Đồ Thời Đá bấm <b>🔧 Sửa</b> ngay trong Túi; đồ Kim Khí/Aether/Boss sửa tại <b>Lò Rèn Cổ, Bàn Chế Tạo hoặc Xưởng Lõi</b>. Có thể thu gọn bảng chi tiết vật phẩm bằng nút <b>✕</b> hoặc chạm lại chính ô đang chọn.</div>
+        <div class="guide-card"><h4>🐾 Thuần Hóa, Nuôi Thú Non &amp; 5 Siêu Boss</h4>
+          • <b>64 loài sinh vật:</b> Thú cổ đại, thần thoại, cơ khí và <b>5 Siêu Boss</b> (Arachne, Wendigo, Ignis Rex, Leviathan, Chronos Prime).<br>
+          • <b>Thuần hóa dễ tiếp cận:</b> <b>Thuốc Gây Mê</b> mở sớm ngay từ nhánh Ống Thổi Mê; <b>Kibble Thường</b> mở từ Lv.20, <b>Yên Bay</b> từ Lv.34. Giữ nút Đánh để tụ lực ném Bola/Lưới trói thú, cho ăn Thịt Thượng Hạng hoặc Kibble để giữ hiệu quả cao. Thú Cơ Khí dùng EMP + Bộ Giải Mã.<br>
+          • <b>Nuôi Thú Non:</b> Nhận nuôi con non mồ côi miễn phí hoặc cho ăn theo nhịp khi cha/mẹ còn sống. Thú non lớn trong <b>3 / 5 / 8 phút</b> theo cỡ với <b>2 / 3 / 4 đợt chăm sóc</b> để đạt <b>100% Độ Gắn Kết (Imprint)</b>.<br>
+          • <b>Doanh Trại rộng thoáng:</b> 13 công trình bố trí tách biệt 4 khu chức năng quanh Lửa Trại Chính (Lều/Đài Tướng/Nâng cấp, Kho/Dịch chuyển/Radar, Ấp trứng/Cryo, Chế tạo/Lò rèn/Xưởng Aether).</div>
       </div>`;
     } else if (type === 'tech') {
       title.textContent = `🧠 Cây Học Thức — Điểm Học Thức: ${state.player.techPts} (Lv.${state.player.lv})`;
@@ -9312,11 +9479,11 @@
           </div>
           <div class="form-row" style="margin-top:8px"><button class="pixel-btn green" id="ss">💾 Lưu Ngay</button><button class="pixel-btn cyan" id="se">📤 Xuất .json</button><label class="pixel-btn">📥 Nhập .json <input id="si" type="file" accept=".json,application/json,text/plain" style="display:none"></label><button class="pixel-btn gold" id="btn-hud-editor">🎛️ Chỉnh HUD</button></div>`;
       } else {
-        tabHtml = `<div class="card" style="margin-bottom:6px"><div class="card-title">🏕 1. Sinh Tồn &amp; Cộng Điểm [+]</div><div class="card-sub">Thu hoạch gỗ/đá/quặng để chế công cụ &amp; vũ khí. Khi lên cấp nhân vật chỉ nhận <b>+3 Điểm Tiềm Năng</b> &amp; <b>+1 Học Thức</b> — mở <b>[C]</b> để cộng <b>[x1][x5][x10][MAX]</b>. Thú cưng cũng chỉ tăng Lv khi bạn bấm <b>[+]</b> nâng chỉ số cho thú!</div></div>
-          <div class="card" style="margin-bottom:6px"><div class="card-title">🦖 2. Thuần Hóa Đa Thức Ăn, Bola Tụ Lực &amp; Con Non</div><div class="card-sub">• <b>Bola &amp; Lưới Trói Tụ Lực:</b> Chọn Bola (thú nhỏ, 15s), Lưới Vừa (14s), Lưới Lớn (12s) để <b>cầm trên tay</b>, ngắm hướng và <b>nhấn giữ nút Đánh/Ném</b> tụ lực ném xa <b>260px → 560px</b> (Siêu Boss miễn nhiễm, hết trói kháng 10s).<br>• <b>Thu phục Con Non chuẩn ARK:</b> Tiêu diệt cha/mẹ con non để <b>nhận nuôi miễn phí</b> (0 tốn thức ăn); nếu cha/mẹ còn sống, bấm <b>E</b> cho ăn trực tiếp bằng món ưa thích tới 100%.<br>• <b>Đa thức ăn (1x → 8x) &amp; Lửa Trại:</b> Thú đang ngủ tự ưu tiên ăn món hệ số cao nhất; Lửa Trại hỗ trợ nấu nhanh <b>×5</b> &amp; <b>Tất cả</b>. Bấm nút <b>📣</b> trên HUD để mở thanh Còi Nhanh 4 lệnh.</div></div>
-          <div class="card" style="margin-bottom:6px"><div class="card-title">🔥 3. 6 Loại DoT, Chờ Hồi Máu 6s &amp; Đột Phá 5 Siêu Boss</div><div class="card-sub">Cháy, Độc, Xuất huyết, Tê cóng, Axit phá giáp, Điện giật. Nhân vật và thú phải rời sát thương đủ <b>6 giây</b> mới tự hồi máu thụ động (bình máu, thức ăn, Lửa Trại, Unicorn/Phoenix vẫn hồi ngay). Rương Ấn Cổ tự hồi lại sau <b>15 phút</b>; Quái Tinh Anh có <b>40%</b> rơi Ấn Cổ đúng vùng.</div></div>
-          <div class="card" style="margin-bottom:6px"><div class="card-title">⚡ 4. Đội Hình 5–20 Thú, Kỹ Năng Loài &amp; Đột Biến Dòng Máu</div><div class="card-sub">Triển khai tối đa <b>20 thú</b> cùng ra trận đánh Boss (buff bầy đàn Raptor/Allo/Deinonychus/Megalodon..., đội hình giáp trụ Trike/Stego/Rhino). Mỗi loài có chiêu đặc biệt riêng (hồi máu, buff ATK/giáp, tàng hình, dịch chuyển, bắn tia, mở lĩnh vực). Khi ấp trứng tại <b>Lò Ấp Sinh Học</b> có thể bơm <b>🧬 Tinh Chất Đột Biến</b> để cộng dồn dòng máu Cha 0–20 / Mẹ 0–20 và quay màu hiếm!</div></div>
-          <div class="card"><div class="card-title">🏰 5. Doanh Trại, Cryopod &amp; Bộ Lạc Chơi Chung</div><div class="card-sub">Nâng cấp 9 công trình Doanh Trại để mở rộng kho &amp; ấp trứng nhanh hơn. Cất thú an toàn trong <b>Cryopod</b>. Mở <b>[L]</b> để tạo <b>Bộ Lạc</b> (sinh mã mời 6 ký tự gửi bạn bè) hoặc nhập mã gia nhập cùng chơi chung, lập Tổ Đội &amp; <b>Giao dịch P2P 2 bước</b>.</div></div>`;
+        tabHtml = `<div class="card" style="margin-bottom:6px"><div class="card-title">🌍 1. Thế Giới 23 Khu, Bản Đồ Tương Tác &amp; Quản Lý</div><div class="card-sub">Thế giới gồm <b>23 khu vực</b> (17 khu mặt đất gồm 4 khu giao thoa sinh thái + 6 hang động) và <b>64 loài sinh vật</b> kèm <b>5 Siêu Boss</b>. Chạm trực tiếp vào <b>Minimap</b> (ĐT/PC) hoặc nhấn <b>M</b> (PC) để mở Bản Đồ Thế Giới Tương Tác. Trong màn hình Quản Lý Thế Giới, bạn có thể tùy chỉnh đầy đủ thuộc tính hoạt động (EXP, Thu hoạch, Thuần hóa, Ấp/Lớn, Sát thương, Trần cấp quái 150–500, Đói/Thể lực, Giữ đồ khi chết, Thời tiết, Sự kiện Thế Giới, Hồi sinh tức thì) và chọn <b>1 trong 4 Tướng</b> khởi đầu.</div></div>
+          <div class="card" style="margin-bottom:6px"><div class="card-title">🛡️ 2. Giáp Rời 5 Mảnh &amp; Thao Tác Gọn Trên Điện Thoại</div><div class="card-sub">Chế tạo và mặc đủ <b>5 mảnh giáp rời</b> (Nón, Áo, Quần, Găng Tay, Giày) để cộng dồn đầy đủ chỉ số và nhận thưởng <b>+15% tổng giáp &amp; kháng nhiệt</b> khi đủ bộ 5/5. Trong Túi Đồ, Rương và Chế Tạo, bấm nút <b>✕</b> góc trên phải bảng chi tiết vật phẩm (hoặc chạm lại chính ô đang chọn) để thu gọn nhanh.</div></div>
+          <div class="card" style="margin-bottom:6px"><div class="card-title">🦖 3. Thuần Hóa, Bola Tụ Lực &amp; Nuôi Thú Non</div><div class="card-sub">• <b>Thuốc Gây Mê</b> mở sớm ngay từ nhánh Ống Thổi Mê; <b>Kibble Thường</b> mở từ Lv.20, <b>Yên Bay</b> từ Lv.34.<br>• <b>Bola &amp; Lưới Trói:</b> Cầm trên tay và nhấn giữ nút Đánh để tụ lực ném xa <b>260px → 560px</b> (Boss miễn nhiễm).<br>• <b>Con Non &amp; Độ Gắn Kết:</b> Nhận nuôi con non mồ côi miễn phí hoặc cho ăn khi cha/mẹ còn sống. Thú non lớn trong <b>3 / 5 / 8 phút</b> theo cỡ với <b>2 / 3 / 4 đợt chăm sóc</b> để đạt <b>100% Độ Gắn Kết (Imprint)</b>.<br>• Bấm nút <b>📣</b> trên HUD để mở thanh Còi Chỉ Huy đàn thú.</div></div>
+          <div class="card" style="margin-bottom:6px"><div class="card-title">🔥 4. Chiến Đấu, 6 Loại DoT, Đội Hình 20 Thú &amp; 5 Siêu Boss</div><div class="card-sub">Cháy, Độc, Xuất huyết, Tê cóng, Axit phá giáp, Điện giật. Khi ngừng nhận sát thương đủ <b>6 giây</b> nhân vật và thú sẽ tự hồi máu. Triển khai tối đa <b>20 thú</b> cùng ra trận với kỹ năng đặc biệt theo loài &amp; hiệu ứng bầy đàn/đội hình giáp trụ. Khi ấp trứng tại <b>Lò Ấp Sinh Học</b> có thể bơm <b>🧬 Tinh Chất Đột Biến</b> để cộng dồn đột biến chỉ số.</div></div>
+          <div class="card"><div class="card-title">🎮 5. Điều Khiển Song Song (ĐT &amp; PC) &amp; Chơi Chung</div><div class="card-sub">• <b>📱 ĐT:</b> Joystick trái (kéo sát rìa chạy nhanh), cụm nút phải (Đánh, Kỹ năng, Lướt, Tương tác), chạm Minimap mở bản đồ.<br>• <b>💻 PC:</b> <code>WASD</code> di chuyển, <code>Shift</code> chạy, <code>E</code> tương tác, <code>Q</code> kỹ năng tướng, <code>M</code> bản đồ, <code>I</code> túi đồ, <code>C</code> nhân vật, <code>F</code> bay/kho thú, <code>T</code> chuyển cả ô.<br>• <b>Doanh Trại &amp; Bộ Lạc:</b> 13 công trình bố trí thoáng quanh Lửa Trại Chính. Mở <b>Bộ Lạc (L)</b> để tạo hoặc nhập mã phòng 6 ký tự chơi chung và giao dịch P2P 2 bước.</div></div>`;
       }
       body.innerHTML = tabBar + `<div class="form-row" style="margin-bottom:6px"><button class="pixel-btn cyan" id="set-go-tech">🧠 Học Thức (T)</button><button class="pixel-btn" id="set-go-menu">☰ Menu Mở Rộng</button></div>` + tabHtml + `<div class="settings-footer"><span><b>Phiên bản: v${GAME_VERSION}</b></span><button class="pixel-btn cyan" id="btn-check-update">🔄 Kiểm tra &amp; Tải bản cập nhật mới</button></div>`;
       const sTech = body.querySelector('#set-go-tech'); if (sTech) sTech.onclick = () => openModal('tech');
@@ -9461,7 +9628,7 @@
           </select>
           <button class="pixel-btn cyan" id="gm-dive-tp">🤿 Đáy Biển Sâu</button>
         </div>
-        <h4 style="margin:8px 0 4px">Dịch Chuyển Tức Thời (Doanh Trại + 12 Khu + 6 Hang)</h4>
+        <h4 style="margin:8px 0 4px">Dịch Chuyển Tức Thời (23 Khu: Doanh Trại + 16 Khu Mặt Đất + 6 Hang)</h4>
         <div class="form-row">${Object.values(window.KNG.ZONES).map(z => `<button class="pixel-btn" data-tp="${z.id}">${z.isCave?'🕳 ':''}${z.name}</button>`).join('')}</div>`;
       }
       body.innerHTML = tabs + content;
@@ -10419,8 +10586,14 @@
     try {
       if (account) {
       SAVE_KEY = window.KNG.Auth.getSaveKey(account.username);
+      const rawSaved = localStorage.getItem(SAVE_KEY) || localStorage.getItem(SAVE_KEY + '_bak');
+      const hasExistingSave = !!rawSaved;
       const saved = loadSave(); ensureDailyQuests(saved);
-      const chosenHero = state.player.heroId;
+      const awInit = window.KNG.ActiveWorld;
+      const ticketHero = (!hasExistingSave && awInit && awInit.starterHeroId && window.KNG.HEROES.some(h => h.id === awInit.starterHeroId))
+        ? awInit.starterHeroId
+        : null;
+      const chosenHero = ticketHero || (state && state.player && state.player.heroId);
       state = Object.assign(saved, {
         time: 0, camX: saved.player.x, camY: saved.player.y,
         props: [], entities: [], eggs: [], chests: [], projectiles: [], fx: [], floaters: [], turrets: [],
@@ -10433,9 +10606,21 @@
       });
       state.player.isAdmin = state.isAdmin;
       if (!saved.player.name || saved.player.name === 'Thợ Săn') state.player.name = account.isGuest ? 'Khách' : account.username;
-      if (chosenHero && window.KNG.HEROES.some(h => h.id === chosenHero)) {
+      if (ticketHero) {
+        state.player.heroId = ticketHero;
+        state.unlockedHeroes = [ticketHero];
+      } else if (chosenHero && window.KNG.HEROES.some(h => h.id === chosenHero)) {
         state.player.heroId = chosenHero;
         if (!saved.unlockedHeroes || saved.unlockedHeroes.length === 0) state.unlockedHeroes = [chosenHero];
+      }
+      const wsInit = getWorldSettings();
+      state.settings = state.settings || {};
+      state.settings.wildMaxLevel = wsInit.wildMaxLevel;
+      if (window.KNG.ArkOverhaulV188 && window.KNG.ArkOverhaulV188.setDynamicWildMaxLevel) {
+        window.KNG.ArkOverhaulV188.setDynamicWildMaxLevel(wsInit.wildMaxLevel, state);
+      }
+      if (window.KNG.getPlayerExpRequired) {
+        state.player.maxExp = window.KNG.getPlayerExpRequired(state.player.lv || 1);
       }
       (state.pets || []).forEach(pt => window.KNG.Taming.ensurePetInventory && window.KNG.Taming.ensurePetInventory(pt));
       sanitizeSessionTimers(state);
@@ -10443,7 +10628,13 @@
       ensureLooseStonesInCurrentZone();
     }
     document.getElementById('title-screen').classList.add('hidden');
-    recalcStats(); updateTrackerUI();
+    recalcStats();
+    if (state.player && state.player.lv === 1 && (state.player.exp || 0) === 0) {
+      state.player.hp = state.player.maxHp;
+      state.player.sta = state.player.maxSta;
+      saveGame(true);
+    }
+    updateTrackerUI();
     window.KNG.onPartyExp = (amt, from) => {
       window.KNG._sharingExp = true; grantExp(amt); window.KNG._sharingExp = false;
       floater(state.player.x, state.player.y - 42, `+${amt} EXP (Tổ đội ${from})`, '#7ef2ff');

@@ -193,9 +193,9 @@
     const sp = getSpec(spec);
     const tier = Number(sp && sp.sizeTier) || 1;
     // Cân đối 3 - 5 - 8 phút tùy sizeTier cho trải nghiệm chăm thú tự nhiên
-    if (tier >= 3) return 480;
-    if (tier === 2) return 300;
-    return 180;
+    const baseSec = tier >= 3 ? 480 : (tier === 2 ? 300 : 180);
+    const breedRate = (KNG.getWorldRates && Number(KNG.getWorldRates().breed)) || 1.0;
+    return Math.max(30, Math.round(baseSec / Math.max(0.25, breedRate)));
   }
 
   function getMaturationSpeedFactor(m) {

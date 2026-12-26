@@ -535,9 +535,15 @@
   function getPlayerExpRequiredV193(level) {
     const lv = Math.max(1, Math.floor(Number(level) || 1));
     if (lv >= CONFIG.PLAYER_ABSOLUTE_MAX_LEVEL) return Infinity;
-    const base = 40 + 4 * lv + 10.5 * Math.pow(lv, 1.52);
-    const asc = lv > 300 ? Math.pow(lv - 300, 1.55) * 24 : 0;
-    return Math.round(base + asc);
+    if (typeof KNG.getPlayerExpRequired === 'function') {
+      return KNG.getPlayerExpRequired(lv);
+    }
+    if (lv <= 300) {
+      return Math.round(88 + 26 * lv + 6.25 * lv * lv + 0.0155 * lv * lv * lv);
+    }
+    const b300 = 88 + 26 * 300 + 6.25 * 300 * 300 + 0.0155 * 300 * 300 * 300;
+    const d = lv - 300;
+    return Math.round(b300 + d * 5500 + d * d * 18);
   }
 
   function bindSmoothPlayerMaxExpProperty(player) {
@@ -709,6 +715,7 @@
       const ent = ents[i];
       if (!ent || !ent.dead || ent._v193ExpSynced || ent.isDummy) continue;
       ent._v193ExpSynced = true;
+      if (ent._v236KillXpGranted) continue;
 
       const sp = ent.spec || {};
       const lv = Math.max(1, Math.floor(Number(ent.lv) || 1));

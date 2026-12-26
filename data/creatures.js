@@ -491,17 +491,49 @@ window.KNG.getCreatureMaxEmp = function(spec, level) {
   return Math.round(base * (1 + (lv - 1) * 0.04));
 };
 
+// ================= v2.3.6 Unified Smooth Player & Pet EXP Curves =================
+window.KNG.getPlayerExpRequired = function(level) {
+  const lv = Math.max(1, Math.floor(Number(level) || 1));
+  if (lv >= 500) return Infinity;
+  if (lv <= 300) {
+    return Math.round(88 + 26 * lv + 6.25 * lv * lv + 0.0155 * lv * lv * lv);
+  }
+  const b300 = 88 + 26 * 300 + 6.25 * 300 * 300 + 0.0155 * 300 * 300 * 300;
+  const d = lv - 300;
+  return Math.round(b300 + d * 5500 + d * d * 18);
+};
+
+window.KNG.getPetExpRequired = function(domesticLv, maxCap) {
+  const d = Math.max(0, Math.floor(Number(domesticLv) || 0));
+  if (maxCap && d >= maxCap) return Infinity;
+  const s = d + 1;
+  if (s <= 250) {
+    return Math.round(70 + 20 * s + 4.8 * s * s + 0.011 * s * s * s);
+  }
+  const b250 = 70 + 20 * 250 + 4.8 * 250 * 250 + 0.011 * 250 * 250 * 250;
+  const x = s - 250;
+  return Math.round(b250 + x * 4200 + x * x * 14);
+};
+
 window.KNG.getCreatureKillXP = function(spec, level, opts) {
   if (!spec) return 0;
   opts = opts || {};
   const isBoss = !!(spec.isBoss || (spec.id && spec.id.startsWith('boss_')));
-  const baseXP = Number(spec.xpReward != null ? spec.xpReward : spec.exp) || 20;
+  const baseXP = Math.max(12, Number(spec.exp != null ? spec.exp : spec.xpReward) || 25);
   const lv = Math.max(1, Math.floor(Number(level || spec.lv) || 1));
-  if (isBoss) return Math.round(baseXP);
-  const eliteMult = opts.isElite ? 2.5 : 1.0;
-  const elemMult = opts.element ? 1.35 : 1.0;
-  const babyMult = opts.isBaby ? 0.5 : 1.0;
-  return Math.max(5, Math.round(baseXP * (1 + (lv - 1) * 0.12) * eliteMult * elemMult * babyMult));
+  const st = Number(spec.sizeTier) || 2;
+  const sizeMult = st >= 4 ? 1.55 : st === 3 ? 1.32 : st === 2 ? 1.12 : 1.0;
+  const lvMult = 1 + (lv - 1) * 0.14 + Math.pow(Math.max(0, lv - 1), 1.48) * 0.032;
+  let xp;
+  if (isBoss) {
+    xp = Math.max(baseXP * 3.2, 22000 + lv * 520);
+  } else {
+    xp = baseXP * sizeMult * lvMult;
+  }
+  if (opts.isBaby) xp *= 0.55;
+  if (opts.isElite) xp *= 2.2;
+  if (opts.element) xp *= 1.45;
+  return Math.max(10, Math.round(xp));
 };
 
 window.KNG.getCreatureWildStats = function(spec, level, opts) {
@@ -642,16 +674,16 @@ window.KNG.getCreatureSpecial = function(spec, element) {
   const id = spec.id || '';
   // Biological species-specific specials
   if (id === 'dilo' || id === 'emperor_scorp') {
-    return { id: 'acid_fan', name: 'Quạt Độc Axit', icon: '🧪', cls: 'ms-poison', color: '#7dff42', cd: 4.5, aiCd: 6.2, staCost: 24, range: 340, minRange: 0, halfAngle: 0.46, dmgMult: 1.25, pattern: 'cone_breath', status: 'poison', status2: 'acid' };
+    return { id: 'acid_fan', name: 'Quạt Độc Axit', icon: '🧪', cls: 'ms-poison', color: '#7dff42', cd: 6.2, aiCd: 7.4, staCost: 24, range: id === 'dilo' ? 250 : 280, minRange: 0, halfAngle: 0.46, dmgMult: 1.25, pattern: 'cone_breath', status: 'poison', status2: 'acid' };
   }
   if (id === 'swamp_spider' || id === 'boss_arachne') {
-    return { id: 'web_lob', name: 'Bóng Tơ Nhện', icon: '🕸️', cls: 'ms-poison', color: id === 'boss_arachne' ? '#9dff57' : '#e2e8f0', cd: 4.5, aiCd: 6.0, staCost: 25, range: 390, minRange: 0, speed: 430, peakZ: 62, dmgMult: 1.15, pattern: 'parabolic_lob', status: id === 'boss_arachne' ? 'poison' : 'frost', status2: id === 'boss_arachne' ? 'acid' : undefined, splashR: 82, slow45: true };
+    return { id: 'web_lob', name: 'Bóng Tơ Nhện', icon: '🕸️', cls: 'ms-poison', color: id === 'boss_arachne' ? '#9dff57' : '#e2e8f0', cd: 6.2, aiCd: 7.2, staCost: 25, range: id === 'boss_arachne' ? 390 : 270, minRange: 0, speed: 430, peakZ: 62, dmgMult: 1.15, pattern: 'parabolic_lob', status: id === 'boss_arachne' ? 'poison' : 'frost', status2: id === 'boss_arachne' ? 'acid' : undefined, splashR: 82, slow45: true };
   }
   if (id === 'electric_ray') {
-    return { id: 'shock_pulse', name: 'Xung Điện Nước', icon: '⚡', cls: 'ms-lightning', color: '#ffe545', cd: 4.5, aiCd: 6.5, staCost: 25, range: 310, speed: 0, dmgMult: 1.3, pattern: 'aoe_pulse', status: 'shock', chainCount: 2, chainRange: 185 };
+    return { id: 'shock_pulse', name: 'Xung Điện Nước', icon: '⚡', cls: 'ms-lightning', color: '#ffe545', cd: 6.2, aiCd: 7.5, staCost: 25, range: 260, minRange: 0, speed: 0, dmgMult: 1.3, pattern: 'aoe_pulse', status: 'shock', stunSec: 1.4, chainCount: 2, chainRange: 185 };
   }
   if (id === 'lava_beetle') {
-    return { id: 'lava_glob', name: 'Cầu Dung Nham', icon: '🌋', cls: 'ms-fire', color: '#ff6a26', cd: 4.5, aiCd: 6.2, staCost: 28, range: 390, minRange: 0, speed: 430, peakZ: 68, dmgMult: 1.35, pattern: 'parabolic_lob', splashR: 94, status: 'burn' };
+    return { id: 'lava_glob', name: 'Cầu Dung Nham', icon: '🌋', cls: 'ms-fire', color: '#ff6a26', cd: 6.2, aiCd: 7.4, staCost: 28, range: 280, minRange: 0, speed: 430, peakZ: 68, dmgMult: 1.35, pattern: 'parabolic_lob', splashR: 94, status: 'burn' };
   }
   if (id === 'boss_ignis_rex') {
     return { id: 'ignis_lob', name: 'Cầu Dung Nham Vương', icon: '🌋', cls: 'ms-fire', color: '#ff511c', cd: 5.5, aiCd: 5.8, staCost: 38, range: 440, minRange: 0, speed: 450, peakZ: 82, dmgMult: 1.55, pattern: 'parabolic_lob', splashR: 118, status: 'burn' };
@@ -660,26 +692,27 @@ window.KNG.getCreatureSpecial = function(spec, element) {
     return { id: 'ice_boulder', name: 'Tảng Băng Ném', icon: '❄️', cls: 'ms-ice', color: '#7be8ff', cd: 5.5, aiCd: 6.0, staCost: 36, range: 420, minRange: 0, speed: 440, peakZ: 74, dmgMult: 1.45, pattern: 'parabolic_lob', splashR: 106, status: 'frost' };
   }
   if (id === 'fire_drake') {
-    return { id: 'fire_breath', name: 'Luồng Lửa Rồng', icon: '🔥', cls: 'ms-fire', color: '#ff6a26', cd: 7.0, aiCd: 6.8, staCost: 40, range: 380, minRange: 0, halfAngle: 0.54, dmgMult: 1.45, pattern: 'cone_breath', status: 'burn' };
+    return { id: 'fire_breath', name: 'Luồng Lửa Rồng', icon: '🔥', cls: 'ms-fire', color: '#ff6a26', cd: 7.0, aiCd: 6.8, staCost: 40, range: 360, minRange: 0, halfAngle: 0.54, dmgMult: 1.45, pattern: 'cone_breath', status: 'burn' };
   }
   if (id === 'ice_wyvern') {
-    return { id: 'ice_breath', name: 'Luồng Băng Rồng', icon: '❄️', cls: 'ms-ice', color: '#4be0ff', cd: 6.0, aiCd: 6.6, staCost: 34, range: 380, minRange: 0, halfAngle: 0.54, dmgMult: 1.38, pattern: 'cone_breath', status: 'frost' };
+    return { id: 'ice_breath', name: 'Luồng Băng Rồng', icon: '❄️', cls: 'ms-ice', color: '#4be0ff', cd: 6.2, aiCd: 7.0, staCost: 34, range: 350, minRange: 0, halfAngle: 0.54, dmgMult: 1.38, pattern: 'cone_breath', status: 'frost', stunSec: 1.4 };
   }
   // 8 Mecha Legion
   if (id === 'recon_drone' || id === 'cyber_ptera') {
-    return { id: 'plasma_burst', name: 'Xung Plasma Liên Thanh', icon: '🔷', cls: 'ms-mecha', color: '#2ae8ff', cd: 4.5, aiCd: 6.0, staCost: 25, range: 340, minRange: 120, speed: 640, dmgMult: 0.72, pattern: 'burst3' };
+    return { id: 'plasma_burst', name: 'Xung Plasma Liên Thanh', icon: '🔷', cls: 'ms-mecha', color: '#2ae8ff', cd: 6.0, aiCd: 7.2, staCost: 25, range: id === 'recon_drone' ? 300 : 320, minRange: 40, speed: 640, dmgMult: 0.72, pattern: 'burst3' };
   }
   if (id === 'chrono_raptor') {
-    return { id: 'energy_blade', name: 'Lưỡi Dao Năng Lượng', icon: '💠', cls: 'ms-mecha', color: '#c46bff', cd: 4.5, aiCd: 6.0, staCost: 28, range: 300, minRange: 110, speed: 620, dmgMult: 1.45, pattern: 'single', status: 'bleed' };
+    return { id: 'energy_blade', name: 'Lưỡi Dao Năng Lượng', icon: '💠', cls: 'ms-mecha', color: '#c46bff', cd: 6.0, aiCd: 7.0, staCost: 28, range: 280, minRange: 30, speed: 620, dmgMult: 1.45, pattern: 'single', status: 'bleed' };
   }
   if (id === 'aether_trike') {
-    return { id: 'emp_charge', name: 'Lao Ủi EMP', icon: '🧲', cls: 'ms-mecha', color: '#2ae8ff', cd: 6.0, aiCd: 6.8, staCost: 34, range: 290, minRange: 110, speed: 460, dur: 0.46, dmgMult: 1.5, stunDur: 0.8, knockback: 95, empBurst: true, pattern: 'physics_charge', status: 'shock' };
+    return { id: 'emp_charge', name: 'Lao Ủi EMP', icon: '🧲', cls: 'ms-mecha', color: '#2ae8ff', cd: 6.2, aiCd: 7.0, staCost: 34, range: 290, minRange: 20, speed: 460, dur: 0.46, dmgMult: 1.5, stunDur: 0.8, knockback: 95, empBurst: true, pattern: 'physics_charge', status: 'shock' };
   }
   if (id === 'mecha_stego') {
-    return { id: 'stego_missiles', name: 'Loạt Gai Tên Lửa', icon: '🚀', cls: 'ms-mecha', color: '#ffe14a', cd: 6.0, aiCd: 7.0, staCost: 36, range: 390, minRange: 0, speed: 560, dmgMult: 1.1, pattern: 'cone3', splashR: 72 };
+    return { id: 'stego_missiles', name: 'Loạt Gai Tên Lửa', icon: '🚀', cls: 'ms-mecha', color: '#ffe14a', cd: 6.2, aiCd: 7.4, staCost: 36, range: 370, minRange: 0, speed: 560, dmgMult: 1.1, pattern: 'cone3', splashR: 72 };
   }
   if (id === 'mecha_spino' || id === 'mecha_megalodon' || id === 'aether_rex' || id === 'boss_chronos_prime') {
-    return { id: 'railgun', name: 'Pháo Railgun Hạt Nhân', icon: '⚡', cls: 'ms-mecha', color: '#00f7ff', cd: 8.0, aiCd: 8.0, staCost: 45, range: 430, minRange: 0, chargeTime: 0.35, knockback: 65, dmgMult: 2.1, pattern: 'railgun', status: 'shock' };
+    const rLen = id === 'aether_rex' ? 390 : id === 'mecha_spino' ? 370 : id === 'boss_chronos_prime' ? 430 : 370;
+    return { id: 'railgun', name: 'Pháo Railgun Hạt Nhân', icon: '⚡', cls: 'ms-mecha', color: '#00f7ff', cd: 8.0, aiCd: 8.2, staCost: 45, range: rLen, minRange: 0, chargeTime: 0.35, knockback: 65, dmgMult: 2.1, pattern: 'railgun', status: 'shock' };
   }
   // Elemental variants (fire / ice / lightning / poison)
   if (element === 'fire') {
@@ -717,10 +750,26 @@ window.KNG.getCreatureBioSkill = function(spec) {
     return { id: 'earthshaker', name: 'Chấn Động Đập Đất', icon: '💥', cls: 'ms-roar', color: '#e0b46a', cd: 6.5, aiCd: 7.5, staCost: 30, range: 250, dmgMult: 1.45, stunDur: 1.0, knockback: 85, pattern: 'earthshaker' };
   }
   if (id === 'triceratops' || id === 'woolly_rhino' || id === 'pachy' || id === 'carno' || id === 'elk') {
-    return { id: 'phys_charge', name: 'Lao Ủi Bất Khả Cản', icon: '💨', cls: 'ms-fire', color: spec.accent || '#ffe08a', cd: 5.5, aiCd: 6.8, staCost: 30, range: 290, minRange: 110, speed: 460, dur: 0.46, dmgMult: 1.5, stunDur: 0.8, knockback: 90, pattern: 'physics_charge' };
+    return { id: 'phys_charge', name: 'Lao Ủi Bất Khả Cản', icon: '💨', cls: 'ms-fire', color: spec.accent || '#ffe08a', cd: 5.8, aiCd: 6.8, staCost: 30, range: 290, minRange: 0, speed: 460, dur: 0.46, dmgMult: 1.5, stunDur: id === 'pachy' ? 1.2 : 0.8, knockback: 90, pattern: 'physics_charge' };
   }
   if (id === 'trex' || id === 'spinosaurus' || id === 'allosaurus' || id === 'cave_bear') {
-    return { id: 'apex_roar', name: 'Tiếng Gầm Bá Vương', icon: '🦁', cls: 'ms-roar', color: '#ffe169', cd: 7.0, aiCd: 8.0, staCost: 24, range: 260, frenzyDur: 5.0, pattern: 'apex_roar' };
+    return { id: 'apex_roar', name: 'Tiếng Gầm Bá Vương', icon: '🦁', cls: 'ms-roar', color: '#ffe169', cd: 7.0, aiCd: 8.0, staCost: 24, range: 260, minRange: 0, frenzyDur: 5.0, pattern: 'apex_roar' };
+  }
+  // 5 Newly Equipped Active Skills (v2.3.6)
+  if (id === 'plesiosaur') {
+    return { id: 'plesio_whirlpool_bite', name: 'Đớp Xoáy Nước Sâu', icon: '🌀', cls: 'ms-ice', color: '#28c6ff', cd: 6.5, aiCd: 7.5, staCost: 26, range: 175, minRange: 0, dmgMult: 1.55, slowSec: 2.2, pattern: 'aoe_pulse', desc: 'Tạo xoáy nước sâu kéo & đớp mạnh mục tiêu xung quanh' };
+  }
+  if (id === 'parasaur') {
+    return { id: 'parasaur_alarm_roar', name: 'Tiếng Rống Báo Động', icon: '📣', cls: 'ms-roar', color: '#7dff9b', cd: 9.0, aiCd: 11.0, staCost: 20, range: 260, minRange: 0, dmgMult: 0.65, speedBoostSec: 5.5, speedBoostMult: 1.32, pattern: 'alarm_roar', desc: 'Rống báo động tăng tốc chạy và phát hiện kẻ địch ẩn quanh vùng' };
+  }
+  if (id === 'terror_bird') {
+    return { id: 'terror_flash_peck', name: 'Lao Mổ Chớp Nhoáng', icon: '⚡', cls: 'ms-fire', color: '#ffb84d', cd: 5.8, aiCd: 7.0, staCost: 22, range: 220, minRange: 0, speed: 620, dur: 0.36, dmgMult: 1.55, status: 'bleed', bleedStack: 1, pattern: 'predator_pounce', desc: 'Lao chớp nhoáng mổ liên hoàn gây chảy máu' };
+  }
+  if (id === 'giant_frog') {
+    return { id: 'frog_tranq_tongue', name: 'Cú Liếm Gây Mê', icon: '👅', cls: 'ms-poison', color: '#86efac', cd: 5.5, aiCd: 6.8, staCost: 18, range: 185, minRange: 0, dmgMult: 1.15, torporAdd: 42, slowSec: 2.8, pattern: 'tranq_tongue', desc: 'Phóng lưỡi quất gây mê nhẹ (Torpor) và làm chậm mục tiêu' };
+  }
+  if (id === 'giant_beaver') {
+    return { id: 'beaver_tail_knock', name: 'Đập Đuôi Đẩy Lùi', icon: '🪵', cls: 'ms-roar', color: '#d99b52', cd: 6.0, aiCd: 7.2, staCost: 22, range: 145, minRange: 0, dmgMult: 1.45, knockDist: 145, stunSec: 1.2, pattern: 'tail_knockback', desc: 'Đập đuôi cực mạnh đẩy lùi và làm choáng ngắn kẻ địch trước mặt' };
   }
   return null;
 };

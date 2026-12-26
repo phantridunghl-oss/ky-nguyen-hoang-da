@@ -39,19 +39,19 @@
     workbench: 'Tăng tốc chế tạo (+15%/cấp) và hoàn trả nguyên liệu thừa (2%→20%).',
     forge: 'Tăng tỉ lệ cường hóa cấp cao +10..+15 (+2%/cấp) và tăng tỉ lệ rèn ra trang bị hiếm (+3%/cấp).',
     vault: 'Mở rộng sức chứa kho đồ (200→2.000 vật phẩm) và bảo quản đồ ăn, trứng lâu hỏng gấp 10 lần.',
-    incubator: 'Ấp cùng lúc 1→5 trứng và rút ngắn thời gian ấp xuống còn 18 giây→4 giây.',
-    bio_hatchery: 'Tăng tốc trưởng thành thú non (+12%/cấp), tăng thưởng Độ Gắn Kết (+15%→+35%) và tỉ lệ đột biến chỉ số (2%→15%).',
+    incubator: 'Ấp cùng lúc 1→5 trứng (gộp chung với Lò Ấp Sinh Học) và rút ngắn thời gian ấp xuống còn 18 giây→4 giây.',
+    bio_hatchery: 'Nơi duy nhất ấp trứng, bơm Tinh Chất Đột Biến (2%→15%) & nuôi thú non lớn 3/5/8 phút theo cỡ (2/3/4 đợt chăm sóc đạt 100% Độ Gắn Kết).',
     cryo_depot: 'Chứa 15→60 thú; thú trong kho tự hồi máu, nhận 15→150 EXP/phút và giảm tới 40% chi phí chế Nang Đông Lạnh.',
     mecha_foundry: 'Sửa nhanh Thú Cơ Khí 40%→100% máu/thể lực (Hồi 44s→10s), rèn Xung Điện EMP và cộng thụ động +2%/cấp Giáp & Sát thương khi xuất chiến.',
-    beacon_tower: 'Quét 3→12 mục tiêu hiếm (từ Lv.280 xuống Lv.150, hiện khoảng cách) và dịch chuyển 2 chiều (Hồi 30s→0s).'
+    beacon_tower: 'Quét 3→12 mục tiêu hiếm (từ Lv.280 xuống Lv.150, hiện khoảng cách) và dịch chuyển 2 chiều giữa 23 khu (Hồi 30s→0s).'
   };
 
   var HUD_TOOLTIPS_VI = {
     'btn-attack': 'Đánh, bắn hoặc khai thác (kéo để ngắm hướng)',
     'btn-interact': 'Tương tác hoặc lên/xuống thú (nhấn giữ để mở kho thú)',
     'btn-dash': 'Chạm để lướt né, nhấn giữ để ngồi ẩn nấp',
-    'btn-skill-q': 'Kích hoạt kỹ năng đặc trưng của tướng (Q)',
-    'btn-open-hero': 'Xem chỉ số nhân vật (C) hoặc đổi tướng tại Doanh Trại',
+    'btn-skill-q': 'Kích hoạt kỹ năng đặc trưng của tướng',
+    'btn-open-hero': 'Xem chỉ số nhân vật hoặc đổi tướng tại Doanh Trại',
     'hud-elev': 'Độ cao tầng địa hình hiện tại',
     'btn-settings': 'Mở bảng Cài đặt và Quản lý thế giới',
     'btn-whistle-mini': 'Mở Còi Chỉ Huy điều khiển đàn thú'
@@ -181,12 +181,14 @@
 
   function polishHudTooltips() {
     if (typeof document === 'undefined') return 0;
+    var touch = isCoarseTouch();
+    var pcKeys = { 'btn-skill-q': ' (Q)', 'btn-open-hero': ' (C)' };
     var ids = Object.keys(HUD_TOOLTIPS_VI);
     var updated = 0;
     for (var i = 0; i < ids.length; i++) {
       var el = document.getElementById(ids[i]);
       if (!el) continue;
-      var nextTitle = HUD_TOOLTIPS_VI[ids[i]];
+      var nextTitle = HUD_TOOLTIPS_VI[ids[i]] + (!touch && pcKeys[ids[i]] ? pcKeys[ids[i]] : '');
       if (el.getAttribute('title') !== nextTitle) {
         el.setAttribute('title', nextTitle);
         updated++;

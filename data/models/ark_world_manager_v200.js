@@ -11,11 +11,102 @@
   const LAUNCH_SESSION_KEY = 'kng_launch_world_v200';
   const WORLD_LIST_PREFIX = 'kng_worlds_v200_';
 
-  const PRESETS = {
-    normal:   { id: 'normal',   label: 'Chuẩn 1x',       rates: { exp: 1.0, harvest: 1.0, tame: 1.0 } },
-    casual:   { id: 'casual',   label: 'Thư Giãn 2x',    rates: { exp: 2.0, harvest: 2.0, tame: 2.0 } },
-    hardcore: { id: 'hardcore', label: 'Hardcore 0.8x',  rates: { exp: 0.8, harvest: 0.8, tame: 0.8 } }
+  const DEFAULT_RATES = {
+    exp: 1.0,
+    harvest: 1.0,
+    tame: 1.0,
+    breed: 1.0,
+    wildDmg: 1.0,
+    playerDmg: 1.0,
+    drain: 1.0
   };
+  const DEFAULT_SETTINGS = {
+    wildMaxLevel: 500,
+    keepInvOnDeath: true,
+    harshWeather: true,
+    worldEvents: true,
+    instantRespawn: false
+  };
+  const PRESETS = {
+    relaxed: {
+      id: 'relaxed', label: 'Thư Giãn',
+      rates: { exp: 2.0, harvest: 2.0, tame: 2.5, breed: 2.5, wildDmg: 0.7, playerDmg: 1.3, drain: 0.7 },
+      settings: { wildMaxLevel: 300, keepInvOnDeath: true, harshWeather: false, worldEvents: true, instantRespawn: true }
+    },
+    standard: {
+      id: 'standard', label: 'Chuẩn',
+      rates: { exp: 1.0, harvest: 1.0, tame: 1.0, breed: 1.0, wildDmg: 1.0, playerDmg: 1.0, drain: 1.0 },
+      settings: { wildMaxLevel: 500, keepInvOnDeath: true, harshWeather: true, worldEvents: true, instantRespawn: false }
+    },
+    challenge: {
+      id: 'challenge', label: 'Thử Thách',
+      rates: { exp: 0.8, harvest: 0.8, tame: 0.8, breed: 1.0, wildDmg: 1.5, playerDmg: 0.85, drain: 1.35 },
+      settings: { wildMaxLevel: 500, keepInvOnDeath: false, harshWeather: true, worldEvents: true, instantRespawn: false }
+    },
+    custom: {
+      id: 'custom', label: 'Tùy Chỉnh',
+      rates: Object.assign({}, DEFAULT_RATES),
+      settings: Object.assign({}, DEFAULT_SETTINGS)
+    }
+  };
+  // Tương thích ngược tên preset cũ
+  const PRESET_ALIASES = { normal: 'standard', casual: 'relaxed', hardcore: 'challenge' };
+  const ALLOWED_WILD_CAPS = [150, 300, 450, 500];
+  const HERO_ICONS = { hunter: '🏹', beastmaster: '🐾', engineer: '⚙️', vanguard: '🛡️' };
+  const HERO_ROLES = {
+    hunter: 'Cung thủ / Bắn tỉa linh hoạt',
+    beastmaster: 'Thuần hóa / Dẫn đàn thú',
+    engineer: 'Cơ khí / Vũ khí & Trụ bắn',
+    vanguard: 'Cận chiến / Chống chịu cao'
+  };
+
+  function clampNum(v, lo, hi, fallback) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.round(Math.max(lo, Math.min(hi, n)) * 100) / 100;
+  }
+
+  function normalizeRates(raw, presetId) {
+    const pr = getPresetDef(presetId);
+    const src = (raw && typeof raw === 'object') ? raw : {};
+    return {
+      exp: clampNum(src.exp, 0.5, 5.0, pr.rates.exp),
+      harvest: clampNum(src.harvest, 0.5, 5.0, pr.rates.harvest),
+      tame: clampNum(src.tame, 0.5, 5.0, pr.rates.tame),
+      breed: clampNum(src.breed, 0.5, 5.0, pr.rates.breed),
+      wildDmg: clampNum(src.wildDmg, 0.5, 2.5, pr.rates.wildDmg),
+      playerDmg: clampNum(src.playerDmg, 0.5, 2.5, pr.rates.playerDmg),
+      drain: clampNum(src.drain, 0.5, 2.0, pr.rates.drain)
+    };
+  }
+
+  function normalizeSettings(raw, presetId, fallbackRespawnDelay) {
+    const pr = getPresetDef(presetId);
+    const src = (raw && typeof raw === 'object') ? raw : {};
+    const rawCap = Number(src.wildMaxLevel);
+    const wildMaxLevel = ALLOWED_WILD_CAPS.indexOf(rawCap) !== -1 ? rawCap : pr.settings.wildMaxLevel;
+    return {
+      wildMaxLevel,
+      keepInvOnDeath: typeof src.keepInvOnDeath === 'boolean' ? src.keepInvOnDeath : pr.settings.keepInvOnDeath,
+      harshWeather: typeof src.harshWeather === 'boolean' ? src.harshWeather : pr.settings.harshWeather,
+      worldEvents: typeof src.worldEvents === 'boolean' ? src.worldEvents : pr.settings.worldEvents,
+      instantRespawn: typeof src.instantRespawn === 'boolean' ? src.instantRespawn : (fallbackRespawnDelay === 0 ? true : pr.settings.instantRespawn)
+    };
+  }
+
+  function normalizeWorldConfig(w) {
+    if (!w || typeof w !== 'object') return w;
+    const rawPre = PRESET_ALIASES[w.preset] || w.preset || 'standard';
+    const presetId = PRESETS[rawPre] ? rawPre : 'standard';
+    const rDelay = normalizeRespawnDelay(w.respawnDelaySec, w.mode === 'single' ? 0 : 5);
+    return Object.assign({}, w, {
+      preset: presetId,
+      rates: normalizeRates(w.rates, presetId),
+      settings: normalizeSettings(w.settings, presetId, w.mode === 'single' ? (w.settings && w.settings.instantRespawn ? 0 : 5) : rDelay),
+      worldAdmins: Array.isArray(w.worldAdmins) ? w.worldAdmins.filter(x => typeof x === 'string' && x.trim()).slice(0, 30) : [],
+      respawnDelaySec: rDelay
+    });
+  }
 
   let _origGetSaveKey = null;
   let _origGetSavedSession = null;
@@ -90,7 +181,8 @@
   }
 
   function getPresetDef(presetId) {
-    return PRESETS[presetId] || PRESETS.normal;
+    const key = PRESET_ALIASES[presetId] || presetId || 'standard';
+    return PRESETS[key] || PRESETS.standard;
   }
 
   function safeStorageGet(store, key) {
@@ -192,10 +284,7 @@
         if (Array.isArray(parsed)) {
           list = parsed
             .filter(w => w && w.id && w.saveKey)
-            .map(w => Object.assign({}, w, {
-              worldAdmins: Array.isArray(w.worldAdmins) ? w.worldAdmins.filter(x => typeof x === 'string' && x.trim()).slice(0, 30) : [],
-              respawnDelaySec: normalizeRespawnDelay(w.respawnDelaySec, w.mode === 'single' ? 0 : 5)
-            }));
+            .map(w => normalizeWorldConfig(w));
         }
       }
     } catch (_) {
@@ -209,19 +298,20 @@
       const hasLegacyRaw = !!(safeStorageGet(ls, legacyKey) || safeStorageGet(ls, legacyKey + '_bak'));
       if (hasLegacyRaw) {
         const meta = readWorldSaveMeta(legacyKey);
-        list.unshift({
+        list.unshift(normalizeWorldConfig({
           id: 'legacy_main',
           name: 'Thế Giới Chính (Dữ liệu cũ)',
           mode: 'single',
           saveKey: legacyKey,
           roomCode: '',
-          preset: 'normal',
-          rates: { exp: 1, harvest: 1, tame: 1 },
+          preset: 'standard',
+          rates: Object.assign({}, DEFAULT_RATES),
+          settings: Object.assign({}, DEFAULT_SETTINGS),
           worldAdmins: [],
           respawnDelaySec: 0,
           createdAt: meta.savedAt || Date.now(),
           lastPlayedAt: meta.savedAt || Date.now()
-        });
+        }));
         dirty = true;
       }
     }
@@ -235,24 +325,27 @@
     safeStorageSet(ls, getWorldListKey(username), JSON.stringify(Array.isArray(list) ? list : []));
   }
 
-  function createSingleWorld(username, name, presetId) {
+  function createSingleWorld(username, name, presetId, customConfig) {
     const clean = cleanUsername(username);
     const list = loadWorlds(clean);
     const preset = getPresetDef(presetId);
     const id = genWorldId();
-    const world = {
+    const cfg = customConfig || {};
+    const finalPreset = PRESETS[cfg.preset] ? cfg.preset : preset.id;
+    const world = normalizeWorldConfig({
       id,
       name: String(name || '').trim() || `Thế Giới Đơn #${list.filter(w => w.mode === 'single').length + 1}`,
       mode: 'single',
       saveKey: `kng_save_${clean}__sp_${id}`,
       roomCode: '',
-      preset: preset.id,
-      rates: Object.assign({}, preset.rates),
+      preset: finalPreset,
+      rates: cfg.rates ? cfg.rates : Object.assign({}, preset.rates),
+      settings: cfg.settings ? cfg.settings : Object.assign({}, preset.settings),
       worldAdmins: [],
-      respawnDelaySec: 0,
+      respawnDelaySec: (cfg.settings && cfg.settings.instantRespawn) ? 0 : 0,
       createdAt: Date.now(),
       lastPlayedAt: 0
-    };
+    });
     list.unshift(world);
     saveWorlds(clean, list);
     return world;
@@ -264,29 +357,57 @@
     return fallback;
   }
 
-  function createMultiHostWorld(username, name, roomCodeInput, presetId, respawnDelaySec) {
+  function createMultiHostWorld(username, name, roomCodeInput, presetId, respawnDelaySec, customConfig) {
     const clean = cleanUsername(username);
     const list = loadWorlds(clean);
     const preset = getPresetDef(presetId);
     const id = genWorldId();
     const code = cleanRoomCode(roomCodeInput);
     const finalCode = code.length === 6 ? code : genRoomCode();
-    const world = {
+    const cfg = customConfig || {};
+    const finalPreset = PRESETS[cfg.preset] ? cfg.preset : preset.id;
+    const rDelay = (cfg.settings && cfg.settings.instantRespawn) ? 0 : normalizeRespawnDelay(respawnDelaySec, 5);
+    const world = normalizeWorldConfig({
       id,
       name: String(name || '').trim() || `Phòng Co-op ${finalCode}`,
       mode: 'multi_host',
       saveKey: `kng_save_${clean}__mp_${id}`,
       roomCode: finalCode,
-      preset: preset.id,
-      rates: Object.assign({}, preset.rates),
+      preset: finalPreset,
+      rates: cfg.rates ? cfg.rates : Object.assign({}, preset.rates),
+      settings: cfg.settings ? cfg.settings : Object.assign({}, preset.settings),
       worldAdmins: [],
-      respawnDelaySec: normalizeRespawnDelay(respawnDelaySec, 5),
+      respawnDelaySec: rDelay,
       createdAt: Date.now(),
       lastPlayedAt: 0
-    };
+    });
     list.unshift(world);
     saveWorlds(clean, list);
     return world;
+  }
+
+  function updateWorldConfig(username, worldId, patch) {
+    const clean = cleanUsername(username);
+    const list = loadWorlds(clean);
+    const idx = list.findIndex(x => x.id === worldId);
+    if (idx < 0) return null;
+    const cur = list[idx];
+    const nextPreset = (patch.preset && PRESETS[patch.preset]) ? patch.preset : (cur.preset || 'standard');
+    const updated = normalizeWorldConfig(Object.assign({}, cur, {
+      preset: nextPreset,
+      rates: patch.rates || cur.rates,
+      settings: patch.settings || cur.settings,
+      respawnDelaySec: (patch.settings && patch.settings.instantRespawn) ? 0 : (cur.respawnDelaySec || (cur.mode === 'single' ? 0 : 5))
+    }));
+    list[idx] = updated;
+    saveWorlds(clean, list);
+    if (KNG.ActiveWorld && KNG.ActiveWorld.id === worldId) {
+      KNG.ActiveWorld.preset = updated.preset;
+      KNG.ActiveWorld.rates = Object.assign({}, updated.rates);
+      KNG.ActiveWorld.settings = Object.assign({}, updated.settings);
+      KNG.ActiveWorld.respawnDelaySec = updated.respawnDelaySec;
+    }
+    return updated;
   }
 
   function upsertMultiJoinWorld(username, roomCodeInput, customName) {
@@ -553,16 +674,30 @@
     return { ok: true, world };
   }
 
-  function launchWorld(account, world) {
+  function launchWorld(account, world, opts) {
     if (!account || !world) return;
+    opts = opts || {};
     const clean = cleanUsername(account.username);
     const list = loadWorlds(clean);
     const item = list.find(w => w.id === world.id);
+    const target = normalizeWorldConfig(item || world);
+    // Nếu thế giới chưa có save nhân vật và chưa chọn tướng -> mở giao diện Chọn 1 trong 4 Tướng!
+    if (!opts.skipHeroPicker && !opts.starterHeroId) {
+      const meta = readWorldSaveMeta(target.saveKey);
+      if (!meta.hasData) {
+        openHeroPickerModal(account, target, (chosenHeroId) => {
+          launchWorld(account, target, { skipHeroPicker: true, starterHeroId: chosenHeroId });
+        });
+        return;
+      }
+    }
     if (item) {
       item.lastPlayedAt = Date.now();
+      if (opts.starterHeroId) item.starterHeroId = opts.starterHeroId;
       saveWorlds(clean, list);
     }
-    const payload = Object.assign({}, item || world, {
+    const payload = Object.assign({}, normalizeWorldConfig(item || target), {
+      starterHeroId: opts.starterHeroId || target.starterHeroId || null,
       username: account.username,
       cleanUser: clean,
       launchedAt: Date.now()
@@ -954,11 +1089,158 @@
       .v200-toast.is-good { border-color: #5be068; color: #c7ffd0; }
       .v200-toast.is-bad { border-color: #ff6262; color: #ffd0d0; }
       .v200-toast.is-out { opacity: 0; }
+      .v200-props-wrap {
+        margin-top: 8px;
+        border: 1px solid rgba(90, 140, 195, 0.35);
+        border-radius: 7px;
+        background: rgba(9, 15, 26, 0.72);
+        padding: 8px 10px;
+      }
+      .v200-props-wrap summary {
+        cursor: pointer;
+        font-size: 12px;
+        font-weight: 800;
+        color: #8eeeff;
+        user-select: none;
+        list-style: none;
+      }
+      .v200-preset-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 8px 0;
+      }
+      .v200-preset-btn {
+        flex: 1 1 88px;
+        min-height: 34px;
+        padding: 5px 8px;
+        border-radius: 6px;
+        border: 1px solid #3c5d82;
+        background: rgba(18, 30, 48, 0.9);
+        color: #c9def5;
+        font-size: 11.5px;
+        font-weight: 800;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      .v200-preset-btn.active {
+        border-color: #3df4ff;
+        background: rgba(24, 92, 126, 0.85);
+        color: #fff;
+      }
+      .v200-sliders-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+        gap: 7px 12px;
+        margin-top: 6px;
+      }
+      .v200-slider-item {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        font-size: 11.5px;
+        color: #cfe3f8;
+      }
+      .v200-slider-item label {
+        display: flex;
+        justify-content: space-between;
+        font-weight: 700;
+      }
+      .v200-slider-item input[type=range] {
+        width: 100%;
+        accent-color: #3df4ff;
+        height: 22px;
+        cursor: pointer;
+      }
+      .v200-toggles-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+        gap: 6px;
+        margin-top: 8px;
+      }
+      .v200-toggle {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        padding: 6px 8px;
+        border-radius: 6px;
+        border: 1px solid rgba(86, 130, 178, 0.35);
+        background: rgba(15, 25, 42, 0.8);
+        font-size: 11.5px;
+        font-weight: 700;
+        color: #d9ebff;
+        cursor: pointer;
+        user-select: none;
+        touch-action: manipulation;
+      }
+      .v200-toggle input { width: 16px; height: 16px; accent-color: #5be068; }
+      .v200-cap-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        margin-top: 8px;
+        font-size: 11.5px;
+        font-weight: 700;
+        color: #ffd978;
+      }
+      .v200-submodal {
+        position: fixed;
+        inset: 0;
+        z-index: 98000;
+        background: rgba(5, 9, 16, 0.88);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 12px;
+      }
+      .v200-submodal-card {
+        width: 100%;
+        max-width: 720px;
+        max-height: 92vh;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        background: linear-gradient(180deg, #131e30, #0c1422);
+        border: 2px solid #3df4ff;
+        border-radius: 10px;
+        padding: 14px;
+        color: #eef6ff;
+      }
+      .v200-hero-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 10px;
+        margin: 12px 0;
+      }
+      .v200-hero-card {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        padding: 10px;
+        border-radius: 8px;
+        border: 2px solid #35547a;
+        background: rgba(16, 26, 44, 0.94);
+        cursor: pointer;
+        text-align: center;
+        touch-action: manipulation;
+        transition: transform 0.1s ease, border-color 0.1s ease;
+      }
+      .v200-hero-card.selected {
+        border-color: #ffd35c;
+        background: linear-gradient(180deg, rgba(40, 56, 86, 0.96), rgba(22, 34, 54, 0.98));
+        transform: translateY(-2px);
+      }
+      .v200-hero-ico { font-size: 32px; line-height: 1.1; }
+      .v200-hero-name { font-size: 13px; font-weight: 800; color: #fff; }
+      .v200-hero-role { font-size: 10.5px; color: #8beeff; font-weight: 700; }
+      .v200-hero-stats { font-size: 10.5px; color: #cde0f5; line-height: 1.45; background: rgba(8,14,24,0.65); border-radius: 5px; padding: 5px; }
+      .v200-hero-skill { font-size: 10.5px; color: #ffd978; line-height: 1.35; }
       @media (max-width: 600px) {
         .v200-shell { max-height: 96vh; }
         .v200-list { grid-template-columns: 1fr; }
         .v200-head { padding: 10px; }
         .v200-body { padding: 10px; }
+        .v200-hero-grid { grid-template-columns: repeat(2, 1fr); gap: 7px; }
       }
     `;
     document.head.appendChild(css);
@@ -977,6 +1259,226 @@
     return ov;
   }
 
+  function buildWorldPropsFormHtml(prefix, cfg, openByDefault) {
+    const presetId = (cfg && PRESETS[cfg.preset]) ? cfg.preset : 'standard';
+    const r = normalizeRates(cfg && cfg.rates, presetId);
+    const s = normalizeSettings(cfg && cfg.settings, presetId);
+    const sliderRow = (key, label, min, max, step, val) => `
+      <div class="v200-slider-item">
+        <label><span>${label}</span><b id="${prefix}-val-${key}" style="color:#7ef2ff">${Number(val).toFixed(2).replace(/\.00$/, '.0')}x</b></label>
+        <input type="range" id="${prefix}-r-${key}" min="${min}" max="${max}" step="${step}" value="${val}">
+      </div>`;
+    return `
+      <details class="v200-props-wrap" ${openByDefault ? 'open' : ''}>
+        <summary>⚙ Thuộc Tính Hoạt Động Thế Giới (${escHtml(getPresetDef(presetId).label)}) — nhấn để mở/thu gọn</summary>
+        <div class="v200-preset-row" data-pre-wrap="${prefix}">
+          ${['relaxed', 'standard', 'challenge', 'custom'].map(pid =>
+            `<button type="button" class="v200-preset-btn ${presetId === pid ? 'active' : ''}" data-pre-id="${pid}">${PRESETS[pid].label}</button>`
+          ).join('')}
+        </div>
+        <div class="v200-sliders-grid">
+          ${sliderRow('exp', '📈 Hệ số EXP', 0.5, 5.0, 0.1, r.exp)}
+          ${sliderRow('harvest', '🪓 Hệ số Thu hoạch', 0.5, 5.0, 0.1, r.harvest)}
+          ${sliderRow('tame', '🍖 Tốc độ Thuần hóa', 0.5, 5.0, 0.1, r.tame)}
+          ${sliderRow('breed', '🥚 Ấp trứng & Trưởng thành', 0.5, 5.0, 0.1, r.breed)}
+          ${sliderRow('wildDmg', '🦖 Sát thương Quái hoang', 0.5, 2.5, 0.05, r.wildDmg)}
+          ${sliderRow('playerDmg', '⚔️ Sát thương Người/Thú', 0.5, 2.5, 0.05, r.playerDmg)}
+          ${sliderRow('drain', '🍗 Tốc độ đói & thể lực', 0.5, 2.0, 0.05, r.drain)}
+        </div>
+        <div class="v200-cap-row">
+          <span>👑 Trần cấp quái tối đa:</span>
+          <select id="${prefix}-s-wildMaxLevel" class="v200-select" style="flex:0 0 120px;min-width:100px">
+            ${ALLOWED_WILD_CAPS.map(c => `<option value="${c}" ${s.wildMaxLevel === c ? 'selected' : ''}>Lv.${c}</option>`).join('')}
+          </select>
+        </div>
+        <div class="v200-toggles-grid">
+          <label class="v200-toggle"><input type="checkbox" id="${prefix}-s-keepInvOnDeath" ${s.keepInvOnDeath ? 'checked' : ''}> 🎒 Giữ đồ khi chết</label>
+          <label class="v200-toggle"><input type="checkbox" id="${prefix}-s-harshWeather" ${s.harshWeather ? 'checked' : ''}> ⛈ Thời tiết khắc nghiệt</label>
+          <label class="v200-toggle"><input type="checkbox" id="${prefix}-s-worldEvents" ${s.worldEvents ? 'checked' : ''}> 🌕 Sự kiện Thế Giới</label>
+          <label class="v200-toggle"><input type="checkbox" id="${prefix}-s-instantRespawn" ${s.instantRespawn ? 'checked' : ''}> ⚡ Hồi sinh tức thì</label>
+        </div>
+      </details>`;
+  }
+
+  function readWorldPropsForm(container, prefix) {
+    const num = (id, fb) => {
+      const el = container.querySelector(`#${prefix}-r-${id}`);
+      return el ? Number(el.value) : fb;
+    };
+    const chk = (id, fb) => {
+      const el = container.querySelector(`#${prefix}-s-${id}`);
+      return el ? !!el.checked : fb;
+    };
+    const activePre = container.querySelector(`[data-pre-wrap="${prefix}"] .v200-preset-btn.active`);
+    const capEl = container.querySelector(`#${prefix}-s-wildMaxLevel`);
+    const presetId = activePre ? activePre.dataset.preId : 'standard';
+    return {
+      preset: presetId,
+      rates: normalizeRates({
+        exp: num('exp', 1),
+        harvest: num('harvest', 1),
+        tame: num('tame', 1),
+        breed: num('breed', 1),
+        wildDmg: num('wildDmg', 1),
+        playerDmg: num('playerDmg', 1),
+        drain: num('drain', 1)
+      }, presetId),
+      settings: normalizeSettings({
+        wildMaxLevel: capEl ? Number(capEl.value) : 500,
+        keepInvOnDeath: chk('keepInvOnDeath', true),
+        harshWeather: chk('harshWeather', true),
+        worldEvents: chk('worldEvents', true),
+        instantRespawn: chk('instantRespawn', false)
+      }, presetId)
+    };
+  }
+
+  function bindWorldPropsForm(container, prefix) {
+    const wrap = container.querySelector(`[data-pre-wrap="${prefix}"]`);
+    if (!wrap) return;
+    const sumEl = wrap.closest('details') && wrap.closest('details').querySelector('summary');
+    const setActivePreset = (pid) => {
+      wrap.querySelectorAll('.v200-preset-btn').forEach(b => b.classList.toggle('active', b.dataset.preId === pid));
+      if (sumEl) sumEl.textContent = `⚙ Thuộc Tính Hoạt Động Thế Giới (${getPresetDef(pid).label}) — nhấn để mở/thu gọn`;
+    };
+    const applyPresetValues = (pid) => {
+      const pr = PRESETS[pid];
+      if (!pr || pid === 'custom') return;
+      Object.keys(pr.rates).forEach(k => {
+        const el = container.querySelector(`#${prefix}-r-${k}`);
+        const lbl = container.querySelector(`#${prefix}-val-${k}`);
+        if (el) el.value = pr.rates[k];
+        if (lbl) lbl.textContent = `${Number(pr.rates[k]).toFixed(2).replace(/\.00$/, '.0')}x`;
+      });
+      const capEl = container.querySelector(`#${prefix}-s-wildMaxLevel`);
+      if (capEl) capEl.value = pr.settings.wildMaxLevel;
+      ['keepInvOnDeath', 'harshWeather', 'worldEvents', 'instantRespawn'].forEach(k => {
+        const el = container.querySelector(`#${prefix}-s-${k}`);
+        if (el) el.checked = !!pr.settings[k];
+      });
+    };
+    wrap.querySelectorAll('.v200-preset-btn').forEach(btn => {
+      btn.onclick = () => {
+        const pid = btn.dataset.preId;
+        setActivePreset(pid);
+        applyPresetValues(pid);
+      };
+    });
+    Object.keys(DEFAULT_RATES).forEach(k => {
+      const el = container.querySelector(`#${prefix}-r-${k}`);
+      const lbl = container.querySelector(`#${prefix}-val-${k}`);
+      if (el) {
+        el.oninput = () => {
+          if (lbl) lbl.textContent = `${Number(el.value).toFixed(2).replace(/\.00$/, '.0')}x`;
+          setActivePreset('custom');
+        };
+      }
+    });
+    ['wildMaxLevel', 'keepInvOnDeath', 'harshWeather', 'worldEvents', 'instantRespawn'].forEach(k => {
+      const el = container.querySelector(`#${prefix}-s-${k}`);
+      if (el) el.onchange = () => setActivePreset('custom');
+    });
+  }
+
+  function openWorldPropsEditorModal(account, world) {
+    if (typeof document === 'undefined' || !world) return;
+    injectStyles();
+    const old = document.getElementById('v200-props-modal');
+    if (old) old.remove();
+    const modal = document.createElement('div');
+    modal.id = 'v200-props-modal';
+    modal.className = 'v200-submodal';
+    modal.innerHTML = `
+      <div class="v200-submodal-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
+          <h3 style="margin:0;color:#ffd978;font-size:15px">⚙ Thuộc Tính Thế Giới: ${escHtml(world.name)}</h3>
+          <button type="button" class="v200-btn danger" id="v200-pm-close">✕</button>
+        </div>
+        ${buildWorldPropsFormHtml('v200edit', world, true)}
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
+          <button type="button" class="v200-btn" id="v200-pm-cancel">Hủy</button>
+          <button type="button" class="v200-btn play" id="v200-pm-save">💾 Lưu Thuộc Tính</button>
+        </div>
+      </div>`;
+    document.body.appendChild(modal);
+    bindWorldPropsForm(modal, 'v200edit');
+    const close = () => modal.remove();
+    modal.querySelector('#v200-pm-close').onclick = close;
+    modal.querySelector('#v200-pm-cancel').onclick = close;
+    modal.querySelector('#v200-pm-save').onclick = () => {
+      const cfg = readWorldPropsForm(modal, 'v200edit');
+      updateWorldConfig(account.username, world.id, cfg);
+      showMiniToast(`✅ Đã lưu thuộc tính thế giới "${world.name}" (${getPresetDef(cfg.preset).label})!`, 'good');
+      close();
+      renderWorldOverlay(account);
+    };
+  }
+
+  function openHeroPickerModal(account, world, onChosen) {
+    if (typeof document === 'undefined') { if (onChosen) onChosen('hunter'); return; }
+    injectStyles();
+    const heroes = Array.isArray(KNG.HEROES) && KNG.HEROES.length ? KNG.HEROES : [
+      { id: 'hunter', name: 'Thợ Săn Rừng Sâu', desc: 'Cung thủ linh hoạt', baseBonus: { hp: 20, sta: 30, atk: 5, spd: 8 }, skill: { name: 'Mũi Tên Xuyên Phá', desc: 'Bắn mạnh' } },
+      { id: 'beastmaster', name: 'Bậc Thầy Thuần Thú', desc: 'Dẫn đàn thú', baseBonus: { hp: 35, sta: 25, atk: 3, spd: 4 }, skill: { name: 'Hiệu Lệnh Bầy Đàn', desc: 'Cường hóa thú' } },
+      { id: 'engineer', name: 'Kỹ Sư Cơ Khí', desc: 'Chế tạo & trụ bắn', baseBonus: { hp: 25, sta: 20, atk: 4, spd: 3 }, skill: { name: 'Ụ Súng Tự Động', desc: 'Đặt trụ bắn' } },
+      { id: 'vanguard', name: 'Chiến Binh Thiết Giáp', desc: 'Tiên phong chống chịu', baseBonus: { hp: 70, sta: 20, atk: 6, spd: 0 }, skill: { name: 'Xung Kích Khiên Thép', desc: 'Chắn sát thương' } }
+    ];
+    let selectedId = heroes[0].id;
+    const old = document.getElementById('v200-hero-modal');
+    if (old) old.remove();
+    const modal = document.createElement('div');
+    modal.id = 'v200-hero-modal';
+    modal.className = 'v200-submodal';
+    const renderCards = () => heroes.map(h => {
+      const bb = h.baseBonus || {};
+      const ico = HERO_ICONS[h.id] || '🧙';
+      const role = HERO_ROLES[h.id] || h.desc || '';
+      const skName = (h.skill && h.skill.name) || 'Kỹ năng riêng';
+      const skDesc = (h.skill && h.skill.desc) || '';
+      return `
+        <div class="v200-hero-card ${selectedId === h.id ? 'selected' : ''}" data-hid="${escHtml(h.id)}">
+          <div class="v200-hero-ico">${ico}</div>
+          <div class="v200-hero-name">${escHtml(h.name)}</div>
+          <div class="v200-hero-role">${escHtml(role)}</div>
+          <div class="v200-hero-stats">
+            ❤️ HP: <b>${100 + (bb.hp || 0)}</b> • ⚡ TL: <b>${100 + (bb.sta || 0)}</b><br>
+            ⚔️ ATK: <b>${10 + (bb.atk || 0)}</b> • 👟 Tốc: <b>${150 + Math.round((bb.spd || 0) * 3.5)}</b>
+          </div>
+          <div class="v200-hero-skill"><b>✨ ${escHtml(skName)}</b>${skDesc ? '<br>' + escHtml(skDesc) : ''}</div>
+        </div>`;
+    }).join('');
+    modal.innerHTML = `
+      <div class="v200-submodal-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <h3 style="margin:0;color:#7ef2ff;font-size:15.5px">⚔️ CHỌN 1 TRONG 4 TƯỚNG KHỞI ĐẦU</h3>
+          <button type="button" class="v200-btn danger" id="v200-hp-close">✕</button>
+        </div>
+        <div style="font-size:11.5px;color:#b8d0ea;margin-top:4px">Thế giới: <b style="color:#ffd978">${escHtml(world.name)}</b> • Bạn vẫn có thể mở khóa &amp; đổi tướng sau tại Đài Chuyển Chức ở Doanh Trại.</div>
+        <div class="v200-hero-grid" id="v200-hero-grid">${renderCards()}</div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px">
+          <button type="button" class="v200-btn" id="v200-hp-cancel">Quay Lại</button>
+          <button type="button" class="v200-btn play" style="min-height:42px;padding:8px 18px;font-size:13px" id="v200-hp-confirm">🚀 Chọn &amp; Bắt Đầu</button>
+        </div>
+      </div>`;
+    document.body.appendChild(modal);
+    const bindCards = () => {
+      modal.querySelectorAll('.v200-hero-card').forEach(card => {
+        card.onclick = () => {
+          selectedId = card.dataset.hid;
+          modal.querySelectorAll('.v200-hero-card').forEach(c => c.classList.toggle('selected', c.dataset.hid === selectedId));
+        };
+      });
+    };
+    bindCards();
+    const close = () => modal.remove();
+    modal.querySelector('#v200-hp-close').onclick = close;
+    modal.querySelector('#v200-hp-cancel').onclick = close;
+    modal.querySelector('#v200-hp-confirm').onclick = () => {
+      close();
+      if (onChosen) onChosen(selectedId);
+    };
+  }
+
   function renderWorldOverlay(account) {
     const ov = ensureOverlayEl();
     if (!ov || !account) return;
@@ -988,20 +1490,27 @@
     const multiWorlds = worlds.filter(w => w.mode === 'multi_host' || w.mode === 'multi_join');
     const dispName = account.isGuest ? 'Khách (Offline)' : (account.isAdmin ? `[GM] ${account.username}` : account.username);
 
+    const summarizeRates = (w) => {
+      const r = normalizeRates(w.rates, w.preset);
+      const s = normalizeSettings(w.settings, w.preset);
+      return `EXP ${r.exp}x • Thu ${r.harvest}x • Thuần ${r.tame}x • Ấp ${r.breed}x • Trần Lv.${s.wildMaxLevel}${s.keepInvOnDeath ? '' : ' • Rơi đồ'}`;
+    };
+
     const renderSingleCard = (w) => {
       const m = readWorldSaveMeta(w.saveKey);
       const pr = getPresetDef(w.preset);
       const metaText = m.hasData
         ? `Lv.${m.lv} • 🐾 ${m.petCount} thú • Lưu: ${formatRelativeTime(m.savedAt || w.lastPlayedAt)}`
-        : `Thế giới mới • Chưa tạo nhân vật`;
+        : `Thế giới mới • Sẽ chọn 1 trong 4 tướng khi vào`;
       return `<div class="v200-card" data-wid="${escHtml(w.id)}">
         <div class="v200-card-top">
           <div class="v200-card-name">🏕️ ${escHtml(w.name)}</div>
           <div class="v200-badges"><span class="v200-badge">${escHtml(pr.label)}</span></div>
         </div>
-        <div class="v200-meta">${escHtml(metaText)}</div>
+        <div class="v200-meta">${escHtml(metaText)}<br><span style="color:#8ecae6">${escHtml(summarizeRates(w))}</span></div>
         <div class="v200-actions">
           <button type="button" class="v200-btn play" data-wact="play" data-wid="${escHtml(w.id)}">▶ Vào Chơi</button>
+          <button type="button" class="v200-btn gold" data-wact="props" data-wid="${escHtml(w.id)}">⚙ Thuộc tính</button>
           <button type="button" class="v200-btn" data-wact="rename" data-wid="${escHtml(w.id)}">✏️ Đổi Tên</button>
           <button type="button" class="v200-btn cyan" data-wact="backup" data-wid="${escHtml(w.id)}">💾 Sao Lưu</button>
           <button type="button" class="v200-btn cyan" data-wact="clone" data-wid="${escHtml(w.id)}">📋 Nhân Bản</button>
@@ -1016,20 +1525,21 @@
       const isHost = w.mode === 'multi_host';
       const metaText = m.hasData
         ? `Lv.${m.lv} • 🐾 ${m.petCount} thú • Lưu: ${formatRelativeTime(m.savedAt || w.lastPlayedAt)}`
-        : `Phòng mới • Sẵn sàng kết nối P2P`;
+        : `Phòng mới • Sẽ chọn 1 trong 4 tướng khi vào`;
       return `<div class="v200-card" data-wid="${escHtml(w.id)}">
         <div class="v200-card-top">
           <div class="v200-card-name">🌐 ${escHtml(w.name)}</div>
           <div class="v200-badges">
-            <span class="v200-badge ${isHost ? 'host' : 'join'}">${isHost ? 'HOST' : 'JOIN'}</span>
+            <span class="v200-badge ${isHost ? 'host' : 'join'}">${isHost ? 'CHỦ PHÒNG' : 'THAM GIA'}</span>
             <span class="v200-badge code">${escHtml(w.roomCode)}</span>
             <span class="v200-badge">${escHtml(pr.label)}</span>
           </div>
         </div>
-        <div class="v200-meta">${escHtml(metaText)}</div>
+        <div class="v200-meta">${escHtml(metaText)}${isHost ? `<br><span style="color:#8ecae6">${escHtml(summarizeRates(w))}</span>` : ''}</div>
         <div class="v200-actions">
           <button type="button" class="v200-btn play" data-wact="play" data-wid="${escHtml(w.id)}">${isHost ? '🚀 Mở Phòng' : '🔗 Vào Phòng'}</button>
           <button type="button" class="v200-btn gold" data-wact="copy" data-code="${escHtml(w.roomCode)}">📋 Copy Mã</button>
+          ${isHost ? `<button type="button" class="v200-btn gold" data-wact="props" data-wid="${escHtml(w.id)}">⚙ Thuộc tính</button>` : ''}
           ${isHost ? `<button type="button" class="v200-btn cyan" data-wact="backup" data-wid="${escHtml(w.id)}">💾 Sao Lưu</button>` : ''}
           <button type="button" class="v200-btn" data-wact="rename" data-wid="${escHtml(w.id)}">✏️ Đổi Tên</button>
           <button type="button" class="v200-btn danger" data-wact="delete" data-wid="${escHtml(w.id)}">🗑️ Xóa</button>
@@ -1042,13 +1552,9 @@
         <div class="v200-panel-title">+ Tạo Thế Giới Đơn Mới (Offline 100%)</div>
         <div class="v200-form-row">
           <input id="v200-sp-name" class="v200-input" type="text" maxlength="44" placeholder="Nhập tên thế giới (VD: Đảo Rồng Sinh Tồn)...">
-          <select id="v200-sp-preset" class="v200-select">
-            <option value="normal">Chuẩn 1x (EXP/Thu thập/Thuần hóa 1x)</option>
-            <option value="casual">Thư Giãn 2x (EXP/Thu thập/Thuần hóa 2x)</option>
-            <option value="hardcore">Hardcore 0.8x (Thử thách sinh tồn)</option>
-          </select>
-          <button type="button" id="v200-sp-create" class="v200-btn play">+ Tạo &amp; Vào Chơi</button>
+          <button type="button" id="v200-sp-create" class="v200-btn play" style="min-height:38px">+ Tạo &amp; Vào Chơi</button>
         </div>
+        ${buildWorldPropsFormHtml('v200sp', { preset: 'standard' }, false)}
       </div>
       <div class="v200-panel">
         <div class="v200-panel-title">Danh Sách Thế Giới Chơi Đơn (${singleWorlds.length})</div>
@@ -1066,18 +1572,14 @@
           <input id="v200-mp-name" class="v200-input" type="text" maxlength="44" placeholder="Tên thế giới Multiplayer...">
           <input id="v200-mp-code" class="v200-input v200-code-inp" type="text" maxlength="6" value="${defaultCode}" placeholder="MÃ 6 KÝ TỰ">
           <button type="button" id="v200-mp-gencode" class="v200-btn" title="Tạo mã ngẫu nhiên">🎲</button>
-          <select id="v200-mp-preset" class="v200-select">
-            <option value="normal">Chuẩn 1x</option>
-            <option value="casual">Thư Giãn 2x</option>
-            <option value="hardcore">Hardcore 0.8x</option>
-          </select>
           <select id="v200-mp-respawn" class="v200-select" title="Thời gian chờ hồi sinh">
             <option value="0">Chờ hồi sinh: Tức thì (0s)</option>
             <option value="5" selected>Chờ hồi sinh: 5 giây</option>
             <option value="10">Chờ hồi sinh: 10 giây</option>
           </select>
-          <button type="button" id="v200-mp-host" class="v200-btn play">🚀 Mở Phòng &amp; Vào Game</button>
+          <button type="button" id="v200-mp-host" class="v200-btn play" style="min-height:38px">🚀 Mở Phòng &amp; Vào Game</button>
         </div>
+        ${buildWorldPropsFormHtml('v200mp', { preset: 'standard' }, false)}
       </div>
       <div class="v200-panel">
         <div class="v200-panel-title">🔗 Tham Gia Thế Giới Bạn Bè (Join)</div>
@@ -1174,13 +1676,17 @@
       };
     }
 
+    // Gắn sự kiện bộ thuộc tính thế giới trong form tạo mới
+    bindWorldPropsForm(ov, 'v200sp');
+    bindWorldPropsForm(ov, 'v200mp');
+
     // Tạo thế giới Chơi Đơn mới
     const btnSpCreate = ov.querySelector('#v200-sp-create');
     if (btnSpCreate) {
       btnSpCreate.onclick = () => {
         const nameEl = ov.querySelector('#v200-sp-name');
-        const preEl = ov.querySelector('#v200-sp-preset');
-        const w = createSingleWorld(account.username, nameEl ? nameEl.value : '', preEl ? preEl.value : 'normal');
+        const cfg = readWorldPropsForm(ov, 'v200sp');
+        const w = createSingleWorld(account.username, nameEl ? nameEl.value : '', cfg.preset, cfg);
         launchWorld(account, w);
       };
     }
@@ -1200,15 +1706,15 @@
       btnMpHost.onclick = () => {
         const nameEl = ov.querySelector('#v200-mp-name');
         const codeEl = ov.querySelector('#v200-mp-code');
-        const preEl = ov.querySelector('#v200-mp-preset');
         const rspEl = ov.querySelector('#v200-mp-respawn');
         const rawCode = cleanRoomCode(codeEl ? codeEl.value : '');
         if (codeEl && codeEl.value.trim() && rawCode.length !== 6) {
           showMiniToast('Mã phòng phải gồm đúng 6 ký tự chữ/số (hoặc để trống tự sinh)!', 'bad');
           return;
         }
-        const respawnDelaySec = rspEl ? Number(rspEl.value) : 5;
-        const w = createMultiHostWorld(account.username, nameEl ? nameEl.value : '', rawCode, preEl ? preEl.value : 'normal', respawnDelaySec);
+        const cfg = readWorldPropsForm(ov, 'v200mp');
+        const respawnDelaySec = cfg.settings.instantRespawn ? 0 : (rspEl ? Number(rspEl.value) : 5);
+        const w = createMultiHostWorld(account.username, nameEl ? nameEl.value : '', rawCode, cfg.preset, respawnDelaySec, cfg);
         launchWorld(account, w);
       };
     }
@@ -1244,6 +1750,8 @@
 
         if (act === 'play') {
           launchWorld(account, target);
+        } else if (act === 'props') {
+          openWorldPropsEditorModal(account, target);
         } else if (act === 'backup') {
           exportWorldBackup(account.username, wid);
         } else if (act === 'rename') {
@@ -1464,6 +1972,12 @@
     createMultiHostWorld,
     upsertMultiJoinWorld,
     renameWorld,
+    updateWorldConfig,
+    openWorldPropsEditorModal,
+    openHeroPickerModal,
+    normalizeWorldConfig,
+    DEFAULT_RATES,
+    DEFAULT_SETTINGS,
     getWorldAdmins,
     setWorldAdmins,
     getWorldRespawnDelay,

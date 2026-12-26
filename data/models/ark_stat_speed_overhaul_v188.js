@@ -59,7 +59,7 @@
 
     // Cấp độ thú hoang
     DEFAULT_WILD_MAX_LEVEL: 500,
-    WILD_LEVEL_PRESETS: [500, 600, 800, 1000, 1500],
+    WILD_LEVEL_PRESETS: [150, 300, 450, 500, 600, 800, 1000, 1500],
     ELITE_OVERCAP_MULT: 1.20, // Tinh Anh / Biến dị Nguyên tố vượt trần nhẹ +20%
 
     // Tốc độ chuẩn người chơi (px/s)
@@ -125,6 +125,10 @@
   // 2. HÀM CẤP ĐỘ NGƯỜI CHƠI (Lv.300 -> Lv.500) & ĐƯỜNG CONG EXP MƯỢT
   // ============================================================================
   function getDynamicWildMaxLevel(stateRef) {
+    const aw = KNG.ActiveWorld;
+    if (aw && aw.settings && Number(aw.settings.wildMaxLevel) > 0) {
+      return Math.max(100, Math.min(2000, Math.round(Number(aw.settings.wildMaxLevel))));
+    }
     const st = stateRef || _liveState;
     const raw = (st && st.settings && Number(st.settings.wildMaxLevel)) || Number(KNG.MAX_WILD_LEVEL) || CONFIG.DEFAULT_WILD_MAX_LEVEL;
     return Math.max(100, Math.min(2000, Math.round(raw)));
@@ -157,41 +161,32 @@
     return Math.min(CONFIG.ABSOLUTE_MAX_LEVEL, CONFIG.BASE_MAX_LEVEL + seen.size * CONFIG.BOSS_ASCENSION_BONUS);
   }
 
-  // Đường cong EXP mượt từ Lv.1 -> Lv.500 (không nhảy vọt phi lý ở giai đoạn 300-500)
+  // Đường cong EXP mượt từ Lv.1 -> Lv.500 (đồng bộ v2.3.6)
   function getPlayerExpRequiredV188(level) {
     const lv = Math.max(1, Math.floor(Number(level) || 1));
     if (lv >= CONFIG.ABSOLUTE_MAX_LEVEL) return Infinity;
-    if (lv <= 20) {
-      return Math.round(45 + Math.pow(lv, 1.52) * 12);
-    }
-    if (lv <= 100) {
-      return Math.round(6.5 * Math.pow(lv, 1.84) + lv * 14);
-    }
+    if (typeof KNG.getPlayerExpRequired === 'function') return KNG.getPlayerExpRequired(lv);
     if (lv <= 300) {
-      const base100 = 6.5 * Math.pow(100, 1.84) + 1400;
-      const d = lv - 100;
-      return Math.round(base100 + d * 420 + Math.pow(d, 1.62) * 18);
+      return Math.round(88 + 26 * lv + 6.25 * lv * lv + 0.0155 * lv * lv * lv);
     }
-    // Giai đoạn đột phá Ascension Lv.301 -> Lv.500
-    const base300 = getPlayerExpRequiredV188(300);
-    const d3 = lv - 300;
-    return Math.round(base300 + d3 * 980 + Math.pow(d3, 1.55) * 32);
+    const b300 = 88 + 26 * 300 + 6.25 * 300 * 300 + 0.0155 * 300 * 300 * 300;
+    const d = lv - 300;
+    return Math.round(b300 + d * 5500 + d * d * 18);
   }
 
-  // Đường cong EXP thú thuần từ +0 -> +300 cấp cày
+  // Đường cong EXP thú thuần từ +0 -> +300 cấp cày (đồng bộ v2.3.6)
   function getPetDomesticExpRequiredV188(domesticLvl, maxCap) {
     const cap = Math.max(1, Math.floor(Number(maxCap) || CONFIG.MAX_DOMESTIC_LEVELS));
     const d = Math.max(0, Math.floor(Number(domesticLvl) || 0));
     if (d >= cap) return Infinity;
-    if (d < 60) {
-      return Math.round(18 + Math.pow(d + 1, 1.85) * 8.5 + d * 14);
+    if (typeof KNG.getPetExpRequired === 'function') return KNG.getPetExpRequired(d, cap);
+    const s = d + 1;
+    if (s <= 250) {
+      return Math.round(70 + 20 * s + 4.8 * s * s + 0.011 * s * s * s);
     }
-    if (d < 160) {
-      const d1 = d - 60;
-      return Math.round(17500 + d1 * 480 + Math.pow(d1, 1.68) * 14);
-    }
-    const d2 = d - 160;
-    return Math.round(102000 + d2 * 960 + Math.pow(d2, 1.58) * 24);
+    const b250 = 70 + 20 * 250 + 4.8 * 250 * 250 + 0.011 * 250 * 250 * 250;
+    const x = s - 250;
+    return Math.round(b250 + x * 4200 + x * x * 14);
   }
 
   // ============================================================================

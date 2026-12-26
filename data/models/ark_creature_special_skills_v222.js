@@ -44,8 +44,8 @@
       desc: 'Tăng +25% Sát Thương cho chủ và đồng minh trong 320px suốt 10s.'
     },
     giganotosaurus: {
-      id: 'giga_rage', name: 'Gầm Cuồng Nộ', icon: '💢', cd: 18, aiCd: 19, staCost: 30,
-      color: '#ff4757', range: 300, category: 'buff_atk',
+      id: 'giga_rage', name: 'Gầm Cuồng Nộ', icon: '💢', cd: 16, aiCd: 17, staCost: 30,
+      color: '#ff4757', range: 300, minRange: 0, category: 'buff_atk',
       desc: 'Tăng +35% Sát Thương & +15% tốc đánh trong 8s cho đồng minh trong 300px.'
     },
     // BUFF GIẢM SÁT THƯƠNG ĐỒNG MINH
@@ -67,80 +67,80 @@
     },
     swamp_spider: {
       id: 'spider_veil', name: 'Ẩn Thân Độc Ảnh', icon: '🕷️', cd: 14, aiCd: 15, staCost: 22,
-      color: '#9eff57', range: 240, category: 'stealth',
+      color: '#9eff57', range: 270, minRange: 0, category: 'stealth',
       desc: 'Tàng hình 4s, đòn kế tiếp gây 1.7x Sát Thương kèm Độc nặng.'
     },
     // DỊCH CHUYỂN TỨC THỜI
     chrono_raptor: {
       id: 'chrono_blink', name: 'Bước Nhảy Thời Không', icon: '⏱️', cd: 10, aiCd: 11, staCost: 22,
-      color: '#2ae8ff', range: 280, category: 'blink',
-      desc: 'Dịch chuyển tới cạnh mục tiêu (≤280px), để lại dư ảnh xanh & chém 1.8x ST.'
+      color: '#2ae8ff', range: 280, minRange: 0, category: 'blink',
+      desc: 'Dịch chuyển tới cạnh mục tiêu (≤280px), để lại dư ảnh xanh & chém 1.65x ST.'
     },
     griffin: {
       id: 'griffin_dive', name: 'Lao Bổ Không Gian', icon: '🦅', cd: 11, aiCd: 12, staCost: 24,
-      color: '#ffe169', range: 300, category: 'blink',
+      color: '#ffe169', range: 300, minRange: 0, category: 'blink',
       desc: 'Lướt chớp nhoáng 300px tạo sóng xung kích diện rộng.'
     },
     // BẮN TIA NĂNG LƯỢNG
     aether_rex: {
       id: 'aether_beam', name: 'Tia Hủy Diệt Aether', icon: '⚡', cd: 12, aiCd: 13, staCost: 34,
-      color: '#2ae8ff', range: 460, category: 'beam',
-      desc: 'Tia năng lượng 460px xuyên thẳng gây 2.4x ATK & trừ 20% giáp địch (6s).'
+      color: '#2ae8ff', range: 390, minRange: 0, category: 'beam',
+      desc: 'Tia năng lượng 390px xuyên thẳng gây 2.4x ATK & trừ 20% giáp địch (6s).'
     },
     mecha_spino: {
       id: 'plasma_beam', name: 'Tia Plasma Hạt Nhân', icon: '☢️', cd: 11, aiCd: 12, staCost: 32,
-      color: '#00f7ff', range: 420, category: 'beam',
-      desc: 'Tia plasma 420px xuyên mục tiêu gây 2.1x ATK, sốc điện & làm chậm.'
+      color: '#00f7ff', range: 370, minRange: 0, category: 'beam',
+      desc: 'Tia plasma 370px xuyên mục tiêu gây 2.1x ATK, sốc điện & làm chậm.'
     },
     recon_drone: {
       id: 'laser_scan', name: 'Tia Quét Laser', icon: '📡', cd: 9, aiCd: 10, staCost: 20,
-      color: '#ff5e7e', range: 400, category: 'beam',
-      desc: 'Tia laser 400px đánh dấu mục tiêu (+15% ST nhận vào suốt 8s).'
+      color: '#ff5e7e', range: 300, minRange: 0, category: 'beam',
+      desc: 'Tia laser 300px đánh dấu mục tiêu (+15% ST nhận vào suốt 8s).'
     },
     // KHỐNG CHẾ & HIỆU ỨNG BẤT LỢI
     pachy: {
       id: 'pachy_stun', name: 'Húc Sọ Choáng Váng', icon: '💥', cd: 11, aiCd: 12, staCost: 20,
-      color: '#ffd27d', range: 170, category: 'cc',
-      desc: 'Gây 1.5x ATK & làm choáng 2.2s (Boss giảm 50% + 6s kháng lặp).'
+      color: '#ffd27d', range: 170, minRange: 0, category: 'cc',
+      desc: 'Gây 1.5x ATK & làm choáng 1.3s (quái thường miễn choáng 3.5s, Boss 6s).'
     },
     electric_ray: {
       id: 'ray_shock', name: 'Phóng Điện Tê Liệt', icon: '⚡', cd: 12, aiCd: 13, staCost: 22,
-      color: '#ffe545', range: 190, category: 'cc',
-      desc: 'Choáng 2.5s kèm sốc điện & mở Điện Trường trong 5s.'
+      color: '#ffe545', range: 190, minRange: 0, category: 'cc',
+      desc: 'Choáng 1.4s kèm sốc điện & mở Điện Trường trong 5s.'
     },
     ankylosaurus: {
       id: 'anky_shatter', name: 'Chùy Đuôi Vỡ Giáp', icon: '🔨', cd: 12, aiCd: 13, staCost: 24,
-      color: '#f5b041', range: 175, category: 'cc',
-      desc: 'Choáng 2.0s & làm vỡ 25% giáp địch trong 6s.'
+      color: '#f5b041', range: 175, minRange: 0, category: 'cc',
+      desc: 'Choáng 1.3s & làm vỡ 25% giáp địch trong 6s.'
     },
     tusoteuthis: {
       id: 'tuso_crush', name: 'Xúc Tu Hút Huyết', icon: '🦑', cd: 14, aiCd: 15, staCost: 26,
-      color: '#c46bff', range: 210, category: 'cc',
-      desc: 'Choáng 2.5s & hồi lại 15% Máu tối đa.'
+      color: '#c46bff', range: 210, minRange: 0, category: 'cc',
+      desc: 'Choáng 1.5s & hồi lại 15% Máu tối đa.'
     },
     dilo: {
       id: 'dilo_venom', name: 'Nọc Độc Mù Mắt', icon: '☠️', cd: 10, aiCd: 11, staCost: 16,
-      color: '#8cff42', range: 260, category: 'debuff',
+      color: '#8cff42', range: 250, minRange: 0, category: 'debuff',
       desc: 'Phun độc làm chậm & rút máu kẻ địch.'
     },
     emperor_scorp: {
       id: 'scorp_sting', name: 'Ngòi Độc Hoàng Đế', icon: '🦂', cd: 11, aiCd: 12, staCost: 20,
-      color: '#b8ff38', range: 185, category: 'debuff',
+      color: '#b8ff38', range: 185, minRange: 0, category: 'debuff',
       desc: 'Chích độc nặng 3 tầng kèm sát thương bùng nổ.'
     },
     ice_wyvern: {
       id: 'wyvern_blizzard', name: 'Bão Tuyết Vĩnh Cửu', icon: '❄️', cd: 15, aiCd: 16, staCost: 30,
-      color: '#7be8ff', range: 260, category: 'domain',
-      desc: 'Làm chậm 50%, đóng băng 2s & mở Bão Tuyết (r=200, 6s).'
+      color: '#7be8ff', range: 260, minRange: 0, category: 'domain',
+      desc: 'Làm chậm 50%, đóng băng 1.4s & mở Bão Tuyết (r=200, 6s).'
     },
     fire_drake: {
       id: 'drake_inferno', name: 'Hơi Thở Long Hỏa', icon: '🔥', cd: 12, aiCd: 13, staCost: 28,
-      color: '#ff5e1f', range: 280, category: 'debuff',
+      color: '#ff5e1f', range: 280, minRange: 0, category: 'debuff',
       desc: 'Thổi luồng lửa diện rộng thiêu đốt kẻ địch.'
     },
     lava_beetle: {
       id: 'beetle_magma', name: 'Bộc Phá Dung Nham', icon: '🌋', cd: 12, aiCd: 13, staCost: 22,
-      color: '#ff6e24', range: 180, category: 'debuff',
+      color: '#ff6e24', range: 280, minRange: 0, category: 'debuff',
       desc: 'Nổ dung nham xung quanh gây bỏng nặng.'
     },
     cerberus: {
@@ -357,14 +357,31 @@
   function applyStun(ent, durationSec, state) {
     if (!ent || ent.dead || ent.isDummy) return false;
     const now = (state && state.time) || 0;
-    let dur = durationSec;
+    let dur = Math.max(0.2, Number(durationSec) || 1.2);
     if (ent.isBoss) {
       if ((ent.bossStunImmuneUntil || 0) > now) return false;
-      dur = durationSec * 0.5;
+      dur = dur * 0.5;
       ent.bossStunImmuneUntil = now + dur + 6.0;
+    } else {
+      if ((ent.stunImmuneUntil || 0) > now) return false;
+      ent.stunImmuneUntil = now + dur + 3.5;
     }
     ent.stunTimer = Math.max(ent.stunTimer || 0, dur);
     return true;
+  }
+
+  function consumeAmbushForSkill(actor, skillMult, maxTotalMult) {
+    const cap = Number(maxTotalMult) || 2.4;
+    const sm = Math.max(0.1, Number(skillMult) || 1.0);
+    const b = actor && actor._v222;
+    if (!b || !b.ambushMult || b.ambushMult <= 1 || (b.ambushTimer || 0) <= 0) return 1.0;
+    const rawAmb = Number(b.ambushMult) || 1.0;
+    b.ambushMult = 0;
+    b.ambushTimer = 0;
+    b.stealthTimer = 0;
+    b.ambushPoison = 0;
+    const cappedTotal = Math.min(cap, sm * rawAmb);
+    return Math.max(1.0, cappedTotal / sm);
   }
 
   function isStealthed(actor, state) {
@@ -697,10 +714,10 @@
       pet.y = safe.y;
 
       const hitR = id === 'chrono_raptor' ? 95 : 135;
-      const mult = id === 'chrono_raptor' ? 1.8 : 1.7;
+      const mult = id === 'chrono_raptor' ? 1.65 : 1.7;
       getEnemiesInRadius(state, safe.x, safe.y, hitR).forEach(e => {
         if (api && api.damageEntity) {
-          api.damageEntity(e, baseAtk * mult, { attackerId: ownerUid, color: def.color, crit: id === 'chrono_raptor' });
+          api.damageEntity(e, baseAtk * mult, { attackerId: ownerUid, color: def.color, crit: false });
         }
       });
       fx.push({ kind: 'roar', x: safe.x, y: safe.y, r: hitR, color: def.color, life: 0.4, maxLife: 0.4 });
@@ -709,7 +726,7 @@
     }
 
     if (id === 'aether_rex' || id === 'mecha_spino' || id === 'recon_drone') {
-      const len = id === 'aether_rex' ? 460 : id === 'mecha_spino' ? 420 : 400;
+      const len = id === 'aether_rex' ? 390 : id === 'mecha_spino' ? 370 : 300;
       const mult = id === 'aether_rex' ? 2.4 : id === 'mecha_spino' ? 2.1 : 1.2;
       const hits = getEnemiesOnLine(state, cx, cy - 10, aim, len, 32);
       pushBeamVfx(state, cx, cy - 10, aim, len, def.color, id === 'recon_drone' ? 8 : 16);
@@ -771,7 +788,7 @@
     if (id === 'pachy' || id === 'ankylosaurus' || id === 'tusoteuthis' || id === 'electric_ray') {
       const r = def.range || 180;
       const foes = getEnemiesInRadius(state, cx, cy, r);
-      const stunDur = id === 'pachy' ? 2.2 : id === 'ankylosaurus' ? 2.0 : 2.5;
+      const stunDur = id === 'pachy' ? 1.3 : id === 'ankylosaurus' ? 1.3 : id === 'electric_ray' ? 1.4 : 1.5;
       foes.forEach(e => {
         if (api && api.damageEntity) {
           api.damageEntity(e, baseAtk * (id === 'tusoteuthis' ? 1.8 : 1.55), { attackerId: ownerUid, color: def.color });
@@ -796,7 +813,7 @@
       getEnemiesInRadius(state, fxX, fxY, 200).forEach(e => {
         if (api && api.damageEntity) api.damageEntity(e, baseAtk * 1.5, { attackerId: ownerUid, elem: 'ice', color: '#7be8ff' });
         e.slowTimer = Math.max(e.slowTimer || 0, 5.0);
-        applyStun(e, 2.0, state);
+        applyStun(e, 1.4, state);
       });
       spawnDomain(state, { kind: 'blizzard', x: fxX, y: fxY, r: 200, dur: 6.0, dmg: baseAtk * 0.40, ownerUid });
       if (api && api.toast && opts.isMounted) api.toast(`❄️ ${pet.name}: Bão Tuyết Vĩnh Cửu!`, 'good');
@@ -845,8 +862,10 @@
     if (!state || !pet || !sp) return false;
     const def = SKILL_DEFS[sp.id];
     if (!def) return false;
-    if ((pet.specialCd || 0) > 0) {
-      if (api && api.toast) api.toast(`⏳ ${def.name} đang hồi (${pet.specialCd.toFixed(1)}s)!`, 'info');
+    const now = (state && state.time) || 0;
+    if ((pet.specialCd || 0) > 0 || (pet._crossSkillLockUntil || 0) > now) {
+      const rem = Math.max(pet.specialCd || 0, (pet._crossSkillLockUntil || 0) - now);
+      if (api && api.toast) api.toast(`⏳ ${def.name} đang hồi (${Math.max(0.1, rem).toFixed(1)}s)!`, 'info');
       return true;
     }
     const cost = def.staCost || 22;
@@ -855,9 +874,10 @@
       return true;
     }
     pet.sta = Math.max(0, (pet.sta || 0) - cost);
-    pet.specialCd = def.cd;
+    pet.specialCd = Math.max(def.cd, 3.0);
     pet.specialMaxCd = def.cd;
     pet.v222SkillCd = def.cd;
+    pet._crossSkillLockUntil = now + 3.0;
     return executeSpeciesSkill(state, pet, sp, aim, api, { isMounted: true });
   }
 
@@ -865,7 +885,8 @@
     if (!state || !pet || !sp) return false;
     const def = SKILL_DEFS[sp.id];
     if (!def) return false;
-    if ((pet.v222SkillCd || 0) > 0 || (state._v222AiGlobalCd || 0) > 0) return false;
+    const now = (state && state.time) || 0;
+    if ((pet.v222SkillCd || 0) > 0 || (state._v222AiGlobalCd || 0) > 0 || (pet._crossSkillLockUntil || 0) > now) return false;
 
     const isHealer = (def.category === 'heal');
     if (isHealer) {
@@ -880,6 +901,8 @@
 
     const aim = target ? Math.atan2(target.y - pet.y, target.x - pet.x) : 0;
     pet.v222SkillCd = def.aiCd || (def.cd + 1.5);
+    pet.specialCd = Math.max(pet.specialCd || 0, 3.0);
+    pet._crossSkillLockUntil = now + 3.0;
     state._v222AiGlobalCd = AI_GLOBAL_SKILL_CD;
     return executeSpeciesSkill(state, pet, sp, aim, api, { isMounted: false, target });
   }
@@ -1148,6 +1171,7 @@
     getEnemyDamageTakenMult,
     getEnemyAtkMult,
     handleThornsReflect,
-    applyStun
+    applyStun,
+    consumeAmbushForSkill
   };
 })(typeof window !== 'undefined' ? window : globalThis);

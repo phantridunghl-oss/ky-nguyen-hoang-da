@@ -58,15 +58,8 @@
   function getPlayerExpRequired(level) {
     const lv = Math.max(1, Math.floor(Number(level) || 1));
     if (lv >= CONFIG.PLAYER_MAX_LEVEL) return Infinity;
-    if (lv <= 15) {
-      return Math.round(45 + Math.pow(lv, 1.55) * 12.5);
-    }
-    const midCurve = CONFIG.PLAYER_XP_BASE * Math.pow(lv, CONFIG.PLAYER_XP_EXPONENT);
-    if (lv <= 50) {
-      return Math.round(midCurve);
-    }
-    const endgameBonus = Math.pow(lv - 50, 1.65) * 28;
-    return Math.round(midCurve + endgameBonus);
+    if (typeof KNG.getPlayerExpRequired === 'function') return KNG.getPlayerExpRequired(lv);
+    return Math.round(88 + 26 * lv + 6.25 * lv * lv + 0.0155 * lv * lv * lv);
   }
 
   // =========================================================================
@@ -92,13 +85,9 @@
     const cap = Number(maxCap) || CONFIG.PET_DOMESTIC_CAP_NORMAL;
     const d = Math.max(0, Math.floor(Number(domesticLevel) || 0));
     if (d >= cap) return Infinity;
-    const step = d + 1;
-    if (step <= 10) {
-      return Math.round(18 + Math.pow(step, 1.55) * 10.5);
-    }
-    const base = 5.4 * Math.pow(step, 1.85);
-    const lateTail = step > 55 ? Math.pow(step - 55, 1.7) * 32 : 0;
-    return Math.round(base + lateTail);
+    if (typeof KNG.getPetExpRequired === 'function') return KNG.getPetExpRequired(d, cap);
+    const s = d + 1;
+    return Math.round(70 + 20 * s + 4.8 * s * s + 0.011 * s * s * s);
   }
 
   // =========================================================================
