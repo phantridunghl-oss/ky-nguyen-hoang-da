@@ -278,7 +278,16 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         const keepSafeCenter = rad < 0.10;
 
         let e = 0;
-        if (st === 'mountain' || st === 'snow' || st === 'volcano' || st === 'canyon' || st === 'ruins') {
+        const isSteppedMtn = (st === 'mountain' || st === 'snow' || st === 'frost_foothills' || st === 'charred_canyon' || st === 'volcano');
+        if (isSteppedMtn) {
+          // v2.3.7: Địa hình núi phân tầng 2.5D kiểu Minecraft (0 -> +1 -> +2 -> +3 đỉnh cao nguyên rộng)
+          const macroN = fbmNoise(wx * 2.35, wy * 2.35, seed + 5);
+          const ridgeA = Math.max(0, 1 - Math.hypot((u - 0.34) * 2.2, (v - 0.36) * 2.1));
+          const ridgeB = Math.max(0, 1 - Math.hypot((u - 0.70) * 2.1, (v - 0.44) * 2.0));
+          const ridgeC = Math.max(0, 1 - Math.hypot((u - 0.52) * 2.4, (v - 0.72) * 2.3));
+          const mHeight = macroN * 0.62 + Math.max(ridgeA, ridgeB, ridgeC) * 0.58;
+          e = mHeight > 0.78 ? 3 : mHeight > 0.61 ? 2 : mHeight > 0.44 ? 1 : (st === 'snow' || st === 'mountain') ? 0 : (n < 0.24 ? -1 : 0);
+        } else if (st === 'canyon' || st === 'ruins') {
           e = n > 0.79 ? 3 : n > 0.67 ? 2 : n > 0.54 ? 1 : n < 0.29 ? -1 : 0;
         } else {
           e = n > 0.82 ? 3 : n > 0.70 ? 2 : n > 0.56 ? 1 : n < 0.29 ? -1 : 0;
@@ -379,8 +388,76 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
             }
           }
         }
+        // v2.3.7: Đồng bộ dải biên liên thông ~400px giữa mọi cặp khu giáp ranh
+        if (!zone.isCave && !zone.isSky) {
+          const bandPx = 400;
+          const dN = wyPx, dS = zone.height - wyPx, dW = wxPx, dE = zone.width - wxPx;
+          const syncEdge = (edgeKey, distPx) => {
+            const nbId = nb[edgeKey];
+            if (!nbId || distPx >= bandPx) return;
+            const zid = zone.id;
+            const pairWater = (zid === 'beach' && edgeKey === 'south' && nbId === 'deep_ocean') ||
+                              (zid === 'deep_ocean' && edgeKey === 'north' && nbId === 'beach');
+            const pairShore = (zid === 'beach' && edgeKey === 'east' && nbId === 'tropical_islands') ||
+                              (zid === 'tropical_islands' && edgeKey === 'west' && nbId === 'beach');
+            const pairSand = (zid === 'coastal_meadow' && edgeKey === 'south' && nbId === 'beach') ||
+                             (zid === 'beach' && edgeKey === 'north' && nbId === 'coastal_meadow');
+            if (pairWater) {
+              if (distPx < 280) { b = 1; e = -2; }
+              else { b = 1; e = -1; }
+            } else if (pairShore) {
+              const vSplit = 0.56;
+              if (v > vSplit + 0.03) { b = 1; e = distPx < 280 ? -2 : -1; }
+              else if (v > vSplit - 0.03) { b = 2; e = 0; }
+              else { b = 2; e = 0; }
+            } else if (pairSand) {
+              b = 2; e = 0;
+            } else if (distPx < 360) {
+              // Biên đất liền: đảm bảo bằng phẳng & khô ráo để đi bộ/cưỡi thú không biến thành nước
+              if (b === 1) b = (zone.isOcean ? 2 : 0);
+              e = 0;
+            }
+          };
+          syncEdge('north', dN);
+          syncEdge('south', dS);
+          syncEdge('west', dW);
+          syncEdge('east', dE);
+        }
         elevGrid[gy * cols + gx] = e;
         biomeGrid[gy * cols + gx] = b;
+      }
+    }
+
+    // v2.3.7: Terrace Clamping (2 lượt) cho 5 khu núi phân tầng — đảm bảo không bao giờ nhảy bậc > 1!
+    const STEPPED_MOUNTAIN_STYLES = new Set(['snow', 'mountain', 'frost_foothills', 'charred_canyon', 'volcano']);
+    const isSteppedMtnZone = STEPPED_MOUNTAIN_STYLES.has(zone.terrainStyle);
+    if (isSteppedMtnZone) {
+      for (let pass = 0; pass < 2; pass++) {
+        for (let gy = 1; gy < rows - 1; gy++) {
+          for (let gx = 1; gx < cols - 1; gx++) {
+            const idx = gy * cols + gx;
+            if (biomeGrid[idx] === 1) continue;
+            const curE = elevGrid[idx];
+            if (curE <= 0) continue;
+            const maxNb = Math.max(
+              elevGrid[(gy - 1) * cols + gx],
+              elevGrid[(gy + 1) * cols + gx],
+              elevGrid[gy * cols + (gx - 1)],
+              elevGrid[gy * cols + (gx + 1)]
+            );
+            const minNb = Math.min(
+              elevGrid[(gy - 1) * cols + gx],
+              elevGrid[(gy + 1) * cols + gx],
+              elevGrid[gy * cols + (gx - 1)],
+              elevGrid[gy * cols + (gx + 1)]
+            );
+            if (curE - Math.max(0, minNb) > 1) {
+              elevGrid[idx] = Math.max(0, minNb) + 1;
+            } else if (maxNb - curE > 1) {
+              elevGrid[idx] = Math.min(3, maxNb - 1);
+            }
+          }
+        }
       }
     }
 
@@ -398,7 +475,7 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
 
     const getB = (x, y) => biomeGrid[Math.max(0, Math.min(rows - 1, y)) * cols + Math.max(0, Math.min(cols - 1, x))];
     const getE = (x, y) => elevGrid[Math.max(0, Math.min(rows - 1, y)) * cols + Math.max(0, Math.min(cols - 1, x))];
-    // Carve wide walkable natural ramps (~180-240px = 4-5 cells) on paths & periodic hillside gaps
+    // Carve wide walkable natural ramps & stepped stone staircases (~3-4 cells wide) connecting EVERY elevation tier!
     for (let gy = 0; gy < rows; gy++) {
       for (let gx = 0; gx < cols; gx++) {
         const idx = gy * cols + gx;
@@ -406,8 +483,16 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         if (b === 1) continue;
         if (b === 3) { rampGrid[idx] = 1; continue; }
         const onStep = getE(gx, gy - 1) !== e || getE(gx, gy + 1) !== e || getE(gx - 1, gy) !== e || getE(gx + 1, gy) !== e;
-        if (onStep && Math.abs(Math.sin(gx * 0.14 + gy * 0.08 + seed * 0.1)) < 0.24) {
-          rampGrid[idx] = 1;
+        if (onStep) {
+          const isPeriodicStair = isSteppedMtnZone
+            ? ((gx % 14 >= 0 && gx % 14 <= 2) || (gy % 14 >= 0 && gy % 14 <= 2))
+            : (Math.abs(Math.sin(gx * 0.14 + gy * 0.08 + seed * 0.1)) < 0.24);
+          if (isPeriodicStair) {
+            rampGrid[idx] = 1;
+            if (isSteppedMtnZone && gy + 1 < rows && elevGrid[(gy + 1) * cols + gx] < e) {
+              rampGrid[(gy + 1) * cols + gx] = 1;
+            }
+          }
         }
       }
     }
@@ -705,7 +790,7 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
     // Populate lightweight pre-baked Biome Decorative Props (35-55 non-colliding) & Ambient Wildlife (12-18)
     const decos = [], wildlife = [];
     const decoPool = zone.isCave ? ['stalagmite', 'quartz_cluster']
-      : zone.terrainStyle === 'snow' ? ['ice_spire']
+      : zone.terrainStyle === 'snow' ? ['quartz_cluster']
       : zone.terrainStyle === 'volcano' ? ['geo_vent', 'dino_bones']
       : (zone.terrainStyle === 'canyon' || zone.terrainStyle === 'beach') ? ['dino_bones', 'wildflowers']
       : zone.terrainStyle === 'swamp' ? ['shroom_stump', 'reeds']
@@ -838,11 +923,35 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         const gy1 = Math.max(0, Math.min(rows - 1, Math.floor(y1 / cellH)));
         if (gx0 === gx1 && gy0 === gy1) return false;
         const e0 = elevGrid[gy0 * cols + gx0], e1 = elevGrid[gy1 * cols + gx1];
-        // ONE-WAY +1 STEP-UP PHYSICS: allow downhill & +1 tier steps freely! Block ONLY sheer cliffs (>= 2 tiers uphill off ramps).
+        if (e1 <= e0) return false; // Jumping/walking downhill always allowed (triggers ledgeDrop!)
+        if (isSteppedMtnZone) {
+          // v2.3.7: Trên 5 khu núi phân tầng, chặn leo vách dựng (kể cả +1 tầng) nếu không có bậc thang đá!
+          return rampGrid[gy0 * cols + gx0] === 0 && rampGrid[gy1 * cols + gx1] === 0;
+        }
         if (e1 - e0 < 2) return false;
         return rampGrid[gy0 * cols + gx0] === 0 && rampGrid[gy1 * cols + gx1] === 0;
       }
     };
+    // v2.3.7: Đặt Vực Lặn Đáy Biển đúng vào vùng nước sâu thực tế (KHÔNG BAO GIỜ trên cát khô!)
+    terrain.diveSpot = null;
+    if (zone.canDive && !zone.isLava && !zone.isSky) {
+      const prefX = zone.id === 'tropical_islands' ? zone.width * 0.28 : zone.width * 0.50;
+      const prefY = zone.id === 'beach' ? zone.height * 0.78
+        : zone.id === 'tropical_islands' ? zone.height * 0.66
+        : zone.id === 'fresh_valley' ? zone.height * 0.50
+        : zone.height * 0.52;
+      let foundSpot = terrain.findNearestDeepWater(prefX, prefY, Math.max(zone.width, zone.height) * 0.6);
+      if (!foundSpot) {
+        for (let gy = 0; gy < rows && !foundSpot; gy++) {
+          for (let gx = 0; gx < cols && !foundSpot; gx++) {
+            if (waterDepthGrid[gy * cols + gx] >= 2) {
+              foundSpot = { x: Math.round((gx + 0.5) * cellW), y: Math.round((gy + 0.5) * cellH) };
+            }
+          }
+        }
+      }
+      if (foundSpot) terrain.diveSpot = { x: Math.round(foundSpot.x), y: Math.round(foundSpot.y) };
+    }
     R.terrainCache[zone.id] = terrain;
     return terrain;
   };
@@ -2088,9 +2197,9 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       });
     }
 
-    // Deep-Sea Dive Trench marker in diveable zones (surface only)
-    if (!state.diving && zone.canDive) {
-      const tx0 = zone.width / 2, ty0 = zone.id === 'beach' ? 3700 : zone.height / 2;
+    // Deep-Sea Dive Trench marker in diveable zones (strictly on verified deep water!)
+    if (!state.diving && zone.canDive && terrain && terrain.diveSpot) {
+      const tx0 = terrain.diveSpot.x, ty0 = terrain.diveSpot.y;
       if (Math.abs(tx0 - camX) < vw * 0.85 && Math.abs(ty0 - camY) < vh * 0.85) {
         ctx.save();
         const tg = ctx.createRadialGradient(tx0, ty0, 18, tx0, ty0, 118);
@@ -2344,6 +2453,8 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
 
     drawList.length = drawCount;
     drawList.sort(cmpDrawY);
+    const overheadList = R._overheadList || (R._overheadList = []);
+    overheadList.length = 0;
 
     for (let _di = 0; _di < drawCount; _di++) {
       const _item = drawList[_di];
@@ -2467,22 +2578,21 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         }
       } else if (_kind === 4) {
         const sd = _ref;
-        const bCol = sd.color || '#2ae8ff';
-        const pulse = 0.72 + 0.28 * Math.sin(t * 5);
-        const grad = ctx.createLinearGradient(sd.x, sd.y - 420, sd.x, sd.y);
-        grad.addColorStop(0, 'rgba(255,255,255,0)');
-        grad.addColorStop(0.7, bCol);
-        grad.addColorStop(1, '#ffffff');
-        ctx.save();
-        ctx.globalAlpha = 0.55 * pulse;
-        ctx.fillStyle = grad; ctx.fillRect(sd.x - 18, sd.y - 420, 36, 420);
-        ctx.globalAlpha = 0.35; ctx.fillRect(sd.x - 32, sd.y - 420, 64, 420);
-        ctx.restore();
-        const rr = 24 + (t * 24) % 26;
-        ctx.strokeStyle = bCol; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.ellipse(sd.x, sd.y + 4, rr, rr * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
-        px(ctx, sd.x - 18, sd.y - 26, 36, 28, '#2b4c6e'); ctx.strokeStyle = bCol; ctx.lineWidth = 2.5; ctx.strokeRect(sd.x - 18, sd.y - 26, 36, 28);
-        ctx.font = 'bold 10px Consolas, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffe875'; ctx.fillText('[E] Hòm Tiếp Tế ' + sd.rarityName, sd.x, sd.y - 34);
+        if (window.KNG.EnvWorldNodes && typeof window.KNG.EnvWorldNodes.drawSupplyDrop === 'function') {
+          window.KNG.EnvWorldNodes.drawSupplyDrop(ctx, sd, t);
+        } else {
+          const bCol = sd.color || '#2ae8ff';
+          const rr = 24 + (t * 24) % 26;
+          ctx.strokeStyle = bCol; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.ellipse(sd.x, sd.y + 4, rr, rr * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
+          px(ctx, sd.x - 18, sd.y - 26, 36, 28, '#2b4c6e'); ctx.strokeStyle = bCol; ctx.lineWidth = 2.5; ctx.strokeRect(sd.x - 18, sd.y - 26, 36, 28);
+        }
+        const sdX = sd.x, sdY = sd.y, sdName = sd.rarityName || '';
+        overheadList.push(() => {
+          ctx.font = 'bold 10px Consolas, monospace'; ctx.textAlign = 'center';
+          ctx.fillStyle = '#0b0d12'; ctx.fillText('[E] Hòm Tiếp Tế ' + sdName, sdX + 1, sdY - 82);
+          ctx.fillStyle = '#ffe875'; ctx.fillText('[E] Hòm Tiếp Tế ' + sdName, sdX, sdY - 83);
+        });
       } else if (_kind === 5) {
         const ch = _ref;
         drawShadow(ctx, ch.x, ch.y + 12, 18, 7, 0.25);
@@ -2647,14 +2757,17 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           }
         }
         if (state.interactCandidate && state.interactCandidate === e) {
-          ctx.save();
-          ctx.strokeStyle = 'rgba(72,240,255,0.85)'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
-          ctx.beginPath(); ctx.ellipse(ex, ey + 2, 24 * sc, 10 * sc, 0, 0, Math.PI * 2); ctx.stroke();
-          ctx.setLineDash([]);
-          ctx.font = 'bold 10px Consolas, monospace'; ctx.textAlign = 'center';
-          ctx.fillStyle = 'rgba(10,20,30,0.78)'; ctx.fillRect(ex - 13, ey - sz * 0.8 + bob - 38, 26, 13);
-          ctx.fillStyle = '#7ef2ff'; ctx.fillText('[E]', ex, ey - sz * 0.8 + bob - 28);
-          ctx.restore();
+          const icX = ex, icY = ey, icSc = sc, icSz = sz, icBob = bob;
+          overheadList.push(() => {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(72,240,255,0.85)'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+            ctx.beginPath(); ctx.ellipse(icX, icY + 2, 24 * icSc, 10 * icSc, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.font = 'bold 10px Consolas, monospace'; ctx.textAlign = 'center';
+            ctx.fillStyle = 'rgba(10,20,30,0.82)'; ctx.fillRect(icX - 13, icY - icSz * 0.8 + icBob - 38, 26, 13);
+            ctx.fillStyle = '#7ef2ff'; ctx.fillText('[E]', icX, icY - icSz * 0.8 + icBob - 28);
+            ctx.restore();
+          });
         }
         const dotStr = e.statusEffects ? Object.keys(e.statusEffects).map(k => (window.KNG.DOT_DEFS && window.KNG.DOT_DEFS[k] ? window.KNG.DOT_DEFS[k].icon : '')).join('') : '';
         const arkCore = window.KNHD_ARK_CORE || window.KNG.ArkWeightStats;
@@ -2697,12 +2810,14 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           ctx.restore();
         }
         const stText = (e.snaredTimer > 0 ? `🪢 TRÓI ${Math.ceil(e.snaredTimer)}s ` : '') + (e.trapped > 0 ? '⛩ BỊ BẪY' : e.sleeping ? `💤 Tỉnh: ${wakeFmt}` : e.hackable ? '⚡ EMP (E)' : e.fleeTimer > 0 ? '🏃 Chạy!' : e.isBaby ? (e.tameProg > 0 ? `🍼 [Non ${Math.round(e.tameProg)}%]` : '🍼 [Non]') : (e.element ? window.KNG.ELEMENTS[e.element].icon : '')) + (dotStr ? ' ' + dotStr : '');
-        drawNameplate(ctx, ex, ey - sz * 0.8 + bob, e.lv, e.name, e.hp, e.maxHp, {
+        const npX = ex, npY = ey - sz * 0.8 + bob, npLv = e.lv, npName = e.name, npHp = e.hp, npMax = e.maxHp;
+        const npOpts = {
           prefix: e.isElite ? '★ TINH ANH' : '',
           wide: e.isBoss || e.isElite, gender: e.gender, mateBoost: e.mateBoost,
           nameColor: e.isBoss ? '#ff8a5b' : e.isElite ? '#ffae38' : e.mecha ? '#78f4ff' : '#fff',
           torpor: e.torpor, maxTorpor: e.maxTorpor || 100, emp: e.emp, statusText: stText.trim()
-        });
+        };
+        overheadList.push(() => drawNameplate(ctx, npX, npY, npLv, npName, npHp, npMax, npOpts));
       } else if (_kind === 9) {
         const pet = _ref;
         const sp = window.KNG.CREATURE_MAP[pet.creatureId]; if (!sp) continue;
@@ -2771,20 +2886,25 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           ctx.restore();
         }
         if (state.interactCandidate && state.interactCandidate === pet) {
-          ctx.save();
-          ctx.strokeStyle = 'rgba(255,224,102,0.88)'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
-          ctx.beginPath(); ctx.ellipse(pet.x, pet.y + 2, 22, 9, 0, 0, Math.PI * 2); ctx.stroke();
-          ctx.setLineDash([]);
-          ctx.font = 'bold 10px Consolas, monospace'; ctx.textAlign = 'center';
-          ctx.fillStyle = 'rgba(20,16,8,0.78)'; ctx.fillRect(pet.x - 13, pet.y - sz * 0.76 + bob - 36, 26, 13);
-          ctx.fillStyle = '#ffe066'; ctx.fillText('[E]', pet.x, pet.y - sz * 0.76 + bob - 26);
-          ctx.restore();
+          const picX = pet.x, picY = pet.y, picSz = sz, picBob = bob;
+          overheadList.push(() => {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(255,224,102,0.88)'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+            ctx.beginPath(); ctx.ellipse(picX, picY + 2, 22, 9, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.font = 'bold 10px Consolas, monospace'; ctx.textAlign = 'center';
+            ctx.fillStyle = 'rgba(20,16,8,0.82)'; ctx.fillRect(picX - 13, picY - picSz * 0.76 + picBob - 36, 26, 13);
+            ctx.fillStyle = '#ffe066'; ctx.fillText('[E]', picX, picY - picSz * 0.76 + picBob - 26);
+            ctx.restore();
+          });
         }
         const icons = window.KNG.Taming ? window.KNG.Taming.getBehaviorIcons(pet) : '';
         const mutBadge = (pet.mutations && pet.mutations.colorHex) ? '🧬' : '';
         const alphaBadge = pet._isPackAlpha ? '👑' : '';
         const hasPts = ((pet.pendingPts || 0) + (pet.statPts || 0)) > 0;
-        drawNameplate(ctx, pet.x, pet.y - sz * 0.76 + bob, pet.lv, (pet.imprinted ? '★' : '') + alphaBadge + mutBadge + pet.name, pet.hp, pet.maxHp, { prefix: icons, gender: pet.gender, mateBoost: pet.mateBoost, hasPendingPts: hasPts, statusText: pet.resting ? '💤' : '', nameColor: (pet.mutations && pet.mutations.colorHex) ? pet.mutations.colorHex : '#7cffb2', barColor: '#42e88a' });
+        const pnpX = pet.x, pnpY = pet.y - sz * 0.76 + bob, pnpLv = pet.lv, pnpName = (pet.imprinted ? '★' : '') + alphaBadge + mutBadge + pet.name, pnpHp = pet.hp, pnpMax = pet.maxHp;
+        const pnpOpts = { prefix: icons, gender: pet.gender, mateBoost: pet.mateBoost, hasPendingPts: hasPts, statusText: pet.resting ? '💤' : '', nameColor: (pet.mutations && pet.mutations.colorHex) ? pet.mutations.colorHex : '#7cffb2', barColor: '#42e88a' };
+        overheadList.push(() => drawNameplate(ctx, pnpX, pnpY, pnpLv, pnpName, pnpHp, pnpMax, pnpOpts));
       } else if (_kind === 10) {
         const peer = _ref;
         const h = window.KNG.HEROES.find(x => x.id === peer.heroId) || window.KNG.HEROES[0];
@@ -3006,13 +3126,21 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         if (p.statusEffects && window.KNG.PixelFxVFX) {
           window.KNG.PixelFxVFX.drawStatusOverlay(ctx, p, riderX, riderY + 10, t, 0.9);
         }
-        drawNameplate(ctx, riderX, riderY - 24, p.lv, (state.isGM ? '[GM] ' : '') + p.name, p.hp, p.maxHp, { nameColor: state.isGM ? '#ff8e8e' : '#ffe875', barColor: '#42e88a', statusText: pDots.trim() });
+        const plNpX = riderX, plNpY = riderY - 24, plLv = p.lv, plName = (state.isGM ? '[GM] ' : '') + p.name, plHp = p.hp, plMax = p.maxHp;
+        const plOpts = { nameColor: state.isGM ? '#ff8e8e' : '#ffe875', barColor: '#42e88a', statusText: pDots.trim() };
+        overheadList.push(() => drawNameplate(ctx, plNpX, plNpY, plLv, plName, plHp, plMax, plOpts));
       }
       } catch (_err) {
       } finally {
         ctx.restore();
         ctx.globalAlpha = 1;
       }
+    }
+    // v2.3.7: Vẽ toàn bộ tên, thanh máu, vòng nhắm & nút [E] LUÔN nổi lên trên tán Đại Cổ Thụ
+    for (let _oi = 0; _oi < overheadList.length; _oi++) {
+      ctx.save();
+      try { overheadList[_oi](); } catch (_e) {}
+      ctx.restore();
     }
     if (state.qAiming && state.qAiming.active) drawQAimingOverlay(ctx, state, hero, t, true);
     if (state.equippedSnare && !state.mounted) drawSnareAimOverlay(ctx, state, p, t);
@@ -3471,6 +3599,16 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       const totalQty = keys.reduce((a, k) => a + items[k], 0);
       ctx.save();
       ctx.imageSmoothingEnabled = false;
+      if (bag.isDeathBag) {
+        const dp = 0.65 + 0.35 * Math.sin(t * 6);
+        ctx.globalAlpha = 0.22 * dp;
+        ctx.fillStyle = '#ff4d4d';
+        ctx.fillRect(sx - 12, sy - 240, 24, 240);
+        ctx.globalAlpha = 0.45 * dp;
+        ctx.fillStyle = '#ffe066';
+        ctx.fillRect(sx - 4, sy - 240, 8, 240);
+        ctx.globalAlpha = 1;
+      }
       let drewWorldIcon = false;
       if (keys.length === 1) {
         const dropId = bag.itemId || keys[0];
@@ -3547,8 +3685,11 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       ctx.fillStyle = '#7ef2ff'; ctx.fillText('Nhấn đặt Bù Nhìn (Esc hủy)', gx, gy - 56);
       ctx.restore();
     }
+    const isCompactFloater = (typeof window !== 'undefined' && window.innerWidth <= 900);
     (state.floaters || []).forEach(fl => {
-      ctx.save(); ctx.globalAlpha = Math.max(0, fl.life / fl.maxLife); ctx.font = 'bold 13px Consolas, monospace'; ctx.textAlign = 'center';
+      ctx.save(); ctx.globalAlpha = Math.max(0, fl.life / fl.maxLife);
+      ctx.font = (fl.compact || isCompactFloater) ? 'bold 10px Consolas, monospace' : 'bold 13px Consolas, monospace';
+      ctx.textAlign = 'center';
       ctx.fillStyle = '#000'; ctx.fillText(fl.text, fl.x + 1, fl.y + 1); ctx.fillStyle = fl.color || '#fff'; ctx.fillText(fl.text, fl.x, fl.y); ctx.restore();
     });
     ctx.restore();
@@ -3742,6 +3883,18 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       ctx.beginPath(); ctx.arc(state.rallyPoint.x * sx, state.rallyPoint.y * sy, 4, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.stroke();
     }
+    // v2.3.7: Chấm xanh ngọc nhỏ gọn cho thú nuôi cùng khu & dấu X đỏ cho vị trí chết gần nhất
+    (state.pets || []).forEach(pt => {
+      if (!pt || pt.zoneId !== state.zoneId || pt.hp <= 0) return;
+      ctx.fillStyle = '#38f5c8';
+      ctx.fillRect(Math.round(pt.x * sx) - 1, Math.round(pt.y * sy) - 1, 3, 3);
+    });
+    if (state.lastDeath && state.lastDeath.zoneId === state.zoneId) {
+      const dx = Math.round(state.lastDeath.x * sx), dy = Math.round(state.lastDeath.y * sy);
+      ctx.strokeStyle = '#ff4d4d';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(dx - 3, dy - 3); ctx.lineTo(dx + 3, dy + 3); ctx.moveTo(dx + 3, dy - 3); ctx.lineTo(dx - 3, dy + 3); ctx.stroke();
+    }
     ctx.fillStyle = '#fff'; ctx.fillRect(state.player.x * sx - 2, state.player.y * sy - 2, 5, 5);
   };
 
@@ -3846,6 +3999,24 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         ctx.font = isInter ? '14px sans-serif' : '12px sans-serif';
         ctx.fillText('📍', x, y - r - 3);
         ctx.font = isInter ? 'bold 10px Consolas, monospace' : 'bold 9px Consolas, monospace';
+      }
+      // v2.3.7: Đánh dấu thú nuôi đang đậu & dấu X đỏ nơi chết gần nhất trên Bản Đồ Thế Giới
+      const zPets = (state.pets || []).filter(pt => pt && pt.zoneId === z.id && pt.hp > 0);
+      if (zPets.length > 0) {
+        const px0 = x + r + 3, py0 = y - r;
+        ctx.fillStyle = '#0b1524';
+        ctx.beginPath(); ctx.arc(px0, py0, zPets.length > 1 ? 6 : 4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#38f5c8';
+        ctx.beginPath(); ctx.arc(px0, py0, zPets.length > 1 ? 4.5 : 3, 0, Math.PI * 2); ctx.fill();
+        if (zPets.length > 1) {
+          ctx.fillStyle = '#07111a'; ctx.font = 'bold 7px Consolas, monospace'; ctx.fillText(String(zPets.length), px0, py0 + 2.5);
+          ctx.font = isInter ? 'bold 10px Consolas, monospace' : 'bold 9px Consolas, monospace';
+        }
+      }
+      if (state.lastDeath && state.lastDeath.zoneId === z.id) {
+        const mx0 = x - r - 3, my0 = y - r;
+        ctx.strokeStyle = '#ff4d4d'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(mx0 - 3.5, my0 - 3.5); ctx.lineTo(mx0 + 3.5, my0 + 3.5); ctx.moveTo(mx0 + 3.5, my0 - 3.5); ctx.lineTo(mx0 - 3.5, my0 + 3.5); ctx.stroke();
       }
       if (!z.isCave || isCur || isSel || isInter) {
         const lblY = y + r + (isInter ? 11 : 10);

@@ -1094,3 +1094,27 @@ window.KNG.isSpeciesAquaticOrSemi = function(spec) {
   if (!spec) return false;
   return spec.habitat === 'water' || SEMI_AQUATIC_IDS.has(spec.id || '');
 };
+
+// ===== v2.3.7: Corpse-Eating Diet Check & Melee Cleave Profile =====
+window.KNG.canSpeciesEatCorpse = function(spec) {
+  if (!spec) return false;
+  const dg = window.KNG.getSpeciesDietGroup ? window.KNG.getSpeciesDietGroup(spec) : 'carnivore';
+  return dg === 'carnivore' || dg === 'omnivore';
+};
+
+window.KNG.getMeleeCleaveProfile = function(spec) {
+  if (!spec) return { maxExtra: 1, dmgRatio: 0.45, arcMult: 0.68 };
+  const prof = window.KNG.getAttackProfile ? window.KNG.getAttackProfile(spec) : { style: 'bite' };
+  const st = Number(spec.sizeTier) || 2;
+  if (st >= 3 || prof.style === 'aoe' || prof.style === 'cleave') {
+    return {
+      maxExtra: st >= 3 ? 5 : 3,
+      dmgRatio: prof.style === 'aoe' ? 0.88 : 0.78,
+      arcMult: 1.05
+    };
+  }
+  if (st === 2) {
+    return { maxExtra: 2, dmgRatio: 0.60, arcMult: 0.85 };
+  }
+  return { maxExtra: 1, dmgRatio: 0.45, arcMult: 0.68 };
+};

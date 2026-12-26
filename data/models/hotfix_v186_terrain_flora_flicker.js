@@ -497,16 +497,36 @@
   function shouldFadeCanopy(node, traits, actorOrState) {
     if (!traits || !traits.tier || !traits.tier.canopyFade) return false;
     if (!actorOrState) return false;
-    const actor = actorOrState.player || actorOrState;
-    if (!actor || typeof actor.x !== 'number' || typeof actor.y !== 'number') return false;
-    if (actorOrState.flying) return false;
-    const halfW = Math.round(30 * traits.scale);
-    const topH = Math.round(88 * traits.scale);
-    return (
-      actor.y < node.y - 2 &&
-      actor.y > node.y - topH &&
-      Math.abs(actor.x - node.x) < halfW
+    const isColossal = traits.tier.id === 'colossal';
+    const baseHalfW = (traits.style === 'sequoia' || traits.style === 'banyan' || traits.style === 'giant_mushroom') ? 40 : 32;
+    const halfW = Math.round(baseHalfW * traits.scale);
+    const canopyYOff = (KNG.EnvFlora && typeof KNG.EnvFlora.getCanopyYOffset === 'function')
+      ? KNG.EnvFlora.getCanopyYOffset(traits.style)
+      : 72;
+    const topH = Math.round((canopyYOff + 24) * traits.scale);
+    const checkPos = (ax, ay) => (
+      typeof ax === 'number' && typeof ay === 'number' &&
+      ay < node.y + 8 &&
+      ay > node.y - topH &&
+      Math.abs(ax - node.x) < halfW
     );
+    const actor = actorOrState.player || actorOrState;
+    if (actor && !actorOrState.flying && checkPos(actor.x, actor.y)) return true;
+    if (actorOrState.pets && Array.isArray(actorOrState.pets)) {
+      for (let i = 0; i < actorOrState.pets.length; i++) {
+        const pt = actorOrState.pets[i];
+        if (!pt || pt.zoneId !== actorOrState.zoneId || pt.hp <= 0) continue;
+        if (checkPos(pt.x, pt.y)) return true;
+      }
+    }
+    if ((isColossal || traits.tier.id === 'giant') && actorOrState.entities && Array.isArray(actorOrState.entities)) {
+      for (let i = 0; i < actorOrState.entities.length; i++) {
+        const e = actorOrState.entities[i];
+        if (!e || e.dead || (!e.provoked && !e.aiTarget && !e.isBoss)) continue;
+        if (checkPos(e.x, e.y)) return true;
+      }
+    }
+    return false;
   }
 
   /**
@@ -623,7 +643,7 @@
         const canopyYOff = (typeof F.getCanopyYOffset === 'function') ? F.getCanopyYOffset(traits.style) : 72;
         const canopyTopY = Math.round(y - canopyYOff * scale + anchorShiftY);
         ctx.save();
-        if (fadeCanopy) ctx.globalAlpha = 0.45;
+        if (fadeCanopy) ctx.globalAlpha = (traits.tier && traits.tier.id === 'colossal') ? 0.36 : 0.42;
         if (traits.flipX) {
           ctx.translate(cx, 0);
           ctx.scale(-1, 1);
@@ -1211,12 +1231,16 @@
       cctx.fillStyle = rampDark;
       cctx.fillRect(lx, topY + hLight + hMid, wSpan, hDark);
 
-      // Bậc bước chân đá/đất tự nhiên giúp nhận diện dốc leo được rõ hơn so với vách đứng
-      if (ox % 12 === 0 && hMid >= 6) {
-        cctx.fillStyle = rampLight;
-        cctx.fillRect(lx, topY + hLight + 2, Math.min(wSpan, 6), T);
-        cctx.fillStyle = rampDark;
-        cctx.fillRect(lx, topY + hLight + 4, Math.min(wSpan, 6), T);
+      // Bậc thang đá/đất 2.5D kiểu Minecraft rõ ràng, dịu mắt, dễ nhận diện lối leo lên đỉnh
+      if (hMid >= 6) {
+        const stepCount = Math.min(4, Math.max(2, Math.floor(totalH / 7)));
+        for (let si = 0; si < stepCount; si++) {
+          const sy = Math.round(topY + 3 + (si * (totalH - 5)) / stepCount);
+          cctx.fillStyle = 'rgba(255,255,255,0.22)';
+          cctx.fillRect(lx, sy, wSpan, 2);
+          cctx.fillStyle = 'rgba(20,24,32,0.28)';
+          cctx.fillRect(lx, sy + 2, wSpan, 1);
+        }
       }
 
       // Rải hạt sỏi/đất mịn li ti để dốc trông tự nhiên
@@ -2253,49 +2277,7 @@
       }
     }
 
-    // ------------------------------------------------------------------------
-    // PASS 4: ĐỈNH NÚI / VÁCH NÚI 2.5D NHÔ CAO (OFFSCREEN CACHE, 0 PHÍ PER-FRAME)
-    // ------------------------------------------------------------------------
-    if (
-      zone.id === 'rocky_mountains' ||
-      zone.id === 'snow_peaks' ||
-      zone.id === 'volcano_ash' ||
-      zone.id === 'redwood_steppe'
-    ) {
-      const mStyle = zone.id === 'snow_peaks' ? 'snow'
-        : zone.id === 'volcano_ash' ? 'volcano'
-        : zone.id === 'redwood_steppe' ? 'canyon' : 'mountain';
-      const structList = zone.structures || [];
-      const altarList = (KNG.SEAL_GATES || []).filter(g => g.zoneId === zone.id);
-      for (let gy = gy0; gy < gy1; gy++) {
-        for (let gx = gx0; gx < gx1; gx++) {
-          if (getB(gx, gy) !== 0) continue;
-          const e = getE(gx, gy);
-          if (e < 2 || getE(gx, gy - 1) < 2 || isRamp(gx, gy)) continue;
-          const mh = fastHashByte(gx, gy, seed + 251);
-          if (mh < 232) continue;
-          const wx = (gx + 0.5) * cellW;
-          const wy = (gy + 0.5) * cellH;
-          if (zone.spawnX != null && Math.hypot(wx - zone.spawnX, wy - zone.spawnY) < 260) continue;
-          let nearSt = false;
-          for (let si = 0; si < structList.length; si++) {
-            const st = structList[si];
-            if (st && Math.hypot(wx - st.x, wy - st.y) < 260) { nearSt = true; break; }
-          }
-          if (!nearSt && altarList.length) {
-            for (let ai = 0; ai < altarList.length; ai++) {
-              if (Math.hypot(wx - altarList[ai].x, wy - altarList[ai].y) < 320) { nearSt = true; break; }
-            }
-          }
-          if (nearSt) continue;
-          const spr = bakeMountainPeakSprite(mStyle, mh % 3);
-          if (!spr) continue;
-          const drawX = Math.round(wx - wx0 - spr.width * 0.5);
-          const drawY = Math.round(wy - wy0 - spr.height * 0.72);
-          cctx.drawImage(spr, drawX, drawY);
-        }
-      }
-    }
+    // v2.3.7: Đã gỡ bỏ hoàn toàn PASS 4 (chóp núi tam giác giả) để núi phân tầng 2.5D kiểu Minecraft sắc nét & leo được!
 
     return {
       canvas: surface.canvas,

@@ -470,25 +470,26 @@
   }
 
   function pickRockKind(zone, elev, nearCave, rand) {
-    const highBonus = elev >= 1 || nearCave;
+    const peakBonus = elev >= 3;
+    const highBonus = elev >= 2 || nearCave;
     if (zone.id === 'steel_ruins' || zone.id === 'cave_core') {
-      return rand() < (highBonus ? 0.66 : 0.54) ? 'ruin_scrap' : 'metal_node';
+      return rand() < (peakBonus ? 0.78 : highBonus ? 0.68 : 0.54) ? 'ruin_scrap' : 'metal_node';
     }
     if (zone.id === 'volcano_ash') {
       const r = rand();
-      return r < (highBonus ? 0.54 : 0.40) ? 'obsidian_node' : r < 0.80 ? 'sulfur' : 'metal_node';
+      return r < (peakBonus ? 0.66 : highBonus ? 0.56 : 0.36) ? 'obsidian_node' : r < (peakBonus ? 0.90 : 0.80) ? 'sulfur' : 'metal_node';
     }
     if (zone.id === 'snow_peaks' || zone.id === 'cave_ice' || zone.id === 'sky_islands') {
       const r = rand();
-      return r < (highBonus ? 0.60 : 0.42) ? 'crystal_node' : r < 0.82 ? 'metal_node' : 'rock';
+      return r < (peakBonus ? 0.72 : highBonus ? 0.62 : 0.36) ? 'crystal_node' : r < (peakBonus ? 0.92 : 0.82) ? 'metal_node' : 'rock';
     }
     if (zone.id === 'charred_canyon') {
       const r = rand();
-      return r < (highBonus ? 0.44 : 0.32) ? 'obsidian_node' : r < 0.72 ? 'sulfur' : 'metal_node';
+      return r < (peakBonus ? 0.58 : highBonus ? 0.46 : 0.28) ? 'obsidian_node' : r < (peakBonus ? 0.84 : 0.72) ? 'sulfur' : 'metal_node';
     }
     if (zone.id === 'frost_foothills') {
       const r = rand();
-      return r < (highBonus ? 0.48 : 0.36) ? 'crystal_node' : r < 0.80 ? 'metal_node' : 'rock';
+      return r < (peakBonus ? 0.62 : highBonus ? 0.50 : 0.30) ? 'crystal_node' : r < (peakBonus ? 0.90 : 0.80) ? 'metal_node' : 'rock';
     }
     if (zone.id === 'coastal_meadow' || zone.id === 'forest_glade') {
       const r = rand();
@@ -496,7 +497,7 @@
     }
     if (zone.id === 'rocky_mountains' || zone.id === 'cave_mountain' || zone.id === 'redwood_steppe') {
       const r = rand();
-      return r < (highBonus ? 0.52 : 0.36) ? 'metal_node' : r < 0.78 ? 'rock' : 'crystal_node';
+      return r < (peakBonus ? 0.62 : highBonus ? 0.52 : 0.34) ? 'metal_node' : r < (peakBonus ? 0.74 : 0.78) ? 'rock' : 'crystal_node';
     }
     const r = rand();
     if (highBonus) return r < 0.48 ? 'metal_node' : r < 0.84 ? 'rock' : 'crystal_node';

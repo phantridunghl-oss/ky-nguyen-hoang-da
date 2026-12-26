@@ -228,10 +228,10 @@
       id: 'camp_home',
       icon: '⛺',
       label: 'Doanh Trại Thợ Săn',
-      sub: 'Điểm an toàn trung tâm (1100, 1080)',
+      sub: 'Điểm an toàn trung tâm (1100, 1148)',
       zoneId: 'camp',
       x: 1100,
-      y: 1080,
+      y: 1148,
       radius: 20
     });
 
@@ -431,11 +431,15 @@
       </button>
     `).join('');
 
+    const keepInv = !(KNG.getWorldSettings && KNG.getWorldSettings().keepInvOnDeath === false);
+    const keepNote = keepInv
+      ? 'Chọn địa điểm hồi sinh — giữ nguyên 100% túi đồ &amp; trang bị!'
+      : 'Chọn địa điểm hồi sinh — túi đồ đã rơi tại nơi ngã xuống (có cột sáng đánh dấu)!';
     ov.innerHTML = `
       <div class="respawn-card pixel-box v212-respawn-card">
         <div style="font-size:28px;line-height:1">💫</div>
         <h2 class="pixel-text" style="color:var(--red);margin:0;font-size:16px">BẠN ĐÃ GỤC NGÃ</h2>
-        <p class="card-sub" style="margin:0">Chọn địa điểm hồi sinh — giữ nguyên 100% túi đồ &amp; trang bị!</p>
+        <p class="card-sub" style="margin:0">${keepNote}</p>
         <div class="v212-respawn-list">${optsHtml}</div>
         <button type="button" id="v212-respawn-go" class="pixel-btn big${_countdown <= 0 ? ' gold' : ''}"${_countdown > 0 ? ' disabled' : ''} style="width:100%">⚡ Hồi Sinh Tại Đây</button>
       </div>
@@ -506,7 +510,7 @@
     const targetZone = (KNG.ZONES && KNG.ZONES[opt.zoneId]) || null;
     const safePt = resolveSafePoint(targetZone, opt.x, opt.y, ctx.collidesAt, opt.radius);
     if (typeof ctx.enterZone === 'function') {
-      ctx.enterZone(opt.zoneId, safePt.x, safePt.y);
+      ctx.enterZone(opt.zoneId, safePt.x, safePt.y, { isRespawn: true });
     }
 
     showToast(`⚡ Đã hồi sinh tại ${opt.label}! Miễn nhiễm sát thương 3s.`, 'good');

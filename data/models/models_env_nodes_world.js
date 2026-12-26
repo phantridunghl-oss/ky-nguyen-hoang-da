@@ -33,6 +33,90 @@
   const _nodeCache = new Map();
   const _rubbleCache = new Map();
   const _chestCache = new Map();
+  const _supplyDropCache = new Map();
+
+  const SUPPLY_RARITY_PALETTES = {
+    common:    { core: '#f8fafc', mid: '#cbd5e1', edge: '#94a3b8', deep: '#475569' },
+    uncommon:  { core: '#dcfce7', mid: '#4ade80', edge: '#16a34a', deep: '#14532d' },
+    rare:      { core: '#e0f2fe', mid: '#38bdf8', edge: '#0284c7', deep: '#0c4a6e' },
+    epic:      { core: '#f3e8ff', mid: '#c084fc', edge: '#9333ea', deep: '#581c87' },
+    legendary: { core: '#fef9c3', mid: '#facc15', edge: '#ca8a04', deep: '#713f12' },
+    mythic:    { core: '#fee2e2', mid: '#f87171', edge: '#dc2626', deep: '#7f1d1d' }
+  };
+
+  function resolveSupplyPalette(rarityId, color) {
+    if (rarityId && SUPPLY_RARITY_PALETTES[rarityId]) return SUPPLY_RARITY_PALETTES[rarityId];
+    const c = String(color || '').toLowerCase();
+    if (c.includes('4ade80') || c.includes('5be068') || c.includes('22c55e')) return SUPPLY_RARITY_PALETTES.uncommon;
+    if (c.includes('38bdf8') || c.includes('2ae8ff') || c.includes('3bc4ff')) return SUPPLY_RARITY_PALETTES.rare;
+    if (c.includes('c084fc') || c.includes('a855f7') || c.includes('c46bff')) return SUPPLY_RARITY_PALETTES.epic;
+    if (c.includes('facc15') || c.includes('ffd35c') || c.includes('ffe169')) return SUPPLY_RARITY_PALETTES.legendary;
+    if (c.includes('f87171') || c.includes('ff5e') || c.includes('ff4757')) return SUPPLY_RARITY_PALETTES.mythic;
+    return SUPPLY_RARITY_PALETTES.common;
+  }
+
+  function bakeSupplyDropSprite(rarityId, color) {
+    const key = String(rarityId || 'common') + '|' + String(color || '');
+    if (_supplyDropCache.has(key)) return _supplyDropCache.get(key);
+    const w = 56, h = 68;
+    const c = createCanvas(w, h);
+    if (!c) return null;
+    const cx = c.getContext('2d');
+    cx.imageSmoothingEnabled = false;
+    const pal = resolveSupplyPalette(rarityId, color);
+    const mid = 28;
+
+    // 2-tier ARK hexagonal/pyramid crystal beacon pod (crisp pixel art, 0% shadowBlur)
+    const polyPx = (pts, col) => {
+      cx.fillStyle = col;
+      cx.beginPath();
+      cx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) cx.lineTo(pts[i][0], pts[i][1]);
+      cx.closePath();
+      cx.fill();
+    };
+    // Outer dark metallic outline
+    polyPx([[mid, 4], [mid + 20, 20], [mid + 18, 44], [mid, 62], [mid - 18, 44], [mid - 20, 20]], '#0b1018');
+    // Upper pyramid metal armor facets
+    polyPx([[mid, 6], [mid + 18, 21], [mid, 29]], '#3a4a62');
+    polyPx([[mid, 6], [mid - 18, 21], [mid, 29]], '#5b7294');
+    // Main crystal chamber body
+    polyPx([[mid, 29], [mid + 17, 21], [mid + 16, 43], [mid, 59]], '#1f2b3d');
+    polyPx([[mid, 29], [mid - 17, 21], [mid - 16, 43], [mid, 59]], '#2e3e57');
+    // Inner glowing energy crystal facets
+    polyPx([[mid, 14], [mid + 11, 24], [mid + 9, 41], [mid, 51]], pal.edge);
+    polyPx([[mid, 14], [mid - 11, 24], [mid - 9, 41], [mid, 51]], pal.mid);
+    polyPx([[mid, 19], [mid + 5, 27], [mid + 4, 38], [mid, 44]], pal.mid);
+    polyPx([[mid, 19], [mid - 5, 27], [mid - 4, 38], [mid, 44]], pal.core);
+    // Crisp specular core glint
+    cx.fillStyle = '#ffffff';
+    cx.fillRect(mid - 2, 23, 3, 8);
+    cx.fillRect(mid - 1, 21, 2, 2);
+    // Metal cross-straps & 4 corner lock latches
+    cx.fillStyle = '#0b1018';
+    cx.fillRect(mid - 19, 31, 38, 4);
+    cx.fillStyle = '#7c93b5';
+    cx.fillRect(mid - 18, 32, 36, 2);
+    cx.fillStyle = pal.deep;
+    cx.fillRect(mid - 4, 29, 8, 8);
+    cx.fillStyle = pal.core;
+    cx.fillRect(mid - 2, 31, 4, 4);
+    const latches = [[mid - 17, 20], [mid + 13, 20], [mid - 15, 42], [mid + 11, 42]];
+    for (let i = 0; i < latches.length; i++) {
+      cx.fillStyle = '#0b1018';
+      cx.fillRect(latches[i][0], latches[i][1], 4, 4);
+      cx.fillStyle = '#cbd5e1';
+      cx.fillRect(latches[i][0] + 1, latches[i][1] + 1, 2, 2);
+    }
+    // Lower energy ring collar
+    cx.fillStyle = '#0b1018';
+    cx.fillRect(mid - 10, 56, 20, 4);
+    cx.fillStyle = pal.mid;
+    cx.fillRect(mid - 8, 57, 16, 2);
+
+    _supplyDropCache.set(key, c);
+    return c;
+  }
 
   // ------------------------------------------------------------------------
   // 1. 5 BẬC KÍCH THƯỚC TỰ NHIÊN & BÁN KÍNH VA CHẠM ĐÁ/KHOÁNG SẢN
@@ -827,10 +911,75 @@
       ctx.restore();
     },
 
+    bakeSupplyDropSprite: bakeSupplyDropSprite,
+
+    drawSupplyDrop: function (ctx, sd, t) {
+      if (!ctx || !sd) return false;
+      const pal = resolveSupplyPalette(sd.rarityId, sd.color);
+      const bCol = pal.mid;
+      const x = Math.round(sd.x || 0);
+      const y = Math.round(sd.y || 0);
+      const time = t || 0;
+      const pulse = 0.72 + 0.28 * Math.sin(time * 4.5);
+      const bob = Math.round(Math.sin(time * 3.2 + x * 0.02) * 4);
+
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      // Vertical 3-band crisp sky beacon beam (0% shadowBlur)
+      ctx.globalAlpha = 0.14 * pulse;
+      ctx.fillStyle = pal.edge;
+      ctx.fillRect(x - 28, y - 420, 56, 420);
+      ctx.globalAlpha = 0.24 * pulse;
+      ctx.fillStyle = bCol;
+      ctx.fillRect(x - 14, y - 420, 28, 420);
+      ctx.globalAlpha = 0.42 * pulse;
+      ctx.fillStyle = pal.core;
+      ctx.fillRect(x - 4, y - 420, 8, 420);
+
+      // Ground light pedestal & expanding pulse ring
+      ctx.globalAlpha = 0.35;
+      ctx.fillStyle = pal.deep;
+      ctx.beginPath();
+      ctx.ellipse(x, y + 4, 28, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = pal.mid;
+      ctx.beginPath();
+      ctx.ellipse(x, y + 4, 18, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      const rr = 22 + (time * 24) % 24;
+      ctx.globalAlpha = Math.max(0, 1 - (rr - 22) / 24) * 0.85;
+      ctx.strokeStyle = pal.core;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(x, y + 4, rr, rr * 0.4, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Rising pixel sparks
+      ctx.globalAlpha = 0.9;
+      for (let i = 0; i < 4; i++) {
+        const sp = ((time * 1.4 + i * 0.25) % 1);
+        const sx = x - 16 + i * 11 + Math.round(Math.sin(time * 4 + i) * 3);
+        const sy = Math.round(y - sp * 78);
+        ctx.fillStyle = i % 2 === 0 ? '#ffffff' : pal.core;
+        ctx.fillRect(sx, sy, 3, 3);
+      }
+
+      // Hovering Offscreen-Cached HD Pixel Art pod
+      ctx.globalAlpha = 1;
+      const spr = bakeSupplyDropSprite(sd.rarityId, sd.color);
+      if (spr) {
+        ctx.drawImage(spr, Math.round(x - spr.width / 2), Math.round(y - spr.height - 6 + bob));
+      }
+      ctx.restore();
+      return true;
+    },
+
     clearCache: function () {
       _nodeCache.clear();
       _rubbleCache.clear();
       _chestCache.clear();
+      _supplyDropCache.clear();
     }
   };
 

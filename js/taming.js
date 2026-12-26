@@ -57,7 +57,7 @@ window.KNG = window.KNG || {};
     (pets || []).forEach(pt => {
       if (pt.zoneId !== zoneId || pt.hp <= 0) return;
       if (Math.hypot((pt.x || 0) - px, (pt.y || 0) - py) <= 650) {
-        pt.moveMode = 'follow'; pt.combatTarget = null; pt.combatStance = 'passive'; pt.resting = false; cnt++;
+        pt.moveMode = 'follow'; pt.combatTarget = null; pt.resting = false; cnt++;
       }
     });
     return cnt;
