@@ -291,10 +291,14 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         } else if (st === 'coastal_meadow') {
           const warp = (fbmNoise(u * 5.4, v * 5.4, seed + 19) - 0.5) * 0.14;
           const poolN = fbmNoise(u * 7.2 + 3.1, v * 6.5 - 2.4, seed + 27);
-          e = (v < 0.46 && n > 0.62) ? 1 : 0;
-          if (v > 0.78 + warp && !keepSafeCenter) { b = 1; e = -1; }
-          else if (v > 0.62 + warp && poolN < 0.24 && !keepSafeCenter) { b = 1; e = -1; }
-          else if (v > 0.54 + warp) { b = 2; e = 0; }
+          e = (v < 0.36 && n > 0.68) ? 1 : 0;
+          b = 0;
+          if (v > 0.50 + warp) {
+            b = 2; e = 0;
+          }
+          if (v > 0.58 + warp && v <= 0.84 && Math.abs(u - 0.5) >= 0.16 && poolN < 0.22 && !keepSafeCenter) {
+            b = 1; e = -1;
+          }
         } else if (st === 'forest_glade') {
           e = (v < 0.42 && n > 0.58) ? 1 : (n > 0.74 ? 1 : 0);
           const streamU = 0.56 + Math.sin(v * Math.PI * 2.0 + seed * 0.1) * 0.16;
@@ -318,6 +322,7 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           if (v > shoreLine + 0.16) { b = 1; e = -2; }
           else if (v > shoreLine + 0.05) { b = 1; e = -1; }
           else if (v > shoreLine - 0.08) { b = 2; e = 0; }
+          else { b = 2; e = 0; }
         } else if (st === 'archipelago') {
           const isl = fbmNoise(wx * 4.2, wy * 4.2, seed) + (0.28 - rad * 0.35);
           if (isl < 0.34 && !keepSafeCenter) { b = 1; e = -2; }
@@ -509,7 +514,7 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
               if (!lS && !lW && lSW) { mctx.fillStyle = 'rgba(232,252,255,0.55)'; mctx.fillRect(dx, dy + tilePx - 3, 3, 3); }
               if (!lS && !lE && lSE) { mctx.fillStyle = 'rgba(232,252,255,0.55)'; mctx.fillRect(dx + tilePx - 3, dy + tilePx - 3, 3, 3); }
               if (!isEdge && !lNW && !lNE && !lSW && !lSE) {
-                if (!zone.isOcean && rh > 0.945) lilyPads.push({ x: wxPx, y: wyPx, r: 8, flower: rh > 0.975 });
+                if (!zone.isOcean && zone.terrainStyle !== 'beach' && zone.terrainStyle !== 'coastal_meadow' && zone.terrainStyle !== 'archipelago' && rh > 0.945) lilyPads.push({ x: wxPx, y: wyPx, r: 8, flower: rh > 0.975 });
                 else if (rh < 0.04) waterGlints.push({ x: wxPx, y: wyPx, ph: rh * 180 });
               }
             }

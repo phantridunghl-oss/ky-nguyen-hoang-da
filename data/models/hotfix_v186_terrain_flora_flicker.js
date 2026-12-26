@@ -1519,15 +1519,21 @@
           hasAnyWater = true;
           hasAny4pxCell = true;
 
-          // Nếu ô hiện tại là b === 1 nhưng nằm sát bờ -> lót nền đất/cát bên dưới
-          // để khi đường bờ cong lấn vào ô nước (mask < 0.50) sẽ lộ bờ cát/đất liền mạch
+          // Nếu ô hiện tại là b === 1:
+          // - waterCnt === 9: thuần nước chuyển tiếp độ sâu -> lót đúng màu nước theo độ sâu (0% sọc xanh)
+          // - waterCnt < 9: sát bờ -> lót nền đất/cát bên dưới để khi bờ cong lấn vào sẽ liền mạch
           const curIdx = gy * cols + gx;
           if (biomeGrid[curIdx] === 1) {
             const cellX0 = Math.floor(gx * cellW - wx0);
             const cellY0 = Math.floor(gy * cellH - wy0);
             const cellX1 = Math.ceil((gx + 1) * cellW - wx0);
             const cellY1 = Math.ceil((gy + 1) * cellH - wy0);
-            cctx.fillStyle = (hasSandNb || zone.terrainStyle === 'beach') ? theme.sand[0] : theme.ground[0];
+            if (waterCnt === 9) {
+              const wd = waterDepthGrid ? waterDepthGrid[curIdx] : (elevGrid && elevGrid[curIdx] <= -2 ? 3 : 2);
+              cctx.fillStyle = wd <= 1 ? theme.water.shallow : (wd === 2 ? theme.water.mid : theme.water.deep);
+            } else {
+              cctx.fillStyle = (hasSandNb || zone.terrainStyle === 'beach' || zone.terrainStyle === 'coastal_meadow') ? theme.sand[0] : theme.ground[0];
+            }
             cctx.fillRect(cellX0, cellY0, cellX1 - cellX0, cellY1 - cellY0);
           }
         }
@@ -1794,7 +1800,7 @@
 
     // Nền cơ sở chống hở 1px (trừ Sky Islands để bầu trời mây xuyên qua)
     if (!zone.isSky) {
-      cctx.fillStyle = zone.isOcean ? theme.water.deep : theme.ground[0];
+      cctx.fillStyle = zone.isOcean ? theme.water.deep : (zone.terrainStyle === 'beach' ? theme.sand[0] : theme.ground[0]);
       cctx.fillRect(0, 0, worldW, worldH);
     }
 

@@ -702,6 +702,8 @@
 
   // --- 6C. Modal Tháp Radar & Dịch Chuyển (`beacon_tower`) ---
   function enhanceBeaconTowerModal(body, titleEl, state) {
+    if (body.dataset.v199BeaconDone === '1' && body.querySelector('.v199-radar-list')) return;
+    if (!body.querySelector('.v199-radar-list')) delete body.dataset.v199BeaconDone;
     const lv = getBuildingLevel(state, 'beacon_tower');
     const st = getBuildingStats('beacon_tower', lv);
     const gm = isGMState(state);
@@ -751,22 +753,27 @@
     }
 
     // Áp dụng cooldown dịch chuyển an toàn (capture listener chặn trước onclick của game.js nếu đang CD)
-    body.querySelectorAll('[data-wptp]').forEach(btn => {
-      if (btn.disabled || btn._v199TpBound) return;
-      btn._v199TpBound = true;
-      btn.addEventListener('click', (ev) => {
-        const left = getBeaconTeleportRemainingSec(state);
-        if (left > 0) {
-          ev.preventDefault();
-          ev.stopImmediatePropagation();
-          showToast(`⏳ Tháp Dịch Chuyển đang hồi năng lượng, chờ ${left}s!`, 'bad');
-          return;
-        }
-        if (!gm && st.teleportCooldownSec > 0) {
-          _beaconTpReadyAt = Date.now() + st.teleportCooldownSec * 1000;
-        }
-      }, true);
-    });
+    try {
+      body.querySelectorAll('[data-wptp]').forEach(btn => {
+        if (btn.disabled || btn._v199TpBound) return;
+        btn._v199TpBound = true;
+        btn.addEventListener('click', (ev) => {
+          try {
+            const left = getBeaconTeleportRemainingSec(state);
+            if (left > 0) {
+              ev.preventDefault();
+              ev.stopImmediatePropagation();
+              showToast(`⏳ Tháp Dịch Chuyển đang hồi năng lượng, chờ ${left}s!`, 'bad');
+              return;
+            }
+            if (!gm && st.teleportCooldownSec > 0) {
+              _beaconTpReadyAt = Date.now() + st.teleportCooldownSec * 1000;
+            }
+          } catch (_) {}
+        }, true);
+      });
+    } catch (_) {}
+    body.dataset.v199BeaconDone = '1';
   }
 
   // --- 6D. Modal Kho Đông Lạnh Cryo (`cryo_depot`) ---
@@ -873,6 +880,7 @@
         enhanceVaultModal(body, titleEl, state);
       }
     } finally {
+      if (_modalObserver) _modalObserver.takeRecords();
       _isPatchingModal = false;
     }
   }

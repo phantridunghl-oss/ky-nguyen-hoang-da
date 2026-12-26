@@ -3481,9 +3481,10 @@
         else {
           const ek = Object.keys(window.KNG.ELEMENTS);
           element = (zone.elementBias && Math.random() < 0.7) ? zone.elementBias : ek[Math.floor(Math.random() * ek.length)];
-          if (wMax >= 180 || (ev && ev.id === 'elem_storm')) lv = Math.round(300 + Math.random() * 60);
+          if (wMax >= 180) lv = Math.round(300 + Math.random() * 60);
         }
       }
+      if (wMax <= 40) lv = Math.min(lv, Math.round(wMax * 1.25));
       const elemMult = element ? 1.5 : 1.0;
       const eliteMult = isElite ? 2.5 : 1.0;
       const baseMult = (1 + (lv - 1) * 0.045) * elemMult * eliteMult * (isBaby ? 0.65 : 1.0);
