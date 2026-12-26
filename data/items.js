@@ -384,7 +384,13 @@ window.KNG.RECIPES = [
   { outArmor: 'armor_leviathan', techNode: 'tek_leviathan', craftExp: 720, cost: { black_pearl: 10, shell: 14, alloy: 12, boss_tribute: 1 } },
   { outWeapon: 'boss_aether_railgun', techNode: 'tek_chronos', craftExp: 920, cost: { alloy: 24, chip: 14, energy_core: 8, element_crystal: 16 } },
   { outArmor: 'armor_aether', techNode: 'tek_chronos', craftExp: 880, cost: { alloy: 22, chip: 12, energy_core: 7, black_pearl: 6 } },
-  { out: 'super_emp_cell', qty: 5, techNode: 'tek_chronos', craftExp: 180, cost: { alloy: 4, chip: 3, energy_core: 1 } }
+  { out: 'super_emp_cell', qty: 5, techNode: 'tek_chronos', craftExp: 180, cost: { alloy: 4, chip: 3, energy_core: 1 } },
+  // Consumables & Refined Core Materials (v2.2.11)
+  { out: 'heal_potion', qty: 2, techNode: 'tl_campfire', eraTier: 1, craftTime: 2.0, craftExp: 18, cost: { berry: 6, fiber: 3, resin: 1 } },
+  { out: 'alloy', qty: 2, techNode: 'w_iron_tools', eraTier: 2, craftTime: 3.5, craftExp: 32, cost: { iron_ingot: 2, obsidian: 2, sulfur: 1 } },
+  { out: 'chip', qty: 2, techNode: 'tm_emp_hacker', eraTier: 3, craftTime: 4.0, craftExp: 48, cost: { gold_ore: 2, crystal: 2, oil: 2 } },
+  { out: 'optic_wire', qty: 3, techNode: 'tm_emp_hacker', eraTier: 3, craftTime: 3.0, craftExp: 40, cost: { crystal: 2, fiber: 6, oil: 1 } },
+  { out: 'energy_core', qty: 1, techNode: 'tm_emp_hacker', eraTier: 3, craftTime: 5.0, craftExp: 65, cost: { element_crystal: 3, blue_crystal: 2, alloy: 2 } }
 ];
 
 // 8 Substat Reroll / Elemental Infuse options for Equipment & Saddles

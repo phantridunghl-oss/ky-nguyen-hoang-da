@@ -46,12 +46,12 @@ window.KNG.ZONES = {
       { type: 'teleporter', x: 1240, y: 970, label: 'Trạm Dịch Chuyển (12 Khu)', interact: 'teleporter' },
       { type: 'beacon_tower', x: 1430, y: 910, label: 'Tháp Radar & Dịch Chuyển', interact: 'beacon_tower', campId: 'beacon_tower' },
       // Góc Tây Nam (Khu Chăn Nuôi & Ấp Trứng)
-      { type: 'incubator', x: 940, y: 1250, label: 'Lồng Ấp Trứng', interact: 'campfire', campId: 'incubator' },
+      { type: 'incubator', x: 940, y: 1250, label: 'Lồng Ấp Trứng', interact: 'bio_hatchery', campId: 'incubator' },
       { type: 'bio_hatchery', x: 760, y: 1250, label: 'Lò Ấp Sinh Học', interact: 'bio_hatchery', campId: 'bio_hatchery' },
       { type: 'cryo_depot', x: 840, y: 1410, label: 'Kho Đông Lạnh Cryo', interact: 'cryo_depot', campId: 'cryo_depot' },
       // Góc Đông Nam (Khu Rèn Đúc & Công Nghệ)
       { type: 'workbench', x: 1260, y: 1250, label: 'Bàn Chế Tạo', interact: 'craft', campId: 'workbench' },
-      { type: 'forge', x: 1420, y: 1250, label: 'Lò Rèn Cổ', interact: 'craft', campId: 'forge' },
+      { type: 'forge', x: 1420, y: 1250, label: 'Lò Rèn Cổ', interact: 'enhance', campId: 'forge' },
       { type: 'mecha_foundry', x: 1350, y: 1410, label: 'Xưởng Lõi Aether', interact: 'mecha_foundry', campId: 'mecha_foundry' }
     ],
     portals: [],

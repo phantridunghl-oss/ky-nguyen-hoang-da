@@ -186,25 +186,30 @@
     const css = `
       .v220-overlay {
         position: fixed; inset: 0; z-index: 9400;
-        background: rgba(5, 10, 20, 0.78);
+        background: rgba(6, 10, 18, 0.82);
         display: flex; align-items: center; justify-content: center;
         padding: 10px; box-sizing: border-box;
+        animation: knhdModalFadeIn 120ms ease-out;
       }
       .v220-panel {
         width: min(760px, 96vw); max-height: 90vh;
         display: flex; flex-direction: column; overflow: hidden;
-        background: #141c2c; border: 2px solid #e7be5d;
+        background: #0a0f1a; border: 1.5px solid rgba(148, 179, 214, 0.28);
         border-radius: 10px; color: #eef4ff;
         font-family: Consolas, "Segoe UI", system-ui, sans-serif;
+        contain: layout style paint;
+        animation: knhdModalScaleIn 120ms ease-out;
       }
       .v220-head {
         display: flex; align-items: center; justify-content: space-between;
-        gap: 8px; padding: 10px 12px; background: #0e1624;
-        border-bottom: 1px solid #30415e;
+        gap: 8px; padding: 10px 12px;
+        background: linear-gradient(180deg, #131c2e 0%, #0d1422 100%);
+        border-bottom: 1px solid rgba(240, 192, 96, 0.35);
       }
-      .v220-head h3 { margin: 0; font-size: 14px; color: #ffd966; }
+      .v220-head h3 { margin: 0; font-size: 14px; color: #f0c060; }
       .v220-body {
         padding: 10px 12px; overflow-y: auto; -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain; touch-action: pan-y;
         display: flex; flex-direction: column; gap: 8px;
       }
       .v220-grid {
@@ -218,16 +223,18 @@
         .v220-chest-cols { grid-template-columns: 1fr; }
       }
       .v220-card {
-        background: #1a263b; border: 1px solid #344768;
+        background: #111827; border: 1px solid rgba(148, 179, 214, 0.22);
         border-radius: 8px; padding: 8px 9px;
         display: flex; flex-direction: column; gap: 4px;
       }
-      .v220-card.done { border-color: #ffd966; background: #222e42; }
-      .v220-card.sel { border-color: #36e2ff; background: #1d314d; }
+      .v220-card.done { border-color: #f0c060; background: #1a2234; }
+      .v220-card.sel { border-color: #38d9f5; background: #15253c; }
       .v220-card.locked { opacity: 0.72; }
       .v220-card-top {
         display: flex; align-items: center; justify-content: space-between; gap: 6px;
         font-size: 12.5px; font-weight: bold; color: #fff;
+        border-bottom: 1px solid rgba(148, 179, 214, 0.16);
+        padding-bottom: 4px; margin-bottom: 2px;
       }
       .v220-sub { font-size: 11px; color: #a9bedd; line-height: 1.38; }
       .v220-row {
@@ -235,13 +242,17 @@
       }
       .v220-input {
         flex: 1; min-width: 140px; padding: 6px 8px;
-        background: #0d1420; color: #fff; border: 1px solid #3f5578;
+        background: #0d1420; color: #fff; border: 1px solid rgba(148, 179, 214, 0.3);
         border-radius: 6px; font-size: 12px;
       }
       .v220-item-row {
         display: flex; align-items: center; justify-content: space-between; gap: 6px;
-        padding: 5px 7px; border-radius: 6px; background: #111b2b;
-        border: 1px solid #2b3c57; font-size: 11.5px;
+        padding: 5px 8px; border-radius: 7px;
+        background: linear-gradient(180deg, #182235 0%, #111827 100%);
+        border: 1px solid rgba(148, 179, 214, 0.22); font-size: 11.5px;
+      }
+      .v220-panel .pixel-btn {
+        min-height: 36px; touch-action: manipulation;
       }
       .v220-detail-box {
         background: #0f1828; border: 1px solid #39b8e6; border-radius: 8px;

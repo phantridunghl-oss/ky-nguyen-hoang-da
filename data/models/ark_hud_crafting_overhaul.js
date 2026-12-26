@@ -252,6 +252,39 @@
     return saved;
   }
 
+  function getItemFilterCat(it, id, kind) {
+    if (kind === 'weapon' || kind === 'armor') return 'eq';
+    if (!it) return 'mat';
+    const rawId = String(id || '').toLowerCase();
+    const t = String(it.type || '').toLowerCase();
+    if (t === 'saddle' || rawId.startsWith('saddle_')) return 'saddle';
+    if (t === 'food') return 'food';
+    if (
+      t === 'ammo' || t === 'trap' || t === 'tame' || t === 'util' || t === 'utility' ||
+      rawId.includes('bola') || rawId.includes('net_') || rawId.includes('dart') ||
+      rawId.includes('ammo') || rawId.includes('cell') || rawId.includes('flask') ||
+      rawId.includes('narcotic') || rawId.includes('capsule') || rawId.includes('cryopod')
+    ) return 'ammo';
+    if (t === 'gear' || t === 'tool' || t === 'weapon' || t === 'armor') return 'eq';
+    return 'mat';
+  }
+
+  function getCellCatClass(kind, it, id) {
+    if (kind === 'weapon' || kind === 'armor') return 'cat-equip';
+    const rawId = String(id || '').toLowerCase();
+    const t = String((it && it.type) || '').toLowerCase();
+    if (t === 'seal' || t === 'relic' || t === 'tribute' || rawId.includes('tribute') || rawId.includes('seal_') || rawId.includes('boss_')) return 'cat-relic';
+    if (t === 'food') return 'cat-food';
+    if (t === 'saddle' || rawId.startsWith('saddle_')) return 'cat-equip';
+    if (
+      t === 'ammo' || t === 'trap' || t === 'tame' ||
+      rawId.includes('bola') || rawId.includes('net_') || rawId.includes('dart') ||
+      rawId.includes('ammo') || rawId.includes('cell') || rawId.includes('flask') ||
+      rawId.includes('narcotic') || rawId.includes('capsule') || rawId.includes('cryopod')
+    ) return 'cat-ammo';
+    return 'cat-mat';
+  }
+
   function getUnifiedBagEntries(state, opts) {
     const o = opts || {};
     const filter = o.filter || 'all';
@@ -286,6 +319,7 @@
         qty: 1,
         wt: 4.5,
         cat: 'eq',
+        catClass: 'cat-equip',
         rarity: rId,
         enhLv: en.lv || 0,
         equipped: state.player && state.player.weaponId === id
@@ -310,6 +344,7 @@
         qty: 1,
         wt: 8.0,
         cat: 'eq',
+        catClass: 'cat-equip',
         rarity: rId,
         enhLv: en.lv || 0,
         equipped: false
@@ -323,10 +358,11 @@
       if (qty <= 0) return;
       const it = (global.KNG.ITEMS || {})[id];
       if (!it) return;
-      const cat = (it.type === 'food' || it.type === 'util' || it.type === 'tame' || it.type === 'utility')
-        ? 'use'
-        : (it.type === 'saddle' || it.type === 'gear' || it.type === 'tool') ? 'eq' : 'mat';
-      if (filter !== 'all' && filter !== cat) return;
+      const cat = getItemFilterCat(it, id, 'item');
+      if (filter !== 'all' && filter !== cat) {
+        // Legacy 'use' alias keeps food/ammo accessible
+        if (!(filter === 'use' && (cat === 'food' || cat === 'ammo'))) return;
+      }
       if (!matchSearch(it.name, id)) return;
       const unitW = (T && T.getItemWeight) ? T.getItemWeight(id) : 0.6;
       out.push({
@@ -338,8 +374,9 @@
         qty,
         wt: Math.round(unitW * qty * 10) / 10,
         cat,
+        catClass: getCellCatClass('item', it, id),
         type: it.type,
-        rarity: null,
+        rarity: (it.type === 'seal' || it.type === 'relic') ? 'legendary' : null,
         enhLv: 0,
         equipped: false
       });
@@ -352,8 +389,8 @@
     } else if (sortMode === 'weight') {
       out.sort((a, b) => b.wt - a.wt);
     } else {
-      const ord = { eq: 0, use: 1, mat: 2 };
-      out.sort((a, b) => (ord[a.cat] - ord[b.cat]) || (a.kind === b.kind ? 0 : (a.kind === 'weapon' ? -1 : 1)) || a.name.localeCompare(b.name, 'vi'));
+      const ord = { eq: 0, saddle: 1, food: 2, ammo: 3, use: 3, mat: 4 };
+      out.sort((a, b) => ((ord[a.cat] ?? 5) - (ord[b.cat] ?? 5)) || (a.kind === b.kind ? 0 : (a.kind === 'weapon' ? -1 : 1)) || a.name.localeCompare(b.name, 'vi'));
     }
 
     return out;
@@ -627,26 +664,106 @@
     return `<div class="ark-eq-slot ${emptyCls} ${rarCls} ${enhCls} ${brCls}" ${dropAttr}="${slotKey}" data-eq-slot="${slotKey}" data-drop-zone="equip:${slotKey}" title="${escHtml(title)}">${inner}</div>`;
   }
 
+  function renderSelectedItemBarHtml(state, selectedToken) {
+    if (!selectedToken || !state) return '';
+    const entries = getUnifiedBagEntries(state, { filter: 'all', search: '', sortMode: 'cat' });
+    const selEntry = entries.find(x => x.token === selectedToken) || null;
+    if (!selEntry) return '';
+    return `<div class="ark-sel-detail">
+        <span class="sel-name">${getIconHTML(selEntry.id, selEntry.icon, 16, selEntry.rarity)} <b>${escHtml(selEntry.name)}</b></span>
+        <div class="sel-acts">
+          ${selEntry.kind === 'item' && selEntry.type === 'food' ? `<button type="button" class="pixel-btn green" data-eat-sel="${escHtml(selEntry.id)}">Ăn</button>` : ''}
+          ${selEntry.kind === 'item' && selEntry.type === 'util' ? `<button type="button" class="pixel-btn cyan" data-util-sel="${escHtml(selEntry.id)}">Dùng</button>` : ''}
+          ${selEntry.kind === 'armor' ? `<button type="button" class="pixel-btn gold" data-equip-armor="${escHtml(selEntry.id)}">Mặc</button>` : ''}
+          <button type="button" class="pixel-btn" data-assign-hb="${escHtml(selEntry.token)}" title="Gắn vào ô Hotbar trống">＋HB</button>
+        </div>
+      </div>`;
+  }
+
+  function renderRecipeDetailHtml(state, selIdx, opts) {
+    const o = opts || {};
+    const recipes = global.KNG.RECIPES || [];
+    if (typeof selIdx !== 'number' || selIdx < 0 || !recipes[selIdx]) {
+      return '<div class="ark-bp-detail"><small>Chọn 1 bản vẽ để xem nguyên liệu.</small></div>';
+    }
+    const itemsMap = global.KNG.ITEMS || {};
+    const stationId = o.stationId || 'workbench';
+    const spdMult = o.spdMult || 1;
+    const getAvail = o.getAvailMat || ((k) => Number(state.inv && state.inv[k]) || 0);
+    const r = recipes[selIdx];
+    const unlocked = !r.techNode || (state.unlockedTech || []).includes(r.techNode);
+    const nodeObj = (global.KNG.TECH_NODES || []).find(x => x.id === r.techNode);
+    const reqSt = (global.KNG.UnifiedV143 && global.KNG.UnifiedV143.getRecipeRequiredStation)
+      ? global.KNG.UnifiedV143.getRecipeRequiredStation(r) : null;
+    const stLvNow = (reqSt && reqSt.campKey) ? ((state.campLevels && state.campLevels[reqSt.campKey]) || 1) : 1;
+    const stLocked = !!(reqSt && reqSt.campKey && stLvNow < reqSt.minLv);
+    let nm = '', ownedToken = null;
+    if (r.out) {
+      nm = `${(itemsMap[r.out] || {}).name || r.out} x${r.qty || 1}`;
+      if ((state.inv && state.inv[r.out]) > 0) ownedToken = 'i:' + r.out;
+    } else if (r.outWeapon) {
+      nm = (getWeaponObj(r.outWeapon) || {}).name || r.outWeapon;
+      if ((state.ownedWeapons || []).includes(r.outWeapon)) ownedToken = 'w:' + r.outWeapon;
+    } else if (r.outArmor) {
+      nm = (getArmorObj(r.outArmor) || {}).name || r.outArmor;
+      if ((state.ownedArmors || []).includes(r.outArmor)) ownedToken = 'a:' + r.outArmor;
+    } else if (r.outPet) {
+      nm = `Lắp ${((global.KNG.CREATURE_MAP || {})[r.outPet] || {}).name || r.outPet}`;
+    }
+    const canCraft = unlocked && !stLocked && Object.entries(r.cost || {}).every(([k, v]) => getAvail(k, stationId) >= v);
+    const estT = state.gmInstantCraft ? 0.1 : Math.max(0.2, (global.KNG.getRecipeCraftTime ? global.KNG.getRecipeCraftTime(r) : 2) / spdMult);
+    const costHtml = Object.entries(r.cost || {}).map(([k, v]) => {
+      const have = getAvail(k, stationId);
+      const cls = have < v ? 'ing-miss' : 'ing-ok';
+      return `<span class="${cls}">${getIconHTML(k, (itemsMap[k] || {}).icon || '📦', 14)} ${have}/${v}</span>`;
+    }).join(' ');
+
+    return `<div class="ark-bp-detail">
+      <div class="bp-head"><b>${escHtml(nm)}</b><span>⏱ ${estT.toFixed(1)}s</span></div>
+      ${!unlocked ? `<div class="bp-warn">🔒 Cần học "${escHtml(nodeObj ? nodeObj.name : r.techNode)}" [T]</div>` : ''}
+      ${stLocked ? `<div class="bp-warn">🔒 Cần ${escHtml(reqSt.name)} Lv.${reqSt.minLv}</div>` : ''}
+      <div class="bp-cost">${costHtml}</div>
+      <div class="bp-btns">
+        <button type="button" class="pixel-btn ${canCraft ? 'gold' : ''}" data-cr-go="${selIdx}:1" ${canCraft ? '' : 'disabled'}>Chế x1</button>
+        <button type="button" class="pixel-btn ${canCraft ? 'cyan' : ''}" data-cr-go="${selIdx}:5" ${canCraft ? '' : 'disabled'}>Chế x5</button>
+        <button type="button" class="pixel-btn ${canCraft ? 'green' : ''}" data-cr-go="${selIdx}:max" ${canCraft ? '' : 'disabled'}>Tối đa</button>
+        ${ownedToken ? `<button type="button" class="pixel-btn" data-assign-hb="${escHtml(ownedToken)}" title="Gắn ra Hotbar">＋HB</button>` : ''}
+      </div>
+    </div>`;
+  }
+
   function renderArkLeftPane(opts) {
     const o = opts || {};
     const state = o.state;
-    const tab = o.leftTab === 'craft' ? 'craft' : 'inv';
+    const hideCraftTab = !!o.hideCraftTab;
+    const tab = (!hideCraftTab && o.leftTab === 'craft') ? 'craft' : 'inv';
     const filter = o.filter || 'all';
     const search = o.search || '';
     const sortMode = o.sortMode || 'cat';
-    const filterLabels = { all: 'Tất cả', eq: 'Trang bị', use: 'Tiêu hao', mat: 'Nguyên liệu' };
+    const filterLabels = { all: 'Tất cả', eq: 'Trang bị', mat: 'Nguyên liệu', food: 'Thức ăn', ammo: 'Bẫy & Đạn', saddle: 'Yên', use: 'Tiêu hao' };
     const sortLabels = { cat: 'Loại', weight: 'kg', az: 'A-Z' };
+    const pillDefs = [
+      ['all', 'Tất cả'],
+      ['eq', 'Trang bị'],
+      ['mat', 'Nguyên liệu'],
+      ['food', 'Thức ăn'],
+      ['ammo', 'Bẫy & Đạn'],
+      ['saddle', 'Yên']
+    ];
 
-    const tabHead = `<div class="ark-pane-tabs">
-      <button type="button" class="ark-pane-tab ${tab === 'inv' ? 'active' : ''}" data-left-tab="inv">🎒 TÚI ĐỒ</button>
-      <button type="button" class="ark-pane-tab ${tab === 'craft' ? 'active' : ''}" data-left-tab="craft">⚒ CHẾ TẠO</button>
-    </div>`;
+    const tabHead = hideCraftTab
+      ? `<div class="ark-pane-tabs"><button type="button" class="ark-pane-tab active" data-left-tab="inv">🎒 TÚI ĐỒ</button></div>`
+      : `<div class="ark-pane-tabs">
+          <button type="button" class="ark-pane-tab ${tab === 'inv' ? 'active' : ''}" data-left-tab="inv">🎒 TÚI ĐỒ</button>
+          <button type="button" class="ark-pane-tab ${tab === 'craft' ? 'active' : ''}" data-left-tab="craft">⚒ CHẾ TẠO</button>
+        </div>`;
 
     if (tab === 'inv') {
       const entries = getUnifiedBagEntries(state, { filter, search, sortMode });
       const pCurW = o.pCurW || 0;
       const pMaxW = Math.max(1, o.pMaxW || 100);
       const pPct = Math.min(100, Math.round((pCurW / pMaxW) * 100));
+      const wCls = pPct > 90 ? 'w-over over' : (pPct >= 70 ? 'w-warn' : 'w-ok');
       const minSlots = o.isPortrait ? 20 : 25;
       const cols = o.isPortrait ? 4 : 5;
       const totalSlots = Math.max(minSlots, Math.ceil(entries.length / cols) * cols);
@@ -658,13 +775,14 @@
           cells.push('<div class="ark-item-cell ark-slot-empty"></div>');
           continue;
         }
-        const sel = o.selectedToken === e.token ? 'sel' : '';
+        const sel = o.selectedToken === e.token ? 'sel selected' : '';
         const rarCls = e.rarity ? `rar-${e.rarity}` : '';
+        const catCls = e.catClass || 'cat-mat';
         const enhCls = e.enhLv >= 10 ? 'enh-glow' : '';
         const dV = global.KNG.ArkDurabilityV226;
         const durHtml = (dV && (e.kind === 'weapon' || e.kind === 'armor')) ? dV.renderDurBarHtml(e.kind, e.id, state) : '';
         const brCls = (dV && (e.kind === 'weapon' || e.kind === 'armor') && dV.isBroken(e.kind, e.id, state)) ? 'is-broken' : '';
-        cells.push(`<div class="ark-item-cell has-item ${sel} ${rarCls} ${enhCls} ${brCls}" data-drag-src="player" data-drag-token="${escHtml(e.token)}" data-drag-id="${escHtml(e.id)}" data-drag-qty="${e.qty}" data-pcell="${escHtml(e.token)}" title="${escHtml(e.name)}${e.qty > 1 ? ' x' + e.qty : ''} (${e.wt}kg)">
+        cells.push(`<div class="ark-item-cell has-item ${sel} ${catCls} ${rarCls} ${enhCls} ${brCls}" data-drag-src="player" data-drag-token="${escHtml(e.token)}" data-drag-id="${escHtml(e.id)}" data-drag-qty="${e.qty}" data-pcell="${escHtml(e.token)}" title="${escHtml(e.name)}${e.qty > 1 ? ' x' + e.qty : ''} (${e.wt}kg)">
           <span class="wt">${e.wt > 0 ? e.wt + 'kg' : ''}</span>
           <span class="ic">${getIconHTML(e.id, e.icon, 26, e.rarity)}</span>
           ${e.qty > 1 ? `<span class="qt">x${e.qty}</span>` : ''}
@@ -675,19 +793,15 @@
       }
 
       const selEntry = entries.find(x => x.token === o.selectedToken) || null;
-      const selBar = selEntry ? `<div class="ark-sel-detail">
-        <span class="sel-name">${getIconHTML(selEntry.id, selEntry.icon, 16, selEntry.rarity)} <b>${escHtml(selEntry.name)}</b></span>
-        <div class="sel-acts">
-          ${selEntry.kind === 'item' && selEntry.type === 'food' ? `<button type="button" class="pixel-btn green" data-eat-sel="${escHtml(selEntry.id)}">Ăn</button>` : ''}
-          ${selEntry.kind === 'item' && selEntry.type === 'util' ? `<button type="button" class="pixel-btn cyan" data-util-sel="${escHtml(selEntry.id)}">Dùng</button>` : ''}
-          ${selEntry.kind === 'armor' ? `<button type="button" class="pixel-btn gold" data-equip-armor="${escHtml(selEntry.id)}">Mặc</button>` : ''}
-          <button type="button" class="pixel-btn" data-assign-hb="${escHtml(selEntry.token)}" title="Gắn vào ô Hotbar trống">＋HB</button>
-        </div>
-      </div>` : '';
+      const selBar = selEntry ? renderSelectedItemBarHtml(state, selEntry.token) : '';
+      const catPillsHtml = `<div class="ark-cat-pills" role="tablist" aria-label="Lọc danh mục">${pillDefs.map(([k, lbl]) =>
+        `<button type="button" class="ark-cat-pill ${filter === k || (filter === 'use' && k === 'food') ? 'active' : ''}" data-ark-filter="${k}">${lbl}</button>`
+      ).join('')}</div>`;
 
       return `<div class="ark-col ark-left-col" data-drop-zone="player">
         ${tabHead}
-        <div class="ark-weight-bar"><div class="wfill ${pPct >= 95 ? 'over' : ''}" style="width:${pPct}%"></div><span>⚖️ ${pCurW}/${pMaxW} kg</span></div>
+        <div class="ark-weight-bar"><div class="wfill ${wCls}" style="width:${pPct}%"></div><span>⚖️ ${pCurW}/${pMaxW} kg (${pPct}%)</span></div>
+        ${catPillsHtml}
         <div class="ark-compact-toolbar">
           <input class="ark-search-input" id="ark-search" type="text" placeholder="🔍 Tìm..." value="${escHtml(search)}">
           <button type="button" class="ark-sq-btn" id="ark-filter-cycle" title="Lọc loại: ${filterLabels[filter] || 'Tất cả'}">🏷</button>
@@ -754,7 +868,7 @@
       else if (r.outPet) { const c = (global.KNG.CREATURE_MAP || {})[r.outPet] || {}; fallback = '🤖'; nm = c.name || r.outPet; }
 
       const stateCls = (!unlocked || stLocked) ? 'is-locked' : (maxCraft > 0 ? 'is-craftable' : 'is-dim');
-      const selCls = idx === selIdx ? 'sel' : '';
+      const selCls = idx === selIdx ? 'sel selected' : '';
       recCells.push(`<div class="ark-item-cell ark-bp-cell ${stateCls} ${selCls}" data-rec-pick="${idx}" title="${escHtml(nm)}">
         <span class="ic">${getIconHTML(iconId, fallback, 26)}</span>
         ${(!unlocked || stLocked) ? '<span class="bp-lock">🔒</span>' : (maxCraft > 0 ? `<span class="bp-cnt">${maxCraft}</span>` : '')}
@@ -762,49 +876,7 @@
     }
 
     // Selected blueprint detail footer
-    let detailHtml = '<div class="ark-bp-detail"><small>Chọn 1 bản vẽ để xem nguyên liệu.</small></div>';
-    if (selIdx >= 0 && recipes[selIdx]) {
-      const r = recipes[selIdx];
-      const unlocked = !r.techNode || (state.unlockedTech || []).includes(r.techNode);
-      const nodeObj = (global.KNG.TECH_NODES || []).find(x => x.id === r.techNode);
-      const reqSt = (global.KNG.UnifiedV143 && global.KNG.UnifiedV143.getRecipeRequiredStation)
-        ? global.KNG.UnifiedV143.getRecipeRequiredStation(r) : null;
-      const stLvNow = (reqSt && reqSt.campKey) ? ((state.campLevels && state.campLevels[reqSt.campKey]) || 1) : 1;
-      const stLocked = !!(reqSt && reqSt.campKey && stLvNow < reqSt.minLv);
-      let nm = '', ownedToken = null;
-      if (r.out) {
-        nm = `${(itemsMap[r.out] || {}).name || r.out} x${r.qty || 1}`;
-        if ((state.inv && state.inv[r.out]) > 0) ownedToken = 'i:' + r.out;
-      } else if (r.outWeapon) {
-        nm = (getWeaponObj(r.outWeapon) || {}).name || r.outWeapon;
-        if ((state.ownedWeapons || []).includes(r.outWeapon)) ownedToken = 'w:' + r.outWeapon;
-      } else if (r.outArmor) {
-        nm = (getArmorObj(r.outArmor) || {}).name || r.outArmor;
-        if ((state.ownedArmors || []).includes(r.outArmor)) ownedToken = 'a:' + r.outArmor;
-      } else if (r.outPet) {
-        nm = `Lắp ${((global.KNG.CREATURE_MAP || {})[r.outPet] || {}).name || r.outPet}`;
-      }
-      const canCraft = unlocked && !stLocked && Object.entries(r.cost || {}).every(([k, v]) => getAvail(k, stationId) >= v);
-      const estT = state.gmInstantCraft ? 0.1 : Math.max(0.2, (global.KNG.getRecipeCraftTime ? global.KNG.getRecipeCraftTime(r) : 2) / spdMult);
-      const costHtml = Object.entries(r.cost || {}).map(([k, v]) => {
-        const have = getAvail(k, stationId);
-        const cls = have < v ? 'ing-miss' : 'ing-ok';
-        return `<span class="${cls}">${getIconHTML(k, (itemsMap[k] || {}).icon || '📦', 14)} ${have}/${v}</span>`;
-      }).join(' ');
-
-      detailHtml = `<div class="ark-bp-detail">
-        <div class="bp-head"><b>${escHtml(nm)}</b><span>⏱ ${estT.toFixed(1)}s</span></div>
-        ${!unlocked ? `<div class="bp-warn">🔒 Cần học "${escHtml(nodeObj ? nodeObj.name : r.techNode)}" [T]</div>` : ''}
-        ${stLocked ? `<div class="bp-warn">🔒 Cần ${escHtml(reqSt.name)} Lv.${reqSt.minLv}</div>` : ''}
-        <div class="bp-cost">${costHtml}</div>
-        <div class="bp-btns">
-          <button type="button" class="pixel-btn ${canCraft ? 'gold' : ''}" data-cr-go="${selIdx}:1" ${canCraft ? '' : 'disabled'}>Chế x1</button>
-          <button type="button" class="pixel-btn ${canCraft ? 'cyan' : ''}" data-cr-go="${selIdx}:5" ${canCraft ? '' : 'disabled'}>Chế x5</button>
-          <button type="button" class="pixel-btn ${canCraft ? 'green' : ''}" data-cr-go="${selIdx}:max" ${canCraft ? '' : 'disabled'}>Tối đa</button>
-          ${ownedToken ? `<button type="button" class="pixel-btn" data-assign-hb="${escHtml(ownedToken)}" title="Gắn ra Hotbar">＋HB</button>` : ''}
-        </div>
-      </div>`;
-    }
+    const detailHtml = renderRecipeDetailHtml(state, selIdx, { stationId, spdMult, getAvailMat: getAvail });
 
     return `<div class="ark-col ark-left-col" data-drop-zone="player">
       ${tabHead}
@@ -1314,8 +1386,12 @@
     resolveHotbarEntry,
     makeEntryFromBagToken,
     getUnifiedBagEntries,
+    getItemFilterCat,
+    getCellCatClass,
     getDeployableQty,
     inferEquipSlot,
+    renderSelectedItemBarHtml,
+    renderRecipeDetailHtml,
     renderArkLeftPane,
     renderArkCenterHeroPane,
     renderArkRightStatsPane,

@@ -476,6 +476,49 @@
   window.KNG.migrateSaveV168 = migrateSaveV168;
   window.KNG.migrateSaveV170 = migrateSaveV168;
 
+  function sanitizeSessionTimers(targetState) {
+    if (!targetState || typeof targetState !== 'object') return;
+    if (targetState.player && typeof targetState.player === 'object') {
+      targetState.player.lastStaUseAt = -99;
+      targetState.player.lastDamagedAt = -99;
+      targetState.player.lastCombatAt = -99;
+      delete targetState.player.lastAttacker;
+    }
+    if (Array.isArray(targetState.pets)) {
+      targetState.pets.forEach(pt => {
+        if (!pt || typeof pt !== 'object') return;
+        pt.lastStaUseAt = -99;
+        pt.lastDamagedAt = -99;
+        pt.lastCombatAt = -99;
+        delete pt.lastAttacker;
+      });
+    }
+  }
+
+  function hatchIncubatingEgg(idx) {
+    if (!state || !Array.isArray(state.incubating)) return false;
+    const eg = state.incubating[idx];
+    if (!eg) return false;
+    if (Date.now() < (eg.endsAt || 0)) {
+      const rem = Math.max(1, Math.ceil(((eg.endsAt || 0) - Date.now()) / 1000));
+      toast(`🥚 Trứng cần thêm ${rem}s nữa để nở!`, 'info');
+      return false;
+    }
+    const sp = window.KNG.CREATURE_MAP[eg.creatureId];
+    if (!sp) return false;
+    state.incubating.splice(idx, 1);
+    const lv = eg.eggLevel || Math.max(1, Math.min(sp.lvMax, state.player.lv));
+    spawnParticles(state.player.x + 28, state.player.y + 8, 'shell', 12, '#fff9e6');
+    if (window.KNG.PixelFxVFX) window.KNG.PixelFxVFX.spawn('egg-hatch', state.player.x + 28, state.player.y + 8, { scale: 1.05, palette: 'gold' });
+    const newPet = addTamedPet(sp, lv, eg.element || null, 'Ấp Trứng (Hãy Imprint +20%!)', 1.0, true, { inheritedStats: eg.inheritedStats, inheritedMutations: eg.inheritedMutations, mutated: eg.mutated });
+    if (newPet && window.KNG.ArkStatMutationV222) {
+      window.KNG.ArkStatMutationV222.rollAndApplyHatchMutations(newPet, eg, state, { toast, logChat });
+    }
+    saveGame(true);
+    updateHUD();
+    return true;
+  }
+
   function loadSave() {
     try {
       const parseSafe = (k) => { try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : null; } catch (_) { return null; } };
@@ -518,6 +561,7 @@
         return pt;
       });
       migrateSaveV168(merged);
+      sanitizeSessionTimers(merged);
       return merged;
     } catch (e) { return defaultSave(); }
   }
@@ -2206,6 +2250,11 @@
       b.onclick = () => { arkLeftTab = b.dataset.leftTab; refreshFn(); };
     });
 
+    // Category filter pills (v2.2.11)
+    body.querySelectorAll('[data-ark-filter]').forEach(b => {
+      b.onclick = () => { arkFilter = b.dataset.arkFilter || 'all'; refreshPreservingScroll(); };
+    });
+
     // Search
     const srch = body.querySelector('#ark-search');
     if (srch) srch.oninput = () => {
@@ -2217,7 +2266,7 @@
     // Compact toolbar icon buttons
     const fBtn = body.querySelector('#ark-filter-cycle');
     if (fBtn) fBtn.onclick = () => {
-      const ord = ['all', 'eq', 'use', 'mat'];
+      const ord = ['all', 'eq', 'mat', 'food', 'ammo', 'saddle'];
       arkFilter = ord[(ord.indexOf(arkFilter) + 1) % ord.length];
       refreshFn();
     };
@@ -2263,7 +2312,28 @@
       refreshFn();
     };
 
-    // Inventory cell selection & double-tap equip
+    const bindSelDetailActs = (rootEl) => {
+      if (!rootEl) return;
+      rootEl.querySelectorAll('[data-eat-sel]').forEach(b => b.onclick = () => { useConsumableById(b.dataset.eatSel); saveGame(true); updateHUD(); refreshFn(); });
+      rootEl.querySelectorAll('[data-util-sel]').forEach(b => b.onclick = () => { useConsumableById(b.dataset.utilSel); saveGame(true); updateHUD(); refreshFn(); });
+      rootEl.querySelectorAll('[data-equip-armor]').forEach(b => b.onclick = () => { equipArmorToSlot(b.dataset.equipArmor); refreshFn(); });
+      rootEl.querySelectorAll('[data-assign-hb]').forEach(b => b.onclick = () => { assignTokenToHotbar(b.dataset.assignHb, -1); });
+    };
+
+    const bindRecipeDetailActs = (rootEl) => {
+      if (!rootEl) return;
+      rootEl.querySelectorAll('[data-cr-go]').forEach(b => {
+        b.onclick = () => {
+          const [idxStr, qtyStr] = b.dataset.crGo.split(':');
+          const q = qtyStr === 'max' ? 'max' : Number(qtyStr);
+          enqueueCraft(Number(idxStr), q, stationId);
+          refreshPreservingScroll();
+        };
+      });
+      rootEl.querySelectorAll('[data-assign-hb]').forEach(b => b.onclick = () => { assignTokenToHotbar(b.dataset.assignHb, -1); });
+    };
+
+    // Inventory cell selection & double-tap equip (NO full modal rebuild on single tap!)
     body.querySelectorAll('[data-pcell]').forEach(el => {
       const token = el.dataset.pcell;
       let lastTap = 0;
@@ -2286,30 +2356,56 @@
             saveGame(true); refreshFn(); return;
           }
         }
-        refreshPreservingScroll();
+        // In-place highlight + Inspector bar update (0ms lag, preserves scroll)
+        body.querySelectorAll('[data-pcell]').forEach(c => c.classList.remove('sel', 'selected'));
+        el.classList.add('sel', 'selected');
+        if (qxBtn) qxBtn.disabled = false;
+        if (dropBtn) dropBtn.disabled = !token.startsWith('i:');
+        if (_v151 && _v151.renderSelectedItemBarHtml) {
+          const leftCol = body.querySelector('.ark-left-col') || body;
+          const oldBar = leftCol.querySelector('.ark-sel-detail');
+          const nextHtml = _v151.renderSelectedItemBarHtml(state, token);
+          if (oldBar) {
+            oldBar.outerHTML = nextHtml;
+            bindSelDetailActs(leftCol.querySelector('.ark-sel-detail'));
+          } else if (nextHtml) {
+            leftCol.insertAdjacentHTML('beforeend', nextHtml);
+            bindSelDetailActs(leftCol.querySelector('.ark-sel-detail'));
+          }
+        }
       };
     });
 
     // Quick detail actions
-    body.querySelectorAll('[data-eat-sel]').forEach(b => b.onclick = () => { useConsumableById(b.dataset.eatSel); saveGame(true); updateHUD(); refreshFn(); });
-    body.querySelectorAll('[data-util-sel]').forEach(b => b.onclick = () => { useConsumableById(b.dataset.utilSel); saveGame(true); updateHUD(); refreshFn(); });
-    body.querySelectorAll('[data-equip-armor]').forEach(b => b.onclick = () => { equipArmorToSlot(b.dataset.equipArmor); refreshFn(); });
-    body.querySelectorAll('[data-assign-hb]').forEach(b => b.onclick = () => { assignTokenToHotbar(b.dataset.assignHb, -1); });
+    bindSelDetailActs(body);
 
     // Crafting Tab
     const techBtn = body.querySelector('#ark-open-tech');
     if (techBtn) techBtn.onclick = () => openModal('tech');
     body.querySelectorAll('[data-rec-pick]').forEach(el => {
-      el.onclick = () => { arkSelectedRecipeIdx = Number(el.dataset.recPick); refreshPreservingScroll(); };
-    });
-    body.querySelectorAll('[data-cr-go]').forEach(b => {
-      b.onclick = () => {
-        const [idxStr, qtyStr] = b.dataset.crGo.split(':');
-        const q = qtyStr === 'max' ? 'max' : Number(qtyStr);
-        enqueueCraft(Number(idxStr), q, stationId);
-        refreshPreservingScroll();
+      el.onclick = () => {
+        arkSelectedRecipeIdx = Number(el.dataset.recPick);
+        body.querySelectorAll('[data-rec-pick]').forEach(c => c.classList.remove('sel', 'selected'));
+        el.classList.add('sel', 'selected');
+        if (_v151 && _v151.renderRecipeDetailHtml) {
+          const leftCol = body.querySelector('.ark-left-col') || body;
+          const oldDet = leftCol.querySelector('.ark-bp-detail');
+          const nextHtml = _v151.renderRecipeDetailHtml(state, arkSelectedRecipeIdx, {
+            stationId, spdMult: getCraftSpeedFactor(stationId), getAvailMat
+          });
+          if (oldDet) {
+            oldDet.outerHTML = nextHtml;
+            bindRecipeDetailActs(leftCol.querySelector('.ark-bp-detail'));
+          } else {
+            leftCol.insertAdjacentHTML('beforeend', nextHtml);
+            bindRecipeDetailActs(leftCol.querySelector('.ark-bp-detail'));
+          }
+        } else {
+          refreshPreservingScroll();
+        }
       };
     });
+    bindRecipeDetailActs(body.querySelector('.ark-bp-detail') || body);
 
     // Center Column: Hero / Pet switch + 6 Equip Slots (double-tap unequip + drag-and-drop)
     body.querySelectorAll('[data-pct]').forEach(b => b.onclick = () => { petCenterTab = b.dataset.pct; refreshFn(); });
@@ -5123,7 +5219,8 @@
             const accel = 1 + (incLv - 1) * 0.1 + (bioLv - 1) * 0.15 + (nearFire ? 0.25 : 0);
             const hatchMs = Math.max(8000, Math.round((timers.incubateSec * 1000) / Math.min(2.5, accel)));
             const lv = eg.eggLevel || (sp && sp.lvMin) || 1;
-            state.incubating.push({ creatureId: eg.creatureId, eggLevel: lv, element: eg.element || null, inheritedStats: eg.inheritedStats || null, endsAt: Date.now() + hatchMs });
+            const nowEgg = Date.now();
+            state.incubating.push({ creatureId: eg.creatureId, eggLevel: lv, element: eg.element || null, inheritedStats: eg.inheritedStats || null, startedAt: nowEgg, totalMs: hatchMs, endsAt: nowEgg + hatchMs });
             toast(`🥚 Đã nhặt Trứng Đã Thụ Tinh ${sp ? sp.name : ''} [Lv.${lv}] (${Math.round(hatchMs / 1000)}s)!${angered ? ` ⚠️ ${angered} thú truy đuổi!` : ''}`, angered ? 'bad' : 'good');
           }
           return;
@@ -5278,6 +5375,29 @@
       Object.entries(map).forEach(([k, [txt, pct]]) => {
         const tEl = body.querySelector(`[data-live-stat="${k}"]`); if (tEl && tEl.textContent !== txt) tEl.textContent = txt;
         const fEl = body.querySelector(`[data-live-fill="${k}"]`); if (fEl) fEl.style.width = `${pct}%`;
+      });
+      return;
+    }
+    if (currentModal === 'bio_hatchery') {
+      const now = Date.now();
+      (state.incubating || []).forEach((eg, i) => {
+        const remMs = Math.max(0, (eg.endsAt || 0) - now);
+        const remSec = Math.ceil(remMs / 1000);
+        const totalMs = Math.max(1000, eg.totalMs || (eg.startedAt ? (eg.endsAt - eg.startedAt) : 60000));
+        const pct = Math.max(0, Math.min(100, Math.round(((totalMs - remMs) / totalMs) * 100)));
+        const remEl = body.querySelector(`[data-egg-rem="${i}"]`);
+        if (remEl) {
+          const nextTxt = remSec > 0 ? `Còn ${remSec}s (${pct}%)` : 'Sẵn sàng nở!';
+          if (remEl.textContent !== nextTxt) remEl.textContent = nextTxt;
+          remEl.classList.toggle('is-ready', remSec <= 0);
+        }
+        const barEl = body.querySelector(`[data-egg-bar="${i}"]`);
+        if (barEl) barEl.style.width = `${pct}%`;
+        const btnEl = body.querySelector(`[data-ht="${i}"]`);
+        if (btnEl) {
+          const shouldDis = remSec > 0;
+          if (btnEl.disabled !== shouldDis) btnEl.disabled = shouldDis;
+        }
       });
       return;
     }
@@ -5758,6 +5878,7 @@
     const maxF = pet.maxFood || 100;
     const curF = pet.food !== undefined ? pet.food : maxF;
     const hasDot = pet.statusEffects && Object.keys(pet.statusEffects).some(k => pet.statusEffects[k] && pet.statusEffects[k].t > 0);
+    if ((pet.lastDamagedAt || -99) > state.time) pet.lastDamagedAt = -99;
     const outOfCombat = (state.time - (pet.lastDamagedAt || -99)) >= 6.0;
     const isHealing = pet.hp < pet.maxHp && !hasDot && outOfCombat && curF > 0 && (pet.oxy || 0) > 0;
     if (_arkWS && _arkWS.tickCreatureFoodAndAutoEat) {
@@ -5927,6 +6048,7 @@
       if (state.activePet.specialCd > 0) state.activePet.specialCd = Math.max(0, state.activePet.specialCd - dt);
       if (state.mounted) {
         const mt = state.activePet;
+        if ((mt.lastStaUseAt || -99) > state.time) mt.lastStaUseAt = -99;
         const sprintingM = !!(keys['ShiftLeft'] || keys['ShiftRight'] || state.sprintHold);
         if (state.flying) {
           // ARK rule: Flying mounts DO NOT regenerate STA mid-air; must land!
@@ -5947,12 +6069,15 @@
           if (mt.staExhausted && mt.sta >= mt.maxSta * 0.15) mt.staExhausted = false;
         }
         tickPetSurvival(mt, mspTick, dt);
-      } else if ((state.time - (state.activePet.lastStaUseAt || -99)) >= 0.85) {
+      } else {
         const mt = state.activePet;
-        const mGain = Math.min(mt.maxSta - mt.sta, mt.maxSta * 0.12 * ((mt.food || 0) <= 0 ? 0.25 : 1.0) * dt);
-        mt.sta += mGain;
-        if (mGain > 0 && (mt.food || 0) > 0) mt.food = Math.max(0, (mt.food || 0) - (mGain / 10) * 0.10);
-        if (mt.staExhausted && mt.sta >= mt.maxSta * 0.15) mt.staExhausted = false;
+        if ((mt.lastStaUseAt || -99) > state.time) mt.lastStaUseAt = -99;
+        if ((state.time - (mt.lastStaUseAt || -99)) >= 0.85) {
+          const mGain = Math.min(mt.maxSta - mt.sta, mt.maxSta * 0.12 * ((mt.food || 0) <= 0 ? 0.25 : 1.0) * dt);
+          mt.sta += mGain;
+          if (mGain > 0 && (mt.food || 0) > 0) mt.food = Math.max(0, (mt.food || 0) - (mGain / 10) * 0.10);
+          if (mt.staExhausted && mt.sta >= mt.maxSta * 0.15) mt.staExhausted = false;
+        }
       }
     }
     (state.props || []).forEach(pr => {
@@ -6078,6 +6203,8 @@
     }
 
     // Track stamina expenditure & exhaustion lock (<0 -> must recover to 15% to sprint again)
+    if ((p.lastStaUseAt || -99) > state.time) p.lastStaUseAt = -99;
+    if ((p.lastDamagedAt || -99) > state.time) p.lastDamagedAt = -99;
     const isStarving = (p.food || 0) <= 0;
     if (sprinting && !p.staExhausted && !state.swimming) {
       p.sta = Math.max(0, p.sta - 14 * dt);
@@ -6123,10 +6250,10 @@
       p.torpor = Math.max(0, p.torpor - 4.0 * dt);
     }
 
-    // Live 120ms Right-Pane ARK Stat Sheet updater (zero DOM rebuild!)
+    // Live 120ms Right-Pane ARK Stat Sheet updater (zero DOM rebuild!) + 1s bio_hatchery countdown
     state.liveStatCd = (state.liveStatCd || 0) - dt;
-    if (state.liveStatCd <= 0 && (currentModal === 'bag' || currentModal === 'pet_detail' || currentModal === 'dino_inv')) {
-      state.liveStatCd = 0.12;
+    if (state.liveStatCd <= 0 && (currentModal === 'bag' || currentModal === 'pet_detail' || currentModal === 'dino_inv' || currentModal === 'bio_hatchery')) {
+      state.liveStatCd = currentModal === 'bio_hatchery' ? 0.5 : 0.12;
       updateLiveStatsPane();
     }
 
@@ -7689,11 +7816,20 @@
         : rawDt;
       step(smoothDt);
     }
-    ctx.setTransform(curDpr, 0, 0, curDpr, 0, 0);
-    window.KNG.Render.render(ctx, state, viewW, viewH);
+    let doCanvasRender = true;
+    if (currentModal) {
+      _modalRenderSkip = (_modalRenderSkip + 1) % 3;
+      doCanvasRender = (_modalRenderSkip === 0);
+    } else {
+      _modalRenderSkip = 0;
+    }
+    if (doCanvasRender) {
+      ctx.setTransform(curDpr, 0, 0, curDpr, 0, 0);
+      window.KNG.Render.render(ctx, state, viewW, viewH);
+    }
     if (ts - _lastMiniTs >= 64) {
       _lastMiniTs = ts;
-      window.KNG.Render.renderMinimap(miniCanvas, state);
+      if (!currentModal) window.KNG.Render.renderMinimap(miniCanvas, state);
     }
     if (ts - _lastHudTs >= 55) {
       _lastHudTs = ts;
@@ -7703,7 +7839,9 @@
     if (fpsTimer >= 0.8) { curFps = Math.round(fpsCount / fpsTimer); fpsCount = 0; fpsTimer = 0; }
   }
 
+  let _modalRenderSkip = 0;
   function closeModal() {
+    _modalRenderSkip = 0;
     document.getElementById('modal-overlay').classList.add('hidden');
     const mb = document.getElementById('modal-box');
     if (mb) mb.classList.remove('ark-split-mode');
@@ -7972,19 +8110,47 @@
       const spdPct = (lv - 1) * 15;
       const mutPct = window.KNG.ArkStatMutationV222 ? window.KNG.ArkStatMutationV222.getHatchMutationChancePct(state) : Math.round((2 + ((lv - 1) / 9) * 13) * 10) / 10;
       const serum = Math.max(0, Math.floor(Number(state.mutationSerumCharges) || 0));
-      title.textContent = `🧬 Lò Ấp Sinh Học & Trạm Lai Tạo [Lv.${lv}/10]`;
-      const eggHtml = (state.incubating || []).length
-        ? state.incubating.map(eg => {
+      const now = Date.now();
+      title.textContent = `🧬 Lò Ấp Trứng & Lai Tạo Sinh Học [Lv.${lv}/10]`;
+      const eggList = state.incubating || [];
+      const eggHtml = eggList.length
+        ? `<div class="bh-egg-list">${eggList.map((eg, i) => {
             const sp = window.KNG.CREATURE_MAP[eg.creatureId];
-            const rem = Math.max(0, Math.ceil((eg.endsAt - Date.now()) / 1000));
-            return `<div class="stat-row"><span>🥚 ${sp ? sp.name : eg.creatureId} [Lv.${eg.eggLevel || 1}]</span><b>${rem > 0 ? rem + 's' : 'Sẵn sàng nở!'}</b></div>`;
-          }).join('')
-        : '<p class="card-sub">Chưa có trứng đang ấp. Trộm trứng ngoài tự nhiên hoặc cho 2 thú đi dạo gần nhau tại Doanh Trại!</p>';
-      body.innerHTML = `<p>Tăng tốc ấp trứng: <b style="color:var(--green)">+${spdPct}%</b> • Tỉ lệ đột biến: <b style="color:#c78dff">${mutPct}%</b>${serum > 0 ? ` <span class="badge gold">Tinh chất: ${serum} trứng</span>` : ''} • Thưởng Imprint: <b>+${20 + Math.min(10, lv - 1)}%</b></p>${eggHtml}<div class="form-row" style="margin-top:8px"><button class="pixel-btn cyan" id="bh-serum">🧬 Bơm Tinh Chất Đột Biến (3 Pha Lê NT + 1 Lõi NL)</button><button class="pixel-btn gold" id="bh-up">⛺ Nâng Cấp Lò Ấp</button><button class="pixel-btn" id="bh-camp">🔥 Mở Lửa/Ấp Nhanh</button></div>`;
+            const remMs = Math.max(0, (eg.endsAt || 0) - now);
+            const rem = Math.ceil(remMs / 1000);
+            const totalMs = Math.max(1000, eg.totalMs || (eg.startedAt ? (eg.endsAt - eg.startedAt) : 60000));
+            const pct = Math.max(0, Math.min(100, Math.round(((totalMs - remMs) / totalMs) * 100)));
+            const elv = eg.eggLevel || (sp && sp.lvMin) || 1;
+            return `<div class="bh-egg-card">
+              <div class="bh-egg-info">
+                <div class="bh-egg-title">🥚 <b>${sp ? sp.name : eg.creatureId} [Lv.${elv}]</b>${eg.mutated ? ' <span class="badge gold">✨Đột biến</span>' : ''}</div>
+                <div class="bh-egg-prog"><div class="bh-egg-prog-fill" data-egg-bar="${i}" style="width:${pct}%"></div></div>
+                <div class="bh-egg-rem ${rem <= 0 ? 'is-ready' : ''}" data-egg-rem="${i}">${rem > 0 ? `Còn ${rem}s (${pct}%)` : 'Sẵn sàng nở!'}</div>
+              </div>
+              <button type="button" class="pixel-btn green bh-hatch-btn" data-ht="${i}" ${rem > 0 ? 'disabled' : ''}>🐣 Nở Trứng Ngay</button>
+            </div>`;
+          }).join('')}</div>`
+        : '<div class="bh-egg-list"><p class="card-sub" style="margin:6px 0">Chưa có trứng đang ấp. Trộm trứng ngoài tự nhiên hoặc cho 2 thú đi dạo gần nhau tại Doanh Trại!</p></div>';
+      const invEggs = ['egg_small', 'egg_med', 'egg_large', 'egg_special'].reduce((sum, k) => sum + ((state.inv && state.inv[k]) || 0), 0);
+      const eggHintHtml = invEggs > 0
+        ? `<div class="bh-egg-hint">💡 Trứng thường trong túi dùng để nấu Kibble tại Lửa Trại; Trứng Đã Thụ Tinh (trộm từ tổ hoặc 2 thú giao phối) sẽ tự vào Lò Ấp này.</div>`
+        : '';
+      body.innerHTML = `<div class="bh-modal-wrap">
+        <p class="bh-stats-summary">Tăng tốc ấp trứng: <b style="color:var(--green)">+${spdPct}%</b> • Tỉ lệ đột biến: <b style="color:#c78dff">${mutPct}%</b>${serum > 0 ? ` <span class="badge gold">Tinh chất: ${serum} trứng</span>` : ''} • Thưởng Imprint: <b>+${20 + Math.min(10, lv - 1)}%</b></p>
+        ${eggHintHtml}
+        ${eggHtml}
+        <div class="form-row bh-actions-row">
+          <button type="button" class="pixel-btn cyan" id="bh-serum">🧬 Bơm Tinh Chất Đột Biến (3 Pha Lê NT + 1 Lõi NL)</button>
+          <button type="button" class="pixel-btn gold" id="bh-up">⛺ Nâng Cấp Lò Ấp</button>
+        </div>
+      </div>`;
       const sBtn = body.querySelector('#bh-serum');
       if (sBtn) sBtn.onclick = () => { if (window.KNG.ArkStatMutationV222) window.KNG.ArkStatMutationV222.injectMutationSerum(state, { toast, saveGame, openModal }); };
       body.querySelector('#bh-up').onclick = () => openModal('camp');
-      body.querySelector('#bh-camp').onclick = () => openModal('campfire');
+      body.querySelectorAll('[data-ht]').forEach(b => b.onclick = () => {
+        const idx = Number(b.dataset.ht);
+        if (hatchIncubatingEgg(idx)) openModal('bio_hatchery');
+      });
     } else if (type === 'cryo_depot') {
       const lv = (state.campLevels && state.campLevels.cryo_depot) || 1;
       const cap = 10 + lv * 5;
@@ -8198,12 +8364,12 @@
         openModal('dino_inv', ent);
       });
     } else if (type === 'campfire') {
-      title.textContent = '🔥 Lửa Trại & Lồng Ấp Trứng';
-      const now = Date.now();
+      title.textContent = '🔥 Lửa Trại — Nấu Ăn & Điều Chế Cơ Bản';
       const pMaxWc = window.KNG.Taming.getPlayerMaxWeight(state.player) + getBestiaryBonuses().weightBonus;
       const pCurWc = window.KNG.Taming.getInvWeight(state.inv);
       const isPortC = window.innerHeight > window.innerWidth;
-      const cookBatch = (inMap, outId, label, maxTimes) => {
+      const cookBatch = (inMap, outId, label, maxTimes, outQty) => {
+        const mult = outQty || 1;
         let can = Infinity;
         Object.entries(inMap).forEach(([k, v]) => { can = Math.min(can, Math.floor((state.inv[k] || 0) / v)); });
         const times = maxTimes === 'all' ? can : Math.min(can, maxTimes);
@@ -8212,48 +8378,50 @@
           state.inv[k] = (state.inv[k] || 0) - v * times;
           if (state.inv[k] <= 0) delete state.inv[k];
         });
-        addItem(outId, times);
+        addItem(outId, times * mult);
         if (outId === 'cooked_meat') advanceTutorial(1);
-        toast(`🔥 Đã nấu ${times} ${label}!`, 'good');
+        toast(`🔥 Đã nấu ${times * mult} ${label}!`, 'good');
         saveGame(true);
         openModal('campfire', 'keep_tab');
       };
-      body.innerHTML = `<div class="ark-split-grid ark-v151">
-        ${_v151 ? _v151.renderArkLeftPane({ state, leftTab: arkLeftTab, filter: arkFilter, search: arkSearch, sortMode: arkSortMode, selectedToken: arkSelectedToken, selectedRecipeIdx: arkSelectedRecipeIdx, pCurW: pCurWc, pMaxW: pMaxWc, isPortrait: isPortC, hasTarget: false, stationId: 'workbench', spdMult: getCraftSpeedFactor('workbench'), getAvailMat }) : renderPlayerInvPane('')}
+      const canHeal = (state.inv.berry || 0) >= 6 && (state.inv.fiber || 0) >= 3 && (state.inv.resin || 0) >= 1;
+      const canHeal5 = (state.inv.berry || 0) >= 30 && (state.inv.fiber || 0) >= 15 && (state.inv.resin || 0) >= 5;
+      body.innerHTML = `<div class="ark-split-grid ark-v151 cf-modal-grid">
+        ${_v151 ? _v151.renderArkLeftPane({ state, leftTab: 'inv', hideCraftTab: true, filter: arkFilter, search: arkSearch, sortMode: arkSortMode, selectedToken: arkSelectedToken, selectedRecipeIdx: arkSelectedRecipeIdx, pCurW: pCurWc, pMaxW: pMaxWc, isPortrait: isPortC, hasTarget: false, stationId: 'workbench', spdMult: getCraftSpeedFactor('workbench'), getAvailMat }) : renderPlayerInvPane('')}
         ${_v151 ? _v151.renderArkCenterHeroPane(state, petCenterTab, state.activePet) : ''}
-        <div class="ark-col">
-          <div class="ark-col-head"><span>🔥 NẤU NHANH &amp; ẤP TRỨNG</span></div>
-          <div class="stat-row"><span>🥩→🍖 Thịt Nướng (${state.inv.meat||0})</span><span>
-            <button class="pixel-btn gold" data-ck="meat:1" ${(state.inv.meat||0)<1?'disabled':''}>×1</button>
-            <button class="pixel-btn gold" data-ck="meat:5" ${(state.inv.meat||0)<5?'disabled':''}>×5</button>
-            <button class="pixel-btn gold" data-ck="meat:all" ${(state.inv.meat||0)<1?'disabled':''}>Tất cả</button>
-          </span></div>
-          <div class="stat-row"><span>🍗→🍖 Thịt Đùi Nướng (${state.inv.prime_meat||0})</span><span>
-            <button class="pixel-btn gold" data-ck="prime:1" ${(state.inv.prime_meat||0)<1?'disabled':''}>×1</button>
-            <button class="pixel-btn gold" data-ck="prime:5" ${(state.inv.prime_meat||0)<5?'disabled':''}>×5</button>
-            <button class="pixel-btn gold" data-ck="prime:all" ${(state.inv.prime_meat||0)<1?'disabled':''}>Tất cả</button>
-          </span></div>
-          <div class="stat-row"><span>🧁 Kibble Cơ Bản (Trứng nhỏ ${state.inv.egg_small||0})</span><span>
-            <button class="pixel-btn cyan" data-ck="kb1:1">×1</button>
-            <button class="pixel-btn cyan" data-ck="kb1:5">×5</button>
-            <button class="pixel-btn cyan" data-ck="kb1:all">Tất cả</button>
-          </span></div>
-          <div class="stat-row"><span>🧁 Kibble (2 Nướng + 4 Quả + 1 Tinh Thể)</span><span>
-            <button class="pixel-btn cyan" data-ck="kb:1">×1</button>
-            <button class="pixel-btn cyan" data-ck="kb:5">×5</button>
-            <button class="pixel-btn cyan" data-ck="kb:all">Tất cả</button>
-          </span></div>
-          <div class="form-row" style="margin-top:4px">
-            <button class="pixel-btn cyan" id="cf-narc" ${(state.inv.berry||0)<3?'disabled':''}>🍒x3→🧪 Gây Mê (${state.inv.berry||0})</button>
+        <div class="ark-col cf-cook-col">
+          <div class="ark-col-head"><span>🔥 NẤU ĂN &amp; ĐIỀU CHẾ CƠ BẢN</span></div>
+          <div class="cf-cook-list">
+            <div class="stat-row cf-cook-row"><span>🥩→🍖 Thịt Nướng (${state.inv.meat||0})</span><span class="cf-cook-btns">
+              <button type="button" class="pixel-btn gold" data-ck="meat:1" ${(state.inv.meat||0)<1?'disabled':''}>×1</button>
+              <button type="button" class="pixel-btn gold" data-ck="meat:5" ${(state.inv.meat||0)<5?'disabled':''}>×5</button>
+              <button type="button" class="pixel-btn gold" data-ck="meat:all" ${(state.inv.meat||0)<1?'disabled':''}>Tất cả</button>
+            </span></div>
+            <div class="stat-row cf-cook-row"><span>🍗→🍖 Thịt Đùi Nướng (${state.inv.prime_meat||0})</span><span class="cf-cook-btns">
+              <button type="button" class="pixel-btn gold" data-ck="prime:1" ${(state.inv.prime_meat||0)<1?'disabled':''}>×1</button>
+              <button type="button" class="pixel-btn gold" data-ck="prime:5" ${(state.inv.prime_meat||0)<5?'disabled':''}>×5</button>
+              <button type="button" class="pixel-btn gold" data-ck="prime:all" ${(state.inv.prime_meat||0)<1?'disabled':''}>Tất cả</button>
+            </span></div>
+            <div class="stat-row cf-cook-row"><span>🧁 Kibble Cơ Bản (Trứng nhỏ ${state.inv.egg_small||0})</span><span class="cf-cook-btns">
+              <button type="button" class="pixel-btn cyan" data-ck="kb1:1">×1</button>
+              <button type="button" class="pixel-btn cyan" data-ck="kb1:5">×5</button>
+              <button type="button" class="pixel-btn cyan" data-ck="kb1:all">Tất cả</button>
+            </span></div>
+            <div class="stat-row cf-cook-row"><span>🧁 Kibble (2 Nướng + 4 Quả + 1 Tinh Thể)</span><span class="cf-cook-btns">
+              <button type="button" class="pixel-btn cyan" data-ck="kb:1">×1</button>
+              <button type="button" class="pixel-btn cyan" data-ck="kb:5">×5</button>
+              <button type="button" class="pixel-btn cyan" data-ck="kb:all">Tất cả</button>
+            </span></div>
+            <div class="stat-row cf-cook-row"><span>🧪 Thuốc Hồi Máu x2 (6 Quả + 3 Sợi + 1 Nhựa)</span><span class="cf-cook-btns">
+              <button type="button" class="pixel-btn green" data-ck="heal:1" ${canHeal?'':'disabled'}>×1</button>
+              <button type="button" class="pixel-btn green" data-ck="heal:5" ${canHeal5?'':'disabled'}>×5</button>
+              <button type="button" class="pixel-btn green" data-ck="heal:all" ${canHeal?'':'disabled'}>Tất cả</button>
+            </span></div>
+            <div class="stat-row cf-cook-row"><span>🍒x3→🧪 Thuốc Gây Mê (${state.inv.berry||0} quả)</span><span class="cf-cook-btns">
+              <button type="button" class="pixel-btn cyan" id="cf-narc" ${(state.inv.berry||0)<3?'disabled':''}>Điều chế</button>
+            </span></div>
           </div>
-          <h4 style="margin:4px 0">Trứng Đang Ấp</h4>
-          <div style="overflow-y:auto;flex:1">` +
-        (state.incubating.length ? state.incubating.map((eg, i) => {
-          const sp = window.KNG.CREATURE_MAP[eg.creatureId], left = Math.max(0, Math.ceil((eg.endsAt - now) / 1000));
-          const elv = eg.eggLevel || sp.lvMin || 1;
-          return `<div class="stat-row"><span>🥚 <b>${sp.name} [Lv.${elv}]</b>${eg.mutated ? ' <span class="badge gold">✨Đột biến</span>' : ''} — ${left > 0 ? `${left}s` : 'Nở!'}</span>
-            <button class="pixel-btn gold" data-ht="${i}" ${left>0?'disabled':''}>Ấp</button></div>`;
-        }).join('') : '<small>Chưa có trứng đang ấp. Hãy đi trộm trứng hoang dã!</small>') + `</div>
+          <div class="bh-egg-hint" style="margin-top:6px">🥚 Để ấp trứng thụ tinh &amp; lai tạo đột biến, hãy dùng <b>Lồng Ấp Trứng</b> hoặc <b>Lò Ấp Sinh Học</b>.</div>
         </div>
       </div>`;
       if (_v151) bindArkV151Common(body, () => openModal('campfire', 'keep_tab'), { stationId: 'workbench' });
@@ -8264,21 +8432,12 @@
         else if (k === 'prime') cookBatch({ prime_meat: 1 }, 'cooked_prime', 'Thịt Đùi Nướng', n);
         else if (k === 'kb1') cookBatch({ egg_small: 1, berry: 4, fiber: 3, cooked_meat: 1 }, 'kibble_basic', 'Kibble Cơ Bản', n);
         else if (k === 'kb') cookBatch({ cooked_meat: 2, berry: 4, element_crystal: 1 }, 'kibble', 'Kibble', n);
+        else if (k === 'heal') cookBatch({ berry: 6, fiber: 3, resin: 1 }, 'heal_potion', 'Thuốc Hồi Máu', n, 2);
       });
-      body.querySelector('#cf-narc').onclick = () => { state.inv.berry -= 3; addItem('narcotic', 1); toast('Đã điều chế Thuốc Gây Mê!', 'good'); openModal('campfire', 'keep_tab'); };
-      body.querySelectorAll('[data-ht]').forEach(b => b.onclick = () => {
-        const idx = Number(b.dataset.ht), eg = state.incubating[idx], sp = window.KNG.CREATURE_MAP[eg.creatureId];
-        state.incubating.splice(idx, 1);
-        const lv = eg.eggLevel || Math.max(1, Math.min(sp.lvMax, state.player.lv));
-        spawnParticles(state.player.x + 28, state.player.y + 8, 'shell', 10, '#fff9e6');
-        if (window.KNG.PixelFxVFX) window.KNG.PixelFxVFX.spawn('egg-hatch', state.player.x + 28, state.player.y + 8, { scale: 1.05, palette: 'gold' });
-        const newPet = addTamedPet(sp, lv, eg.element || null, 'Ấp Trứng (Hãy Imprint +20%!)', 1.0, true, { inheritedStats: eg.inheritedStats, inheritedMutations: eg.inheritedMutations, mutated: eg.mutated });
-        if (newPet && window.KNG.ArkStatMutationV222) {
-          window.KNG.ArkStatMutationV222.rollAndApplyHatchMutations(newPet, eg, state, { toast, logChat });
-          saveGame(true);
-        }
-        openModal('campfire', 'keep_tab');
-      });
+      body.querySelector('#cf-narc').onclick = () => {
+        if ((state.inv.berry || 0) < 3) { toast('Không đủ quả mọng!', 'bad'); return; }
+        state.inv.berry -= 3; addItem('narcotic', 1); toast('Đã điều chế Thuốc Gây Mê!', 'good'); saveGame(true); openModal('campfire', 'keep_tab');
+      };
     } else if (type === 'craft') {
       const wbLv = (state.campLevels && state.campLevels.workbench) || 1;
       const spdMult = getCraftSpeedFactor('workbench');
@@ -9322,7 +9481,10 @@
         const pNow = state.player;
         const mtNow = state.activePet;
         const nearBoss = (state.entities || []).some(e => e && !e.dead && e.isBoss && Math.hypot((e.x || 0) - pNow.x, (e.y || 0) - pNow.y) <= 750);
-        const recentHurt = ((state.time - (pNow.lastDamagedAt || -99)) <= 4.0) || ((state.time - (mtNow.lastDamagedAt || -99)) <= 4.0);
+        const pDmgTs = Number(pNow.lastDamagedAt) || -99;
+        const mDmgTs = Number(mtNow.lastDamagedAt) || -99;
+        const recentHurt = (pDmgTs > 0 && (state.time - pDmgTs) >= 0 && (state.time - pDmgTs) <= 4.0)
+          || (mDmgTs > 0 && (state.time - mDmgTs) >= 0 && (state.time - mDmgTs) <= 4.0);
         if (state.flying || nearBoss || recentHurt) {
           const nowMs = performance.now();
           if (!state._dismountConfirmUntil || nowMs > state._dismountConfirmUntil) {
@@ -10060,6 +10222,7 @@
         if (!saved.unlockedHeroes || saved.unlockedHeroes.length === 0) state.unlockedHeroes = [chosenHero];
       }
       (state.pets || []).forEach(pt => window.KNG.Taming.ensurePetInventory && window.KNG.Taming.ensurePetInventory(pt));
+      sanitizeSessionTimers(state);
       adminUnlocked = state.isAdmin;
       ensureLooseStonesInCurrentZone();
     }

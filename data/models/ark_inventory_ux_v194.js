@@ -1256,6 +1256,7 @@
             qty: 1,
             chunkIdx: 0,
             wt: e.wt,
+            catClass: e.catClass || 'cat-equip',
             rarity: e.rarity,
             enhLv: e.enhLv || 0,
             equipped: !!e.equipped,
@@ -1272,11 +1273,17 @@
       if (totalQ <= 0) return;
       const it = itemsMap[id];
       if (!it) return;
-      const cat = (it.type === 'food' || it.type === 'util' || it.type === 'tame' || it.type === 'utility')
-        ? 'use' : (it.type === 'saddle' || it.type === 'gear' || it.type === 'tool') ? 'eq' : 'mat';
-      if (filter && filter !== 'all' && cat !== filter) return;
+      const cat = (KNG.ArkHudOverhaul && KNG.ArkHudOverhaul.getItemFilterCat)
+        ? KNG.ArkHudOverhaul.getItemFilterCat(it, id, 'item')
+        : ((it.type === 'food') ? 'food' : (it.type === 'saddle' ? 'saddle' : ((it.type === 'util' || it.type === 'tame' || it.type === 'utility') ? 'ammo' : 'mat')));
+      if (filter && filter !== 'all' && cat !== filter) {
+        if (!(filter === 'use' && (cat === 'food' || cat === 'ammo'))) return;
+      }
       if (searchLc && !(it.name || id).toLowerCase().includes(searchLc) && !id.toLowerCase().includes(searchLc)) return;
 
+      const catClass = (KNG.ArkHudOverhaul && KNG.ArkHudOverhaul.getCellCatClass)
+        ? KNG.ArkHudOverhaul.getCellCatClass('item', it, id)
+        : (it.type === 'food' ? 'cat-food' : (it.type === 'seal' ? 'cat-relic' : 'cat-mat'));
       const wObj = getItemUnitWeight(id, creatureId);
       const redPct = wObj.fac < 0.999 ? Math.round((1 - wObj.fac) * 100) : 0;
       const chunks = getChunksForItem(containerKey, invObj, id);
@@ -1291,7 +1298,8 @@
           qty: cq,
           chunkIdx: ci,
           wt: round1(wObj.eff * cq),
-          rarity: it.type === 'seal' ? 'legendary' : null,
+          catClass,
+          rarity: (it.type === 'seal' || it.type === 'relic') ? 'legendary' : null,
           enhLv: 0,
           equipped: false,
           redPct
@@ -1324,12 +1332,13 @@
       }
       const isSel = !!(_selected && _selected.src === srcTag && _selected.slotKey === s.slotKey);
       const rarCls = s.rarity ? `rar-${s.rarity}` : '';
+      const catCls = s.catClass || (s.kind === 'weapon' || s.kind === 'armor' ? 'cat-equip' : 'cat-mat');
       const enhCls = s.enhLv >= 10 ? 'enh-glow' : '';
       const redTag = s.redPct > 0 ? ` (-${s.redPct}%)` : '';
       const dV = KNG.ArkDurabilityV226;
       const durHtml = (dV && (s.kind === 'weapon' || s.kind === 'armor')) ? dV.renderDurBarHtml(s.kind, s.id, _liveState) : '';
       const brCls = (dV && (s.kind === 'weapon' || s.kind === 'armor') && dV.isBroken(s.kind, s.id, _liveState)) ? 'is-broken' : '';
-      out.push(`<div class="ark-item-cell has-item ${isSel ? 'sel v194-selected' : ''} ${rarCls} ${enhCls} ${brCls}"
+      out.push(`<div class="ark-item-cell has-item ${isSel ? 'sel selected v194-selected' : ''} ${catCls} ${rarCls} ${enhCls} ${brCls}"
         data-v194-cell="1"
         data-v194-src="${srcTag}"
         data-v194-token="${escHtml(s.token)}"
@@ -1516,10 +1525,10 @@
   function selectCellElement(cellEl, body) {
     const b = body || getModalBody();
     if (!b || !cellEl) return;
-    b.querySelectorAll('.v194-selected, .ark-item-cell.sel').forEach(el => {
-      el.classList.remove('v194-selected', 'sel');
+    b.querySelectorAll('.v194-selected, .ark-item-cell.sel, .ark-item-cell.selected').forEach(el => {
+      el.classList.remove('v194-selected', 'sel', 'selected');
     });
-    cellEl.classList.add('v194-selected', 'sel');
+    cellEl.classList.add('v194-selected', 'sel', 'selected');
 
     if (cellEl.hasAttribute('data-eq-slot')) {
       const sk = cellEl.dataset.eqSlot;
