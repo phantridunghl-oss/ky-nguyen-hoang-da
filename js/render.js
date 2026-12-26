@@ -3009,31 +3009,92 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
     const pfx = window.KNG.PixelFxVFX;
     (state.projectiles || []).forEach(pr => {
       if (pr.snareId) {
+        const prog = Math.max(0, Math.min(1, 1 - (pr.life || 0) / Math.max(0.05, pr.maxLife || 1)));
         ctx.save();
         ctx.imageSmoothingEnabled = false;
         if (pr.snareId === 'bola') {
-          const rot = t * 18;
-          ctx.translate(pr.x, pr.y);
-          ctx.rotate(rot);
-          ctx.strokeStyle = '#d9b57e';
+          const rot = t * 20;
+          const armR = 11.5;
+          ctx.translate(Math.round(pr.x), Math.round(pr.y));
+          // Vệt gió xoay tròn bán trong suốt
+          ctx.strokeStyle = 'rgba(224, 240, 255, 0.34)';
           ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.moveTo(-10, 0); ctx.lineTo(10, 0);
-          ctx.moveTo(0, -10); ctx.lineTo(0, 10);
+          ctx.arc(0, 0, armR + 2, rot, rot + Math.PI * 0.72);
           ctx.stroke();
-          ctx.fillStyle = '#606b7a';
-          ctx.fillRect(-12, -2, 4, 4);
-          ctx.fillRect(8, -2, 4, 4);
-          ctx.fillRect(-2, -12, 4, 4);
+          ctx.strokeStyle = 'rgba(245, 220, 170, 0.24)';
+          ctx.beginPath();
+          ctx.arc(0, 0, armR - 1, rot + Math.PI, rot + Math.PI * 1.65);
+          ctx.stroke();
+          // 3 dây thừng nối tâm ra 3 góc 120° kèm tạ đá tròn
+          for (let i = 0; i < 3; i++) {
+            const a = rot + i * (Math.PI * 2 / 3);
+            const wx = Math.cos(a) * armR;
+            const wy = Math.sin(a) * armR;
+            ctx.strokeStyle = '#100e18';
+            ctx.lineWidth = 3.5;
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(wx, wy); ctx.stroke();
+            ctx.strokeStyle = '#d9b57e';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(wx, wy); ctx.stroke();
+            // Tạ đá tròn có viền tối
+            ctx.fillStyle = '#100e18';
+            ctx.beginPath(); ctx.arc(wx, wy, 4, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#5c6878';
+            ctx.beginPath(); ctx.arc(wx, wy, 2.8, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#cbd5e1';
+            ctx.fillRect(Math.round(wx - 1), Math.round(wy - 2), 2, 1);
+          }
+          // Nút buộc da ở tâm
+          ctx.fillStyle = '#100e18';
+          ctx.beginPath(); ctx.arc(0, 0, 3.2, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#5c3a1e';
+          ctx.beginPath(); ctx.arc(0, 0, 2.1, 0, Math.PI * 2); ctx.fill();
         } else {
           const isLg = pr.snareId === 'net_large';
-          ctx.strokeStyle = isLg ? '#7ef2ff' : '#dce6f2';
-          ctx.lineWidth = 2;
-          ctx.strokeRect(Math.round(pr.x - 10), Math.round(pr.y - 10), 20, 20);
+          const half = (isLg ? 10 : 8) + prog * (isLg ? 11 : 9);
+          const ang = Math.atan2(pr.vy || 0, pr.vx || 1) + Math.PI / 4;
+          ctx.translate(Math.round(pr.x), Math.round(pr.y));
+          ctx.rotate(ang);
+          // Viền tối nhẹ dưới mắt lưới
+          ctx.strokeStyle = isLg ? 'rgba(8, 22, 40, 0.55)' : 'rgba(28, 18, 10, 0.45)';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(-half, -half, half * 2, half * 2);
+          // Khung hình thoi & lưới đan chéo 3x3
+          ctx.strokeStyle = isLg ? '#38f9ff' : '#d9b57e';
+          ctx.lineWidth = 1.8;
+          ctx.strokeRect(-half, -half, half * 2, half * 2);
+          ctx.strokeStyle = isLg ? '#bae6fd' : '#f3dfc1';
+          ctx.lineWidth = 1.2;
           ctx.beginPath();
-          ctx.moveTo(pr.x - 10, pr.y); ctx.lineTo(pr.x + 10, pr.y);
-          ctx.moveTo(pr.x, pr.y - 10); ctx.lineTo(pr.x, pr.y + 10);
+          for (let g = 1; g <= 2; g++) {
+            const pOff = -half + (half * 2 * g) / 3;
+            ctx.moveTo(pOff, -half); ctx.lineTo(pOff, half);
+            ctx.moveTo(-half, pOff); ctx.lineTo(half, pOff);
+          }
           ctx.stroke();
+          // 4 góc gắn tạ chì hoặc lõi cyan phát sáng
+          const corners = [[-half, -half], [half, -half], [half, half], [-half, half]];
+          for (let ci = 0; ci < corners.length; ci++) {
+            const cx = corners[ci][0], cy = corners[ci][1];
+            if (isLg) {
+              ctx.fillStyle = '#0f172a';
+              ctx.beginPath(); ctx.arc(cx, cy, 3.8, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = '#0284c7';
+              ctx.beginPath(); ctx.arc(cx, cy, 2.7, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = '#38f9ff';
+              ctx.beginPath(); ctx.arc(cx, cy, 1.8, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(Math.round(cx), Math.round(cy), 1, 1);
+            } else {
+              ctx.fillStyle = '#100e18';
+              ctx.beginPath(); ctx.arc(cx, cy, 3.2, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = '#64748b';
+              ctx.beginPath(); ctx.arc(cx, cy, 2.1, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = '#cbd5e1';
+              ctx.fillRect(Math.round(cx - 1), Math.round(cy - 1), 1, 1);
+            }
+          }
         }
         ctx.restore();
         return;
@@ -3364,31 +3425,37 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
     // Ground Dropped Loot Bags (300s expiry, [E] pickup label)
     (state.droppedItems || []).forEach(bag => {
       if (!bag || (bag.zoneId && bag.zoneId !== state.zoneId)) return;
-      const sx = bag.x, sy = bag.y;
-      const bob = Math.sin(t * 4 + (bag.x || 0) * 0.1) * 1.5;
-      drawShadow(ctx, sx, sy + 2, 12, 5, 0.3);
-      ctx.save();
-      // Draw crisp pixel leather loot sack if icon engine didn't replace single item
       const items = bag.items || {};
       const keys = Object.keys(items).filter(k => items[k] > 0);
-      if (keys.length > 0) {
-        const totalQty = keys.reduce((a, k) => a + items[k], 0);
-        if (!bag.itemId || keys.length > 1) {
-          px(ctx, sx - 9, sy - 13 + bob, 18, 14, '#0b0d12');
-          px(ctx, sx - 7, sy - 11 + bob, 14, 10, '#9c6b3b');
-          px(ctx, sx - 5, sy - 15 + bob, 10, 4, '#c79252');
-          px(ctx, sx - 6, sy - 8 + bob, 12, 2, '#ffe169');
+      if (keys.length === 0) return;
+      const sx = bag.x, sy = bag.y;
+      const bob = Math.sin(t * 4 + (bag.x || 0) * 0.1) * 1.5;
+      const totalQty = keys.reduce((a, k) => a + items[k], 0);
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      let drewWorldIcon = false;
+      if (keys.length === 1) {
+        const dropId = bag.itemId || keys[0];
+        if (window.KNG.ItemIcons && typeof window.KNG.ItemIcons.drawWorldDrop === 'function') {
+          drewWorldIcon = !!window.KNG.ItemIcons.drawWorldDrop(ctx, dropId, sx, sy - 8, 26, t);
         }
-        ctx.font = 'bold 10px Consolas, monospace'; ctx.textAlign = 'center';
-        ctx.fillStyle = '#0b0d12'; ctx.fillText(`x${totalQty}`, sx + 1, sy - 18 + bob);
-        ctx.fillStyle = '#ffe994'; ctx.fillText(`x${totalQty}`, sx, sy - 19 + bob);
-        if (Math.hypot(p.x - sx, p.y - sy) <= 95) {
-          const pulse = 0.72 + 0.28 * Math.sin(t * 8);
-          ctx.globalAlpha = pulse;
-          ctx.font = 'bold 11px Consolas, monospace';
-          ctx.fillStyle = '#0b0d12'; ctx.fillText('[E] Nhặt', sx + 1, sy + 18);
-          ctx.fillStyle = '#7ef2ff'; ctx.fillText('[E] Nhặt', sx, sy + 17);
-        }
+      }
+      if (!drewWorldIcon) {
+        drawShadow(ctx, sx, sy + 2, 12, 5, 0.3);
+        px(ctx, sx - 9, sy - 13 + bob, 18, 14, '#0b0d12');
+        px(ctx, sx - 7, sy - 11 + bob, 14, 10, '#9c6b3b');
+        px(ctx, sx - 5, sy - 15 + bob, 10, 4, '#c79252');
+        px(ctx, sx - 6, sy - 8 + bob, 12, 2, '#ffe169');
+      }
+      ctx.font = 'bold 10px Consolas, monospace'; ctx.textAlign = 'center';
+      ctx.fillStyle = '#0b0d12'; ctx.fillText(`x${totalQty}`, sx + 1, sy - 18 + bob);
+      ctx.fillStyle = '#ffe994'; ctx.fillText(`x${totalQty}`, sx, sy - 19 + bob);
+      if (Math.hypot(p.x - sx, p.y - sy) <= 95) {
+        const pulse = 0.72 + 0.28 * Math.sin(t * 8);
+        ctx.globalAlpha = pulse;
+        ctx.font = 'bold 11px Consolas, monospace';
+        ctx.fillStyle = '#0b0d12'; ctx.fillText('[E] Nhặt', sx + 1, sy + 18);
+        ctx.fillStyle = '#7ef2ff'; ctx.fillText('[E] Nhặt', sx, sy + 17);
       }
       ctx.restore();
     });

@@ -367,6 +367,25 @@
       d.line(ctx, 10, 14, 21, 20, '#fef2f2', 1);
       d.oval(ctx, 13, 17, 3, 2, '#ffffff');
     },
+    cooked_prime: function (ctx, d) {
+      // Hai đầu khúc xương trắng ngà
+      d.line(ctx, 5, 17, 27, 17, '#e2d7c2', 3);
+      d.oval(ctx, 5, 15, 2, 2, '#f5efe1');
+      d.oval(ctx, 5, 19, 2, 2, '#e2d7c2');
+      d.oval(ctx, 27, 15, 2, 2, '#f5efe1');
+      d.oval(ctx, 27, 19, 2, 2, '#e2d7c2');
+      // Đùi thịt nướng vàng ruộm 3 sắc độ
+      d.oval(ctx, 16, 16, 9, 7, '#92400e');
+      d.oval(ctx, 16, 15, 8, 6, '#d97706');
+      d.oval(ctx, 15, 13, 6, 4, '#f59e0b');
+      // Vệt nướng cháy cạnh
+      d.hline(ctx, 10, 16, 12, '#7c2d12');
+      d.hline(ctx, 11, 19, 10, '#7c2d12');
+      // Ánh mỡ bóng sáng
+      d.oval(ctx, 13, 12, 2, 1, '#fef3c7');
+      d.dot(ctx, 12, 12, '#ffffff');
+      d.dot(ctx, 18, 13, '#fef3c7');
+    },
     kibble: makeKibble('#78716c', '#fde68a', '#d97706', '#92400e', null),
     egg_small: makeEgg('#fef9c3', '#fde047', '#ca8a04', '#a16207', false),
     egg_med: makeEgg('#bbf7d0', '#4ade80', '#15803d', '#166534', false),
@@ -477,6 +496,49 @@
     saddle_water: makeSaddle('#38bdf8', '#0c4a6e', '#082f49', '#2dd4bf', 'fin'),
     saddle_air: makeSaddle('#e2e8f0', '#64748b', '#334155', '#f59e0b', 'wing'),
     saddle_quantum: makeSaddle('#c4b5fd', '#312e81', '#1e1b4b', '#38f9ff', 'tek'),
+    saddle_sauropod: function (ctx, d) {
+      // Khung bệ gỗ-da cỡ đại cho thú cổ dài
+      d.bevelRect(ctx, 5, 10, 22, 11, '#8c562c', '#b87d4b', '#5c3518');
+      d.hline(ctx, 5, 10, 22, '#cbd5e1');
+      d.hline(ctx, 5, 20, 22, '#475569');
+      // Lan can & trụ sắt gia cố trên bệ đứng
+      d.vline(ctx, 6, 5, 6, '#64748b');
+      d.vline(ctx, 15, 5, 6, '#64748b');
+      d.vline(ctx, 25, 5, 6, '#64748b');
+      d.hline(ctx, 6, 5, 20, '#94a3b8');
+      d.hline(ctx, 6, 8, 20, '#64748b');
+      // Dây đai da & khóa kim loại
+      d.px(ctx, 10, 21, 3, 7, '#5c3518');
+      d.px(ctx, 19, 21, 3, 7, '#5c3518');
+      d.px(ctx, 10, 24, 3, 2, '#cbd5e1');
+      d.px(ctx, 19, 24, 3, 2, '#cbd5e1');
+      // Đinh tán khung sắt
+      d.dot(ctx, 8, 15, '#e2e8f0');
+      d.dot(ctx, 16, 15, '#e2e8f0');
+      d.dot(ctx, 23, 15, '#e2e8f0');
+    },
+    saddle_mythic: function (ctx, d) {
+      // Thân yên chiến giáp Aether xanh tím đậm
+      d.bevelRect(ctx, 6, 11, 20, 12, '#312e81', '#6366f1', '#1e1b4b');
+      // Cánh giáp vàng kim hai bên
+      d.poly(ctx, [[3, 12], [7, 8], [8, 18], [4, 20]], '#d97706');
+      d.poly(ctx, [[4, 12], [7, 9], [7, 15]], '#facc15');
+      d.poly(ctx, [[29, 12], [25, 8], [24, 18], [28, 20]], '#d97706');
+      d.poly(ctx, [[28, 12], [25, 9], [25, 15]], '#facc15');
+      // Viền vòm vàng kim
+      d.hline(ctx, 8, 9, 16, '#facc15');
+      d.hline(ctx, 7, 10, 18, '#d97706');
+      d.hline(ctx, 8, 22, 16, '#78350f');
+      // Dây đai vàng-chàm
+      d.px(ctx, 10, 23, 3, 5, '#1e1b4b');
+      d.px(ctx, 19, 23, 3, 5, '#1e1b4b');
+      d.dot(ctx, 11, 25, '#facc15');
+      d.dot(ctx, 20, 25, '#facc15');
+      // Lõi tinh thể xanh cyan phát sáng
+      d.oval(ctx, 16, 16, 4, 4, '#0284c7');
+      d.oval(ctx, 16, 16, 3, 3, '#38f9ff');
+      d.sparkle(ctx, 16, 16, '#bae6fd', '#ffffff');
+    },
 
     // --- 7 PHONG ẤN & TRIỆU HỒI BOSS ---
     seal_moc: makeSeal('#15803d', '#bbf7d0', '#22c55e', '#14532d'),
@@ -509,6 +571,7 @@
     super_emp_cell: '#c084fc',
     plasma_cell: '#5eead4',
     saddle_quantum: '#38f9ff',
+    saddle_mythic: '#38f9ff',
     seal_moc: '#4ade80',
     seal_doc: '#c084fc',
     seal_nham: '#fbbf24',

@@ -320,12 +320,75 @@
   E.registerBatch(WEAPON_ICONS);
   E.registerBatch(ARMOR_ICONS);
 
+  // 3 Icon bẫy/trói HD Pixel Art (v2.2.14)
+  E.register('bola', function (ctx, d) {
+    // 3 dây thừng xoắn nối từ nút buộc trung tâm ra 3 góc
+    d.line(ctx, 16, 16, 16, 7, '#8f6234', 2);
+    d.line(ctx, 16, 16, 16, 7, '#d9b57e', 1);
+    d.line(ctx, 16, 16, 7, 23, '#8f6234', 2);
+    d.line(ctx, 16, 16, 7, 23, '#e8c896', 1);
+    d.line(ctx, 16, 16, 25, 23, '#8f6234', 2);
+    d.line(ctx, 16, 16, 25, 23, '#d9b57e', 1);
+    // Nút buộc da ở tâm
+    d.oval(ctx, 16, 16, 3, 3, '#5c3a1e');
+    d.dot(ctx, 15, 15, '#c99c63');
+    // 3 quả tạ đá tròn xám đậm
+    [[16, 6], [7, 24], [25, 24]].forEach(function (pt) {
+      d.oval(ctx, pt[0], pt[1], 4, 4, '#334155');
+      d.oval(ctx, pt[0], pt[1] - 1, 3, 3, '#64748b');
+      d.dot(ctx, pt[0] - 1, pt[1] - 2, '#cbd5e1');
+    });
+  });
+
+  E.register('net_medium', function (ctx, d) {
+    // Khung hình thoi dây sợi đay
+    d.line(ctx, 16, 4, 28, 16, '#a17a45', 2);
+    d.line(ctx, 28, 16, 16, 28, '#a17a45', 2);
+    d.line(ctx, 16, 28, 4, 16, '#a17a45', 2);
+    d.line(ctx, 4, 16, 16, 4, '#a17a45', 2);
+    // Lưới mắt cáo đan chéo
+    d.line(ctx, 12, 8, 24, 20, '#d6b27c', 1);
+    d.line(ctx, 8, 12, 20, 24, '#d6b27c', 1);
+    d.line(ctx, 20, 8, 8, 20, '#d6b27c', 1);
+    d.line(ctx, 24, 12, 12, 24, '#d6b27c', 1);
+    d.line(ctx, 16, 6, 16, 26, '#e8c896', 1);
+    d.line(ctx, 6, 16, 26, 16, '#e8c896', 1);
+    // 4 quả nặng chì ở 4 góc
+    [[16, 4], [28, 16], [16, 28], [4, 16]].forEach(function (pt) {
+      d.oval(ctx, pt[0], pt[1], 2.4, 2.4, '#334155');
+      d.dot(ctx, pt[0] - 1, pt[1] - 1, '#94a3b8');
+    });
+  });
+
+  E.register('net_large', function (ctx, d) {
+    // Khung lưới cáp hợp kim ánh cyan
+    d.line(ctx, 16, 4, 28, 16, '#0284c7', 2);
+    d.line(ctx, 28, 16, 16, 28, '#0284c7', 2);
+    d.line(ctx, 16, 28, 4, 16, '#0284c7', 2);
+    d.line(ctx, 4, 16, 16, 4, '#0284c7', 2);
+    // Mắt lưới năng lượng cyan đan chéo
+    d.line(ctx, 12, 8, 24, 20, '#38f9ff', 1);
+    d.line(ctx, 8, 12, 20, 24, '#38f9ff', 1);
+    d.line(ctx, 20, 8, 8, 20, '#38f9ff', 1);
+    d.line(ctx, 24, 12, 12, 24, '#38f9ff', 1);
+    d.line(ctx, 16, 6, 16, 26, '#bae6fd', 1);
+    d.line(ctx, 6, 16, 26, 16, '#bae6fd', 1);
+    // 4 lõi khóa năng lượng ở 4 góc
+    [[16, 4], [28, 16], [16, 28], [4, 16]].forEach(function (pt) {
+      d.oval(ctx, pt[0], pt[1], 2.6, 2.6, '#1e293b');
+      d.oval(ctx, pt[0], pt[1], 1.6, 1.6, '#38f9ff');
+      d.dot(ctx, pt[0], pt[1], '#ffffff');
+    });
+    d.sparkle(ctx, 16, 16, '#38f9ff', '#ffffff');
+  }, { glow: '#38f9ff' });
+
   // Gắn ánh sáng phát quang pixel cho vũ khí & giáp năng lượng/boss
   const GLOW_IDS = [
     'fire_xbow', 'ice_xbow', 'volt_xbow', 'emp_gun', 'plasma_sword', 'plasma_rifle', 'ion_cannon',
     'boss_arachne_bow', 'boss_wendigo_scythe', 'boss_ignis_cannon', 'boss_ignis_blade',
     'boss_leviathan_trident', 'boss_aether_railgun',
-    'armor_quantum', 'armor_arachne', 'armor_wendigo', 'armor_leviathan', 'armor_aether'
+    'armor_quantum', 'armor_arachne', 'armor_wendigo', 'armor_leviathan', 'armor_aether',
+    'net_large'
   ];
   for (let i = 0; i < GLOW_IDS.length; i++) {
     const id = GLOW_IDS[i];
