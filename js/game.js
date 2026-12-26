@@ -7903,6 +7903,35 @@
     if (fpsTimer >= 0.8) { curFps = Math.round(fpsCount / fpsTimer); fpsCount = 0; fpsTimer = 0; }
   }
 
+  function teleportToZoneSafe(zId) {
+    const tz = window.KNG.ZONES[zId];
+    if (!tz) return;
+    const wpSt = (tz.structures || []).find(s => s.type === 'waypoint');
+    closeModal();
+    state.tpPassThroughTimer = 1.6;
+    if (wpSt) {
+      let lp = { x: wpSt.x, y: wpSt.y + 104 };
+      const radii = [100, 128, 160];
+      let found = false;
+      for (let ri = 0; ri < radii.length && !found; ri++) {
+        const rad = radii[ri];
+        for (let ai = 0; ai < 16; ai++) {
+          const ang = Math.PI / 2 + (ai / 16) * Math.PI * 2;
+          const candX = Math.round(wpSt.x + Math.cos(ang) * rad);
+          const candY = Math.round(wpSt.y + Math.sin(ang) * rad);
+          if (Math.hypot(candX - wpSt.x, candY - wpSt.y) >= 95 && !collidesAt(tz, candX, candY, { radius: 16 }).hit) {
+            lp = { x: candX, y: candY };
+            found = true;
+            break;
+          }
+        }
+      }
+      enterZone(zId, lp.x, lp.y);
+    } else {
+      enterZone(zId);
+    }
+  }
+
   let _modalRenderSkip = 0;
   function closeModal() {
     _modalRenderSkip = 0;
@@ -7933,7 +7962,7 @@
       });
     }
     currentModal = type;
-    const isArk3 = (type === 'pet_detail' || type === 'bag' || type === 'craft' || type === 'vault' || type === 'campfire');
+    const isArk3 = (type === 'pet_detail' || type === 'bag' || type === 'craft' || type === 'vault' || type === 'campfire' || type === 'worldmap');
     const mbEl = document.getElementById('modal-box');
     if (mbEl) mbEl.classList.toggle('ark-split-mode', isArk3);
     ov.classList.remove('hidden');
@@ -8134,7 +8163,9 @@
         recalcStats(); updateHUD(); saveGame(true); toast(`🎉 Đã mở khóa ${h.name}!`, 'good'); openModal('heroes');
       });
     } else if (type === 'teleporter') {
-      title.textContent = '🌀 Trạm Dịch Chuyển — 12 Khu Vực Siêu Rộng & 6 Hang Động';
+      const totalSurface = Object.values(window.KNG.ZONES).filter(z => !z.isCave).length;
+      const totalCaves = Object.values(window.KNG.ZONES).filter(z => z.isCave).length;
+      title.textContent = `🌀 Trạm Dịch Chuyển — ${totalSurface} Khu Vực & ${totalCaves} Hang Động`;
       body.innerHTML = `<div class="grid-cards">` + Object.values(window.KNG.ZONES).map(z =>
         `<div class="card"><div class="card-title">${z.isCave?'🕳':z.isSky?'☁️':'🗺'} ${z.name}</div><div class="card-sub">${z.width}x${z.height}px • Gợi ý Lv.${z.recommendedLv||1}</div>
         <button class="pixel-btn cyan" data-tpz="${z.id}">Dịch Chuyển</button></div>`).join('') + `</div>`;
@@ -8284,32 +8315,112 @@
         : '<small>Không phát hiện thú Lv.280+ / Tinh Anh / Nguyên Tố trong khu này.</small>';
       body.innerHTML = `<h4 style="margin:4px 0">📡 Quét Radar Khu Hiện Tại (${rares.length} mục tiêu quý)</h4>${radarHtml}<h4 style="margin:10px 0 4px">🌀 Dịch Chuyển 2 Chiều (Trụ Tín Hiệu Đã Mở)</h4><div class="grid-cards">${wpCards}</div>`;
       body.querySelectorAll('[data-wptp]').forEach(b => b.onclick = () => {
-        const zId = b.dataset.wptp;
-        const tz = window.KNG.ZONES[zId];
-        const wpSt = tz && (tz.structures || []).find(s => s.type === 'waypoint');
-        closeModal();
-        state.tpPassThroughTimer = 1.6;
-        if (wpSt) {
-          let lp = { x: wpSt.x, y: wpSt.y + 104 };
-          const radii = [100, 128, 160];
-          let found = false;
-          for (let ri = 0; ri < radii.length && !found; ri++) {
-            const rad = radii[ri];
-            for (let ai = 0; ai < 16; ai++) {
-              // Start south (Math.PI / 2) in front of the waypoint pedestal
-              const ang = Math.PI / 2 + (ai / 16) * Math.PI * 2;
-              const candX = Math.round(wpSt.x + Math.cos(ang) * rad);
-              const candY = Math.round(wpSt.y + Math.sin(ang) * rad);
-              if (Math.hypot(candX - wpSt.x, candY - wpSt.y) >= 95 && !collidesAt(tz, candX, candY, { radius: 16 }).hit) {
-                lp = { x: candX, y: candY };
-                found = true;
-                break;
-              }
-            }
-          }
-          enterZone(zId, lp.x, lp.y);
-        } else enterZone(zId);
+        teleportToZoneSafe(b.dataset.wptp);
       });
+    } else if (type === 'worldmap') {
+      const wpMap = state.activatedWaypoints || {};
+      const allZones = Object.values(window.KNG.ZONES);
+      const surfCount = allZones.filter(z => !z.isCave).length;
+      const caveCount = allZones.filter(z => z.isCave).length;
+      title.textContent = `🗺 Bản Đồ Thế Giới Tương Tác (${surfCount} Khu & ${caveCount} Hang)`;
+      body.innerHTML = `<div class="wm-layout">
+        <div class="wm-map-pane">
+          <canvas id="interactive-worldmap-canvas" width="560" height="340"></canvas>
+          <div class="wm-legend">
+            <span>📍 Bạn</span>
+            <span><i style="background:#ff9a36"></i>Trại</span>
+            <span><i style="background:#2dd4bf"></i>Giao thoa</span>
+            <span><i style="background:#5be068"></i>Rừng/Đất</span>
+            <span><i style="background:#29a3d9"></i>Biển</span>
+            <span><i style="background:#cbe8ff"></i>Tuyết</span>
+            <span><i style="background:#ff5e3a"></i>Núi lửa</span>
+            <span><i style="background:#8ea0b8"></i>Tàn tích</span>
+            <span><i style="background:#7ef2ff"></i>Đảo bay</span>
+            <span><i style="background:#b86bff"></i>Hang</span>
+          </div>
+        </div>
+        <div class="wm-info-pane" id="wm-info-pane"></div>
+      </div>`;
+
+      const mapCv = body.querySelector('#interactive-worldmap-canvas');
+      const infoPane = body.querySelector('#wm-info-pane');
+      let selectedZId = state.zoneId || 'camp';
+
+      const renderDirBtn = (arrow, label, tid) => {
+        const tz = tid && window.KNG.ZONES[tid];
+        if (!tz) {
+          return `<div class="wm-dir-card is-empty"><span>${arrow} ${label}</span><b>Biên giới</b></div>`;
+        }
+        return `<button type="button" class="wm-dir-card wm-dir-btn" data-wm-pick="${tz.id}"><span>${arrow} ${label}</span><b>${escHtml(tz.name)}</b></button>`;
+      };
+
+      const selectWorldMapZone = (zId) => {
+        const z = window.KNG.ZONES[zId];
+        if (!z) return;
+        selectedZId = zId;
+        if (window.KNG.Render && window.KNG.Render.renderWorldMap) {
+          window.KNG.Render.renderWorldMap(mapCv, state, { selectedZoneId: zId, interactive: true });
+        }
+        const isHere = zId === state.zoneId;
+        const wpSt = (z.structures || []).find(s => s.type === 'waypoint');
+        const wpLit = !!(wpSt && wpMap[wpSt.wpId]);
+        const canTp = z.id === 'camp' || wpLit;
+        const lvTxt = z.safeZone ? 'Khu an toàn' : `Lv.${z.wildLvMin || 1}–${z.wildLvMax || 30} (Gợi ý Lv.${z.recommendedLv || 1})`;
+        const envTags = [];
+        if (z.isTransition) envTags.push('Giao thoa');
+        if (z.isCave) envTags.push('Hang động');
+        if (z.isOcean) envTags.push('Đại dương');
+        if (z.isSky) envTags.push('Đảo bay');
+        if (z.isLava) envTags.push('Dung nham');
+        const nb = z.neighbors || {};
+        const caveLinks = (z.portals || []).filter(pt => window.KNG.ZONES[pt.target]);
+        const wpBadge = z.id === 'camp'
+          ? '<span class="wm-badge is-ok">⛺ Trại chính</span>'
+          : (wpLit ? '<span class="wm-badge is-ok">🗼 Đã mở Trụ Tín Hiệu</span>' : '<span class="wm-badge is-lock">🔒 Chưa mở Trụ</span>');
+        const resHint = (z.subBiomes && z.subBiomes.length) ? z.subBiomes.join(' • ') : `${z.width}×${z.height}px`;
+
+        infoPane.innerHTML = `
+          <div class="wm-info-head">
+            <div>
+              <div class="wm-zname">${escHtml(z.name)} <span class="wm-zcode">${escHtml(z.code)}</span></div>
+              ${isHere ? '<div class="wm-here-pill">📍 Bạn đang ở đây</div>' : ''}
+            </div>
+          </div>
+          <div class="wm-meta">
+            <div><b>Cấp quái:</b> ${lvTxt}</div>
+            <div><b>Địa hình:</b> ${envTags.length ? envTags.join(', ') : (z.terrainStyle || 'Đất liền')} • ${resHint}</div>
+            <div><b>Tín hiệu:</b> ${wpBadge}</div>
+            ${z.desc ? `<div class="wm-desc">${escHtml(z.desc)}</div>` : ''}
+          </div>
+          <div class="wm-dir-title">🧭 4 Hướng Giáp Ranh (chạm để xem)</div>
+          <div class="wm-neighbors-grid">
+            ${renderDirBtn('⬆', 'Phía Bắc', nb.north)}
+            ${renderDirBtn('⬅', 'Phía Tây', nb.west)}
+            ${renderDirBtn('➡', 'Phía Đông', nb.east)}
+            ${renderDirBtn('⬇', 'Phía Nam', nb.south)}
+          </div>
+          ${caveLinks.length ? `<div class="wm-caves"><span>🕳 Hang động:</span>${caveLinks.map(pt => {
+            const cz = window.KNG.ZONES[pt.target];
+            return `<button type="button" class="wm-cave-btn" data-wm-pick="${cz.id}">${escHtml(cz.name)}</button>`;
+          }).join('')}</div>` : ''}
+          ${canTp ? `<button type="button" class="pixel-btn cyan wm-tp-btn" id="wm-do-tp">🌀 Dịch Chuyển Tới Đây</button>` : ''}
+        `;
+
+        infoPane.querySelectorAll('[data-wm-pick]').forEach(btn => {
+          btn.onclick = () => selectWorldMapZone(btn.dataset.wmPick);
+        });
+        const tpBtn = infoPane.querySelector('#wm-do-tp');
+        if (tpBtn) tpBtn.onclick = () => teleportToZoneSafe(z.id);
+      };
+
+      if (mapCv) {
+        mapCv.onclick = (ev) => {
+          if (!window.KNG.Render || !window.KNG.Render.hitTestWorldMap) return;
+          const hit = window.KNG.Render.hitTestWorldMap(mapCv, ev.clientX, ev.clientY);
+          if (hit) selectWorldMapZone(hit.id);
+        };
+      }
+      selectWorldMapZone(selectedZId);
     } else if (type === 'dummy') {
       const dum = extra || (state.entities || []).find(e => e.isDummy);
       if (!dum) { closeModal(); return; }
@@ -9621,7 +9732,7 @@
       else if (e.code === getBind('tech')) { if (e.shiftKey) fireGroupWhistle('attack'); else openModal('tech'); }
       else if (e.code === getBind('bag')) openModal('bag');
       else if (e.code === 'KeyK') openModal('craft');
-      else if (e.code === getBind('map')) openModal('bestiary');
+      else if (e.code === getBind('map')) openModal('worldmap');
       else if (e.code === 'KeyP') openModal('pets');
       else if (e.code === 'KeyJ') openModal('quests');
       else if (e.code === getBind('tribe')) openModal('tribe');
@@ -9884,12 +9995,15 @@
     bindTapBtn(document.getElementById('btn-cancel-whistle-aim'), cancelWhistleAim);
     if (miniCanvas) {
       miniCanvas.addEventListener('click', (ev) => {
-        if (!state.whistleAim || state.whistleAim.mode !== 'rally') return;
-        const zone = window.KNG.ZONES[state.zoneId]; if (!zone) return;
-        const r = miniCanvas.getBoundingClientRect();
-        const wx = ((ev.clientX - r.left) / Math.max(1, r.width)) * zone.width;
-        const wy = ((ev.clientY - r.top) / Math.max(1, r.height)) * zone.height;
-        executeWhistleAim(wx, wy);
+        if (state.whistleAim && state.whistleAim.mode === 'rally') {
+          const zone = window.KNG.ZONES[state.zoneId]; if (!zone) return;
+          const r = miniCanvas.getBoundingClientRect();
+          const wx = ((ev.clientX - r.left) / Math.max(1, r.width)) * zone.width;
+          const wy = ((ev.clientY - r.top) / Math.max(1, r.height)) * zone.height;
+          executeWhistleAim(wx, wy);
+          return;
+        }
+        openModal('worldmap');
       });
     }
     window.KNG._durabilityHooks = {

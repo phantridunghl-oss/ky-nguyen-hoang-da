@@ -295,6 +295,10 @@
     fresh_valley:    { cell: 165, minDist: 118, fillProb: 0.68, ecoProb: 0.34 },
     swamp:           { cell: 160, minDist: 112, fillProb: 0.70, ecoProb: 0.38 },
     redwood_steppe:  { cell: 172, minDist: 124, fillProb: 0.64, ecoProb: 0.24 },
+    coastal_meadow:  { cell: 168, minDist: 120, fillProb: 0.62, ecoProb: 0.30 },
+    forest_glade:    { cell: 160, minDist: 114, fillProb: 0.70, ecoProb: 0.36 },
+    frost_foothills: { cell: 166, minDist: 118, fillProb: 0.64, ecoProb: 0.22 },
+    charred_canyon:  { cell: 170, minDist: 122, fillProb: 0.62, ecoProb: 0.20 },
     rocky_mountains: { cell: 164, minDist: 116, fillProb: 0.68, ecoProb: 0.22 },
     beach:           { cell: 180, minDist: 128, fillProb: 0.56, ecoProb: 0.24 },
     tropical_islands:{ cell: 168, minDist: 118, fillProb: 0.64, ecoProb: 0.28 },
@@ -477,6 +481,18 @@
     if (zone.id === 'snow_peaks' || zone.id === 'cave_ice' || zone.id === 'sky_islands') {
       const r = rand();
       return r < (highBonus ? 0.60 : 0.42) ? 'crystal_node' : r < 0.82 ? 'metal_node' : 'rock';
+    }
+    if (zone.id === 'charred_canyon') {
+      const r = rand();
+      return r < (highBonus ? 0.44 : 0.32) ? 'obsidian_node' : r < 0.72 ? 'sulfur' : 'metal_node';
+    }
+    if (zone.id === 'frost_foothills') {
+      const r = rand();
+      return r < (highBonus ? 0.48 : 0.36) ? 'crystal_node' : r < 0.80 ? 'metal_node' : 'rock';
+    }
+    if (zone.id === 'coastal_meadow' || zone.id === 'forest_glade') {
+      const r = rand();
+      return r < 0.76 ? 'rock' : r < 0.92 ? 'vine_rock' : 'metal_node';
     }
     if (zone.id === 'rocky_mountains' || zone.id === 'cave_mountain' || zone.id === 'redwood_steppe') {
       const r = rand();

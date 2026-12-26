@@ -934,15 +934,26 @@
     if (!zone) return BIOME_HD_THEMES.meadow;
     const st = zone.terrainStyle || 'valley';
     if (st === 'beach' || st === 'archipelago' || st === 'ocean') return BIOME_HD_THEMES.beach;
-    if (st === 'snow') return BIOME_HD_THEMES.snow;
-    if (st === 'volcano' || zone.isLava) return BIOME_HD_THEMES.volcano;
+    if (st === 'snow' || st === 'frost_foothills') return BIOME_HD_THEMES.snow;
+    if (st === 'volcano' || st === 'charred_canyon' || zone.isLava) return BIOME_HD_THEMES.volcano;
     if (st === 'canyon') return BIOME_HD_THEMES.canyon;
     if (st === 'swamp') return BIOME_HD_THEMES.swamp;
     if (st === 'ruins') return BIOME_HD_THEMES.ruins;
     if (st === 'mountain' || zone.isCave) return BIOME_HD_THEMES.stone;
-    if (st === 'valley') return BIOME_HD_THEMES.valley;
+    if (st === 'valley' || st === 'forest_glade') return BIOME_HD_THEMES.valley;
+    if (st === 'coastal_meadow') return BIOME_HD_THEMES.meadow;
     if (zone.id === 'forest') return BIOME_HD_THEMES.forest;
     return BIOME_HD_THEMES.meadow;
+  }
+
+  function resolveTransitionBlend(zone) {
+    if (!zone) return null;
+    const st = zone.terrainStyle;
+    if (st === 'coastal_meadow') return { axis: 'y', themeA: BIOME_HD_THEMES.meadow, themeB: BIOME_HD_THEMES.beach };
+    if (st === 'forest_glade') return { axis: 'y', themeA: BIOME_HD_THEMES.forest, themeB: BIOME_HD_THEMES.meadow };
+    if (st === 'frost_foothills') return { axis: 'x', themeA: BIOME_HD_THEMES.stone, themeB: BIOME_HD_THEMES.snow };
+    if (st === 'charred_canyon') return { axis: 'y', themeA: BIOME_HD_THEMES.volcano, themeB: BIOME_HD_THEMES.canyon };
+    return null;
   }
 
   // Unified HD 512x512 Terrain Chunk LRU Cache & Surface Pool
@@ -1991,13 +2002,19 @@
         // --------------------------------------------------------------------
         // C. MẶT ĐẤT CHÍNH BIOME (b === 0)
         // --------------------------------------------------------------------
-        cctx.fillStyle = theme.ground[0];
+        const transBlend = resolveTransitionBlend(zone);
+        const cellU = (gx + 0.5) / cols;
+        const cellV = (gy + 0.5) / rows;
+        const cellNoise = transBlend ? fastSmoothNoise(((gx + 0.5) * cellW) * 0.004, ((gy + 0.5) * cellH) * 0.004, sGround + 17) : 0;
+        const cellBlendT = transBlend ? Math.max(0, Math.min(1, (transBlend.axis === 'x' ? cellU : cellV) + (cellNoise - 0.5) * 0.36)) : 0;
+        const activeTheme = transBlend ? (cellBlendT > 0.5 ? transBlend.themeB : transBlend.themeA) : theme;
+        cctx.fillStyle = activeTheme.ground[0];
         cctx.fillRect(cellX0, cellY0, fullW, fullH);
 
         if (visX1 > visX0 && visY1 > visY0) {
           const startLx = visX0 & ~7;
           const startLy = visY0 & ~7;
-          let curFill = theme.ground[0];
+          let curFill = activeTheme.ground[0];
 
           for (let ly = startLy; ly < visY1; ly += patch) {
             const ry = ly < cellY0 ? cellY0 : ly;
@@ -2017,7 +2034,7 @@
                   const rx0 = runX < cellX0 ? cellX0 : runX;
                   const rx1 = lx > cellX1 ? cellX1 : lx;
                   if (rx1 > rx0) {
-                    const col = theme.ground[runIdx];
+                    const col = activeTheme.ground[runIdx];
                     if (col !== curFill) { cctx.fillStyle = col; curFill = col; }
                     cctx.fillRect(rx0, ry, rx1 - rx0, rh);
                   }
@@ -2030,7 +2047,7 @@
               const rx0 = runX < cellX0 ? cellX0 : runX;
               const rx1 = visX1 > cellX1 ? cellX1 : visX1;
               if (rx1 > rx0) {
-                const col = theme.ground[runIdx];
+                const col = activeTheme.ground[runIdx];
                 if (col !== curFill) { cctx.fillStyle = col; curFill = col; }
                 cctx.fillRect(rx0, ry, rx1 - rx0, rh);
               }
@@ -2042,29 +2059,29 @@
               const wx = wx0 + lx;
               const rhb = fastHashByte(wx >> 3, wy >> 3, seed + 211);
 
-              if (hasGrass) {
+              if (activeTheme.hasGrass) {
                 if (rhb > 246) {
-                  if (theme.pebble[0] !== curFill) { cctx.fillStyle = theme.pebble[0]; curFill = theme.pebble[0]; }
+                  if (activeTheme.pebble[0] !== curFill) { cctx.fillStyle = activeTheme.pebble[0]; curFill = activeTheme.pebble[0]; }
                   cctx.fillRect(lx, ly + 2, T * 2, T);
-                  if (theme.pebble[1] !== curFill) { cctx.fillStyle = theme.pebble[1]; curFill = theme.pebble[1]; }
+                  if (activeTheme.pebble[1] !== curFill) { cctx.fillStyle = activeTheme.pebble[1]; curFill = activeTheme.pebble[1]; }
                   cctx.fillRect(lx, ly, T, T);
                 } else if (rhb > 214) {
-                  if (theme.tuft[0] !== curFill) { cctx.fillStyle = theme.tuft[0]; curFill = theme.tuft[0]; }
+                  if (activeTheme.tuft[0] !== curFill) { cctx.fillStyle = activeTheme.tuft[0]; curFill = activeTheme.tuft[0]; }
                   cctx.fillRect(lx + 2, ly + 2, T, T * 2);
-                  if (theme.tuft[1] !== curFill) { cctx.fillStyle = theme.tuft[1]; curFill = theme.tuft[1]; }
+                  if (activeTheme.tuft[1] !== curFill) { cctx.fillStyle = activeTheme.tuft[1]; curFill = activeTheme.tuft[1]; }
                   cctx.fillRect(lx + 4, ly, T, T * 2);
                 } else if (rhb < 12) {
-                  if (theme.tuft[0] !== curFill) { cctx.fillStyle = theme.tuft[0]; curFill = theme.tuft[0]; }
+                  if (activeTheme.tuft[0] !== curFill) { cctx.fillStyle = activeTheme.tuft[0]; curFill = activeTheme.tuft[0]; }
                   cctx.fillRect(lx + 2, ly + 2, T, T);
-                  const fCol = theme.flowers[(wx + wy) % flowersLen];
+                  const fCol = activeTheme.flowers[(wx + wy) % activeTheme.flowers.length];
                   if (fCol !== curFill) { cctx.fillStyle = fCol; curFill = fCol; }
                   cctx.fillRect(lx + 2, ly, T, T);
                 }
-              } else if (terrainStyle === 'snow') {
+              } else if (activeTheme === BIOME_HD_THEMES.snow || terrainStyle === 'snow') {
                 if (rhb > 204) {
-                  if (theme.tuft[0] !== curFill) { cctx.fillStyle = theme.tuft[0]; curFill = theme.tuft[0]; }
+                  if (activeTheme.tuft[0] !== curFill) { cctx.fillStyle = activeTheme.tuft[0]; curFill = activeTheme.tuft[0]; }
                   cctx.fillRect(lx, ly + 2, 6, T);
-                  if (theme.tuft[1] !== curFill) { cctx.fillStyle = theme.tuft[1]; curFill = theme.tuft[1]; }
+                  if (activeTheme.tuft[1] !== curFill) { cctx.fillStyle = activeTheme.tuft[1]; curFill = activeTheme.tuft[1]; }
                   cctx.fillRect(lx + 2, ly, 4, T);
                 } else if (rhb < 14) {
                   if (curFill !== '#8baec9') { cctx.fillStyle = '#8baec9'; curFill = '#8baec9'; }
@@ -2072,16 +2089,16 @@
                   if (curFill !== '#edf7ff') { cctx.fillStyle = '#edf7ff'; curFill = '#edf7ff'; }
                   cctx.fillRect(lx + 1, ly, 6, T);
                 }
-              } else if (terrainStyle === 'beach' || terrainStyle === 'canyon') {
+              } else if (activeTheme === BIOME_HD_THEMES.beach || activeTheme === BIOME_HD_THEMES.canyon || terrainStyle === 'beach' || terrainStyle === 'canyon') {
                 if (rhb > 245) {
-                  const shCol = theme.shell[(wx + wy) & 1];
+                  const shCol = activeTheme.shell[(wx + wy) & 1];
                   if (shCol !== curFill) { cctx.fillStyle = shCol; curFill = shCol; }
                   cctx.fillRect(lx, ly, T * 2, T);
                 } else if (rhb > 204) {
-                  if (theme.sandRipple !== curFill) { cctx.fillStyle = theme.sandRipple; curFill = theme.sandRipple; }
+                  if (activeTheme.sandRipple !== curFill) { cctx.fillStyle = activeTheme.sandRipple; curFill = activeTheme.sandRipple; }
                   cctx.fillRect(lx, ly + 2, 4, T);
                   cctx.fillRect(lx + 4, ly + 4, 2, T);
-                } else if (terrainStyle === 'canyon' && rhb < 18) {
+                } else if ((activeTheme === BIOME_HD_THEMES.canyon || terrainStyle === 'canyon') && rhb < 18) {
                   if (curFill !== '#6e3a1e') { cctx.fillStyle = '#6e3a1e'; curFill = '#6e3a1e'; }
                   cctx.fillRect(lx, ly + 3, 6, T);
                   if (curFill !== '#d48d55') { cctx.fillStyle = '#d48d55'; curFill = '#d48d55'; }
@@ -2089,15 +2106,15 @@
                 }
               } else {
                 if (rhb > 209) {
-                  if (theme.tuft[0] !== curFill) { cctx.fillStyle = theme.tuft[0]; curFill = theme.tuft[0]; }
+                  if (activeTheme.tuft[0] !== curFill) { cctx.fillStyle = activeTheme.tuft[0]; curFill = activeTheme.tuft[0]; }
                   cctx.fillRect(lx, ly + 2, 4, T);
                   cctx.fillRect(lx + 2, ly + 4, 4, T);
-                } else if ((terrainStyle === 'mountain' || terrainStyle === 'ruins') && rhb < 20) {
+                } else if ((activeTheme === BIOME_HD_THEMES.stone || activeTheme === BIOME_HD_THEMES.ruins || terrainStyle === 'mountain' || terrainStyle === 'ruins') && rhb < 20) {
                   if (curFill !== '#2f3742') { cctx.fillStyle = '#2f3742'; curFill = '#2f3742'; }
                   cctx.fillRect(lx, ly + 2, 6, T);
                   if (curFill !== '#7c899c') { cctx.fillStyle = '#7c899c'; curFill = '#7c899c'; }
                   cctx.fillRect(lx + 1, ly, 4, T);
-                } else if (rhb < 16 && terrainStyle === 'volcano') {
+                } else if (rhb < 16 && (activeTheme === BIOME_HD_THEMES.volcano || terrainStyle === 'volcano')) {
                   if (curFill !== '#ff6b26') { cctx.fillStyle = '#ff6b26'; curFill = '#ff6b26'; }
                   cctx.fillRect(lx, ly, 6, T);
                   if (curFill !== '#ffd15c') { cctx.fillStyle = '#ffd15c'; curFill = '#ffd15c'; }

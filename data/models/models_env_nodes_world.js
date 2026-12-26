@@ -49,12 +49,16 @@
   // Ánh xạ vùng sinh thái -> dáng đá tự nhiên mặc định cho đá thường (`stone`/`rock`)
   const BIOME_ROCK_STYLE = {
     camp: 'moss_boulder',
+    coastal_meadow: 'moss_boulder',
+    forest_glade: 'moss_boulder',
     forest: 'moss_boulder',
     fresh_valley: 'river_pebble',
     swamp: 'moss_boulder',
     redwood_steppe: 'sandstone',
+    charred_canyon: 'basalt',
     desert: 'sandstone',
     rocky_mountains: 'sandstone',
+    frost_foothills: 'ice_rock',
     beach: 'river_pebble',
     tropical_islands: 'river_pebble',
     deep_ocean: 'stalagmite',

@@ -109,6 +109,38 @@
       grass: ['#d9f99d', '#65a30d'],
       decoKinds: ['grass', 'wildflower_patch', 'giant_fern', 'reed', 'moss_shrub']
     },
+    coastal_meadow: {
+      styles: ['palm', 'broadleaf', 'pine', 'palm', 'bamboo'],
+      trunk: ['#c68f5e', '#8e623a', '#593a20'],
+      leaf: ['#86efac', '#22c55e', '#15803d'],
+      berryColors: ['#fbbf24', '#fb7185', '#38bdf8', '#c084fc'],
+      grass: ['#d9f99d', '#4ade80'],
+      decoKinds: ['reed', 'grass', 'wildflower_patch', 'flower']
+    },
+    forest_glade: {
+      styles: ['broadleaf', 'pine', 'sakura', 'autumn_maple', 'bamboo'],
+      trunk: ['#9c754d', '#6b4c2f', '#3d2a18'],
+      leaf: ['#bbf7d0', '#4ade80', '#16a34a'],
+      berryColors: ['#f43f5e', '#38bdf8', '#fde047', '#c084fc'],
+      grass: ['#86efac', '#16a34a'],
+      decoKinds: ['wildflower_patch', 'moss_shrub', 'giant_fern', 'flower', 'grass']
+    },
+    frost_foothills: {
+      styles: ['pine', 'snow_pine', 'snow_pine', 'pine'],
+      trunk: ['#7a6152', '#4f3c31', '#2e221b'],
+      leaf: ['#e0f2fe', '#7dd3fc', '#2a627d'],
+      berryColors: ['#60a5fa', '#e0f2fe', '#c084fc', '#f43f5e'],
+      grass: ['#cbd5e1', '#64748b'],
+      decoKinds: ['fern', 'moss_shrub', 'grass', 'mushroom_cluster']
+    },
+    charred_canyon: {
+      styles: ['giant_redwood', 'charred', 'charred', 'baobab'],
+      trunk: ['#734836', '#4a2b20', '#241410'],
+      leaf: ['#fb923c', '#b45309', '#451a03'],
+      berryColors: ['#fde047', '#fb923c', '#f43f5e', '#c084fc'],
+      grass: ['#a8a29e', '#b45309'],
+      decoKinds: ['grass', 'fern', 'moss_shrub', 'reed']
+    },
     desert: {
       styles: ['cactus', 'baobab', 'cactus', 'palm'],
       trunk: ['#c28e5c', '#8c5d32', '#523318'],

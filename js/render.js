@@ -288,6 +288,24 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         if (st === 'camp') {
           e = rad > 0.43 ? 1 : 0;
           b = 0;
+        } else if (st === 'coastal_meadow') {
+          const warp = (fbmNoise(u * 5.4, v * 5.4, seed + 19) - 0.5) * 0.14;
+          const poolN = fbmNoise(u * 7.2 + 3.1, v * 6.5 - 2.4, seed + 27);
+          e = (v < 0.46 && n > 0.62) ? 1 : 0;
+          if (v > 0.78 + warp && !keepSafeCenter) { b = 1; e = -1; }
+          else if (v > 0.62 + warp && poolN < 0.24 && !keepSafeCenter) { b = 1; e = -1; }
+          else if (v > 0.54 + warp) { b = 2; e = 0; }
+        } else if (st === 'forest_glade') {
+          e = (v < 0.42 && n > 0.58) ? 1 : (n > 0.74 ? 1 : 0);
+          const streamU = 0.56 + Math.sin(v * Math.PI * 2.0 + seed * 0.1) * 0.16;
+          if (Math.abs(u - streamU) < 0.032 && !keepSafeCenter) { b = 1; e = -1; }
+          else if (Math.abs(u - streamU) < 0.056) { b = 2; e = 0; }
+        } else if (st === 'frost_foothills') {
+          e = n > 0.74 ? 2 : n > 0.52 ? 1 : 0;
+          b = 0;
+        } else if (st === 'charred_canyon') {
+          e = n > 0.72 ? 2 : n > 0.50 ? 1 : 0;
+          b = 0;
         } else if (st === 'cave') {
           e = n > 0.76 ? 2 : n > 0.62 ? 1 : 0;
           b = (n < 0.28 && !keepSafeCenter) ? 1 : 0;
@@ -529,7 +547,21 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
               meadow: [110, 166, 68],
               forest: [82, 138, 66]
             };
-            const baseRgb = baseRgbMap[floorKey] || [110, 166, 68];
+            let baseRgb = baseRgbMap[floorKey] || [110, 166, 68];
+            const zSt = zone.terrainStyle;
+            if (zSt === 'coastal_meadow' || zSt === 'forest_glade' || zSt === 'frost_foothills' || zSt === 'charred_canyon') {
+              const nu = (gx + 0.5) / cols, nv = (gy + 0.5) / rows;
+              const nWarp = (hash2(gx >> 1, gy >> 1, seed + 887) - 0.5) * 0.24;
+              const mix = (a, b, f) => [
+                Math.round(a[0] + (b[0] - a[0]) * f),
+                Math.round(a[1] + (b[1] - a[1]) * f),
+                Math.round(a[2] + (b[2] - a[2]) * f)
+              ];
+              if (zSt === 'coastal_meadow') baseRgb = mix([110, 166, 68], [226, 204, 148], Math.max(0, Math.min(1, nv + nWarp)));
+              else if (zSt === 'forest_glade') baseRgb = mix([78, 134, 62], [122, 178, 76], Math.max(0, Math.min(1, nv + nWarp)));
+              else if (zSt === 'frost_foothills') baseRgb = mix([120, 128, 138], [223, 238, 247], Math.max(0, Math.min(1, nu + nWarp)));
+              else if (zSt === 'charred_canyon') baseRgb = mix([74, 58, 54], [176, 102, 56], Math.max(0, Math.min(1, nv + nWarp)));
+            }
             const dv = Math.round((hash2(gx, gy, seed + 307) - 0.5) * 6); // subtle ±2% tone shift
             mctx.fillStyle = `rgb(${Math.max(0, Math.min(255, baseRgb[0] + dv))},${Math.max(0, Math.min(255, baseRgb[1] + dv))},${Math.max(0, Math.min(255, baseRgb[2] + dv))})`;
             mctx.fillRect(dx, dy, tilePx, tilePx);
@@ -3707,41 +3739,114 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
     ctx.fillStyle = '#fff'; ctx.fillRect(state.player.x * sx - 2, state.player.y * sy - 2, 5, 5);
   };
 
-  // Continental World Map (13 Zones + 6 Caves + Geographic Links!)
-  R.renderWorldMap = function(canvas, state) {
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d'), w = canvas.width, h = canvas.height;
-    ctx.fillStyle = '#0d2236'; ctx.fillRect(0, 0, w, h);
-    const zones = Object.values(window.KNG.ZONES);
-    // Draw connection lines from both 4-way neighbors AND cave portals
-    ctx.strokeStyle = 'rgba(255,226,138,0.52)'; ctx.lineWidth = 2;
-    zones.forEach(z => {
+  function getWorldMapNodeColor(z) {
+    if (z.id === 'camp') return '#ff9a36';
+    if (z.isCave) return '#b86bff';
+    if (z.isTransition) return '#2dd4bf';
+    if (z.isSky) return '#7ef2ff';
+    if (z.terrainStyle === 'snow') return '#cbe8ff';
+    if (z.terrainStyle === 'volcano') return '#ff5e3a';
+    if (z.terrainStyle === 'ruins') return '#8ea0b8';
+    if (z.isOcean || z.terrainStyle === 'beach' || z.terrainStyle === 'archipelago') return '#29a3d9';
+    return '#5be068';
+  }
+
+  R.hitTestWorldMap = function(canvas, clientX, clientY) {
+    if (!canvas || !window.KNG.ZONES) return null;
+    const rect = canvas.getBoundingClientRect();
+    const pxX = ((clientX - rect.left) / Math.max(1, rect.width)) * canvas.width;
+    const pxY = ((clientY - rect.top) / Math.max(1, rect.height)) * canvas.height;
+    const hitRadius = Math.max(22, Math.round(canvas.width * 0.045));
+    let best = null;
+    let bestD = hitRadius;
+    Object.values(window.KNG.ZONES).forEach(z => {
       if (!z.mapPos) return;
-      if (z.neighbors) {
-        Object.values(z.neighbors).forEach(nid => {
-          const tz = nid && window.KNG.ZONES[nid];
-          if (!tz || !tz.mapPos) return;
-          ctx.beginPath(); ctx.moveTo(z.mapPos.x * w, z.mapPos.y * h); ctx.lineTo(tz.mapPos.x * w, tz.mapPos.y * h); ctx.stroke();
-        });
-      }
-      (z.portals || []).forEach(pt => {
-        const tz = window.KNG.ZONES[pt.target];
-        if (!tz || !tz.mapPos) return;
+      const d = Math.hypot(z.mapPos.x * canvas.width - pxX, z.mapPos.y * canvas.height - pxY);
+      if (d <= bestD) { bestD = d; best = z; }
+    });
+    return best;
+  };
+
+  // Continental World Map (17 Surface Zones + 6 Caves + Interactive Selection!)
+  R.renderWorldMap = function(canvas, state, opts) {
+    if (!canvas) return;
+    const o = opts || {};
+    const selId = o.selectedZoneId || null;
+    const isInter = !!o.interactive;
+    const ctx = canvas.getContext('2d'), w = canvas.width, h = canvas.height;
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#0a1626'; ctx.fillRect(0, 0, w, h);
+    // Subtle nautical grid lines
+    ctx.strokeStyle = 'rgba(148, 179, 214, 0.07)';
+    ctx.lineWidth = 1;
+    for (let gx = 40; gx < w; gx += 40) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke(); }
+    for (let gy = 40; gy < h; gy += 40) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke(); }
+
+    const zones = Object.values(window.KNG.ZONES);
+    // Draw solid links for 4-way neighbors
+    ctx.strokeStyle = 'rgba(240, 208, 130, 0.56)';
+    ctx.lineWidth = isInter ? 2.2 : 2;
+    zones.forEach(z => {
+      if (!z.mapPos || !z.neighbors) return;
+      Object.values(z.neighbors).forEach(nid => {
+        const tz = nid && window.KNG.ZONES[nid];
+        if (!tz || !tz.mapPos || z.id > tz.id) return;
         ctx.beginPath(); ctx.moveTo(z.mapPos.x * w, z.mapPos.y * h); ctx.lineTo(tz.mapPos.x * w, tz.mapPos.y * h); ctx.stroke();
       });
     });
+    // Draw dashed purple links for cave portals
+    ctx.save();
+    ctx.strokeStyle = 'rgba(184, 107, 255, 0.65)';
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([4, 4]);
+    zones.forEach(z => {
+      if (!z.mapPos || !z.portals) return;
+      z.portals.forEach(pt => {
+        const tz = window.KNG.ZONES[pt.target];
+        if (!tz || !tz.mapPos || z.isCave) return;
+        ctx.beginPath(); ctx.moveTo(z.mapPos.x * w, z.mapPos.y * h); ctx.lineTo(tz.mapPos.x * w, tz.mapPos.y * h); ctx.stroke();
+      });
+    });
+    ctx.restore();
+
     // Draw zone nodes
-    ctx.font = 'bold 9px Consolas, monospace'; ctx.textAlign = 'center';
+    ctx.font = isInter ? 'bold 10px Consolas, monospace' : 'bold 9px Consolas, monospace';
+    ctx.textAlign = 'center';
     zones.forEach(z => {
       if (!z.mapPos) return;
-      const x = z.mapPos.x * w, y = z.mapPos.y * h;
-      const active = z.id === state.zoneId;
-      ctx.fillStyle = active ? '#ffe14a' : z.isCave ? '#b86bff' : z.isSky ? '#7ef2ff' : z.isOcean ? '#29a3d9' : z.id === 'camp' ? '#ff9a36' : '#5be068';
-      ctx.beginPath(); ctx.arc(x, y, active ? 9 : z.isCave ? 4.5 : 6.5, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 1.5; ctx.stroke();
-      if (!z.isCave || active) {
-        ctx.fillStyle = '#000'; ctx.fillText(z.code, x + 1, y + 16);
-        ctx.fillStyle = active ? '#ffe14a' : '#e8f1ff'; ctx.fillText(z.code, x, y + 15);
+      const x = Math.round(z.mapPos.x * w), y = Math.round(z.mapPos.y * h);
+      const isCur = z.id === state.zoneId;
+      const isSel = selId === z.id;
+      const baseR = isInter ? (z.id === 'camp' ? 11 : z.isCave ? 7 : z.isTransition ? 8 : 9.5) : (z.isCave ? 4.5 : 6.5);
+      const r = isCur ? baseR + 1.5 : baseR;
+
+      if (isCur) {
+        ctx.strokeStyle = 'rgba(240, 192, 96, 0.65)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(x, y, r + 5, 0, Math.PI * 2); ctx.stroke();
+      }
+      if (isSel) {
+        ctx.strokeStyle = '#38d9f5';
+        ctx.lineWidth = 2.8;
+        ctx.beginPath(); ctx.arc(x, y, r + 3, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.fillStyle = getWorldMapNodeColor(z);
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = isCur ? '#f0c060' : '#0b0d12';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      if (isCur) {
+        ctx.font = isInter ? '14px sans-serif' : '12px sans-serif';
+        ctx.fillText('📍', x, y - r - 3);
+        ctx.font = isInter ? 'bold 10px Consolas, monospace' : 'bold 9px Consolas, monospace';
+      }
+      if (!z.isCave || isCur || isSel || isInter) {
+        const lblY = y + r + (isInter ? 11 : 10);
+        ctx.fillStyle = '#070c14';
+        ctx.fillText(z.code, x + 1, lblY + 1);
+        ctx.fillStyle = isSel ? '#38d9f5' : (isCur ? '#f0c060' : '#e8f1ff');
+        ctx.fillText(z.code, x, lblY);
       }
     });
   };

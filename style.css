@@ -1651,3 +1651,208 @@ body:has(#title-screen:not(.hidden)) #knhd-hotbar-wrap { display: none !importan
   padding: 4px 9px;
   font-size: 11px;
 }
+
+/* === v2.3.0 INTERACTIVE WORLD MAP & MINIMAP HINT === */
+.minimap-frame,
+#minimap-canvas {
+  cursor: pointer;
+}
+#minimap-map-hint {
+  position: absolute;
+  bottom: 2px;
+  right: 3px;
+  font-size: 10px;
+  line-height: 1;
+  background: rgba(10, 15, 26, 0.78);
+  border: 1px solid rgba(240, 192, 96, 0.45);
+  border-radius: 3px;
+  padding: 1px 2px;
+  pointer-events: none;
+}
+
+.wm-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(240px, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+@media (max-width: 640px) {
+  .wm-layout {
+    grid-template-columns: 1fr;
+  }
+}
+.wm-map-pane {
+  background: #111827;
+  border: 1px solid rgba(148, 179, 214, 0.22);
+  border-radius: 8px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#interactive-worldmap-canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 6px;
+  border: 1px solid rgba(56, 217, 245, 0.35);
+  background: #0a1626;
+  cursor: pointer;
+  touch-action: manipulation;
+  image-rendering: pixelated;
+}
+.wm-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 9px;
+  font-size: 10px;
+  color: #b7c8e0;
+  justify-content: center;
+}
+.wm-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.wm-legend i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.wm-info-pane {
+  background: #111827;
+  border: 1px solid rgba(148, 179, 214, 0.24);
+  border-radius: 8px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wm-zname {
+  font-size: 14px;
+  font-weight: 800;
+  color: #f0c060;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.wm-zcode {
+  font-size: 10px;
+  font-weight: 800;
+  color: #0a0f1a;
+  background: #38d9f5;
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+.wm-here-pill {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #fef08a;
+  background: rgba(240, 192, 96, 0.16);
+  border: 1px solid rgba(240, 192, 96, 0.55);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+.wm-meta {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #d6e4f7;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.wm-desc {
+  color: #9eb4d4;
+  font-size: 11px;
+  margin-top: 2px;
+}
+.wm-badge {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+.wm-badge.is-ok {
+  color: #86efac;
+  background: rgba(34, 197, 94, 0.14);
+  border: 1px solid rgba(34, 197, 94, 0.4);
+}
+.wm-badge.is-lock {
+  color: #cbd5e1;
+  background: rgba(148, 163, 184, 0.12);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+}
+.wm-dir-title {
+  font-size: 11px;
+  font-weight: 800;
+  color: #38d9f5;
+  border-top: 1px solid rgba(148, 179, 214, 0.18);
+  padding-top: 6px;
+}
+.wm-neighbors-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.wm-dir-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 6px 8px;
+  min-height: 38px;
+  border-radius: 7px;
+  background: #141c2c;
+  border: 1px solid rgba(148, 179, 214, 0.24);
+  color: #e6f0ff;
+  font-size: 11px;
+  text-align: left;
+}
+.wm-dir-card span {
+  font-size: 9.5px;
+  color: #9eb4d4;
+}
+.wm-dir-card.is-empty {
+  opacity: 0.55;
+  border-style: dashed;
+}
+.wm-dir-btn {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.wm-dir-btn:hover,
+.wm-dir-btn:active {
+  border-color: #38d9f5;
+  background: #1a2942;
+}
+.wm-caves {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: #d8b4fe;
+}
+.wm-cave-btn {
+  min-height: 30px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(184, 107, 255, 0.55);
+  background: rgba(184, 107, 255, 0.14);
+  color: #f3e8ff;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.wm-tp-btn {
+  width: 100%;
+  min-height: 38px;
+  touch-action: manipulation;
+  margin-top: 2px;
+}
