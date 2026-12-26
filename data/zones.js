@@ -137,7 +137,7 @@ window.KNG.ZONES = {
     bg: '#4fa357', bgAlt: '#438f4a', ditherA: '#62b86a', ditherB: '#36783d', pathColor: '#d1b57d', waterColor: '#25b5d9',
     flora: ['willow', 'bamboo', 'sakura', 'pine'], weatherBias: 'rain', recommendedLv: 6, wildLvMin: 5, wildLvMax: 80,
     structures: [
-      { type: 'waypoint', x: 2800, y: 2600, label: 'Trụ Tín Hiệu Thung Lũng Hồ', interact: 'waypoint', wpId: 'wp_fresh_valley' }
+      { type: 'waypoint', x: 2655, y: 2059, label: 'Trụ Tín Hiệu Thung Lũng Hồ', interact: 'waypoint', wpId: 'wp_fresh_valley' }
     ],
     portals: [],
     creatures: ['coelacanth', 'giant_beaver', 'giant_frog', 'giant_turtle', 'parasaur', 'stego', 'deinonychus', 'argentavis']
@@ -183,7 +183,7 @@ window.KNG.ZONES = {
     structures: [
       { type: 'crystal_mine', x: 3400, y: 2450, label: 'Hầm Mỏ Pha Lê Bỏ Hoang' },
       { type: 'waypoint', x: 2400, y: 2700, label: 'Trụ Tín Hiệu Núi Đá', interact: 'waypoint', wpId: 'wp_rocky_mountains' },
-      { type: 'broken_antenna', x: 4600, y: 2200, label: 'Tháp Ăng-ten Thép Gãy' }
+      { type: 'broken_antenna', x: 4440, y: 1923, label: 'Tháp Ăng-ten Thép Gãy' }
     ],
     portals: [
       { x: 5100, y: 3400, target: 'cave_mountain', tx: 600, ty: 900, label: 'Hang Khoáng Sản', cave: true }
@@ -261,7 +261,7 @@ window.KNG.ZONES = {
     flora: ['sulfur', 'autumn'], elementBias: 'fire', weatherBias: 'ash', recommendedLv: 46, wildLvMin: 180, wildLvMax: 300,
     structures: [
       { type: 'waypoint', x: 3400, y: 3200, label: 'Trụ Tín Hiệu Núi Lửa', interact: 'waypoint', wpId: 'wp_volcano_ash' },
-      { type: 'fossil_skeleton', x: 4700, y: 2850, label: 'Xương Cổ Long Tro Tàn' }
+      { type: 'fossil_skeleton', x: 4640, y: 2954, label: 'Xương Cổ Long Tro Tàn' }
     ],
     portals: [],
     creatures: ['lava_beetle', 'carno', 'allosaurus', 'trex', 'ankylosaurus', 'fire_drake', 'spinosaurus']
@@ -301,7 +301,7 @@ window.KNG.ZONES = {
   // 6 Underground Caves
   cave_moss: { id: 'cave_moss', code: 'C1', name: 'Hang Rêu Cổ', terrainStyle: 'cave', isCave: true, width: 1400, height: 1100, targetPop: 10, mapPos: { x: 0.61, y: 0.36 }, bg: '#332e27', bgAlt: '#29251f', ditherA: '#423c32', ditherB: '#1f1c18', pathColor: '#6b5e4d', waterColor: '#246f80', flora: [], elementBias: 'poison', recommendedLv: 16, wildLvMin: 180, wildLvMax: 300, portals: [{ x: 600, y: 950, target: 'forest', tx: 4960, ty: 2360, label: 'Rời Hang Rêu Cổ' }], creatures: ['swamp_spider', 'compy', 'emperor_scorp'] },
   cave_poison: { id: 'cave_poison', code: 'C2', name: 'Hang Độc Chướng', terrainStyle: 'cave', isCave: true, width: 1400, height: 1100, targetPop: 10, mapPos: { x: 0.92, y: 0.40 }, bg: '#253328', bgAlt: '#1e2920', ditherA: '#314536', ditherB: '#161f18', pathColor: '#526b54', waterColor: '#3d8f4f', flora: [], elementBias: 'poison', recommendedLv: 28, wildLvMin: 180, wildLvMax: 300, portals: [{ x: 600, y: 950, target: 'swamp', tx: 4650, ty: 4020, label: 'Rời Hang Độc Chướng' }], creatures: ['swamp_spider', 'emperor_scorp', 'giant_frog'] },
-  cave_mountain: { id: 'cave_mountain', code: 'C3', name: 'Hang Khoáng Sản', terrainStyle: 'cave', isCave: true, width: 1400, height: 1100, targetPop: 10, mapPos: { x: 0.34, y: 0.14 }, bg: '#3d3c3a', bgAlt: '#302f2d', ditherA: '#4f4e4b', ditherB: '#242322', pathColor: '#7a756c', waterColor: '#287a94', flora: ['alloy'], recommendedLv: 32, wildLvMin: 180, wildLvMax: 300, portals: [{ x: 600, y: 950, target: 'rocky_mountains', tx: 5100, ty: 3520, label: 'Rời Hang Khoáng Sản' }], creatures: ['cave_bear', 'ankylosaurus', 'emperor_scorp'] },
+  cave_mountain: { id: 'cave_mountain', code: 'C3', name: 'Hang Khoáng Sản', terrainStyle: 'cave', isCave: true, width: 1400, height: 1100, targetPop: 10, mapPos: { x: 0.34, y: 0.14 }, bg: '#3d3c3a', bgAlt: '#302f2d', ditherA: '#4f4e4b', ditherB: '#242322', pathColor: '#7a756c', waterColor: '#287a94', flora: ['alloy'], recommendedLv: 32, wildLvMin: 180, wildLvMax: 300, portals: [{ x: 560, y: 881, target: 'rocky_mountains', tx: 5100, ty: 3520, label: 'Rời Hang Khoáng Sản' }], creatures: ['cave_bear', 'ankylosaurus', 'emperor_scorp'] },
   cave_coral: { id: 'cave_coral', code: 'C4', name: 'Hang San Hô', terrainStyle: 'cave', isCave: true, width: 1400, height: 1100, targetPop: 10, mapPos: { x: 0.92, y: 0.82 }, bg: '#1b4759', bgAlt: '#153947', ditherA: '#245d73', ditherB: '#0f2b36', pathColor: '#4fa3b8', waterColor: '#136b8c', flora: [], elementBias: 'ice', recommendedLv: 30, wildLvMin: 180, wildLvMax: 300, portals: [{ x: 600, y: 950, target: 'tropical_islands', tx: 4850, ty: 2220, label: 'Rời Hang San Hô' }], creatures: ['electric_ray', 'megalodon', 'giant_turtle'] },
   cave_ice: { id: 'cave_ice', code: 'C5', name: 'Hang Băng Tâm', terrainStyle: 'cave', isCave: true, width: 1400, height: 1100, targetPop: 10, mapPos: { x: 0.92, y: 0.16 }, bg: '#233c52', bgAlt: '#1c3142', ditherA: '#2f4f6b', ditherB: '#152533', pathColor: '#6d9ab8', waterColor: '#1a6187', flora: [], elementBias: 'ice', recommendedLv: 40, wildLvMin: 180, wildLvMax: 300, portals: [{ x: 600, y: 950, target: 'snow_peaks', tx: 4880, ty: 2080, label: 'Rời Hang Băng Tâm' }], creatures: ['cave_bear', 'mammoth', 'woolly_rhino'] },
   cave_core: { id: 'cave_core', code: 'C6', name: 'Hầm Lõi Thép', terrainStyle: 'cave', isCave: true, width: 1400, height: 1100, targetPop: 10, mapPos: { x: 0.06, y: 0.84 }, bg: '#1b2838', bgAlt: '#141e2b', ditherA: '#273a52', ditherB: '#0f1721', pathColor: '#3c536e', waterColor: '#115d78', flora: ['alloy'], elementBias: 'lightning', recommendedLv: 62, wildLvMin: 180, wildLvMax: 300, portals: [{ x: 600, y: 950, target: 'steel_ruins', tx: 5620, ty: 3240, label: 'Rời Hầm Lõi Thép' }], creatures: ['chrono_raptor', 'aether_trike', 'aether_rex', 'mecha_stego'] }
