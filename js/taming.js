@@ -647,7 +647,12 @@ window.KNG = window.KNG || {};
     if (entity.isBaby) {
       if (!T.hasLivingBabyParent(entity, state)) {
         entity.dead = true;
-        api.addTamedPet(spec, entity.lv, entity.element, 'Nhận nuôi con non', 1.0, false, { gender: entity.gender });
+        api.addTamedPet(spec, entity.lv, entity.element, 'Nhận nuôi con non', 1.0, false, {
+          gender: entity.gender,
+          isBaby: true,
+          wildAdopted: true,
+          maturation: typeof entity.maturation === 'number' ? Math.max(0, Math.min(0.25, entity.maturation)) : 0
+        });
         api.toast(`🍼 Đã nhận nuôi con non ${spec.name} (mồ côi — không tốn thức ăn)!`, 'good');
         return true;
       }
@@ -681,7 +686,12 @@ window.KNG = window.KNG || {};
       if (api.floater) api.floater(entity.x, entity.y - 34, `🍖 +${gain}% Thuần hóa`, '#7cff9b');
       if (entity.tameProg >= 100) {
         entity.dead = true;
-        api.addTamedPet(spec, entity.lv, entity.element, 'Cho ăn con non', 1.0, false, { gender: entity.gender });
+        api.addTamedPet(spec, entity.lv, entity.element, 'Cho ăn con non', 1.0, false, {
+          gender: entity.gender,
+          isBaby: true,
+          wildAdopted: true,
+          maturation: typeof entity.maturation === 'number' ? Math.max(0, Math.min(0.25, entity.maturation)) : 0
+        });
         api.toast(`🍼 Đã thuần hóa thành công con non ${spec.name}!`, 'good');
       } else {
         const fName = (window.KNG.ITEMS && window.KNG.ITEMS[ownedFood.id] && window.KNG.ITEMS[ownedFood.id].name) || ownedFood.id;

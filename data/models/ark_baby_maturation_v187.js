@@ -1324,64 +1324,8 @@
       return false;
     };
 
-    // 6. Thu nhận thú con hoang dã chuẩn ARK (Viên Nang HOẶC Thức ăn đúng hệ khi mồ côi)
-    if (typeof T.interactWild === 'function') {
-      const origInteractWild = T.interactWild;
-      T.interactWild = function patchedInteractWild(entity, state, api) {
-        if (entity && entity.isBaby && !entity.isElite) {
-          const spec = entity.spec;
-          const chk = T.canTame ? T.canTame(state.player.lv, spec) : { ok: true };
-          if (!chk.ok) {
-            if (api && api.toast) api.toast(chk.reason, 'bad');
-            return true;
-          }
-
-          const hasCapsule = (state.inv && (state.inv.capsule || 0) > 0);
-          const diet = getDietGroup(spec);
-          const foodPool = DIET_FOOD_POOLS[diet] || DIET_FOOD_POOLS.carnivore;
-          const adoptFood = state.inv && foodPool.find(id => !FORBIDDEN_FOODS.has(id) && (state.inv[id] || 0) > 0);
-          const isOrphan = !!entity._isOrphanWildBaby;
-
-          if (hasCapsule) {
-            state.inv.capsule -= 1;
-            entity.dead = true;
-            if (api && api.addTamedPet) {
-              api.addTamedPet(spec, entity.lv, entity.element, 'Thu nhận con non (Viên Nang)', 1.0, true, {
-                gender: entity.gender,
-                isBaby: true,
-                wildAdopted: true,
-                maturation: typeof entity.maturation === 'number' ? clamp(entity.maturation, 0, 0.25) : 0.0
-              });
-            }
-            return true;
-          }
-
-          if (isOrphan && adoptFood) {
-            state.inv[adoptFood] -= 1;
-            if (state.inv[adoptFood] <= 0) delete state.inv[adoptFood];
-            entity.dead = true;
-            if (api && api.addTamedPet) {
-              api.addTamedPet(spec, entity.lv, entity.element, `Nhận nuôi bằng ${getItemName(adoptFood)}`, 1.0, true, {
-                gender: entity.gender,
-                isBaby: true,
-                wildAdopted: true,
-                maturation: typeof entity.maturation === 'number' ? clamp(entity.maturation, 0, 0.25) : 0.0
-              });
-            }
-            return true;
-          }
-
-          if (api && api.toast) {
-            const needMsg = isOrphan
-              ? `🍼 Cần 1 Viên Nang Thu Thú hoặc 1 ${getItemName(foodPool[0])} để nhận nuôi con non mồ côi!`
-              : '🍼 Con non đang đi cùng mẹ — cần Viên Nang Thu Thú (hoặc hạ thú mẹ để nhận nuôi bằng thức ăn)!';
-            api.toast(needMsg, 'bad');
-          }
-          return true;
-        }
-        return origInteractWild.apply(this, arguments);
-      };
-    }
+    // 6. Thu nhận thú con hoang dã do js/taming.js xử lý (mồ côi miễn phí / còn cha mẹ cho ăn từng nhịp).
+    // Hệ thống lớn dần & Imprint vẫn tự kích hoạt qua patchedCreatePetRecord khi có opts.isBaby / opts.wildAdopted.
 
     // 7. Đồng bộ _arkAdultBase khi người chơi cộng điểm / tẩy điểm thú
     if (typeof T.allocatePetStat === 'function') {

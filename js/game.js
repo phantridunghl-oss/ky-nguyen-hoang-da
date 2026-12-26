@@ -5267,7 +5267,18 @@
             const hatchMs = Math.max(8000, Math.round((timers.incubateSec * 1000) / Math.min(2.5, accel)));
             const lv = eg.eggLevel || (sp && sp.lvMin) || 1;
             const nowEgg = Date.now();
-            state.incubating.push({ creatureId: eg.creatureId, eggLevel: lv, element: eg.element || null, inheritedStats: eg.inheritedStats || null, startedAt: nowEgg, totalMs: hatchMs, endsAt: nowEgg + hatchMs });
+            state.incubating.push({
+              creatureId: eg.creatureId,
+              eggLevel: lv,
+              element: eg.element || null,
+              inheritedStats: eg.inheritedStats || null,
+              inheritedMutations: eg.inheritedMutations || null,
+              mutated: !!eg.mutated,
+              startedAt: nowEgg,
+              totalMs: hatchMs,
+              endsAt: nowEgg + hatchMs
+            });
+            saveGame(true);
             toast(`🥚 Đã nhặt Trứng Đã Thụ Tinh ${sp ? sp.name : ''} [Lv.${lv}] (${Math.round(hatchMs / 1000)}s)!${angered ? ` ⚠️ ${angered} thú truy đuổi!` : ''}`, angered ? 'bad' : 'good');
           }
           return;
@@ -6949,6 +6960,8 @@
                   if (bornPet && window.KNG.ArkStatMutationV222) {
                     window.KNG.ArkStatMutationV222.rollAndApplyHatchMutations(bornPet, { inheritedMutations: bornRes.inheritedMutations }, state, { toast, logChat });
                   }
+                  toast(`🍼 ${fem.name} vừa sinh con non ${bSp.name} [Lv.${babyLv}]! (Nghỉ phối ${Math.round(bt.cooldownSec / 60)}p)`, 'good');
+                  saveGame(true);
                 } else {
                   const incLv = (state.campLevels && state.campLevels.incubator) || 1;
                   const bioLv = (state.campLevels && state.campLevels.bio_hatchery) || 1;
