@@ -390,7 +390,8 @@ window.KNG.RECIPES = [
   { out: 'alloy', qty: 2, techNode: 'w_iron_tools', eraTier: 2, craftTime: 3.5, craftExp: 32, cost: { iron_ingot: 2, obsidian: 2, sulfur: 1 } },
   { out: 'chip', qty: 2, techNode: 'tm_emp_hacker', eraTier: 3, craftTime: 4.0, craftExp: 48, cost: { gold_ore: 2, crystal: 2, oil: 2 } },
   { out: 'optic_wire', qty: 3, techNode: 'tm_emp_hacker', eraTier: 3, craftTime: 3.0, craftExp: 40, cost: { crystal: 2, fiber: 6, oil: 1 } },
-  { out: 'energy_core', qty: 1, techNode: 'tm_emp_hacker', eraTier: 3, craftTime: 5.0, craftExp: 65, cost: { element_crystal: 3, blue_crystal: 2, alloy: 2 } }
+  { out: 'energy_core', qty: 1, techNode: 'tm_emp_hacker', eraTier: 3, craftTime: 5.0, craftExp: 65, cost: { element_crystal: 3, blue_crystal: 2, alloy: 2 } },
+  { out: 'acid_gland', qty: 2, techNode: 'w_iron_tools', eraTier: 2, craftTime: 2.5, craftExp: 26, cost: { venom: 2, sulfur: 2, berry: 4 } }
 ];
 
 // 8 Substat Reroll / Elemental Infuse options for Equipment & Saddles

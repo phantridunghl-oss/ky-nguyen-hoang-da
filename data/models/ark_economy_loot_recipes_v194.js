@@ -576,7 +576,7 @@
     lava_beetle:     { chitin: 4, sulfur: 2, lava_stone: 2, oil: 1 },
     coelacanth:      { fish: 3 },
     giant_frog:      { meat: 2, hide: 1, chitin: 2, venom: 2 },
-    swamp_spider:    { chitin: 4, venom: 2, venom_fang: 1 },
+    swamp_spider:    { chitin: 4, venom: 2, venom_fang: 1, acid_gland: 1 },
     giant_beaver:    { meat: 3, hide: 2, fur: 3 },
     terror_bird:     { meat: 3, hide: 2, feather: 4 },
     recon_drone:     { tech_scrap: 3, alloy: 2, chip: 2 },
@@ -586,7 +586,7 @@
     parasaur:        { meat: 4, hide: 4, bone: 1 },
     stego:           { meat: 5, hide: 4, ancient_horn: 2, bone: 2 },
     triceratops:     { meat: 5, hide: 4, ancient_horn: 3, bone: 2 },
-    emperor_scorp:   { chitin: 6, venom: 3, venom_fang: 2 },
+    emperor_scorp:   { chitin: 6, venom: 3, venom_fang: 2, acid_gland: 2 },
     elk:             { meat: 4, hide: 3, fur: 3, ancient_horn: 2 },
     cave_bear:       { meat: 5, prime_meat: 1, hide: 4, fur: 5, bone: 2 },
     woolly_rhino:    { meat: 5, prime_meat: 1, hide: 4, fur: 6, ancient_horn: 3 },
@@ -634,7 +634,7 @@
     mosasaurus:      { prime_meat: 6, fish: 6, oil: 6, pearl: 6, black_pearl: 4, bone: 6 },
 
     // --- 5 BOSS KHU VỰC (Huyết Thanh Boss + Nguyên Tố + Đặc Sản) ---
-    boss_arachne:       { chitin: 18, venom: 14, venom_fang: 6, element_crystal: 14, energy_core: 4, boss_tribute: 1 },
+    boss_arachne:       { chitin: 18, venom: 14, venom_fang: 6, acid_gland: 6, element_crystal: 14, energy_core: 4, boss_tribute: 1 },
     boss_wendigo:       { prime_meat: 10, fur: 18, hide: 14, ice_crystal: 16, element_crystal: 18, energy_core: 5, boss_tribute: 1 },
     boss_ignis_rex:     { prime_meat: 12, hide: 14, bone: 14, lava_stone: 18, obsidian: 8, element_crystal: 22, energy_core: 6, boss_tribute: 1 },
     boss_leviathan:     { prime_meat: 10, black_pearl: 18, pearl: 22, shell: 14, element_crystal: 28, energy_core: 8, boss_tribute: 2 },
@@ -654,7 +654,7 @@
   };
   var CORPSE_AXE_FAVORED = {
     hide: true, fur: true, feather: true, chitin: true, shell: true,
-    ancient_horn: true, venom: true, venom_fang: true, optic_wire: true
+    ancient_horn: true, venom: true, venom_fang: true, acid_gland: true, optic_wire: true
   };
 
   /**
@@ -718,6 +718,14 @@
       } else {
         out.prime_meat = (out.prime_meat || 0) + Math.max(1, sizeTier);
         if (lv >= 35) out.element_crystal = (out.element_crystal || 0) + Math.max(1, Math.floor(sizeTier / 2) + 1);
+      }
+    }
+
+    // Thưởng thêm Tuyến Axit cho quái hệ Độc hoặc sinh vật sống tại Đầm Lầy / Hang Độc (v2.2.12)
+    if (!out.acid_gland && corpseMeta && (corpseMeta.element === 'poison' || corpseMeta.zoneId === 'swamp' || corpseMeta.zoneId === 'cave_poison')) {
+      var agChance = corpseMeta.element === 'poison' ? 0.5 : 0.35;
+      if (Math.random() < agChance) {
+        out.acid_gland = (isElite || lv >= 35) ? 2 : 1;
       }
     }
 

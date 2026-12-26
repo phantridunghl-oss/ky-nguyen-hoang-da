@@ -37,6 +37,7 @@
   const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true }) || canvas.getContext('2d');
   let viewW = window.innerWidth, viewH = window.innerHeight, curDpr = 1;
   const avatarCanvas = document.getElementById('hero-avatar-canvas');
+  let _lastAvatarHeroId = null;
   const miniCanvas = document.getElementById('minimap-canvas');
 
   let state = null, running = false, lastTs = 0, frameAccum = 0;
@@ -200,7 +201,7 @@
       const z = pool[Math.floor(Math.random() * pool.length)] || window.KNG.ZONES.forest;
       const mx = Math.round(z.width * (0.28 + Math.random() * 0.44));
       const my = Math.round(z.height * (0.28 + Math.random() * 0.44));
-      state.worldEvent = { type: 'aether_meteor', name: `☄️ Sao Băng Aether (${z.name})`, zoneId: z.id, x: mx, y: my, spawnedNodes: false, endsAt: state.time + 240 };
+      state.worldEvent = { type: 'aether_meteor', name: `☄️ Sao Băng Aether (${z.name})`, zoneId: z.id, x: mx, y: my, meteorHarvestedCount: 0, endsAt: state.time + 240 };
       toast(`☄️ SỰ KIỆN: Sao Băng Khoáng Sản Aether rơi tại ${z.name}!`, 'good');
       logChat(`[Sự kiện] Sao Băng Aether rơi tại ${z.name} (${mx}, ${my})!`, 'sys');
       if (state.zoneId === z.id) spawnMeteorNodes(state.worldEvent);
@@ -213,15 +214,32 @@
   }
 
   function spawnMeteorNodes(ev) {
-    if (!ev || ev.spawnedNodes || ev.zoneId !== state.zoneId) return;
-    ev.spawnedNodes = true;
+    if (!ev || ev.type !== 'aether_meteor' || ev.zoneId !== state.zoneId) return;
+    ev.meteorHarvestedCount = Math.max(0, Number(ev.meteorHarvestedCount) || 0);
+    if (ev.meteorHarvestedCount >= 8) return;
+    const hasAliveMeteor = (state.props || []).some(pr => pr && pr.isMeteorNode && pr.hp > 0);
+    if (hasAliveMeteor) return;
     const kinds = ['crystal_node', 'crystal_node', 'crystal_node', 'crystal_node', 'metal_node', 'metal_node', 'metal_node', 'obsidian_node'];
-    kinds.forEach((k, i) => {
+    const remaining = Math.max(0, kinds.length - ev.meteorHarvestedCount);
+    for (let i = 0; i < remaining; i++) {
+      const k = kinds[i];
       const a = (i / kinds.length) * Math.PI * 2;
       const r = 40 + (i % 2) * 32;
-      state.props.push({ kind: k, x: ev.x + Math.cos(a) * r, y: ev.y + Math.sin(a) * r, hp: 120, maxHp: 120, seed: Math.random() * 10 });
-    });
+      state.props.push({ kind: k, x: ev.x + Math.cos(a) * r, y: ev.y + Math.sin(a) * r, hp: 120, maxHp: 120, seed: Math.random() * 10, isMeteorNode: true });
+    }
     state.fx.push({ kind: 'roar', x: ev.x, y: ev.y, r: 180, color: '#2ae8ff', life: 0.7, maxLife: 0.7 });
+  }
+
+  function handleMeteorNodeBroken(pr, harvestPet) {
+    if (!pr || !pr.isMeteorNode) return false;
+    const bonus = 1 + (Math.random() < 0.5 ? 1 : 0);
+    routeLoot('element_crystal', bonus, harvestPet, pr.x, pr.y, true);
+    floater(pr.x, pr.y - 36, `+${bonus} Tinh Thể Sao Băng`, '#4df5ff');
+    if (state.worldEvent && state.worldEvent.type === 'aether_meteor') {
+      state.worldEvent.meteorHarvestedCount = (Number(state.worldEvent.meteorHarvestedCount) || 0) + 1;
+    }
+    pr.regrowAt = 0;
+    return true;
   }
 
   function fireGroupWhistle(kind) {
@@ -232,6 +250,14 @@
     if (kind === 'attack') {
       let tgt = (state.lastHitEntity && !state.lastHitEntity.dead && !state.lastHitEntity.sleeping) ? state.lastHitEntity : null;
       if (!tgt) {
+        let bestBossD = 950;
+        (state.entities || []).forEach(e => {
+          if (!e.isBoss || e.dead || e.sleeping || e.hackable) return;
+          const d = Math.hypot(e.x - p.x, e.y - p.y);
+          if (d <= bestBossD) { bestBossD = d; tgt = e; }
+        });
+      }
+      if (!tgt) {
         let bestD = 650;
         (state.entities || []).forEach(e => {
           if (e.dead || e.sleeping || e.hackable) return;
@@ -239,7 +265,7 @@
           if (d < bestD) { bestD = d; tgt = e; }
         });
       }
-      if (!tgt) { toast('Không có mục tiêu trong tầm 650px để hội đồng!', 'info'); return; }
+      if (!tgt) { toast('Không có Boss (950px) hoặc mục tiêu (650px) để hội đồng!', 'info'); return; }
       const n = T.whistleAttackTarget(poolPets, state.zoneId, p.x, p.y, tgt);
       toast(`📣 Tập trung tấn công ${tgt.name}! (${n} thú)`, 'good');
     } else if (kind === 'follow') {
@@ -3381,8 +3407,12 @@
     const sm = getMargin(zone) + 60;
     const wMin = zone.wildLvMin || 5;
     const wMax = Math.min(MAX_WILD_LEVEL, zone.wildLvMax || 80);
+    const isBloodMoon = !!(state.worldEvent && state.worldEvent.type === 'blood_moon');
     const targetTotal = maxSpawnOverride !== undefined ? maxSpawnOverride : getZoneTargetPop(zone);
-    const maxSpecials = maxSpawnOverride !== undefined ? 0 : (zone.scaleClass === 'grand' ? 3 : zone.isCave ? 1 : 2);
+    const baseMaxSpecials = zone.scaleClass === 'grand' ? 3 : zone.isCave ? 1 : 2;
+    const maxSpecials = maxSpawnOverride !== undefined
+      ? (isBloodMoon ? Math.max(1, targetTotal) : 0)
+      : (isBloodMoon ? baseMaxSpecials * 2 : baseMaxSpecials);
     let specialsSpawned = 0;
 
     // Seed Apex positions from any existing alive entities (for off-screen respawns)
@@ -3444,7 +3474,8 @@
       let lv = Math.round(wMin + (wMax - wMin) * Math.min(1, Math.random() * 0.52 + distRatio * 0.23 + elevBoost));
       const isBaby = forceBaby !== undefined ? forceBaby : false;
       let isElite = false, element = null;
-      if (forceSpecial && specialsSpawned < maxSpecials) {
+      const rollSpecial = forceSpecial || (isBloodMoon && !isBaby && Math.random() < 0.22);
+      if (rollSpecial && specialsSpawned < maxSpecials) {
         specialsSpawned++;
         if (Math.random() < 0.45) isElite = true;
         else {
@@ -3483,8 +3514,9 @@
       return ent;
     };
 
-    // Ecological Pyramid Budget: ~50% T1 Herds, ~34% T2 Pairs/Solo, ~12% T3 Apex Solo (1100px spacing), ~4% Special Rare (1-3 max)
-    const nSpecial = maxSpecials > 0 ? Math.min(maxSpecials, Math.max(1, Math.round(targetTotal * 0.04))) : 0;
+    // Ecological Pyramid Budget: ~50% T1 Herds, ~34% T2 Pairs/Solo, ~12% T3 Apex Solo (1100px spacing), ~4% Special Rare (x2 during Blood Moon)
+    const specialRatio = isBloodMoon ? 0.08 : 0.04;
+    const nSpecial = maxSpecials > 0 ? Math.min(maxSpecials, Math.max(1, Math.round(targetTotal * specialRatio))) : 0;
     const nApex = tier3Pool.length ? Math.round(targetTotal * 0.12) : 0;
     const nT2 = tier2Pool.length ? Math.round(targetTotal * 0.34) : 0;
     let count = 0;
@@ -3856,11 +3888,24 @@
         ? state.activePet
         : (atkKind === 'pet' ? atkRef : null);
       // Organic drops stay inside a 2.5D Corpse to be harvested with tools or carnivore mounts!
+      const isBloodMoonKill = !!(state.worldEvent && state.worldEvent.type === 'blood_moon');
+      const applyBmBonus = (k, v) => {
+        if (!isBloodMoonKill || k === 'boss_tribute') return v;
+        const scaled = v * 1.25;
+        return Math.floor(scaled) + (Math.random() < (scaled % 1) ? 1 : 0);
+      };
       const wildPool = {};
       Object.entries(ent.spec.drops || {}).forEach(([k, v]) => {
-        if (CORPSE_ORGANIC_DROPS.has(k)) wildPool[k] = (wildPool[k] || 0) + v;
-        else routeLoot(k, v, lootPet, ent.x, ent.y, true);
+        const dropQty = applyBmBonus(k, v);
+        if (CORPSE_ORGANIC_DROPS.has(k)) wildPool[k] = (wildPool[k] || 0) + dropQty;
+        else routeLoot(k, dropQty, lootPet, ent.x, ent.y, true);
       });
+      if (!(ent.spec.drops && ent.spec.drops.acid_gland) && (ent.element === 'poison' || state.zoneId === 'swamp' || state.zoneId === 'cave_poison')) {
+        const agRate = ent.element === 'poison' ? 0.55 : 0.35;
+        if (Math.random() < agRate) {
+          routeLoot('acid_gland', applyBmBonus('acid_gland', ent.isElite ? 2 : 1), lootPet, ent.x, ent.y, true);
+        }
+      }
       if (!ent.mecha && (ent.isElite || ent.isBoss || (ent.spec.sizeTier || 1) >= 3) && !(ent.spec.drops && ent.spec.drops.prime_meat)) {
         wildPool.prime_meat = (wildPool.prime_meat || 0) + (ent.isBoss ? 5 : ent.isElite ? 3 : 1);
       }
@@ -4053,6 +4098,7 @@
           spawnParticles(pr.x, pr.y - 12, 'dot', 5, pCol);
           if (window.KNG.Audio) window.KNG.Audio.play(MINERAL_NODES.has(k) ? 'mine_rock' : 'chop_wood');
           if (pr.hp <= 0) {
+            if (handleMeteorNodeBroken(pr, harvestPet)) return true;
             pr.falling = ORGANIC_NODES.has(k) && !BUSH_NODES.has(k) ? { t: 0, dur: 0.25, dir: state.player.x <= pr.x ? 1 : -1 } : null;
             pr.regrowAt = state.time + 35;
             const tryRespawn = () => {
@@ -4137,6 +4183,7 @@
         spawnParticles(pr.x, pr.y - 12, 'dot', 5, pCol);
 
         if (pr.hp <= 0) {
+          if (handleMeteorNodeBroken(pr, harvestPet)) return true;
           const tryRespawn = () => {
             if (Math.hypot(state.player.x - pr.x, state.player.y - pr.y) < 44) setTimeout(tryRespawn, 4000);
             else pr.hp = pr.maxHp;
@@ -5772,7 +5819,10 @@
 
     renderPinnedTargetHUD();
     updateAutoBossHUD(0);
-    window.KNG.Render.drawHeroAvatar(avatarCanvas, hero);
+    if (hero && hero.id !== _lastAvatarHeroId) {
+      window.KNG.Render.drawHeroAvatar(avatarCanvas, hero);
+      _lastAvatarHeroId = hero.id;
+    }
   }
 
   function updateAutoBossHUD(dt) {
@@ -7629,12 +7679,12 @@
       }
     }
     resolveCreatureCollisions(zone);
-    // Dynamic World Event scheduler (every 12-18 min real time)
-    if (state.nextWorldEventAt === undefined) state.nextWorldEventAt = state.time + 720 + Math.random() * 360;
+    // Dynamic World Event scheduler (every 6-9 min real time)
+    if (state.nextWorldEventAt === undefined) state.nextWorldEventAt = state.time + 360 + Math.random() * 180;
     if (state.worldEvent && state.time >= state.worldEvent.endsAt) {
       toast(`Sự kiện ${state.worldEvent.name} đã kết thúc.`, 'info');
       state.worldEvent = null;
-      state.nextWorldEventAt = state.time + 720 + Math.random() * 360;
+      state.nextWorldEventAt = state.time + 360 + Math.random() * 180;
     } else if (!state.worldEvent && state.time >= state.nextWorldEventAt) {
       triggerWorldEvent();
     }
@@ -7831,7 +7881,8 @@
       _lastMiniTs = ts;
       if (!currentModal) window.KNG.Render.renderMinimap(miniCanvas, state);
     }
-    if (ts - _lastHudTs >= 55) {
+    const hudInterval = currentModal ? 250 : 55;
+    if (ts - _lastHudTs >= hudInterval) {
       _lastHudTs = ts;
       updateHUD();
     }
@@ -10200,6 +10251,7 @@
   function startGame(openMulti, account) {
     if (gameStarted) return;
     gameStarted = true;
+    _lastAvatarHeroId = null;
     try {
       if (account) {
       SAVE_KEY = window.KNG.Auth.getSaveKey(account.username);
