@@ -47,7 +47,7 @@
   let activeEnhTab = 'upgrade', selectedEnhKey = 'w:fists';
   let adminUnlocked = false, currentModal = null, gmTab = 'player';
   let statAllocMult = 1, showResetConfirm = false;
-  const GAME_VERSION = '2.3.8';
+  const GAME_VERSION = '2.3.9';
   const DEFAULT_WORLD_RATES = { exp: 1.0, harvest: 1.0, tame: 1.0, breed: 1.0, wildDmg: 1.0, playerDmg: 1.0, drain: 1.0 };
   const DEFAULT_WORLD_SETTINGS = { wildMaxLevel: 500, keepInvOnDeath: true, harshWeather: true, worldEvents: true, instantRespawn: false };
   function getWorldRates() {
@@ -8644,7 +8644,7 @@
     } else if (type === 'guide') {
       title.textContent = '❓ Cẩm Nang Sinh Tồn & Hướng Dẫn';
       body.innerHTML = `<div class="guide-grid">
-        <div class="guide-card"><h4>🌍 Thế Giới 23 Khu, 64 Loài &amp; Quản Lý Thế Giới</h4>
+        <div class="guide-card"><h4>🌍 Thế Giới 23 Khu, ${(window.KNG.CREATURES ? window.KNG.CREATURES.length + Object.keys(window.KNG.BOSSES || {}).length : 67)} Loài &amp; Quản Lý Thế Giới</h4>
           • <b>23 Khu vực:</b> 17 khu mặt đất (gồm 4 khu giao thoa sinh thái: Đồng Cỏ Ven Biển, Bìa Rừng Sương Sớm, Sườn Núi Sương Giá, Hẻm Núi Tro Cháy) và 6 hang động.<br>
           • <b>Bản Đồ Thế Giới Tương Tác:</b> Chạm trực tiếp vào <b>Minimap</b> (ĐT/PC) hoặc nhấn <b>M</b> (PC) để xem 4 hướng giáp ranh, tài nguyên &amp; dịch chuyển nhanh.<br>
           • <b>Thuộc Tính Thế Giới &amp; Chọn Tướng:</b> Tùy chỉnh hệ số EXP, Thu hoạch, Thuần hóa, Ấp/Trưởng thành, Sát thương, Trần cấp quái (150–500), Đói/Thể lực và các công tắc sinh tồn (Giữ đồ khi chết, Thời tiết khắc nghiệt, Sự kiện Thế Giới, Hồi sinh tức thì). Người chơi mới vào thế giới được chọn <b>1 trong 4 Tướng</b> khởi đầu.<br>
@@ -8656,7 +8656,7 @@
           • <b>Đủ 5 mảnh rời:</b> Nón, Áo, Quần, Găng Tay, Giày cho các bộ giáp (Vải Thô → Da Thú → Lông Thú → Vỏ Cứng → Lặn → Thép → Quang Tử &amp; Giáp Boss). Cộng dồn đầy đủ Giáp, +HP, kháng Nóng/Lạnh, Tốc độ và <b>thưởng +15% tổng giáp &amp; kháng nhiệt</b> khi mặc đủ bộ <b>5/5</b>.<br>
           • <b>Sửa chữa &amp; Bảo quản:</b> Đồ Thời Đá bấm <b>🔧 Sửa</b> ngay trong Túi; đồ Kim Khí/Aether/Boss sửa tại <b>Lò Rèn Cổ, Bàn Chế Tạo hoặc Xưởng Lõi</b>. Có thể thu gọn bảng chi tiết vật phẩm bằng nút <b>✕</b> hoặc chạm lại chính ô đang chọn.</div>
         <div class="guide-card"><h4>🐾 Thuần Hóa, Nuôi Thú Non &amp; 5 Siêu Boss</h4>
-          • <b>64 loài sinh vật:</b> Thú cổ đại, thần thoại, cơ khí và <b>5 Siêu Boss</b> (Arachne, Wendigo, Ignis Rex, Leviathan, Chronos Prime).<br>
+          • <b>${(window.KNG.CREATURES ? window.KNG.CREATURES.length + Object.keys(window.KNG.BOSSES || {}).length : 67)} loài sinh vật:</b> Thú cổ đại, thần thoại, cơ khí và <b>5 Siêu Boss</b> (Arachne, Wendigo, Ignis Rex, Leviathan, Chronos Prime).<br>
           • <b>Thuần hóa dễ tiếp cận:</b> <b>Thuốc Gây Mê</b> mở sớm ngay từ nhánh Ống Thổi Mê; <b>Kibble Thường</b> mở từ Lv.20, <b>Yên Bay</b> từ Lv.34. Giữ nút Đánh để tụ lực ném Bola/Lưới trói thú, cho ăn Thịt Thượng Hạng hoặc Kibble để giữ hiệu quả cao. Thú Cơ Khí dùng EMP + Bộ Giải Mã.<br>
           • <b>Nuôi Thú Non:</b> Nhận nuôi con non mồ côi miễn phí hoặc cho ăn theo nhịp khi cha/mẹ còn sống. Thú non lớn trong <b>3 / 5 / 8 phút</b> theo cỡ với <b>2 / 3 / 4 đợt chăm sóc</b> để đạt <b>100% Độ Gắn Kết (Imprint)</b>.<br>
           • <b>Doanh Trại rộng thoáng:</b> 13 công trình bố trí tách biệt 4 khu chức năng quanh Lửa Trại Chính (Lều/Đài Tướng/Nâng cấp, Kho/Dịch chuyển/Radar, Ấp trứng/Cryo, Chế tạo/Lò rèn/Xưởng Aether).</div>
@@ -9860,7 +9860,7 @@
           </div>
           <div class="form-row" style="margin-top:8px"><button class="pixel-btn green" id="ss">💾 Lưu Ngay</button><button class="pixel-btn cyan" id="se">📤 Xuất .json</button><label class="pixel-btn">📥 Nhập .json <input id="si" type="file" accept=".json,application/json,text/plain" style="display:none"></label><button class="pixel-btn gold" id="btn-hud-editor">🎛️ Chỉnh HUD</button></div>`;
       } else {
-        tabHtml = `<div class="card" style="margin-bottom:6px"><div class="card-title">🌍 1. Thế Giới 23 Khu, Bản Đồ Tương Tác &amp; Quản Lý</div><div class="card-sub">Thế giới gồm <b>23 khu vực</b> (17 khu mặt đất gồm 4 khu giao thoa sinh thái + 6 hang động) và <b>64 loài sinh vật</b> kèm <b>5 Siêu Boss</b>. Chạm trực tiếp vào <b>Minimap</b> (ĐT/PC) hoặc nhấn <b>M</b> (PC) để mở Bản Đồ Thế Giới Tương Tác. Trong màn hình Quản Lý Thế Giới, bạn có thể tùy chỉnh đầy đủ thuộc tính hoạt động (EXP, Thu hoạch, Thuần hóa, Ấp/Lớn, Sát thương, Trần cấp quái 150–500, Đói/Thể lực, Giữ đồ khi chết, Thời tiết, Sự kiện Thế Giới, Hồi sinh tức thì) và chọn <b>1 trong 4 Tướng</b> khởi đầu.</div></div>
+        tabHtml = `<div class="card" style="margin-bottom:6px"><div class="card-title">🌍 1. Thế Giới 23 Khu, Bản Đồ Tương Tác &amp; Quản Lý</div><div class="card-sub">Thế giới gồm <b>23 khu vực</b> (17 khu mặt đất gồm 4 khu giao thoa sinh thái + 6 hang động) và <b>${(window.KNG.CREATURES ? window.KNG.CREATURES.length + Object.keys(window.KNG.BOSSES || {}).length : 67)} loài sinh vật</b> kèm <b>5 Siêu Boss</b>. Chạm trực tiếp vào <b>Minimap</b> (ĐT/PC) hoặc nhấn <b>M</b> (PC) để mở Bản Đồ Thế Giới Tương Tác. Trong màn hình Quản Lý Thế Giới, bạn có thể tùy chỉnh đầy đủ thuộc tính hoạt động (EXP, Thu hoạch, Thuần hóa, Ấp/Lớn, Sát thương, Trần cấp quái 150–500, Đói/Thể lực, Giữ đồ khi chết, Thời tiết, Sự kiện Thế Giới, Hồi sinh tức thì) và chọn <b>1 trong 4 Tướng</b> khởi đầu.</div></div>
           <div class="card" style="margin-bottom:6px"><div class="card-title">🛡️ 2. Giáp Rời 5 Mảnh &amp; Thao Tác Gọn Trên Điện Thoại</div><div class="card-sub">Chế tạo và mặc đủ <b>5 mảnh giáp rời</b> (Nón, Áo, Quần, Găng Tay, Giày) để cộng dồn đầy đủ chỉ số và nhận thưởng <b>+15% tổng giáp &amp; kháng nhiệt</b> khi đủ bộ 5/5. Trong Túi Đồ, Rương và Chế Tạo, bấm nút <b>✕</b> góc trên phải bảng chi tiết vật phẩm (hoặc chạm lại chính ô đang chọn) để thu gọn nhanh.</div></div>
           <div class="card" style="margin-bottom:6px"><div class="card-title">🦖 3. Thuần Hóa, Bola Tụ Lực &amp; Nuôi Thú Non</div><div class="card-sub">• <b>Thuốc Gây Mê</b> mở sớm ngay từ nhánh Ống Thổi Mê; <b>Kibble Thường</b> mở từ Lv.20, <b>Yên Bay</b> từ Lv.34.<br>• <b>Bola &amp; Lưới Trói:</b> Cầm trên tay và nhấn giữ nút Đánh để tụ lực ném xa <b>260px → 560px</b> (Boss miễn nhiễm).<br>• <b>Con Non &amp; Độ Gắn Kết:</b> Nhận nuôi con non mồ côi miễn phí hoặc cho ăn khi cha/mẹ còn sống. Thú non lớn trong <b>3 / 5 / 8 phút</b> theo cỡ với <b>2 / 3 / 4 đợt chăm sóc</b> để đạt <b>100% Độ Gắn Kết (Imprint)</b>.<br>• Bấm nút <b>📣</b> trên HUD để mở thanh Còi Chỉ Huy đàn thú.</div></div>
           <div class="card" style="margin-bottom:6px"><div class="card-title">🔥 4. Chiến Đấu, 6 Loại DoT, Đội Hình 20 Thú &amp; 5 Siêu Boss</div><div class="card-sub">Cháy, Độc, Xuất huyết, Tê cóng, Axit phá giáp, Điện giật. Khi ngừng nhận sát thương đủ <b>6 giây</b> nhân vật và thú sẽ tự hồi máu. Triển khai tối đa <b>20 thú</b> cùng ra trận với kỹ năng đặc biệt theo loài &amp; hiệu ứng bầy đàn/đội hình giáp trụ. Khi ấp trứng tại <b>Lò Ấp Sinh Học</b> có thể bơm <b>🧬 Tinh Chất Đột Biến</b> để cộng dồn đột biến chỉ số.</div></div>

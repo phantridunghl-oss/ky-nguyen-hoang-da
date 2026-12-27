@@ -68,7 +68,10 @@
     'roc',
     'cerberus',
     'rock_drake',
-    'mosasaurus'
+    'mosasaurus',
+    'crystal_drake',
+    'magma_wyvern',
+    'glacier_wyvern'
   ];
 
   const SPECIES_ALIASES = {
@@ -96,6 +99,12 @@
     cerb: 'cerberus',
     rockdrake: 'rock_drake',
     'rock-drake': 'rock_drake',
+    crystaldrake: 'crystal_drake',
+    'crystal-drake': 'crystal_drake',
+    magmawyvern: 'magma_wyvern',
+    'magma-wyvern': 'magma_wyvern',
+    glacierwyvern: 'glacier_wyvern',
+    'glacier-wyvern': 'glacier_wyvern',
     mosa: 'mosasaurus',
     mosasaur: 'mosasaurus',
     // Alias gốc giữ tương thích 100%
@@ -130,7 +139,23 @@
     cyber_ptera: true,
     ice_wyvern: true,
     fire_drake: true,
+    magma_wyvern: true,
+    glacier_wyvern: true,
     wyvern: true
+  };
+
+  // v2.3.9: 10 model nâng cấp/mới có tọa độ saddleAnchor riêng chuẩn xác theo canvas mới
+  const CALIBRATED_SADDLE_MODELS = {
+    kirin:           { landShiftPx: 0 },
+    cerberus:        { landShiftPx: 0 },
+    griffin:         { landShiftPx: 5 },
+    roc:             { landShiftPx: 4 },
+    therizinosaurus: { landShiftPx: 0 },
+    phoenix:         { landShiftPx: 0 },
+    mosasaurus:      { landShiftPx: 0 },
+    crystal_drake:   { landShiftPx: 0 },
+    magma_wyvern:    { landShiftPx: 6 },
+    glacier_wyvern:  { landShiftPx: 6 }
   };
 
   const metrics = {
@@ -758,7 +783,7 @@
   function resolveSaddleWidthScale(mid, dir) {
     const isLarge = SAUROPOD_IDS[mid] || mid === 'giganotosaurus' || mid === 'trex' ||
       mid === 'aether_rex' || mid === 'mosasaurus' || mid === 'mammoth' ||
-      mid === 'quetzal' || mid === 'roc';
+      mid === 'quetzal' || mid === 'roc' || mid === 'magma_wyvern' || mid === 'glacier_wyvern';
     const widthMul = isLarge ? 0.96 : 0.90;
     if (dir === 'down') return 0.54 * widthMul;
     if (dir === 'up') return 0.58 * widthMul;
@@ -826,31 +851,46 @@
         const yOff = (typeof tf.yOff === 'number') ? tf.yOff : ((tf.inWater ? 6 : 4) * ts);
         const footCorr = (typeof tf.footCorr === 'number') ? tf.footCorr : 0;
 
-        // Quét pixel mặt lưng thực sự từ frame idle đã bake (cache O(1), 0 tốn FPS)
-        const scanProfile = getOrScanDorsalProfile(model, tf.sheetEntry, spec, tf.palette);
-        const dirScan = scanProfile && scanProfile.dirs && scanProfile.dirs[dir];
-
+        // v2.3.9: Ưu tiên dùng model.saddleAnchor trực tiếp cho 10 model nâng cấp/mới để không bị
+        // gai tinh thể, 3 đầu hoặc đôi cánh kéo lệch tọa độ yên cưỡi.
+        const calib = CALIBRATED_SADDLE_MODELS[mid];
+        const modelSaddle = model.saddleAnchor || model.spineAnchor;
+        const dirAnchor = modelSaddle && (modelSaddle[dir] || modelSaddle.right);
+        let dirScan = null;
         let localSpineX = 0;
         let localDorsalY;
 
-        if (dirScan && dirScan.valid && dirScan.fh > 0 && dirScan.fw > 0) {
-          // Tọa độ bề mặt lưng thật sự trong không gian thân cục bộ (khớp 1:1 với drawSheetCell & blitLiveWithOutline)
-          localDorsalY = -drawH + yOff + (dirScan.dorsalTopY * drawH / dirScan.fh);
+        if (calib && dirAnchor && typeof dirAnchor.y === 'number') {
+          const isFlyingNow = !!(tf.isFlying || tf.isFly);
+          const landShiftY = (!isFlyingNow && calib.landShiftPx)
+            ? (calib.landShiftPx * ts * ay)
+            : 0;
+          localSpineX = (dir === 'up' || dir === 'down') ? 0 : (dirAnchor.x * ts * ax);
+          localDorsalY = (dirAnchor.y - 12) * ts * ay + yOff + landShiftY;
+        } else {
+          // Quét pixel mặt lưng thực sự từ frame idle đã bake (cache O(1), 0 tốn FPS)
+          const scanProfile = getOrScanDorsalProfile(model, tf.sheetEntry, spec, tf.palette);
+          dirScan = scanProfile && scanProfile.dirs && scanProfile.dirs[dir];
 
-          if (dir === 'left' || dir === 'right') {
-            // Căn ngang theo đúng cột lưng quét được (kẹp nhẹ tránh lệch quá xa tâm)
-            const rawLocalX = ((dirScan.spineCol / dirScan.fw) - 0.5) * drawW;
-            const maxShiftX = drawW * 0.14;
-            localSpineX = clamp(rawLocalX, -maxShiftX, maxShiftX);
+          if (dirScan && dirScan.valid && dirScan.fh > 0 && dirScan.fw > 0) {
+            // Tọa độ bề mặt lưng thật sự trong không gian thân cục bộ (khớp 1:1 với drawSheetCell & blitLiveWithOutline)
+            localDorsalY = -drawH + yOff + (dirScan.dorsalTopY * drawH / dirScan.fh);
+
+            if (dir === 'left' || dir === 'right') {
+              // Căn ngang theo đúng cột lưng quét được (kẹp nhẹ tránh lệch quá xa tâm)
+              const rawLocalX = ((dirScan.spineCol / dirScan.fw) - 0.5) * drawW;
+              const maxShiftX = drawW * 0.14;
+              localSpineX = clamp(rawLocalX, -maxShiftX, maxShiftX);
+            } else {
+              // Hướng up & down: luôn khóa chuẩn tâm X = 0
+              localSpineX = 0;
+            }
           } else {
-            // Hướng up & down: luôn khóa chuẩn tâm X = 0
+            // Fallback toán học an toàn nếu không đọc được canvas (tuyệt đối không cộng -12px thừa)
+            const fallbackRatio = dir === 'up' ? 0.48 : (dir === 'down' ? 0.34 : 0.40);
+            localDorsalY = -drawH + yOff + drawH * fallbackRatio;
             localSpineX = 0;
           }
-        } else {
-          // Fallback toán học an toàn nếu không đọc được canvas (tuyệt đối không cộng -12px thừa)
-          const fallbackRatio = dir === 'up' ? 0.48 : (dir === 'down' ? 0.34 : 0.40);
-          localDorsalY = -drawH + yOff + drawH * fallbackRatio;
-          localSpineX = 0;
         }
 
         // Đặt đáy yên cưỡi chìm sâu +2px -> +3px xuống dưới mặt sống lưng dorsalTopY

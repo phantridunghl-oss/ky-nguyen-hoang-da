@@ -1,4 +1,4 @@
-﻿const CACHE_NAME = 'knhd-cache-v2.3.8';
+﻿const CACHE_NAME = 'knhd-cache-v2.3.9';
 const ASSETS = [
   './',
   './index.html',
@@ -127,6 +127,9 @@ const ASSETS = [
   './data/models/model_phoenix.js',
   './data/models/model_roc.js',
   './data/models/model_rock_drake.js',
+  './data/models/model_crystal_drake.js',
+  './data/models/model_magma_wyvern.js',
+  './data/models/model_glacier_wyvern.js',
   './data/models/model_therizinosaurus.js',
   './data/models/model_unicorn.js',
   './data/models/hotfix_v185_render_saddle.js',

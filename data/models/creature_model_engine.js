@@ -1681,7 +1681,15 @@
       const anchorY = cy + 12 * totalScale * aspectY + totalLiftY + waterSinkY + bodyBobY - dropZ;
 
       // Tra sheet đã bake để lấy footGap & biên sống lưng (O(1) từ LRU cache)
-      const palette = resolvePalette(spec, entity);
+      const basePalette = resolvePalette(spec, entity);
+      const isAirModel = !!(spec.habitat === 'air' || model.isFly || model.habitat === 'air');
+      const palette = isAirModel
+        ? Object.assign({}, basePalette, {
+            key: `${basePalette.key}_${isFly ? 'fly' : 'land'}`,
+            landed: !isFly,
+            isFly: !!isFly
+          })
+        : basePalette;
       const sheetEntry = getOrBuildSheet(model, palette);
       const isLand = (!spec || !spec.habitat || spec.habitat === 'land') && !isFly;
       const yOff = (inWater ? 6 : 4) * totalScale;
@@ -1744,7 +1752,7 @@
       return {
         model, mid, spec, dir, t, seed,
         isCorpse, isKO, isWakeUp, isCrouching, isAttacking, isRoaring, isAlert, isEating,
-        isBaby, isElite, isMecha, isFly, isMoving, inWater, isDizzy,
+        isBaby, isElite, isMecha, isFly, isFlying: !!isFly, landed: !isFly, isMoving, inWater, isDizzy,
         isCuteForm, isSleekAdult, morph, aspectX, aspectY,
         baseScale, totalScale, drawW, drawH,
         displayW: drawW, displayH: drawH, drawX: -drawW / 2, drawY: -drawH + yOff,
@@ -2181,6 +2189,7 @@
     allosaurus: 1.16,
     griffin: 1.16,
     rock_drake: 1.16,
+    crystal_drake: 1.18,
     megalodon: 1.16,
     plesiosaur: 1.16,
     phoenix: 1.16,
@@ -2193,6 +2202,8 @@
     mecha_spino: 1.26,
     fire_drake: 1.26,
     ice_wyvern: 1.26,
+    magma_wyvern: 1.30,
+    glacier_wyvern: 1.30,
     quetzal: 1.26,
     aether_rex: 1.28,
     roc: 1.28,

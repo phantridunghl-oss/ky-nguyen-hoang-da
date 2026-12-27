@@ -751,7 +751,12 @@
     roc:             { hp: 2050, atk: 98,  spd: 152, walkMult: 0.82, sprintMult: 1.22, flyMult: 1.52 },
     cerberus:        { hp: 1680, atk: 96,  spd: 178, walkMult: 1.18, sprintMult: 1.94 },
     rock_drake:      { hp: 1420, atk: 78,  spd: 196, walkMult: 1.30, sprintMult: 2.15 },
-    mosasaurus:      { hp: 2950, atk: 126, spd: 164, walkMult: 0.56, sprintMult: 0.82, waterMult: 1.96 }
+    mosasaurus:      { hp: 2950, atk: 126, spd: 164, walkMult: 0.56, sprintMult: 0.82, waterMult: 1.96 },
+
+    // --- 3 LOÀI MỚI (#65 -> #67) ---
+    crystal_drake:   { hp: 1520, atk: 84,  spd: 188, walkMult: 1.24, sprintMult: 2.02 },
+    magma_wyvern:    { hp: 1760, atk: 108, spd: 178, walkMult: 0.88, sprintMult: 1.32, flyMult: 1.84 },
+    glacier_wyvern:  { hp: 1920, atk: 96,  spd: 170, walkMult: 0.86, sprintMult: 1.28, flyMult: 1.74 }
   };
 
   // Nâng sức mạnh 5 Ngũ Đại Siêu Boss tương xứng với hệ cấp độ Player Lv.500 & Thú Lv.749-1049

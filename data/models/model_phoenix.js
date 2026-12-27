@@ -186,168 +186,48 @@
   }
 
   // ---- VẼ CÁNH PHƯỢNG HOÀNG 3 KHỚP CONG VÚT XẾP 3 TẦNG LÔNG LỬA (GÓC NGANG) ----
-  function drawPhoenixWingSide(ctx, rootX, rootY, wingMode, crimsonTones, goldTones, hotGlow, isBaby, isFar) {
-    const cRim = isFar ? crimsonTones.farRim : crimsonTones.rimHighlight;
-    const cBase = isFar ? crimsonTones.farBase : crimsonTones.base;
-    const cMid = isFar ? crimsonTones.farMidShadow : crimsonTones.midShadow;
-    const cDeep = isFar ? crimsonTones.farDeep : crimsonTones.deep;
-    const gBase = isFar ? goldTones.farBase : goldTones.base;
-    const gRim = isFar ? goldTones.farRim : hotGlow;
-
-    const sc = isBaby ? 0.68 : 1.0;
-    let j1x, j1y, j2x, j2y, tipX, tipY;
-
-    if (wingMode === 'up') {
-      j1x = rootX - Math.round(8 * sc);  j1y = rootY - Math.round(12 * sc);
-      j2x = rootX - Math.round(19 * sc); j2y = rootY - Math.round(20 * sc);
-      tipX = rootX - Math.round(31 * sc); tipY = rootY - Math.round(23 * sc);
-    } else if (wingMode === 'down') {
-      j1x = rootX - Math.round(9 * sc);  j1y = rootY + Math.round(3 * sc);
-      j2x = rootX - Math.round(19 * sc); j2y = rootY + Math.round(8 * sc);
-      tipX = rootX - Math.round(29 * sc); tipY = rootY + Math.round(11 * sc);
-    } else if (wingMode === 'flare') {
-      // Quạt cánh hỏa diễm khi tấn công
-      j1x = rootX - Math.round(9 * sc);  j1y = rootY - Math.round(10 * sc);
-      j2x = rootX - Math.round(21 * sc); j2y = rootY - Math.round(17 * sc);
-      tipX = rootX - Math.round(33 * sc); tipY = rootY - Math.round(16 * sc);
-    } else if (wingMode === 'folded') {
-      j1x = rootX - Math.round(7 * sc);  j1y = rootY - Math.round(3 * sc);
-      j2x = rootX - Math.round(16 * sc); j2y = rootY - Math.round(1 * sc);
-      tipX = rootX - Math.round(23 * sc); tipY = rootY + Math.round(3 * sc);
-    } else {
-      // Idle vương giả: cánh uốn cong bồng bềnh lửa
-      j1x = rootX - Math.round(8 * sc);  j1y = rootY - Math.round(8 * sc);
-      j2x = rootX - Math.round(19 * sc); j2y = rootY - Math.round(14 * sc);
-      tipX = rootX - Math.round(31 * sc); tipY = rootY - Math.round(11 * sc);
+  // pal.animT (0..1) cho chuyển động liên tục; không truyền thì dùng 2 khung walk_a / walk_b
+  let ANIM = null, PH = 0;
+  function tri(ctx, a, b, c, col) {
+    const P = [a, b, c];
+    for (let y = Math.floor(Math.min(a[1], b[1], c[1])); y <= Math.max(a[1], b[1], c[1]); y++) {
+      const xs = [];
+      P.forEach((p, i) => { const q = P[(i + 1) % 3], m = y + 0.5; if ((p[1] <= m) !== (q[1] <= m)) xs.push(p[0] + (m - p[1]) / (q[1] - p[1]) * (q[0] - p[0])); });
+      if (xs.length > 1) px(ctx, Math.min(...xs), y, Math.max(1, Math.abs(xs[1] - xs[0])), 1, col);
     }
+  }
+  const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  function line(ctx, a, b, w, col) { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])) || 1; for (let i = 0; i <= n; i++) { const p = lerp(a, b, i / n); px(ctx, p[0], p[1], w, w, col); } }
 
-    j1x = clamp(j1x, 5, CELL_W - 4);   j1y = clamp(j1y, 4, CELL_H - 8);
-    j2x = clamp(j2x, 4, CELL_W - 4);   j2y = clamp(j2y, 3, CELL_H - 8);
-    tipX = clamp(tipX, 3, CELL_W - 4); tipY = clamp(tipY, 2, CELL_H - 8);
-
-    // 1. Tầng lông sơ cấp hỏa diễm tách ngọn (chuyển đỏ -> cam -> vàng -> trắng lửa)
-    const primCount = isBaby ? 4 : 6;
-    for (let i = 0; i < primCount; i++) {
-      const t = i / Math.max(1, primCount - 1);
-      const sx = Math.round(j2x + (tipX - j2x) * t);
-      const sy = Math.round(j2y + (tipY - j2y) * t);
-      const drop = Math.round((9 - i * 0.9) * sc);
-      const back = Math.round((4 + i * 1.1) * sc);
-      const ex = clamp(sx - back, 2, CELL_W - 3);
-      const ey = clamp(sy + drop, 2, CELL_H - 5);
-
-      const steps = Math.max(Math.abs(ex - sx), Math.abs(ey - sy), 1);
-      for (let s = 0; s <= steps; s++) {
-        const f = s / steps;
-        const fx = Math.round(sx + (ex - sx) * f);
-        const fy = Math.round(sy + (ey - sy) * f);
-        const col = f > 0.80 ? gRim : (f > 0.50 ? gBase : cBase);
-        px(ctx, fx, fy, 2, 2, col);
-      }
+  const LIFT = { up: 1, down: -0.8, flare: 0.85, idle: 0.45, folded: -0.05 };
+  const lift = mode => (ANIM !== null && (mode === 'up' || mode === 'down')) ? PH : LIFT[mode];
+  // Cánh lửa liền mảng: 6 lông xếp quạt, mép lượn sóng, ngọn vàng trễ nhịp
+  function fan(ctx, root, wrist, tip, rear, l, red, dark, gold, hot, bone) {
+    const e = [0, 1, 2, 3, 4, 5].map(i => { const p = lerp(tip, rear, i / 5); return [p[0], p[1] + l * i * 1.2]; });
+    tri(ctx, root, wrist, e[5], red);
+    for (let i = 0; i < 5; i++) {
+      const m = lerp(wrist, lerp(e[i], e[i + 1], 0.5), 0.82);
+      tri(ctx, wrist, e[i], m, i % 2 ? dark : red); tri(ctx, wrist, m, e[i + 1], i % 2 ? dark : red);
     }
-
-    // 2. Tầng lông thứ cấp xếp mái ngói rực cháy giữa vai & cổ tay
-    const secCount = isBaby ? 4 : 6;
-    for (let i = 0; i < secCount; i++) {
-      const t = i / Math.max(1, secCount - 1);
-      const sx = Math.round(rootX + (j2x - rootX) * t);
-      const sy = Math.round(rootY + (j2y - rootY) * t);
-      const len = Math.round((10 - i * 0.5) * sc);
-      px(ctx, clamp(sx - 2, 2, CELL_W - 4), clamp(sy, 2, CELL_H - 6), 3, len, i % 2 === 0 ? cBase : cMid);
-      px(ctx, clamp(sx - 2, 2, CELL_W - 4), clamp(sy + len - 2, 2, CELL_H - 5), 3, 2, gBase);
-      px(ctx, clamp(sx - 1, 2, CELL_W - 4), clamp(sy, 2, CELL_H - 6), 2, 3, cRim);
-    }
-
-    // 3. Xương bờ cánh cong 3 khớp rực sáng
-    drawTaperedBand(ctx, rootX, rootY, isBaby ? 2 : 3, j1x, j1y, isBaby ? 2 : 3, crimsonTones, isFar);
-    drawTaperedBand(ctx, j1x, j1y, isBaby ? 2 : 3, j2x, j2y, 2, crimsonTones, isFar);
-    drawTaperedBand(ctx, j2x, j2y, 2, tipX, tipY, 1, goldTones, isFar);
-    px(ctx, j2x, Math.max(2, j2y - 2), 3, 2, gRim);
-
-    // Tia tàn lửa pixel rơi nhẹ quanh mép cánh (0% shadowBlur)
-    if (!isFar && wingMode !== 'folded') {
-      px(ctx, clamp(tipX - 1, 2, CELL_W - 3), clamp(tipY + 3, 2, CELL_H - 4), 1, 1, gRim);
-      px(ctx, clamp(j2x - 2, 2, CELL_W - 3), clamp(j2y - 3, 2, CELL_H - 4), 1, 1, gBase);
-    }
+    e.forEach(p => { line(ctx, lerp(wrist, p, 0.55), p, 2, gold); px(ctx, p[0], p[1], 2, 2, hot); });
+    line(ctx, root, wrist, 3, bone); line(ctx, wrist, tip, 2, gold); px(ctx, wrist[0], wrist[1] - 1, 3, 2, hot);
+  }
+  function drawPhoenixWingSide(ctx, rootX, rootY, wingMode, red, gold, hotGlow, isBaby, isFar) {
+    const sc = (isBaby ? 0.68 : 1) * (wingMode === 'folded' ? 0.75 : 1), l = lift(wingMode);
+    const at = (x, y) => [clamp(rootX + x * sc, 3, CELL_W - 4), clamp(rootY + y * sc, 2, CELL_H - 7)];
+    fan(ctx, [rootX, rootY], at(-11, -15 * l - 2), at(-32, -22 * l), at(-13, 9 - 4 * l), l,
+      isFar ? red.farBase : red.base, isFar ? red.farMidShadow : red.midShadow, isFar ? gold.farBase : gold.base,
+      isFar ? gold.farRim : hotGlow, isFar ? red.farRim : red.rimHighlight);
   }
 
   // ---- VẼ CÁNH PHƯỢNG HOÀNG 3 KHỚP ĐỐI XỨNG (GÓC TRƯỚC / SAU) ----
-  function drawPhoenixWingSpread(ctx, rootX, rootY, sideSign, wingMode, crimsonTones, goldTones, hotGlow, isBaby) {
-    const cRim = crimsonTones.rimHighlight;
-    const cBase = crimsonTones.base;
-    const cMid = crimsonTones.midShadow;
-    const gBase = goldTones.base;
-    const gRim = hotGlow;
-
-    const sc = isBaby ? 0.68 : 1.0;
-    let j1x, j1y, j2x, j2y, tipX, tipY;
-
-    if (wingMode === 'up') {
-      j1x = rootX + sideSign * Math.round(11 * sc); j1y = rootY - Math.round(11 * sc);
-      j2x = rootX + sideSign * Math.round(23 * sc); j2y = rootY - Math.round(17 * sc);
-      tipX = rootX + sideSign * Math.round(34 * sc); tipY = rootY - Math.round(13 * sc);
-    } else if (wingMode === 'down') {
-      j1x = rootX + sideSign * Math.round(12 * sc); j1y = rootY + Math.round(2 * sc);
-      j2x = rootX + sideSign * Math.round(24 * sc); j2y = rootY + Math.round(8 * sc);
-      tipX = rootX + sideSign * Math.round(34 * sc); tipY = rootY + Math.round(13 * sc);
-    } else if (wingMode === 'flare') {
-      j1x = rootX + sideSign * Math.round(11 * sc); j1y = rootY - Math.round(12 * sc);
-      j2x = rootX + sideSign * Math.round(25 * sc); j2y = rootY - Math.round(19 * sc);
-      tipX = rootX + sideSign * Math.round(35 * sc); tipY = rootY - Math.round(7 * sc);
-    } else if (wingMode === 'folded') {
-      j1x = rootX + sideSign * Math.round(8 * sc);  j1y = rootY - Math.round(3 * sc);
-      j2x = rootX + sideSign * Math.round(13 * sc); j2y = rootY + Math.round(3 * sc);
-      tipX = rootX + sideSign * Math.round(15 * sc); tipY = rootY + Math.round(10 * sc);
-    } else {
-      j1x = rootX + sideSign * Math.round(11 * sc); j1y = rootY - Math.round(6 * sc);
-      j2x = rootX + sideSign * Math.round(23 * sc); j2y = rootY - Math.round(11 * sc);
-      tipX = rootX + sideSign * Math.round(34 * sc); tipY = rootY - Math.round(4 * sc);
-    }
-
-    j1x = clamp(j1x, 4, CELL_W - 5);   j1y = clamp(j1y, 4, CELL_H - 8);
-    j2x = clamp(j2x, 3, CELL_W - 4);   j2y = clamp(j2y, 3, CELL_H - 8);
-    tipX = clamp(tipX, 2, CELL_W - 3); tipY = clamp(tipY, 3, CELL_H - 8);
-
-    // 1. Lông sơ cấp lửa tách ngọn
-    const primCount = isBaby ? 4 : 6;
-    for (let i = 0; i < primCount; i++) {
-      const t = i / Math.max(1, primCount - 1);
-      const sx = Math.round(j2x + (tipX - j2x) * t);
-      const sy = Math.round(j2y + (tipY - j2y) * t);
-      const drop = Math.round((10 - i * 1.1) * sc);
-      const outX = Math.round(sideSign * (2 + i * 0.7) * sc);
-      const ex = clamp(sx + outX, 2, CELL_W - 3);
-      const ey = clamp(sy + drop, 3, CELL_H - 5);
-
-      const steps = Math.max(Math.abs(ex - sx), Math.abs(ey - sy), 1);
-      for (let s = 0; s <= steps; s++) {
-        const f = s / steps;
-        const fx = Math.round(sx + (ex - sx) * f);
-        const fy = Math.round(sy + (ey - sy) * f);
-        px(ctx, fx, fy, 2, 2, f > 0.78 ? gRim : (f > 0.48 ? gBase : cBase));
-      }
-    }
-
-    // 2. Lông thứ cấp xếp lớp
-    const secCount = isBaby ? 4 : 6;
-    for (let i = 0; i < secCount; i++) {
-      const t = i / Math.max(1, secCount - 1);
-      const sx = Math.round(rootX + (j2x - rootX) * t);
-      const sy = Math.round(rootY + (j2y - rootY) * t);
-      const len = Math.round((10 - i * 0.4) * sc);
-      px(ctx, clamp(sx - 1, 2, CELL_W - 4), clamp(sy, 2, CELL_H - 6), 3, len, i % 2 === 0 ? cBase : cMid);
-      px(ctx, clamp(sx - 1, 2, CELL_W - 4), clamp(sy + len - 2, 2, CELL_H - 5), 3, 2, gBase);
-      px(ctx, clamp(sx - 1, 2, CELL_W - 4), clamp(sy, 2, CELL_H - 6), 2, 3, cRim);
-    }
-
-    // 3. Xương bờ cánh 3 khớp
-    drawTaperedBand(ctx, rootX, rootY, 2, j1x, j1y, 2, crimsonTones, false);
-    drawTaperedBand(ctx, j1x, j1y, 2, j2x, j2y, 2, crimsonTones, false);
-    drawTaperedBand(ctx, j2x, j2y, 2, tipX, tipY, 1, goldTones, false);
-    px(ctx, clamp(j2x - 1, 2, CELL_W - 4), Math.max(2, j2y - 2), 3, 2, gRim);
+  function drawPhoenixWingSpread(ctx, rootX, rootY, sideSign, wingMode, red, gold, hotGlow, isBaby) {
+    const sc = (isBaby ? 0.68 : 1) * (wingMode === 'folded' ? 0.65 : 1), l = lift(wingMode);
+    const at = (x, y) => [clamp(rootX + sideSign * x * sc, 2, CELL_W - 3), clamp(rootY + y * sc, 2, CELL_H - 7)];
+    fan(ctx, [rootX, rootY], at(14, -12 * l - 3), at(34, -18 * l), at(9, 13 - 3 * l), l,
+      red.base, red.midShadow, gold.base, hotGlow, red.rimHighlight);
   }
 
-  // ---- VẼ CHÂN THẦN ĐIỂU (ĐÙI LÔNG ĐỎ + ỐNG CHÂN VẢY VÀNG + 3 VUỐT CHẠM ĐẤT 0PX) ----
   function drawPhoenixLeg(ctx, hipX, hipY, footX, footY, crimsonTones, goldTones, clawColor, isFar) {
     const cThigh = isFar ? crimsonTones.farMidShadow : crimsonTones.midShadow;
     const cLeg = isFar ? goldTones.farBase : goldTones.base;
@@ -384,6 +264,8 @@
     else if (pose === 'attack') { str = 1; breathY = 1; wingMode = 'flare'; }
     else if (pose === 'sleep') { isSleep = true; breathY = 0; wingMode = 'folded'; }
 
+    if (ANIM !== null && walkPhase !== 0) walkPhase = Math.sin(ANIM * Math.PI * 2);
+    PH = walkPhase;
     return { walkPhase, breathY, str, isSleep, wingMode };
   }
 
@@ -684,6 +566,7 @@
   }
 
   function drawFrame(ctx, dir, pose, pal, spec) {
+    ANIM = pal && typeof pal.animT === 'number' ? pal.animT : null;
     if (!ctx) return;
     ctx.imageSmoothingEnabled = false;
     const tb = buildToneBundle(pal || {}, spec || {});

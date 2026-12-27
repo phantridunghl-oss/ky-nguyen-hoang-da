@@ -164,50 +164,38 @@
   }
 
   // ---- VẼ VÂY CHÈO THỦY LỰC VUỐT CHÉO MƯỢT (GÓC NGANG) ----
-  function drawFlipperSide(ctx, rootX, rootY, len, width, sweepX, sweepY, seaTones, glowCol, isFar) {
-    const cRim = isFar ? seaTones.farRim : seaTones.rimHighlight;
-    const cBase = isFar ? seaTones.farBase : seaTones.base;
-    const cMid = isFar ? seaTones.farMidShadow : seaTones.midShadow;
-    const cDeep = isFar ? seaTones.farDeep : seaTones.deep;
-
-    const tipX = clamp(rootX + sweepX, 3, CELL_W - 4);
-    const tipY = clamp(rootY + sweepY, 6, CELL_H - 3);
-    const steps = Math.max(Math.abs(tipX - rootX), Math.abs(tipY - rootY), 1);
-
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      const fx = Math.round(rootX + (tipX - rootX) * t);
-      const fy = Math.round(rootY + (tipY - rootY) * t);
-      // Hình mái chèo phình ở giữa và vuốt nhọn ở chóp (0% hình chữ nhật)
-      const w = Math.max(2, Math.round(width * Math.sin(Math.min(1, t * 0.85 + 0.15) * Math.PI)));
-      px(ctx, fx - Math.floor(w * 0.5), fy, w, 2, t > 0.72 ? cMid : cBase);
-      if (w >= 3) {
-        px(ctx, fx + Math.floor(w * 0.5) - 1, fy, 1, 2, cRim); // Bờ trước đón nước sáng
-        px(ctx, fx - Math.floor(w * 0.5), fy, 1, 2, cDeep);    // Bờ sau bóng sâu
-      }
-      if (!isFar && i === Math.floor(steps * 0.55) && glowCol) {
-        px(ctx, fx, fy, 2, 1, glowCol);
-      }
+  // pal.animT (0..1) cho chuyển động liên tục; không truyền thì dùng 2 khung walk_a / walk_b
+  let ANIM = null, PH = 0;
+  function tri(ctx, a, b, c, col) {
+    const P = [a, b, c];
+    for (let y = Math.floor(Math.min(a[1], b[1], c[1])); y <= Math.max(a[1], b[1], c[1]); y++) {
+      const xs = [];
+      P.forEach((p, i) => { const q = P[(i + 1) % 3], m = y + 0.5; if ((p[1] <= m) !== (q[1] <= m)) xs.push(p[0] + (m - p[1]) / (q[1] - p[1]) * (q[0] - p[0])); });
+      if (xs.length > 1) px(ctx, Math.min(...xs), y, Math.max(1, Math.abs(xs[1] - xs[0])), 1, col);
     }
+  }
+  const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  function line(ctx, a, b, w, col) { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])) || 1; for (let i = 0; i <= n; i++) { const p = lerp(a, b, i / n); px(ctx, p[0], p[1], w, w, col); } }
+
+  // Vây mái chèo liền phiến, quạt theo nhịp bơi (vây xa lệch pha)
+  function paddle(ctx, r, tip, width, base, lead, trail, glow) {
+    const dx = tip[0] - r[0], dy = tip[1] - r[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+    const at = (t, w) => [r[0] + dx * t + nx * w, r[1] + dy * t + ny * w];
+    const a = at(0, width * 0.35), b = at(0, -width * 0.35), f = at(0.55, width * 0.7), g = at(0.5, -width * 0.4);
+    tri(ctx, a, f, tip, base); tri(ctx, a, tip, b, base); tri(ctx, b, tip, g, base);
+    line(ctx, a, f, 1, lead); line(ctx, f, tip, 1, lead); line(ctx, b, g, 1, trail); line(ctx, g, tip, 1, trail);
+    if (glow) line(ctx, at(0.25, 0), at(0.65, 0), 1, glow);
+  }
+  function drawFlipperSide(ctx, rootX, rootY, len, width, sweepX, sweepY, t, glowCol, isFar) {
+    const a = PH * (isFar ? -0.45 : 0.45), c = Math.cos(a), s = Math.sin(a);
+    const tip = [clamp(rootX + sweepX * c - sweepY * s, 3, CELL_W - 4), clamp(rootY + sweepX * s + sweepY * c, 6, CELL_H - 3)];
+    paddle(ctx, [rootX, rootY], tip, width, isFar ? t.farBase : t.base, isFar ? t.farRim : t.rimHighlight, isFar ? t.farDeep : t.deep, isFar ? null : glowCol);
   }
 
   // ---- VẼ VÂY CHÈO ĐỐI XỨNG (GÓC TRƯỚC / SAU) ----
-  function drawFlipperSpread(ctx, rootX, rootY, sideSign, spanX, dropY, width, seaTones, glowCol) {
-    const tipX = clamp(rootX + sideSign * spanX, 2, CELL_W - 3);
-    const tipY = clamp(rootY + dropY, 6, CELL_H - 3);
-    const steps = Math.max(Math.abs(tipX - rootX), Math.abs(tipY - rootY), 1);
-
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      const fx = Math.round(rootX + (tipX - rootX) * t);
-      const fy = Math.round(rootY + (tipY - rootY) * t);
-      const h = Math.max(2, Math.round(width * (1 - t * 0.68)));
-      px(ctx, fx, fy - Math.floor(h * 0.5), 2, h, t > 0.7 ? seaTones.midShadow : seaTones.base);
-      px(ctx, fx, fy - Math.floor(h * 0.5), 2, 1, seaTones.rimHighlight);
-      if (i === Math.floor(steps * 0.5) && glowCol) {
-        px(ctx, fx, fy, 2, 1, glowCol);
-      }
-    }
+  function drawFlipperSpread(ctx, rootX, rootY, sideSign, spanX, dropY, width, t, glowCol) {
+    const tip = [clamp(rootX + sideSign * (spanX - Math.abs(PH) * 3), 2, CELL_W - 3), clamp(rootY + dropY + PH * 5, 6, CELL_H - 3)];
+    paddle(ctx, [rootX, rootY], tip, width, t.base, t.rimHighlight, t.deep, glowCol);
   }
 
   // ---- VẼ ĐUÔI THỦY LONG 2 THÙY LƯỠI LIỀM (HYPOCERCAL CRESCENT FLUKE) ----
@@ -247,6 +235,8 @@
     else if (pose === 'attack') { str = 1; bobY = 0; }
     else if (pose === 'sleep') { isSleep = true; bobY = 2; }
 
+    if (ANIM !== null && swimPhase !== 0) swimPhase = Math.sin(ANIM * Math.PI * 2);
+    PH = swimPhase;
     return { swimPhase, bobY, str, isSleep };
   }
 
@@ -510,6 +500,7 @@
   }
 
   function drawFrame(ctx, dir, pose, pal, spec) {
+    ANIM = pal && typeof pal.animT === 'number' ? pal.animT : null;
     if (!ctx) return;
     ctx.imageSmoothingEnabled = false;
     const tb = buildToneBundle(pal || {}, spec || {});

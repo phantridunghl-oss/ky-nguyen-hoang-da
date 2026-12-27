@@ -799,6 +799,9 @@
     kirin: 1.38,
     cerberus: 1.38,
     rock_drake: 1.38,
+    crystal_drake: 1.38,
+    magma_wyvern: 1.40,
+    glacier_wyvern: 1.40,
     doedicurus: 1.35,
     unicorn: 1.35
   };

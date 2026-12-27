@@ -148,6 +148,21 @@
       color: '#ff4221', range: 220, category: 'domain',
       desc: 'Đốt cháy & mở Hỏa Ngục (r=190, 6s) trừ 15% giáp địch.'
     },
+    crystal_drake: {
+      id: 'crystal_shard_aegis', name: 'Gai Tinh Thể & Giáp Pha Lê', icon: '💠', cd: 12, aiCd: 13, staCost: 26,
+      color: '#38bdf8', range: 270, minRange: 0, category: 'shield',
+      desc: 'Bắn chùm gai tinh thể (1.6x ATK) & bật Giáp Pha Lê giảm 35% ST (6s).'
+    },
+    magma_wyvern: {
+      id: 'magma_wyvern_torrent', name: 'Luồng Lửa Hỏa Nham', icon: '🌋', cd: 13, aiCd: 14, staCost: 30,
+      color: '#ea580c', range: 320, minRange: 0, category: 'domain',
+      desc: 'Phun luồng lửa dung nham (1.85x ATK) thiêu đốt & mở Vùng Hỏa Nham (r=205, 6s).'
+    },
+    glacier_wyvern: {
+      id: 'glacier_wyvern_tempest', name: 'Bão Băng Hà', icon: '❄️', cd: 13, aiCd: 14, staCost: 30,
+      color: '#38bdf8', range: 310, minRange: 0, category: 'domain',
+      desc: 'Thổi bão băng (1.65x ATK), làm chậm 55% & đóng băng 1.5s, mở Bão Băng (r=210, 6s).'
+    },
     // TẠO LỚP GIÁP CHO BẢN THÂN
     stego: {
       id: 'stego_plates', name: 'Giáp Gai Phản Chấn', icon: '🦕', cd: 14, aiCd: 15, staCost: 20,
@@ -827,6 +842,47 @@
       });
       spawnDomain(state, { kind: 'hellfire', x: cx, y: cy, r: 190, dur: 6.0, dmg: baseAtk * 0.48, ownerUid });
       if (api && api.toast && opts.isMounted) api.toast(`🔥 ${pet.name}: Lãnh Địa Hỏa Ngục!`, 'good');
+      return true;
+    }
+
+    if (id === 'crystal_drake') {
+      const fxX = cx + Math.cos(aim) * 110;
+      const fxY = cy + Math.sin(aim) * 110;
+      getEnemiesInRadius(state, fxX, fxY, 210).forEach(e => {
+        if (api && api.damageEntity) api.damageEntity(e, baseAtk * 1.6, { attackerId: ownerUid, elem: 'ice', bleed: true, color: '#38bdf8' });
+        if (api && api.applyStatus) api.applyStatus(e, 'bleed', 2, ownerUid);
+      });
+      addBuff(pet, 'dr', 0.35, 6.0);
+      addBuff(pet, 'shield', Math.round((pet.maxHp || 1000) * 0.14), 6.0);
+      fx.push({ kind: 'roar', x: fxX, y: fxY, r: 210, color: '#38bdf8', life: 0.45, maxLife: 0.45 });
+      if (api && api.toast && opts.isMounted) api.toast(`💠 ${pet.name}: Gai Tinh Thể & Giáp Pha Lê!`, 'good');
+      return true;
+    }
+
+    if (id === 'magma_wyvern') {
+      const fxX = cx + Math.cos(aim) * 125;
+      const fxY = cy + Math.sin(aim) * 125;
+      getEnemiesInRadius(state, fxX, fxY, 205).forEach(e => {
+        if (api && api.damageEntity) api.damageEntity(e, baseAtk * 1.85, { attackerId: ownerUid, elem: 'fire', color: '#ff6b1a' });
+        if (api && api.applyStatus) api.applyStatus(e, 'burn', 3, ownerUid);
+      });
+      spawnDomain(state, { kind: 'hellfire', x: fxX, y: fxY, r: 205, dur: 6.0, dmg: baseAtk * 0.52, ownerUid });
+      fx.push({ kind: 'roar', x: fxX, y: fxY, r: 205, color: '#ea580c', life: 0.45, maxLife: 0.45 });
+      if (api && api.toast && opts.isMounted) api.toast(`🌋 ${pet.name}: Luồng Lửa Hỏa Nham!`, 'good');
+      return true;
+    }
+
+    if (id === 'glacier_wyvern') {
+      const fxX = cx + Math.cos(aim) * 120;
+      const fxY = cy + Math.sin(aim) * 120;
+      getEnemiesInRadius(state, fxX, fxY, 210).forEach(e => {
+        if (api && api.damageEntity) api.damageEntity(e, baseAtk * 1.65, { attackerId: ownerUid, elem: 'ice', color: '#7dd3fc' });
+        e.slowTimer = Math.max(e.slowTimer || 0, 5.5);
+        applyStun(e, 1.5, state);
+      });
+      spawnDomain(state, { kind: 'blizzard', x: fxX, y: fxY, r: 210, dur: 6.0, dmg: baseAtk * 0.44, ownerUid });
+      fx.push({ kind: 'roar', x: fxX, y: fxY, r: 210, color: '#38bdf8', life: 0.45, maxLife: 0.45 });
+      if (api && api.toast && opts.isMounted) api.toast(`❄️ ${pet.name}: Bão Băng Hà!`, 'good');
       return true;
     }
 

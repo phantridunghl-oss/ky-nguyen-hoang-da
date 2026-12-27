@@ -74,7 +74,10 @@
     aether_rex: true,
     mosasaurus: true,
     fire_drake: true,
-    ice_wyvern: true
+    ice_wyvern: true,
+    crystal_drake: true,
+    magma_wyvern: true,
+    glacier_wyvern: true
   };
 
   var SUPER_PREDATORS = {
@@ -87,7 +90,9 @@
     mosasaurus: true,
     allosaurus: true,
     fire_drake: true,
-    ice_wyvern: true
+    ice_wyvern: true,
+    magma_wyvern: true,
+    glacier_wyvern: true
   };
 
   var MYTHIC_EXPANSION_SET = {
@@ -104,7 +109,10 @@
     roc: true,
     cerberus: true,
     rock_drake: true,
-    mosasaurus: true
+    mosasaurus: true,
+    crystal_drake: true,
+    magma_wyvern: true,
+    glacier_wyvern: true
   };
 
   // Thông số tỷ lệ sinh thái chuẩn ARK
@@ -291,9 +299,10 @@
           { id: 'quetzal', w: 4 }
         ], // 25%
         rare: [
-          { id: 'brachiosaurus', w: 3 },
-          { id: 'griffin', w: 3 },
+          { id: 'brachiosaurus', w: 2 },
+          { id: 'griffin', w: 2 },
           { id: 'rock_drake', w: 2 },
+          { id: 'crystal_drake', w: 2 },
           { id: 'giganotosaurus', w: 2 }
         ] // 10%
       }
@@ -346,6 +355,52 @@
       }
     },
 
+    frost_foothills: {
+      targetPop: 24,
+      wildLvMin: 45,
+      wildLvMax: 95,
+      tiers: {
+        common: [
+          { id: 'ankylosaurus', w: 18 },
+          { id: 'stego', w: 16 },
+          { id: 'sabertooth', w: 16 },
+          { id: 'elk', w: 15 }
+        ],
+        mid: [
+          { id: 'cave_bear', w: 10 },
+          { id: 'woolly_rhino', w: 9 },
+          { id: 'argentavis', w: 6 }
+        ],
+        rare: [
+          { id: 'glacier_wyvern', w: 3 },
+          { id: 'ice_wyvern', w: 7 }
+        ]
+      }
+    },
+
+    charred_canyon: {
+      targetPop: 24,
+      wildLvMin: 55,
+      wildLvMax: 110,
+      tiers: {
+        common: [
+          { id: 'carno', w: 18 },
+          { id: 'ankylosaurus', w: 16 },
+          { id: 'sabertooth', w: 16 },
+          { id: 'terror_bird', w: 15 }
+        ],
+        mid: [
+          { id: 'allosaurus', w: 10 },
+          { id: 'lava_beetle', w: 9 },
+          { id: 'emperor_scorp', w: 6 }
+        ],
+        rare: [
+          { id: 'magma_wyvern', w: 3 },
+          { id: 'fire_drake', w: 7 }
+        ]
+      }
+    },
+
     snow_peaks: {
       targetPop: 36,
       wildLvMin: 170,
@@ -363,9 +418,10 @@
           { id: 'ice_wyvern', w: 11 }
         ], // 25%
         rare: [
-          { id: 'griffin', w: 4 },
-          { id: 'kirin', w: 3 },
-          { id: 'giganotosaurus', w: 3 }
+          { id: 'griffin', w: 3 },
+          { id: 'kirin', w: 2 },
+          { id: 'glacier_wyvern', w: 3 },
+          { id: 'giganotosaurus', w: 2 }
         ] // 10%
       }
     },
@@ -387,9 +443,10 @@
           { id: 'fire_drake', w: 7 }
         ], // 25%
         rare: [
-          { id: 'phoenix', w: 3 },
-          { id: 'cerberus', w: 3 },
-          { id: 'rock_drake', w: 2 },
+          { id: 'phoenix', w: 2 },
+          { id: 'cerberus', w: 2 },
+          { id: 'magma_wyvern', w: 3 },
+          { id: 'rock_drake', w: 1 },
           { id: 'giganotosaurus', w: 2 }
         ] // 10%
       }
@@ -435,10 +492,11 @@
           { id: 'ice_wyvern', w: 12 }
         ], // 25%
         rare: [
-          { id: 'griffin', w: 3 },
-          { id: 'phoenix', w: 3 },
+          { id: 'griffin', w: 2 },
+          { id: 'phoenix', w: 2 },
           { id: 'kirin', w: 2 },
-          { id: 'roc', w: 2 }
+          { id: 'roc', w: 2 },
+          { id: 'glacier_wyvern', w: 2 }
         ] // 10%
       }
     },
@@ -451,7 +509,7 @@
       tiers: {
         common: [{ id: 'compy', w: 34 }, { id: 'swamp_spider', w: 32 }], // 66%
         mid:    [{ id: 'emperor_scorp', w: 25 }], // 25%
-        rare:   [{ id: 'giant_frog', w: 9 }] // 9%
+        rare:   [{ id: 'giant_frog', w: 6 }, { id: 'crystal_drake', w: 3 }] // 9%
       }
     },
 
@@ -473,7 +531,7 @@
       tiers: {
         common: [{ id: 'ankylosaurus', w: 34 }, { id: 'emperor_scorp', w: 31 }], // 65%
         mid:    [{ id: 'cave_bear', w: 15 }, { id: 'doedicurus', w: 10 }], // 25%
-        rare:   [{ id: 'rock_drake', w: 10 }] // 10%
+        rare:   [{ id: 'rock_drake', w: 5 }, { id: 'crystal_drake', w: 5 }] // 10%
       }
     },
 
@@ -506,7 +564,7 @@
       tiers: {
         common: [{ id: 'chrono_raptor', w: 24 }, { id: 'aether_trike', w: 21 }, { id: 'mecha_stego', w: 20 }], // 65%
         mid:    [{ id: 'aether_rex', w: 25 }], // 25%
-        rare:   [{ id: 'cerberus', w: 5 }, { id: 'rock_drake', w: 5 }] // 10%
+        rare:   [{ id: 'cerberus', w: 4 }, { id: 'rock_drake', w: 3 }, { id: 'crystal_drake', w: 3 }] // 10%
       }
     }
   };

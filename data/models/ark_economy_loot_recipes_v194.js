@@ -625,6 +625,7 @@
     kirin:           { prime_meat: 3, hide: 4, ancient_horn: 4, blue_crystal: 4, element_crystal: 4 },
     cerberus:        { prime_meat: 4, hide: 5, bone: 6, lava_stone: 4, venom_fang: 3, element_crystal: 3 },
     rock_drake:      { prime_meat: 3, hide: 5, feather: 8, crystal: 4, element_crystal: 3 },
+    crystal_drake:   { prime_meat: 3, hide: 5, crystal: 6, blue_crystal: 3, element_crystal: 3 },
 
     // --- NHÓM KHỔNG LỒ / SIÊU THÚ (sizeTier 4) ---
     brontosaurus:    { meat: 7, prime_meat: 4, hide: 8, bone: 7 },
@@ -632,6 +633,8 @@
     giganotosaurus:  { prime_meat: 7, hide: 9, bone: 10, ancient_horn: 4, element_crystal: 3 },
     roc:             { prime_meat: 5, hide: 6, feather: 12, bone: 6, element_crystal: 3 },
     mosasaurus:      { prime_meat: 6, fish: 6, oil: 6, pearl: 6, black_pearl: 4, bone: 6 },
+    magma_wyvern:    { prime_meat: 5, hide: 6, obsidian: 4, sulfur: 5, lava_stone: 5, red_crystal: 3, element_crystal: 3 },
+    glacier_wyvern:  { prime_meat: 5, hide: 6, crystal: 5, ice_crystal: 6, blue_crystal: 3, element_crystal: 3 },
 
     // --- 5 BOSS KHU VỰC (Huyết Thanh Boss + Nguyên Tố + Đặc Sản) ---
     boss_arachne:       { chitin: 18, venom: 14, venom_fang: 6, acid_gland: 6, element_crystal: 14, energy_core: 4, boss_tribute: 1 },
@@ -806,7 +809,7 @@
       icon: '🦅',
       cat: 'saddle',
       weight: 4.5,
-      desc: 'Yên cộng hưởng nguyên tố dành cho Thần Thú (Griffin, Phoenix, Kỳ Lân, Kirin, Roc, Cerberus, Rock Drake).'
+      desc: 'Yên cộng hưởng nguyên tố dành cho Thần Thú (Griffin, Phoenix, Kỳ Lân, Kirin, Roc, Cerberus, Rock Drake, Crystal Drake, Magma/Glacier Wyvern).'
     }
   };
 
@@ -823,6 +826,9 @@
     roc: 'saddle_mythic',
     cerberus: 'saddle_mythic',
     rock_drake: 'saddle_mythic',
+    crystal_drake: 'saddle_mythic',
+    magma_wyvern: 'saddle_mythic',
+    glacier_wyvern: 'saddle_mythic',
     therizinosaurus: 'saddle_land',
     doedicurus: 'saddle_land'
   };

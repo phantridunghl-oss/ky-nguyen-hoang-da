@@ -581,6 +581,120 @@
       drops: { prime_meat: 6, fish: 8, black_pearl: 4, pearl: 6, oil: 6, bone: 6 },
       icon: '🐋',
       desc: 'Bá chủ thủy sinh thuần túy của vùng Biển Sâu với cú đớp nghiền nát đáy đại dương và sức tải cực lớn.'
+    },
+    // ---------- NHÓM 3 LOÀI MỚI (#65 -> #67) ----------
+    {
+      dexNo: 65,
+      id: 'crystal_drake',
+      name: 'Drake Tinh Thể Hang',
+      habitat: 'land',
+      shape: 'raptor',
+      diet: 'carn',
+      sizeTier: 3,
+      tier: 'dragon',
+      rarity: 'mythic',
+      spawnWeight: 0.17,
+      canClimb: true,
+      color: '#38bdf8',
+      accent: '#a855f7',
+      hp: 1380,
+      atk: 74,
+      spd: 152,
+      weight: 660,
+      sta: 540,
+      food: 2900,
+      oxy: 180,
+      baseTorpor: 1220,
+      torporDrain: 2.5,
+      foodDrain: 2.7,
+      lvMin: 42,
+      lvMax: 92,
+      requiredLevel: 48,
+      method: 'egg',
+      preferredFood: 'kibble',
+      rideable: true,
+      exp: 600,
+      xpReward: 600,
+      drops: { prime_meat: 3, hide: 5, crystal: 6, blue_crystal: 3, element_crystal: 3 },
+      icon: '💠',
+      desc: 'Sát thủ hang động leo vách phủ tinh thể phát quang, bền bỉ, phóng chùm gai pha lê và kích giáp tinh thể giảm sát thương.'
+    },
+    {
+      dexNo: 66,
+      id: 'magma_wyvern',
+      name: 'Wyvern Hỏa Nham',
+      habitat: 'air',
+      shape: 'bird',
+      diet: 'carn',
+      sizeTier: 4,
+      tier: 'dragon',
+      rarity: 'mythic',
+      spawnWeight: 0.14,
+      element: 'fire',
+      elem: 'fire',
+      canFly: true,
+      fireImmune: true,
+      color: '#ea580c',
+      accent: '#facc15',
+      hp: 1720,
+      atk: 102,
+      spd: 174,
+      weight: 860,
+      sta: 620,
+      food: 3600,
+      oxy: 180,
+      baseTorpor: 1620,
+      torporDrain: 2.8,
+      foodDrain: 3.1,
+      lvMin: 52,
+      lvMax: 98,
+      requiredLevel: 56,
+      method: 'egg',
+      preferredFood: 'kibble',
+      rideable: true,
+      exp: 690,
+      xpReward: 690,
+      drops: { prime_meat: 5, hide: 6, obsidian: 4, sulfur: 5, lava_stone: 5, red_crystal: 3, element_crystal: 3 },
+      icon: '🌋',
+      desc: 'Rồng bay Hỏa Nham công kích cực mạnh, miễn nhiễm cháy và phun luồng lửa dung nham thiêu đốt diện rộng.'
+    },
+    {
+      dexNo: 67,
+      id: 'glacier_wyvern',
+      name: 'Wyvern Băng Hà',
+      habitat: 'air',
+      shape: 'bird',
+      diet: 'carn',
+      sizeTier: 4,
+      tier: 'dragon',
+      rarity: 'mythic',
+      spawnWeight: 0.14,
+      element: 'ice',
+      elem: 'ice',
+      canFly: true,
+      color: '#38bdf8',
+      accent: '#e0f2fe',
+      hp: 1860,
+      atk: 92,
+      spd: 168,
+      weight: 880,
+      sta: 640,
+      food: 3600,
+      oxy: 180,
+      baseTorpor: 1680,
+      torporDrain: 2.7,
+      foodDrain: 3.0,
+      lvMin: 52,
+      lvMax: 98,
+      requiredLevel: 56,
+      method: 'egg',
+      preferredFood: 'kibble',
+      rideable: true,
+      exp: 690,
+      xpReward: 690,
+      drops: { prime_meat: 5, hide: 6, crystal: 5, ice_crystal: 6, blue_crystal: 3, element_crystal: 3 },
+      icon: '❄️',
+      desc: 'Rồng bay Băng Hà bền bỉ với hơi thở băng giá và bão băng làm chậm, đóng băng mục tiêu diện rộng.'
     }
   ];
 
@@ -603,7 +717,10 @@
     roc:             2.52,
     cerberus:        1.78,
     rock_drake:      1.74,
-    mosasaurus:      2.45
+    mosasaurus:      2.45,
+    crystal_drake:   1.76,
+    magma_wyvern:    2.28,
+    glacier_wyvern:  2.28
   };
 
   const EXPANSION_SPEEDS = {
@@ -620,7 +737,10 @@
     roc:             { walkMult: 0.96, sprintMult: 1.38, waterMult: 0.78, flyMult: 1.78 },
     cerberus:        { walkMult: 1.32, sprintMult: 1.92, waterMult: 0.86, flyMult: 1.00 },
     rock_drake:      { walkMult: 1.42, sprintMult: 2.08, waterMult: 0.98, flyMult: 1.00 },
-    mosasaurus:      { walkMult: 0.68, sprintMult: 0.96, waterMult: 1.92, flyMult: 1.00 }
+    mosasaurus:      { walkMult: 0.68, sprintMult: 0.96, waterMult: 1.92, flyMult: 1.00 },
+    crystal_drake:   { walkMult: 1.24, sprintMult: 1.98, waterMult: 0.96, flyMult: 1.00 },
+    magma_wyvern:    { walkMult: 0.86, sprintMult: 1.30, waterMult: 0.82, flyMult: 1.84 },
+    glacier_wyvern:  { walkMult: 0.84, sprintMult: 1.26, waterMult: 0.86, flyMult: 1.74 }
   };
 
   const EXPANSION_TEMPERAMENT = {
@@ -637,7 +757,10 @@
     roc:             'apex_relentless',
     cerberus:        'apex_relentless',
     rock_drake:      'predator_smart',
-    mosasaurus:      'apex_relentless'
+    mosasaurus:      'apex_relentless',
+    crystal_drake:   'predator_smart',
+    magma_wyvern:    'apex_relentless',
+    glacier_wyvern:  'apex_relentless'
   };
 
   const EXPANSION_ATTACK_STYLE = {
@@ -654,7 +777,10 @@
     roc:             'claw_smash',
     cerberus:        'bite_crunch',
     rock_drake:      'claw_smash',
-    mosasaurus:      'bite_crunch'
+    mosasaurus:      'bite_crunch',
+    crystal_drake:   'claw_smash',
+    magma_wyvern:    'bite_crunch',
+    glacier_wyvern:  'bite_crunch'
   };
 
   const EXPANSION_ATTACK_PROFILE = {
@@ -671,25 +797,31 @@
     roc:             { bodyRadius: 38, meleeReach: 106, range: 144, arc: 160 * DEG, cd: 1.24, style: 'aoe',    attackStyle: 'claw_smash', knockback: 96,  canRoar: true,  projColor: '#ffbf59' },
     cerberus:        { bodyRadius: 30, meleeReach: 88,  range: 118, arc: 140 * DEG, cd: 0.96, style: 'aoe',    attackStyle: 'bite_crunch',knockback: 54,  canRoar: true,  projColor: '#ff5226' },
     rock_drake:      { bodyRadius: 28, meleeReach: 82,  range: 110, arc: 135 * DEG, cd: 0.90, style: 'cleave', attackStyle: 'claw_smash', knockback: 48,  canRoar: true,  projColor: '#ff7a45' },
-    mosasaurus:      { bodyRadius: 42, meleeReach: 116, range: 158, arc: 150 * DEG, cd: 1.22, style: 'aoe',    attackStyle: 'bite_crunch',knockback: 74,  canRoar: true,  projColor: '#63e2ff' }
+    mosasaurus:      { bodyRadius: 42, meleeReach: 116, range: 158, arc: 150 * DEG, cd: 1.22, style: 'aoe',    attackStyle: 'bite_crunch',knockback: 74,  canRoar: true,  projColor: '#63e2ff' },
+    crystal_drake:   { bodyRadius: 29, meleeReach: 86,  range: 115, arc: 140 * DEG, cd: 0.92, style: 'cleave', attackStyle: 'claw_smash', knockback: 54,  canRoar: true,  projColor: '#38bdf8' },
+    magma_wyvern:    { bodyRadius: 36, meleeReach: 102, range: 138, arc: 155 * DEG, cd: 1.12, style: 'aoe',    attackStyle: 'bite_crunch',knockback: 72,  canRoar: true,  projColor: '#ff6b1a' },
+    glacier_wyvern:  { bodyRadius: 36, meleeReach: 100, range: 136, arc: 155 * DEG, cd: 1.14, style: 'aoe',    attackStyle: 'bite_crunch',knockback: 70,  canRoar: true,  projColor: '#7dd3fc' }
   };
 
-  // Phân bổ 14 loài vào các vùng sinh thái trong KNG.ZONES (nhóm Thần Thoại & Giga đặt tại các vùng cao cấp / tỷ lệ hiếm)
+  // Phân bổ 17 loài mở rộng vào các vùng sinh thái trong KNG.ZONES (nhóm Thần Thoại & Giga đặt tại các vùng cao cấp / tỷ lệ hiếm)
   const EXPANSION_ZONE_DISTRIBUTION = {
     forest:           ['brontosaurus', 'diplodocus', 'therizinosaurus', 'unicorn'],
     fresh_valley:     ['brontosaurus', 'diplodocus', 'therizinosaurus', 'doedicurus'],
     swamp:            ['therizinosaurus', 'diplodocus'],
     redwood_steppe:   ['brachiosaurus', 'doedicurus', 'giganotosaurus', 'unicorn'],
-    rocky_mountains:  ['doedicurus', 'brachiosaurus', 'griffin', 'rock_drake', 'giganotosaurus'],
+    rocky_mountains:  ['doedicurus', 'brachiosaurus', 'griffin', 'rock_drake', 'crystal_drake', 'giganotosaurus'],
+    frost_foothills:  ['glacier_wyvern'],
+    charred_canyon:   ['magma_wyvern'],
     beach:            ['diplodocus'],
     tropical_islands: ['brontosaurus', 'mosasaurus'],
     deep_ocean:       ['mosasaurus'],
-    snow_peaks:       ['giganotosaurus', 'griffin', 'kirin'],
-    volcano_ash:      ['giganotosaurus', 'phoenix', 'cerberus', 'rock_drake'],
+    snow_peaks:       ['giganotosaurus', 'griffin', 'kirin', 'glacier_wyvern'],
+    volcano_ash:      ['giganotosaurus', 'phoenix', 'cerberus', 'rock_drake', 'magma_wyvern'],
     steel_ruins:      ['kirin', 'cerberus'],
-    sky_islands:      ['griffin', 'phoenix', 'kirin', 'roc'],
-    cave_mountain:    ['doedicurus', 'rock_drake'],
-    cave_core:        ['cerberus', 'rock_drake']
+    sky_islands:      ['griffin', 'phoenix', 'kirin', 'roc', 'glacier_wyvern'],
+    cave_moss:        ['crystal_drake'],
+    cave_mountain:    ['doedicurus', 'rock_drake', 'crystal_drake'],
+    cave_core:        ['cerberus', 'rock_drake', 'crystal_drake']
   };
 
   const EXPANSION_SPAWN_WEIGHTS = {};
@@ -842,6 +974,27 @@
           knockback: 102, stunDur: 0.45, slowDur: 1.8, shake: 0.18,
           vfxId: 'heavy-cleave', palette: 'ice'
         };
+      case 'crystal_drake':
+        return {
+          type: 'tail_swipe', name: 'Cào Gai Tinh Thể', shortLabel: 'Gai', icon: '💠',
+          cd: 2.0, staCost: 16, dmgMult: 1.56, reach: prof.meleeReach + 26, halfArc: 1.95,
+          knockback: 58, stunDur: 0, slowDur: 1.0, shake: 0.12, armorPierce: true, status: 'bleed',
+          vfxId: 'claw-swipe', palette: 'ice'
+        };
+      case 'magma_wyvern':
+        return {
+          type: 'tail_swipe', name: 'Quạt Cánh Dung Nham', shortLabel: 'Nham', icon: '🌋',
+          cd: 2.2, staCost: 18, dmgMult: 1.62, reach: prof.meleeReach + 32, halfArc: 2.15,
+          knockback: 72, stunDur: 0, slowDur: 0, shake: 0.16, status: 'burn',
+          vfxId: 'heavy-cleave', palette: 'fire'
+        };
+      case 'glacier_wyvern':
+        return {
+          type: 'tail_swipe', name: 'Quật Chùy Băng Hà', shortLabel: 'Băng', icon: '❄️',
+          cd: 2.3, staCost: 18, dmgMult: 1.54, reach: prof.meleeReach + 30, halfArc: 2.10,
+          knockback: 74, stunDur: 0.65, slowDur: 2.8, shake: 0.15, status: 'frost',
+          vfxId: 'heavy-cleave', palette: 'ice'
+        };
       default:
         return null;
     }
@@ -913,6 +1066,12 @@
           cd: 6.5, aiCd: 7.4, staCost: 34, range: 220, minRange: 0, dmgMult: 0.80, hits: 3,
           status: 'bleed', status2: 'acid', pattern: 'death_roll'
         };
+      case 'crystal_drake':
+        return {
+          id: 'crystal_drake_shards', name: 'Gai Tinh Thể & Giáp Pha Lê', icon: '💠', cls: 'ms-ice', color: '#38bdf8',
+          cd: 6.0, aiCd: 7.0, staCost: 28, range: 260, minRange: 0, dmgMult: 1.65,
+          status: 'bleed', dmgReduction: 0.35, pattern: 'aoe_pulse'
+        };
       default:
         return null;
     }
@@ -944,6 +1103,18 @@
           id: 'cerberus_hell_fangs', name: 'Tam Đầu Liên Trảm Hỏa Độc', icon: '🔥', cls: 'ms-fire', color: '#ff5226',
           cd: 6.0, aiCd: 6.8, staCost: 32, range: 190, minRange: 0, dmgMult: 0.75, hits: 3,
           status: 'burn', status2: 'poison', pattern: 'death_roll'
+        };
+      case 'magma_wyvern':
+        return {
+          id: 'magma_wyvern_breath', name: 'Hơi Thở Lửa Dung Nham', icon: '🌋', cls: 'ms-fire', color: '#ff6b1a',
+          cd: 6.2, aiCd: 7.0, staCost: 34, range: 340, minRange: 0, halfAngle: 0.50,
+          dmgMult: 1.85, pattern: 'cone_breath', status: 'burn'
+        };
+      case 'glacier_wyvern':
+        return {
+          id: 'glacier_wyvern_breath', name: 'Hơi Thở Bão Băng', icon: '❄️', cls: 'ms-ice', color: '#7dd3fc',
+          cd: 6.2, aiCd: 7.0, staCost: 34, range: 330, minRange: 0, halfAngle: 0.52,
+          dmgMult: 1.65, pattern: 'cone_breath', status: 'frost', slowDur: 4.5
         };
       default:
         // Nếu biến thể nguyên tố được gán ngoài loài (vd: Giga Lửa/Băng), nhường fallback cho hàm gốc
@@ -1036,6 +1207,21 @@
       return second
         ? mkMove({ moveId: 'mosa_tail_wave', name: 'Quẫy Đuôi Thâm Hải', style: 'tail_whip', fx: 'tail_arc', arcDeg: 160, dmgMult: 1.12, kbMult: 1.05, rearSweep: true })
         : mkMove({ moveId: 'mosa_crush_jaw', name: 'Cú Đớp Nghiền Nát', style: 'bite_crunch', fx: 'bite', arcDeg: 130, dmgMult: 1.24, bleedChance: 0.45, shake: 0.16 });
+    }
+    if (id === 'crystal_drake') {
+      return step === 0
+        ? mkMove({ moveId: 'cdrake_claw', name: 'Vuốt Tinh Thể', style: 'claw_smash', fx: 'claw', arcDeg: 135, dmgMult: 1.14, bleedChance: 0.36 })
+        : mkMove({ moveId: 'cdrake_tail', name: 'Quật Đuôi Pha Lê', style: 'tail_whip', fx: 'tail_arc', arcDeg: 155, dmgMult: 1.16, kbMult: 0.85, rearSweep: true });
+    }
+    if (id === 'magma_wyvern') {
+      return step === 0
+        ? mkMove({ moveId: 'mwyv_bite', name: 'Ngoạm Hỏa Nham', style: 'bite_crunch', fx: 'bite', arcDeg: 135, dmgMult: 1.22, status: 'burn', shake: 0.16 })
+        : mkMove({ moveId: 'mwyv_tail', name: 'Quật Đuôi Lưỡi Mác', style: 'tail_whip', fx: 'tail_arc', arcDeg: 160, dmgMult: 1.16, kbMult: 1.05, status: 'burn', rearSweep: true });
+    }
+    if (id === 'glacier_wyvern') {
+      return step === 0
+        ? mkMove({ moveId: 'gwyv_bite', name: 'Ngoạm Băng Giá', style: 'bite_crunch', fx: 'bite', arcDeg: 135, dmgMult: 1.16, status: 'frost', shake: 0.15 })
+        : mkMove({ moveId: 'gwyv_tail', name: 'Đập Chùy Băng', style: 'tail_whip', fx: 'tail_club', arcDeg: 160, dmgMult: 1.18, kbMult: 1.08, status: 'frost', rearSweep: true });
     }
     return null;
   }
@@ -1173,14 +1359,16 @@
   function patchTaming(T) {
     if (_installedTaming || !T) return;
     const EXPANSION_LIVE_BIRTH = new Set(['doedicurus', 'unicorn', 'kirin', 'cerberus']);
-    const EXPANSION_SPECIAL_EGG = new Set(['brontosaurus', 'brachiosaurus', 'giganotosaurus', 'griffin', 'phoenix', 'roc', 'rock_drake', 'mosasaurus']);
+    const EXPANSION_SPECIAL_EGG = new Set(['brontosaurus', 'brachiosaurus', 'giganotosaurus', 'griffin', 'phoenix', 'roc', 'rock_drake', 'mosasaurus', 'crystal_drake', 'magma_wyvern', 'glacier_wyvern']);
     const EXPANSION_HAUL_BONUS = {
       brontosaurus: 420,
       brachiosaurus: 500,
       diplodocus: 320,
       doedicurus: 260,
       roc: 360,
-      mosasaurus: 380
+      mosasaurus: 380,
+      magma_wyvern: 240,
+      glacier_wyvern: 260
     };
 
     if (typeof T.isEggLayer === 'function') {
@@ -1349,7 +1537,7 @@
     if (typeof KNG.canSpeciesClimb === 'function') {
       const origClimb = KNG.canSpeciesClimb;
       KNG.canSpeciesClimb = function (spec) {
-        if (spec && spec.id === 'rock_drake') return true;
+        if (spec && (spec.id === 'rock_drake' || spec.id === 'crystal_drake')) return true;
         return origClimb.call(this, spec);
       };
     }
@@ -1357,7 +1545,7 @@
     if (typeof KNG.canSpeciesFly === 'function') {
       const origFly = KNG.canSpeciesFly;
       KNG.canSpeciesFly = function (spec) {
-        if (spec && (spec.id === 'griffin' || spec.id === 'phoenix' || spec.id === 'roc')) return true;
+        if (spec && (spec.id === 'griffin' || spec.id === 'phoenix' || spec.id === 'roc' || spec.id === 'magma_wyvern' || spec.id === 'glacier_wyvern')) return true;
         return origFly.call(this, spec);
       };
     }
