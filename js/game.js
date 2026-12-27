@@ -47,7 +47,7 @@
   let activeEnhTab = 'upgrade', selectedEnhKey = 'w:fists';
   let adminUnlocked = false, currentModal = null, gmTab = 'player';
   let statAllocMult = 1, showResetConfirm = false;
-  const GAME_VERSION = '2.3.9';
+  const GAME_VERSION = '2.3.10';
   const DEFAULT_WORLD_RATES = { exp: 1.0, harvest: 1.0, tame: 1.0, breed: 1.0, wildDmg: 1.0, playerDmg: 1.0, drain: 1.0 };
   const DEFAULT_WORLD_SETTINGS = { wildMaxLevel: 500, keepInvOnDeath: true, harshWeather: true, worldEvents: true, instantRespawn: false };
   function getWorldRates() {
