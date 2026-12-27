@@ -13,6 +13,7 @@
     'tent',
     'workbench',
     'forge',
+    'alchemy_table',
     'vault',
     'incubator',
     'bio_hatchery',
@@ -26,6 +27,7 @@
     tent:          { early: 'hide',      mid: 'crystal',     late: 'element_crystal' },
     forge:         { early: 'flint',     mid: 'lava_stone',  late: 'obsidian' },
     workbench:     { early: 'fiber',     mid: 'tech_scrap',  late: 'chip' },
+    alchemy_table: { early: 'berry',     mid: 'venom',       late: 'element_crystal' },
     incubator:     { early: 'thatch',    mid: 'amber',       late: 'element_crystal' },
     vault:         { early: 'stone',     mid: 'iron_ingot',  late: 'obsidian' },
     bio_hatchery:  { early: 'berry',     mid: 'amber',       late: 'black_pearl' },
@@ -161,13 +163,26 @@
       }
 
       case 'forge': {
+        const smeltSpeedBonusPct = (lv - 1) * 15;
         const enhanceBonusPct = lv * 2;
         const rareQualityBonusPct = lv * 3;
         return {
           id, lv,
+          smeltSpeedBonusPct,
           enhanceBonusPct,
           rareQualityBonusPct,
-          summary: `Cường hóa +10..+15: +${enhanceBonusPct}% tỉ lệ • Phẩm chất hiếm +${rareQualityBonusPct}%`
+          summary: `Tốc độ nung +${smeltSpeedBonusPct}% • Cường hóa +10..+15: +${enhanceBonusPct}% • Phẩm chất hiếm +${rareQualityBonusPct}%`
+        };
+      }
+
+      case 'alchemy_table': {
+        const craftSpeedBonusPct = lv * 15;
+        const potionBonusPct = lv * 2;
+        return {
+          id, lv,
+          craftSpeedBonusPct,
+          potionBonusPct,
+          summary: `Tốc độ pha thuốc/Kibble +${craftSpeedBonusPct}% • Hiệu lực giả kim +${potionBonusPct}%`
         };
       }
 
@@ -319,8 +334,9 @@
   // ==========================================================================
   const UPDATED_DESCS = {
     tent: 'Hồi HP/STA cho chủ & toàn bộ thú tại Doanh Trại (7.5→30/s) + buff Nghỉ Ngơi (+5%→+20% EXP khi ra trận).',
-    workbench: 'Tăng tốc chế tạo (+15%/cấp) & hoàn trả nguyên liệu thừa (2%→20%).',
-    forge: 'Thưởng tỉ lệ cường hóa +10..+15 (+2%/cấp) & tăng phẩm chất hiếm (+3%/cấp).',
+    workbench: 'Tăng tốc chế tạo thủ công (+15%/cấp) & hoàn trả nguyên liệu thừa (2%→20%).',
+    forge: 'Tăng tốc nung quặng/hợp kim (+15%/cấp), thưởng tỉ lệ cường hóa +10..+15 (+2%/cấp) & phẩm chất hiếm (+3%/cấp).',
+    alchemy_table: 'Tăng tốc pha thuốc, thuốc mê & Kibble (+15%/cấp) và hiệu lực giả kim (+2%/cấp).',
     vault: 'Mở rộng sức chứa thực tế (200→2.000 vật phẩm) & bảo quản đồ ăn/trứng lâu hỏng tới 10x.',
     incubator: 'Ấp đồng thời 1→5 trứng & rút ngắn thời gian ấp (18s→4s).',
     bio_hatchery: 'Tăng tốc trưởng thành thú non (+12%/cấp), thưởng Imprint (+15%→+35%) & đột biến chỉ số (2%→15%).',

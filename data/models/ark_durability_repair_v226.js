@@ -23,7 +23,7 @@
     'craft', 'station', 'enhance', 'forge', 'mecha_foundry', 'field_bench'
   ]);
   const CAMP_PULL_CONTEXTS = new Set([
-    'craft', 'station', 'enhance', 'forge', 'mecha_foundry'
+    'craft', 'craft_workbench', 'craft_alchemy', 'station', 'enhance', 'forge', 'mecha_foundry'
   ]);
   const STONE_ARMOR_IDS = new Set(['armor_cloth', 'armor_hide']);
 
@@ -234,7 +234,7 @@
     if (p && builds.length) {
       for (let i = 0; i < builds.length; i++) {
         const b = builds[i];
-        if (b && b.type === 'workbench' && Math.hypot((b.x || 0) - p.x, (b.y || 0) - p.y) <= 140) {
+        if (b && (b.type === 'workbench' || b.type === 'field_workbench') && Math.hypot((b.x || 0) - p.x, (b.y || 0) - p.y) <= 140) {
           return true;
         }
       }

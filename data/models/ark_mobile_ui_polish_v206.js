@@ -40,14 +40,22 @@
   var TP_LOCK_MS = 900;
 
   var CAMP_STRUCT_LABELS = {
-    teleporter:    { icon: '🌀', label: 'Dịch Chuyển' },
-    beacon_tower:  { icon: '🗼', label: 'Tháp Radar' },
-    tent:          { icon: '⛺', label: 'Nâng Cấp' },
-    heroes:        { icon: '⚔️', label: 'Đổi Tướng' },
-    enhance:       { icon: '✨', label: 'Nâng Chỉ Số' },
-    cryo_depot:    { icon: '❄️', label: 'Kho Cryo' },
-    mecha_foundry: { icon: '⚡', label: 'Xưởng Aether' },
-    bio_hatchery:  { icon: '🧬', label: 'Lò Lai Tạo' }
+    teleporter:      { icon: '🌀', label: 'Dịch Chuyển' },
+    beacon_tower:    { icon: '🗼', label: 'Tháp Radar' },
+    tent:            { icon: '⛺', label: 'Nâng Cấp' },
+    heroes:          { icon: '⚔️', label: 'Đổi Tướng' },
+    enhance:         { icon: '✨', label: 'Nâng Chỉ Số' },
+    smelter:         { icon: '🔥', label: 'Lò Nung' },
+    forge:           { icon: '🔥', label: 'Lò Nung' },
+    craft_workbench: { icon: '⚒️', label: 'Chế Tạo' },
+    workbench:       { icon: '⚒️', label: 'Chế Tạo' },
+    craft_alchemy:   { icon: '⚗️', label: 'Giả Kim' },
+    alchemy_table:   { icon: '⚗️', label: 'Giả Kim' },
+    campfire:        { icon: '🔥', label: 'Nấu Ăn' },
+    vault:           { icon: '🧰', label: 'Rương Tổng' },
+    cryo_depot:      { icon: '❄️', label: 'Kho Cryo' },
+    mecha_foundry:   { icon: '⚡', label: 'Xưởng Aether' },
+    bio_hatchery:    { icon: '🧬', label: 'Lò Lai Tạo' }
   };
 
   var _modalObserver = null;

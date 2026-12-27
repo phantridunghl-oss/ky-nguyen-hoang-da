@@ -681,6 +681,13 @@
       </div>`;
   }
 
+  function getStationBadgeMeta(stKey) {
+    if (stKey === 'smelter') return { icon: '🔥', label: 'Lò Nung Nguyên Liệu' };
+    if (stKey === 'alchemy_table') return { icon: '⚗️', label: 'Bàn Giả Kim & Cối Chày' };
+    if (stKey === 'mecha_foundry') return { icon: '⚡', label: 'Xưởng Cơ Khí & Aether' };
+    return { icon: '⚒', label: 'Bàn Chế Tạo Thủ Công' };
+  }
+
   function renderRecipeDetailHtml(state, selIdx, opts) {
     const o = opts || {};
     const recipes = global.KNG.RECIPES || [];
@@ -692,6 +699,11 @@
     const spdMult = o.spdMult || 1;
     const getAvail = o.getAvailMat || ((k) => Number(state.inv && state.inv[k]) || 0);
     const r = recipes[selIdx];
+    const targetStation = (typeof global.KNG.getRecipeStation === 'function')
+      ? global.KNG.getRecipeStation(r)
+      : (r.requiresSmelter ? 'smelter' : 'workbench');
+    const stMeta = getStationBadgeMeta(targetStation);
+    const isSmelterOnly = !!(r.requiresSmelter || targetStation === 'smelter');
     const unlocked = !r.techNode || (state.unlockedTech || []).includes(r.techNode);
     const nodeObj = (global.KNG.TECH_NODES || []).find(x => x.id === r.techNode);
     const reqSt = (global.KNG.UnifiedV143 && global.KNG.UnifiedV143.getRecipeRequiredStation)
@@ -711,7 +723,7 @@
     } else if (r.outPet) {
       nm = `Lắp ${((global.KNG.CREATURE_MAP || {})[r.outPet] || {}).name || r.outPet}`;
     }
-    const canCraft = unlocked && !stLocked && Object.entries(r.cost || {}).every(([k, v]) => getAvail(k, stationId) >= v);
+    const canCraft = !isSmelterOnly && unlocked && !stLocked && Object.entries(r.cost || {}).every(([k, v]) => getAvail(k, stationId) >= v);
     const estT = state.gmInstantCraft ? 0.1 : Math.max(0.2, (global.KNG.getRecipeCraftTime ? global.KNG.getRecipeCraftTime(r) : 2) / spdMult);
     const costHtml = Object.entries(r.cost || {}).map(([k, v]) => {
       const have = getAvail(k, stationId);
@@ -721,13 +733,17 @@
 
     return `<div class="ark-bp-detail">
       <div class="bp-head"><b>${escHtml(nm)}</b><span>⏱ ${estT.toFixed(1)}s</span></div>
-      ${!unlocked ? `<div class="bp-warn">🔒 Cần học "${escHtml(nodeObj ? nodeObj.name : r.techNode)}" [T]</div>` : ''}
-      ${stLocked ? `<div class="bp-warn">🔒 Cần ${escHtml(reqSt.name)} Lv.${reqSt.minLv}</div>` : ''}
+      <div class="bp-station-tag">${stMeta.icon} ${escHtml(stMeta.label)}</div>
+      ${isSmelterOnly ? `<div class="bp-warn">🔥 Cần nung tại <b>Lò Nung Nguyên Liệu</b> (hoặc Lò Nung Dã Chiến)</div>` : ''}
+      ${!isSmelterOnly && !unlocked ? `<div class="bp-warn">🔒 Cần học "${escHtml(nodeObj ? nodeObj.name : r.techNode)}" [T]</div>` : ''}
+      ${!isSmelterOnly && stLocked ? `<div class="bp-warn">🔒 Cần ${escHtml(reqSt.name)} Lv.${reqSt.minLv}</div>` : ''}
       <div class="bp-cost">${costHtml}</div>
       <div class="bp-btns">
-        <button type="button" class="pixel-btn ${canCraft ? 'gold' : ''}" data-cr-go="${selIdx}:1" ${canCraft ? '' : 'disabled'}>Chế x1</button>
-        <button type="button" class="pixel-btn ${canCraft ? 'cyan' : ''}" data-cr-go="${selIdx}:5" ${canCraft ? '' : 'disabled'}>Chế x5</button>
-        <button type="button" class="pixel-btn ${canCraft ? 'green' : ''}" data-cr-go="${selIdx}:max" ${canCraft ? '' : 'disabled'}>Tối đa</button>
+        ${isSmelterOnly
+          ? `<button type="button" class="pixel-btn gold" data-goto-smelter="1">🔥 Mở / Chỉ Đường Lò Nung</button>`
+          : `<button type="button" class="pixel-btn ${canCraft ? 'gold' : ''}" data-cr-go="${selIdx}:1" ${canCraft ? '' : 'disabled'}>Chế x1</button>
+             <button type="button" class="pixel-btn ${canCraft ? 'cyan' : ''}" data-cr-go="${selIdx}:5" ${canCraft ? '' : 'disabled'}>Chế x5</button>
+             <button type="button" class="pixel-btn ${canCraft ? 'green' : ''}" data-cr-go="${selIdx}:max" ${canCraft ? '' : 'disabled'}>Tối đa</button>`}
         ${ownedToken ? `<button type="button" class="pixel-btn" data-assign-hb="${escHtml(ownedToken)}" title="Gắn ra Hotbar">＋HB</button>` : ''}
       </div>
     </div>`;
@@ -819,10 +835,15 @@
     // CRAFTING TAB inside Left Column
     const recipes = global.KNG.RECIPES || [];
     const stationId = o.stationId || 'workbench';
+    const stationFilter = o.stationFilter || 'all';
     const spdMult = o.spdMult || 1;
     const getAvail = o.getAvailMat || ((k) => Number(state.inv && state.inv[k]) || 0);
     const itemsMap = global.KNG.ITEMS || {};
     const filteredRecs = recipes.map((r, idx) => ({ r, idx })).filter(({ r }) => {
+      const rStation = (typeof global.KNG.getRecipeStation === 'function')
+        ? global.KNG.getRecipeStation(r)
+        : (r.requiresSmelter ? 'smelter' : 'workbench');
+      if (stationFilter && stationFilter !== 'all' && rStation !== stationFilter) return false;
       if (!search) return true;
       let nm = '';
       if (r.out) nm = (itemsMap[r.out] && itemsMap[r.out].name) || r.out;
@@ -835,7 +856,7 @@
     const minRecSlots = o.isPortrait ? 16 : 20;
     const recCols = o.isPortrait ? 4 : 5;
     const totalRecSlots = Math.max(minRecSlots, Math.ceil(filteredRecs.length / recCols) * recCols);
-    const selIdx = (typeof o.selectedRecipeIdx === 'number' && recipes[o.selectedRecipeIdx])
+    const selIdx = (typeof o.selectedRecipeIdx === 'number' && filteredRecs.some(p => p.idx === o.selectedRecipeIdx))
       ? o.selectedRecipeIdx
       : (filteredRecs[0] ? filteredRecs[0].idx : -1);
 
@@ -847,13 +868,17 @@
         continue;
       }
       const { r, idx } = pair;
+      const rStation = (typeof global.KNG.getRecipeStation === 'function')
+        ? global.KNG.getRecipeStation(r)
+        : (r.requiresSmelter ? 'smelter' : 'workbench');
+      const isSmelterOnly = !!(r.requiresSmelter || rStation === 'smelter');
       const unlocked = !r.techNode || (state.unlockedTech || []).includes(r.techNode);
       const reqSt = (global.KNG.UnifiedV143 && global.KNG.UnifiedV143.getRecipeRequiredStation)
         ? global.KNG.UnifiedV143.getRecipeRequiredStation(r) : null;
       const stLvNow = (reqSt && reqSt.campKey) ? ((state.campLevels && state.campLevels[reqSt.campKey]) || 1) : 1;
       const stLocked = !!(reqSt && reqSt.campKey && stLvNow < reqSt.minLv);
-      let maxCraft = unlocked && !stLocked ? Infinity : 0;
-      if (unlocked && !stLocked) {
+      let maxCraft = !isSmelterOnly && unlocked && !stLocked ? Infinity : 0;
+      if (!isSmelterOnly && unlocked && !stLocked) {
         Object.entries(r.cost || {}).forEach(([k, v]) => {
           const can = Math.floor(getAvail(k, stationId) / Math.max(1, v));
           if (can < maxCraft) maxCraft = can;
@@ -868,11 +893,16 @@
       else if (r.outArmor) { const a = getArmorObj(r.outArmor) || {}; fallback = a.icon || '🛡️'; nm = a.name || r.outArmor; }
       else if (r.outPet) { const c = (global.KNG.CREATURE_MAP || {})[r.outPet] || {}; fallback = '🤖'; nm = c.name || r.outPet; }
 
-      const stateCls = (!unlocked || stLocked) ? 'is-locked' : (maxCraft > 0 ? 'is-craftable' : 'is-dim');
+      const stateCls = isSmelterOnly
+        ? 'is-smelter-only is-dim'
+        : ((!unlocked || stLocked) ? 'is-locked' : (maxCraft > 0 ? 'is-craftable' : 'is-dim'));
       const selCls = idx === selIdx ? 'sel selected' : '';
-      recCells.push(`<div class="ark-item-cell ark-bp-cell ${stateCls} ${selCls}" data-rec-pick="${idx}" title="${escHtml(nm)}">
+      const badgeHtml = isSmelterOnly
+        ? '<span class="bp-lock bp-smelt-badge" title="Cần nung tại Lò Nung">🔥</span>'
+        : ((!unlocked || stLocked) ? '<span class="bp-lock">🔒</span>' : (maxCraft > 0 ? `<span class="bp-cnt">${maxCraft}</span>` : ''));
+      recCells.push(`<div class="ark-item-cell ark-bp-cell ${stateCls} ${selCls}" data-rec-pick="${idx}" title="${escHtml(nm)}${isSmelterOnly ? ' (Cần Lò Nung)' : ''}">
         <span class="ic">${getIconHTML(iconId, fallback, 26)}</span>
-        ${(!unlocked || stLocked) ? '<span class="bp-lock">🔒</span>' : (maxCraft > 0 ? `<span class="bp-cnt">${maxCraft}</span>` : '')}
+        ${badgeHtml}
       </div>`);
     }
 

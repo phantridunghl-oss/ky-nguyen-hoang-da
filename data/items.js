@@ -55,6 +55,10 @@ window.KNG.ITEMS = {
   energy_core: { name: 'Lõi Quang Tử', icon: '🔋', type: 'mat', weight: 0.25, maxStack: 50 },
   element_crystal: { name: 'Tinh Thể Nguyên Tố', icon: '💎', type: 'mat', weight: 0.18, maxStack: 100 },
   tech_scrap: { name: 'Linh Kiện Thép', icon: '⚙️', type: 'mat', weight: 0.22, maxStack: 100 },
+  charcoal: { name: 'Than Củi', icon: '🪨', type: 'mat', weight: 0.08, maxStack: 200, desc: 'Nhiên liệu cháy lâu gấp 2.5 lần Gỗ & nguyên liệu chế Bột Thuốc Nổ.' },
+  glass: { name: 'Thủy Tinh Nung', icon: '🪟', type: 'mat', weight: 0.20, maxStack: 100, desc: 'Thủy tinh & gạch chịu nhiệt nung từ Đá Cuội và Đá Lửa.' },
+  gasoline: { name: 'Xăng Tinh Luyện', icon: '⛽', type: 'mat', weight: 0.18, maxStack: 100, desc: 'Nhiên liệu siêu bền (65s/bình) chưng cất từ Dầu Thô và Da Thú.' },
+  gunpowder: { name: 'Bột Thuốc Nổ', icon: '🧨', type: 'mat', weight: 0.10, maxStack: 200, desc: 'Thuốc súng tinh chế từ Than Củi & Lưu Huỳnh, dùng sản xuất đạn số lượng lớn.' },
 
   // === FOODS & UTILITY CONSUMABLES (ARK v1.8.5 Healing/Food/Stamina/Torpor/Weight) ===
   berry: { name: 'Quả Dại', icon: '🍒', type: 'food', heal: 8, foodRestore: 12, staRestore: 4, tamePower: 20, effKeep: 0.72, weight: 0.04, maxStack: 100 },
@@ -498,13 +502,14 @@ window.KNG.RECIPES = [
   { outWeapon: 'bone_spear', techNode: 'w_spear', craftExp: 18, cost: { wood: 4, bone: 2 } },
   { outWeapon: 'spiked_club', techNode: 'w_spear', craftExp: 18, cost: { wood: 4, fiber: 3 } },
   { outWeapon: 'bow', techNode: 'w_bow', craftExp: 24, cost: { wood: 5, fiber: 4 } },
-  { out: 'iron_ingot', qty: 2, techNode: 'w_iron_tools', craftExp: 22, cost: { iron_ore: 2, wood: 1 } },
+  { out: 'iron_ingot', qty: 2, techNode: 'w_iron_tools', craftExp: 22, cost: { iron_ore: 2, wood: 1 }, requiresSmelter: true, station: 'smelter' },
   { outWeapon: 'iron_axe', techNode: 'w_iron_tools', craftExp: 52, cost: { iron_ingot: 3, wood: 3 } },
   { outWeapon: 'iron_pick', techNode: 'w_iron_tools', craftExp: 52, cost: { iron_ingot: 3, wood: 3 } },
   { outWeapon: 'iron_sword', techNode: 'w_iron_tools', craftExp: 65, cost: { iron_ingot: 4, hide: 2 } },
   { outWeapon: 'repeat_xbow', techNode: 'w_repeat_xbow', craftExp: 78, cost: { wood: 6, iron_ingot: 3 } },
   { outWeapon: 'harpoon_gun', techNode: 'w_harpoon', craftExp: 90, cost: { iron_ingot: 4, wood: 4 } },
   { out: 'ammo', qty: 15, techNode: 'w_pistol', craftExp: 20, cost: { iron_ore: 1, sulfur: 1 } },
+  { out: 'ammo', qty: 30, techNode: 'w_pistol', craftExp: 32, craftTime: 3.0, cost: { iron_ingot: 2, gunpowder: 2 }, station: 'mecha_foundry' },
   { outWeapon: 'pistol', techNode: 'w_pistol', craftExp: 95, cost: { iron_ingot: 5, wood: 2, sulfur: 2 } },
   { outWeapon: 'fire_xbow', techNode: 'w_elem_xbow', craftExp: 120, cost: { wood: 6, lava_stone: 2, red_crystal: 2 } },
   { outWeapon: 'ice_xbow', techNode: 'w_elem_xbow', craftExp: 120, cost: { wood: 6, ice_crystal: 2, blue_crystal: 2 } },
@@ -577,7 +582,7 @@ window.KNG.RECIPES = [
   { out: 'super_emp_cell', qty: 5, techNode: 'tek_chronos', craftExp: 180, cost: { alloy: 4, chip: 3, energy_core: 1 } },
   // Consumables & Refined Core Materials (v2.2.11)
   { out: 'heal_potion', qty: 2, techNode: 'tl_campfire', eraTier: 1, craftTime: 2.0, craftExp: 18, cost: { berry: 6, fiber: 3, resin: 1 } },
-  { out: 'alloy', qty: 2, techNode: 'w_iron_tools', eraTier: 2, craftTime: 3.5, craftExp: 32, cost: { iron_ingot: 2, obsidian: 2, sulfur: 1 } },
+  { out: 'alloy', qty: 2, techNode: 'w_iron_tools', eraTier: 2, craftTime: 3.5, craftExp: 32, cost: { iron_ingot: 2, obsidian: 2, sulfur: 1 }, requiresSmelter: true, station: 'smelter' },
   { out: 'chip', qty: 2, techNode: 'tm_emp_hacker', eraTier: 3, craftTime: 4.0, craftExp: 48, cost: { gold_ore: 2, crystal: 2, oil: 2 } },
   { out: 'optic_wire', qty: 3, techNode: 'tm_emp_hacker', eraTier: 3, craftTime: 3.0, craftExp: 40, cost: { crystal: 2, fiber: 6, oil: 1 } },
   { out: 'energy_core', qty: 1, techNode: 'tm_emp_hacker', eraTier: 3, craftTime: 5.0, craftExp: 65, cost: { element_crystal: 3, blue_crystal: 2, alloy: 2 } },
@@ -641,6 +646,54 @@ window.KNG.ATTENDANCE_REWARDS = [
   { day: 6, label: 'Ngày 6', items: { energy_core: 2, kibble: 4, plasma_cell: 15 }, gold: 500 },
   { day: 7, label: 'Ngày 7', items: { capsule: 8, energy_core: 3, boss_tribute: 2 }, exp: 2000, gold: 800 }
 ];
+
+// === v2.4.0: BẢNG NHIÊN LIỆU, CÔNG THỨC LÒ NUNG & PHÂN LOẠI BÀN CHẾ TẠO ===
+window.KNG.SMELTER_FUELS = {
+  thatch: 4,
+  wood: 10,
+  ancient_wood: 18,
+  charcoal: 25,
+  oil: 35,
+  gasoline: 65
+};
+
+window.KNG.SMELTER_RECIPES = [
+  { id: 'smelt_iron', name: 'Thỏi Sắt', in: { iron_ore: 2 }, out: 'iron_ingot', outQty: 1, time: 4.0, exp: 18, desc: 'Nung 2 Quặng Sắt thành 1 Thỏi Sắt tinh luyện.' },
+  { id: 'smelt_charcoal', name: 'Than Củi', in: { wood: 2 }, out: 'charcoal', outQty: 2, time: 3.0, exp: 10, desc: 'Đốt yếm khí 2 Gỗ Thường thành 2 Than Củi cháy lâu.' },
+  { id: 'smelt_glass', name: 'Thủy Tinh Nung', in: { stone: 3, flint: 2 }, out: 'glass', outQty: 2, time: 4.5, exp: 16, desc: 'Nung chảy Đá Cuội & Đá Lửa thành Thủy Tinh / Gạch Nung.' },
+  { id: 'smelt_alloy', name: 'Hợp Kim Cổ', in: { iron_ingot: 2, obsidian: 2, sulfur: 1 }, out: 'alloy', outQty: 2, time: 6.5, exp: 36, desc: 'Luyện Thỏi Sắt với Hắc Diện Thạch & Lưu Huỳnh thành Hợp Kim Cổ.' },
+  { id: 'smelt_alloy_aether', name: 'Hợp Kim Tinh Thể', in: { iron_ingot: 2, gold_ore: 1, element_crystal: 1 }, out: 'alloy', outQty: 3, time: 7.5, exp: 48, desc: 'Nung Hợp Kim sản lượng cao từ Vàng & Tinh Thể Nguyên Tố.' },
+  { id: 'smelt_gasoline', name: 'Xăng Tinh Luyện', in: { oil: 3, hide: 3 }, out: 'gasoline', outQty: 2, time: 5.5, exp: 28, desc: 'Chưng cất Dầu Thô & Da Thú thành Xăng (65s/bình).' },
+  { id: 'smelt_gunpowder', name: 'Bột Thuốc Nổ', in: { charcoal: 2, sulfur: 2 }, out: 'gunpowder', outQty: 4, time: 3.5, exp: 22, desc: 'Tinh chế Than Củi & Lưu Huỳnh thành Bột Thuốc Nổ chế đạn.' },
+  { id: 'smelt_crystal', name: 'Pha Lê Trắng', in: { stone: 4, flint: 3, lava_stone: 1 }, out: 'crystal', outQty: 2, time: 6.0, exp: 30, desc: 'Kết tinh khoáng thạch ở nhiệt cao thành Pha Lê Trắng.' }
+];
+
+window.KNG.getRecipeStation = function(recipe) {
+  if (!recipe) return 'workbench';
+  if (recipe.station) return recipe.station;
+  if (recipe.requiresSmelter || recipe.out === 'iron_ingot' || recipe.out === 'alloy') return 'smelter';
+  const ALCHEMY_ITEMS = new Set([
+    'heal_potion', 'narcotic', 'tranq_dart', 'acid_gland', 'acid_flask',
+    'kibble', 'kibble_basic', 'kibble_regular', 'kibble_superior', 'kibble_exceptional',
+    'tame_booster', 'pet_exp_potion', 'mindwipe_tonic', 'awakening_elixir', 'protect_charm'
+  ]);
+  if (recipe.out && ALCHEMY_ITEMS.has(recipe.out)) return 'alchemy_table';
+  const MECHA_WEAPONS = new Set([
+    'pistol', 'rifle', 'shotgun', 'grenade_launcher', 'sniper',
+    'acid_gun', 'tranq_rifle', 'emp_gun', 'plasma_sword', 'plasma_rifle', 'ion_cannon'
+  ]);
+  const MECHA_ITEMS = new Set([
+    'ammo', 'stun_grenade', 'emp_cell', 'super_emp_cell', 'plasma_cell',
+    'net_large', 'chip', 'optic_wire', 'energy_core', 'hacker_tool',
+    'capsule', 'cryopod', 'saddle_quantum', 'saddle_mythic'
+  ]);
+  const MECHA_ARMOR_PREFIXES = ['armor_quantum', 'armor_arachne', 'armor_wendigo', 'armor_leviathan', 'armor_aether'];
+  if (recipe.outPet) return 'mecha_foundry';
+  if (recipe.outWeapon && (MECHA_WEAPONS.has(recipe.outWeapon) || recipe.outWeapon.indexOf('boss_') === 0)) return 'mecha_foundry';
+  if (recipe.outArmor && MECHA_ARMOR_PREFIXES.some(pf => recipe.outArmor.indexOf(pf) === 0)) return 'mecha_foundry';
+  if (recipe.out && MECHA_ITEMS.has(recipe.out)) return 'mecha_foundry';
+  return 'workbench';
+};
 
 // Base Crafting Time per Tier (seconds) for Background Crafting Queue
 window.KNG.getRecipeCraftTime = function(recipe) {

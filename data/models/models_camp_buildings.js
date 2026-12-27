@@ -942,12 +942,22 @@
       px.hline(ctx, 8, 29, 60, pal.trim);
 
       if (era <= 2) {
-        // Bản vẽ cuộn giấy, búa, đục & ê-tô
-        px.bevelBox(ctx, 12, 21, 18, 6, '#fefce8', '#e7dec3', '#a89f8c');
-        px.hline(ctx, 14, 23, 10, '#3b82f6');
-        px.hline(ctx, 14, 25, 13, '#64748b');
-        px.bevelBox(ctx, 36, 19, 9, 8, pal.metalHi, pal.metal, pal.deep); // Ê-tô
-        px.bevelBox(ctx, 50, 20, 12, 7, pal.copperHi, pal.copper, pal.deep); // Hộp dụng cụ
+        // Bản vẽ cuộn giấy, đe rèn mini + búa & cưa tay dựng cạnh bàn
+        px.bevelBox(ctx, 11, 21, 16, 6, '#fefce8', '#e7dec3', '#a89f8c');
+        px.hline(ctx, 13, 23, 9, '#3b82f6');
+        px.hline(ctx, 13, 25, 11, '#64748b');
+        // Đe rèn mini + búa
+        px.bevelBox(ctx, 32, 19, 13, 8, pal.metalHi, pal.metal, pal.deep);
+        px.bevelBox(ctx, 30, 18, 17, 3, '#f8fafc', pal.metalHi, pal.wallLo);
+        px.rect(ctx, 36, 13, 2, 5, '#7c4d2b');
+        px.rect(ctx, 34, 12, 6, 2, pal.metalHi);
+        // Cưa tay răng thép dựng cạnh bàn
+        px.rect(ctx, 51, 16, 3, 12, '#cbd5e1');
+        px.vline(ctx, 51, 16, 12, '#64748b');
+        px.rect(ctx, 50, 12, 5, 5, '#92400e');
+        px.rect(ctx, 51, 13, 3, 2, '#f59e0b');
+        // Hộp dụng cụ
+        px.bevelBox(ctx, 57, 20, 10, 7, pal.copperHi, pal.copper, pal.deep);
       } else if (era === 3) {
         // Giàn máy tiện thép + bánh răng + ống dẫn đồng
         px.rivetedSteel(ctx, 14, 12, 48, 15, pal, false);
@@ -1034,7 +1044,113 @@
   });
 
   // ------------------------------------------------------------------------
-  // [07] forge — Lò Rèn Cổ (Lò Đất Gỗ -> Lò Đá Ống Bễ -> Lò Cao Thép Ống Đồng -> Lò Plasma Titan -> Lò Tinh Tú Aether)
+  // [07b] smelter — Lò Nung Nguyên Liệu (Ống khói cao lệch phải, buồng nung lửa cam, khuôn đúc thỏi & đống than)
+  // ------------------------------------------------------------------------
+  regV2('smelter', {
+    w: 82, h: 86, scale: 1.4, footY: 80, shadowRx: 40, shadowRy: 13,
+    bake: function (ctx, px, pal, info) {
+      const era = info.era, isEven = info.isEven;
+      px.drawPlatform(ctx, 6, 71, 70, 9, pal, era, isEven);
+      // Ống khói cao lệch phải
+      px.facade(ctx, 48, 12, 18, 36, pal, era);
+      px.bevelBox(ctx, 45, 9, 24, 5, pal.roofHi, pal.roofMid, pal.roofLo, pal.roofRim);
+      px.hline(ctx, 49, 11, 16, '#1a0c06');
+      // Đống than / củi nạp bên trái
+      px.oval(ctx, 14, 65, 8, 6, '#1e2028');
+      px.rect(ctx, 9, 60, 5, 4, '#334155');
+      px.rect(ctx, 14, 58, 5, 4, '#475569');
+      px.dot(ctx, 15, 62, '#ea580c');
+      // Thân lò nung vòm rộng
+      px.facade(ctx, 18, 34, 48, 37, pal, era, { hazard: era === 3 });
+      px.bevelBox(ctx, 15, 29, 54, 6, pal.roofHi, pal.roofMid, pal.roofLo, pal.roofRim);
+      // Buồng nung lửa cam rực 3 sắc độ
+      px.bevelBox(ctx, 24, 41, 30, 21, pal.trim, '#1a0702', '#09090b');
+      px.rect(ctx, 26, 44, 26, 16, '#9a3412');
+      px.rect(ctx, 28, 47, 22, 12, '#ea580c');
+      px.rect(ctx, 31, 50, 16, 8, '#fb923c');
+      px.rect(ctx, 34, 53, 10, 5, '#fef08a');
+      // Máng rót kim loại nóng chảy & khuôn thỏi mặt trước
+      px.bevelBox(ctx, 31, 62, 16, 8, pal.metalHi, pal.metal, pal.deep);
+      px.rect(ctx, 34, 64, 10, 4, '#f97316');
+      px.hline(ctx, 35, 65, 8, '#fef08a');
+      // Ống dẫn nhiệt / đồng bên hông
+      if (era >= 2) {
+        px.copperPipe(ctx, 13, 35, 5, 24, pal, true);
+        px.copperPipe(ctx, 66, 36, 5, 34, pal, true);
+      }
+      if (era >= 4) {
+        px.holoScreen(ctx, 22, 21, 20, 8, pal);
+      }
+      if (era === 5) {
+        px.runeBand(ctx, 20, 31, 44, pal.trim);
+        px.drawAetherCrystal(ctx, 57, 22, 3, pal);
+      }
+    },
+    vfx: function (ctx, x, y, t, lv) {
+      // Lửa cam rung nhẹ tại họng lò & khói/tia lửa từ ống khói lệch phải
+      PX.drawFlamePixel(ctx, Math.round(x - 2), Math.round(y - 24), 7, t, '#ea580c', '#fb923c', '#fef08a');
+      const r1 = Math.round((t * 18) % 24);
+      const r2 = Math.round(((t * 18) + 12) % 24);
+      PX.rect(ctx, Math.round(x + 22 + Math.sin(t * 3.5) * 4), Math.round(y - 102 - r1), 5, 4, 'rgba(71, 85, 105, 0.72)');
+      PX.rect(ctx, Math.round(x + 26 + Math.cos(t * 4.2) * 3), Math.round(y - 104 - r2), 3, 3, '#fb923c');
+      drawAetherCrownVfx(ctx, x, y, 118, t, lv);
+    }
+  });
+
+  // ------------------------------------------------------------------------
+  // [07c] alchemy_table — Bàn Giả Kim & Cối Chày (Cối chày đá, giá bình thuốc 3 màu, cuộn công thức)
+  // ------------------------------------------------------------------------
+  regV2('alchemy_table', {
+    w: 78, h: 68, scale: 1.38, footY: 62, shadowRx: 37, shadowRy: 12,
+    bake: function (ctx, px, pal, info) {
+      const era = info.era, isEven = info.isEven;
+      px.drawPlatform(ctx, 6, 54, 66, 8, pal, era, isEven);
+      // Chân bàn & kệ lọ thảo dược dưới gầm
+      px.drawPillar(ctx, 10, 35, 7, 19, pal, era);
+      px.drawPillar(ctx, 61, 35, 7, 19, pal, era);
+      px.facade(ctx, 17, 43, 44, 10, pal, era, { horiz: true });
+      // Mặt bàn rộng
+      px.bevelBox(ctx, 6, 30, 66, 7, pal.wallHi, pal.wallMid, pal.wallLo, pal.rim);
+      px.hline(ctx, 8, 32, 62, pal.trim);
+      // Cối đá & chày giã (bên trái)
+      px.oval(ctx, 20, 26, 8, 5, '#475569');
+      px.oval(ctx, 20, 23, 7, 3, '#94a3b8');
+      px.oval(ctx, 20, 23, 4, 2, '#1e293b');
+      px.rect(ctx, 22, 13, 3, 11, '#b45309');
+      px.rect(ctx, 23, 13, 1, 10, '#f59e0b');
+      // Giá kệ sau lưng với 3 bình thuốc màu sắc rõ ràng
+      px.bevelBox(ctx, 32, 13, 32, 17, pal.wallHi, pal.wallLo, pal.deep);
+      px.hline(ctx, 33, 21, 30, pal.trim);
+      // Bình xanh lục (thuốc hồi máu / độc)
+      px.oval(ctx, 38, 26, 4, 4, '#22c55e'); px.dot(ctx, 37, 24, '#bbf7d0'); px.rect(ctx, 37, 20, 2, 3, '#e2e8f0');
+      // Bình xanh cyan (thuốc mê / tinh chất)
+      px.oval(ctx, 48, 25, 4, 5, '#06b6d4'); px.dot(ctx, 47, 23, '#cffafe'); px.rect(ctx, 47, 19, 2, 3, '#e2e8f0');
+      // Bình tím (thuốc thức tỉnh / đột biến)
+      px.oval(ctx, 58, 26, 4, 4, '#a855f7'); px.dot(ctx, 57, 24, '#e9d5ff'); px.rect(ctx, 57, 20, 2, 3, '#e2e8f0');
+      // Lọ trên tầng kệ trên + bó thảo dược
+      px.rect(ctx, 36, 15, 4, 5, '#f59e0b');
+      px.rect(ctx, 45, 14, 5, 6, '#ec4899');
+      px.rect(ctx, 55, 15, 6, 5, '#4ade80');
+      // Đèn cồn nhỏ dưới bình
+      px.rect(ctx, 46, 28, 4, 3, '#f97316');
+      if (isEven) {
+        px.bevelBox(ctx, 10, 44, 6, 8, '#a855f7', '#c084fc', '#581c87');
+        px.bevelBox(ctx, 62, 44, 6, 8, '#22c55e', '#4ade80', '#14532d');
+      }
+      if (era >= 5) {
+        px.drawAetherCrystal(ctx, 48, 8, 3, pal);
+      }
+    },
+    vfx: function (ctx, x, y, t, lv) {
+      const b1 = Math.round((t * 15) % 18);
+      const b2 = Math.round(((t * 15) + 9) % 18);
+      PX.rect(ctx, Math.round(x - 10 + Math.sin(t * 3.1) * 3), Math.round(y - 44 - b1), 2, 2, '#4ade80');
+      PX.rect(ctx, Math.round(x + 12 + Math.cos(t * 2.9) * 3), Math.round(y - 42 - b2), 2, 2, '#c084fc');
+      drawAetherCrownVfx(ctx, x, y, 86, t, lv);
+    }
+  });
+  // ------------------------------------------------------------------------
+  // [07] forge — Lò Rèn Cổ (giữ tương thích legacy)
   // ------------------------------------------------------------------------
   regV2('forge', {
     w: 78, h: 78, scale: 1.4, footY: 72, shadowRx: 38, shadowRy: 13,
@@ -1341,8 +1457,16 @@
     },
     vfx: function (ctx, x, y, t, lv) {
       const bob = Math.round(Math.sin(t * 4.4) * 3);
-      PX.rect(ctx, Math.round(x) - 2, Math.round(y - 58 + bob), 4, 4, lv >= 7 ? '#00f7ff' : '#facc15');
-      PX.dot(ctx, Math.round(x), Math.round(y - 57 + bob), '#ffffff');
+      const cy = Math.round(y - 58 + bob);
+      // Tinh thể phù phép lớn màu tím-vàng-cyan + vòng rune
+      ctx.strokeStyle = 'rgba(192, 132, 252, 0.72)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(Math.round(x), cy + 6, 14, 4, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      PX.poly(ctx, [[x, cy - 8], [x + 6, cy], [x, cy + 8], [x - 6, cy]], '#7e22ce');
+      PX.poly(ctx, [[x, cy - 6], [x + 4, cy], [x, cy + 6], [x - 4, cy]], lv >= 7 ? '#00f7ff' : '#c084fc');
+      PX.rect(ctx, Math.round(x) - 1, cy - 3, 2, 5, '#fef08a');
       drawAetherCrownVfx(ctx, x, y, 88, t, lv);
     }
   });
@@ -1490,6 +1614,8 @@
     if (typeof st.lv === 'number' && st.lv >= 1) return clampLevel(st.lv);
     if (campLevels) {
       if (st.type === 'teleporter' && campLevels.beacon_tower) return clampLevel(campLevels.beacon_tower);
+      if (st.type === 'smelter' && campLevels.forge) return clampLevel(campLevels.forge);
+      if (st.type === 'alchemy_table' && campLevels.alchemy_table) return clampLevel(campLevels.alchemy_table);
       if (st.type === 'enhancer' && (campLevels.workbench || campLevels.forge)) {
         return clampLevel(Math.max(campLevels.workbench || 1, campLevels.forge || 1));
       }

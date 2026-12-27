@@ -227,6 +227,8 @@
     campfire:      { tier: 2, name: 'Lửa Trại',        icon: '🔥', campKey: 'incubator',     minLv: 1 },
     workbench:     { tier: 3, name: 'Bàn Chế Tạo',     icon: '⚒',  campKey: 'workbench',     minLv: 1 },
     forge:         { tier: 4, name: 'Lò Rèn Kim Khí',  icon: '🔨', campKey: 'forge',         minLv: 2 },
+    smelter:       { tier: 2, name: 'Lò Nung Nguyên Liệu', icon: '🔥', campKey: 'forge', minLv: 1 },
+    alchemy_table: { tier: 2, name: 'Bàn Giả Kim & Cối Chày', icon: '⚗️', campKey: 'alchemy_table', minLv: 1 },
     mecha_foundry: { tier: 5, name: 'Xưởng Lõi Aether',icon: '⚡', campKey: 'mecha_foundry', minLv: 1 }
   };
 
@@ -240,6 +242,13 @@
 
   function getRecipeRequiredStation(recipe) {
     if (!recipe) return STATION_TIERS.hand;
+    if (global.KNG && typeof global.KNG.getRecipeStation === 'function') {
+      const st = global.KNG.getRecipeStation(recipe);
+      if (st === 'smelter') return STATION_TIERS.smelter;
+      if (st === 'alchemy_table') return STATION_TIERS.alchemy_table;
+      if (st === 'mecha_foundry') return STATION_TIERS.mecha_foundry;
+      if (st === 'workbench') return STATION_TIERS.workbench;
+    }
     if (recipe.outPet) return STATION_TIERS.mecha_foundry;
     const node = (global.KNG.TECH_NODES || []).find((x) => x.id === recipe.techNode);
     const era = node ? node.era : '';

@@ -334,6 +334,68 @@
       d.ring(ctx, 20, 17, 6, 6, '#94a3b8', 2);
       d.dot(ctx, 10, 14, '#facc15');
     },
+    charcoal: function (ctx, d) {
+      d.poly(ctx, [[7, 22], [9, 10], [18, 7], [25, 13], [24, 24], [14, 26]], '#1e2028');
+      d.poly(ctx, [[9, 10], [18, 7], [20, 14], [12, 16]], '#383d4d');
+      d.poly(ctx, [[14, 26], [24, 24], [21, 17], [13, 21]], '#11131a');
+      d.px(ctx, 11, 21, 4, 2, '#ea580c');
+      d.dot(ctx, 12, 21, '#fdba74');
+      d.dot(ctx, 18, 12, '#64748b');
+    },
+    glass: function (ctx, d) {
+      d.bevelRect(ctx, 6, 6, 20, 20, '#0284c7', '#bae6fd', '#0369a1');
+      d.px(ctx, 8, 8, 16, 16, '#38bdf8');
+      d.px(ctx, 9, 9, 14, 14, '#7dd3fc');
+      d.line(ctx, 9, 20, 20, 9, '#e0f2fe', 2);
+      d.line(ctx, 11, 23, 23, 11, '#ffffff', 1);
+      d.dot(ctx, 10, 10, '#ffffff');
+    },
+    gasoline: function (ctx, d) {
+      d.bevelRect(ctx, 8, 9, 16, 18, '#b91c1c', '#ef4444', '#7f1d1d');
+      d.bevelRect(ctx, 19, 5, 5, 5, '#ca8a04', '#facc15', '#713f12');
+      d.px(ctx, 9, 6, 7, 3, '#991b1b');
+      d.px(ctx, 11, 8, 3, 2, '#1f2937');
+      d.line(ctx, 12, 14, 20, 22, '#7f1d1d', 1);
+      d.line(ctx, 20, 14, 12, 22, '#7f1d1d', 1);
+      d.vline(ctx, 10, 12, 10, '#fca5a5');
+    },
+    gunpowder: function (ctx, d) {
+      d.poly(ctx, [[5, 25], [10, 14], [16, 9], [22, 14], [27, 25]], '#334155');
+      d.poly(ctx, [[10, 14], [16, 9], [16, 25], [5, 25]], '#475569');
+      d.poly(ctx, [[16, 9], [22, 14], [27, 25], [16, 25]], '#1e293b');
+      d.dot(ctx, 13, 18, '#facc15');
+      d.dot(ctx, 18, 16, '#fde047');
+      d.dot(ctx, 21, 22, '#eab308');
+      d.dot(ctx, 10, 22, '#94a3b8');
+      d.dot(ctx, 16, 13, '#cbd5e1');
+    },
+    field_smelter: function (ctx, d) {
+      d.bevelRect(ctx, 6, 14, 16, 14, '#475569', '#94a3b8', '#1e293b');
+      d.bevelRect(ctx, 18, 5, 7, 13, '#475569', '#94a3b8', '#1e293b');
+      d.px(ctx, 17, 4, 9, 2, '#334155');
+      d.px(ctx, 10, 19, 8, 8, '#1a0a04');
+      d.px(ctx, 11, 21, 6, 6, '#ea580c');
+      d.px(ctx, 12, 23, 4, 4, '#facc15');
+      d.px(ctx, 20, 2, 3, 2, '#94a3b8');
+    },
+    field_workbench: function (ctx, d) {
+      d.bevelRect(ctx, 4, 14, 24, 5, '#7f5539', '#b08968', '#4a2e19');
+      d.px(ctx, 6, 19, 4, 9, '#5c3820');
+      d.px(ctx, 22, 19, 4, 9, '#5c3820');
+      d.px(ctx, 8, 9, 8, 5, '#cbd5e1');
+      d.px(ctx, 10, 11, 4, 3, '#64748b');
+      d.line(ctx, 19, 8, 25, 13, '#e2e8f0', 2);
+      d.px(ctx, 24, 7, 3, 3, '#92400e');
+    },
+    field_mortar: function (ctx, d) {
+      d.oval(ctx, 14, 20, 9, 6, '#475569');
+      d.oval(ctx, 14, 16, 8, 4, '#64748b');
+      d.oval(ctx, 14, 16, 5, 2, '#1e293b');
+      d.line(ctx, 14, 16, 20, 7, '#a47148', 3);
+      d.dot(ctx, 20, 7, '#d4a373');
+      d.oval(ctx, 24, 21, 4, 4, '#22c55e');
+      d.dot(ctx, 23, 19, '#bbf7d0');
+    },
 
     // --- 14 THỰC PHẨM, TRỨNG & KIBBLE (+ 4 TRỨNG THỤ TINH) ---
     berry: function (ctx, d) {

@@ -224,14 +224,17 @@
     const zones = KNG.ZONES || {};
 
     // 1. Doanh Trại Thợ Săn (luôn có sẵn)
+    const campZone = zones.camp;
+    const campSpawnX = (campZone && campZone.spawnX) || 1400;
+    const campSpawnY = (campZone && campZone.spawnY) || 1465;
     opts.push({
       id: 'camp_home',
       icon: '⛺',
       label: 'Doanh Trại Thợ Săn',
-      sub: 'Điểm an toàn trung tâm (1100, 1148)',
+      sub: `Điểm an toàn trung tâm (${campSpawnX}, ${campSpawnY})`,
       zoneId: 'camp',
-      x: 1100,
-      y: 1148,
+      x: campSpawnX,
+      y: campSpawnY,
       radius: 20
     });
 
@@ -488,7 +491,8 @@
 
     const ctx = _ctx;
     const state = ctx.state;
-    const opt = _options[_selectedIdx] || _options[0] || { zoneId: 'camp', x: 1100, y: 1080, label: 'Doanh Trại Thợ Săn', radius: 20 };
+    const campFallback = (KNG.ZONES && KNG.ZONES.camp) || { spawnX: 1400, spawnY: 1465 };
+    const opt = _options[_selectedIdx] || _options[0] || { zoneId: 'camp', x: campFallback.spawnX || 1400, y: campFallback.spawnY || 1465, label: 'Doanh Trại Thợ Săn', radius: 20 };
 
     _active = false;
     state.respawnTimer = 0;

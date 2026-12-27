@@ -984,6 +984,7 @@
     tent:          { early: 'hide',      mid: 'crystal',    late: 'element_crystal' },
     forge:         { early: 'flint',     mid: 'lava_stone', late: 'obsidian' },
     workbench:     { early: 'fiber',     mid: 'tech_scrap', late: 'chip' },
+    alchemy_table: { early: 'berry',     mid: 'venom',      late: 'element_crystal' },
     incubator:     { early: 'thatch',    mid: 'amber',      late: 'element_crystal' },
     vault:         { early: 'stone',     mid: 'iron_ingot', late: 'obsidian' },
     bio_hatchery:  { early: 'berry',     mid: 'amber',      late: 'black_pearl' },

@@ -316,6 +316,92 @@
   function getDeployableSprite(id) {
     if (_spriteCache[id]) return _spriteCache[id];
 
+    if (id === 'field_smelter') {
+      const { cv, cx } = makeCanvas(58, 64);
+      cx.fillStyle = 'rgba(0,0,0,0.36)';
+      cx.beginPath(); cx.ellipse(29, 56, 23, 7, 0, 0, Math.PI * 2); cx.fill();
+      // Đống củi/than bên trái
+      r(cx, 6, 46, 10, 8, '#1a120b');
+      r(cx, 7, 47, 8, 6, '#334155');
+      r(cx, 8, 45, 5, 3, '#475569');
+      // Ống khói đá lệch phải
+      r(cx, 35, 6, 14, 24, '#14171e');
+      r(cx, 37, 8, 10, 22, '#64748b');
+      r(cx, 37, 8, 4, 22, '#94a3b8');
+      r(cx, 33, 4, 18, 4, '#334155');
+      r(cx, 34, 5, 16, 2, '#94a3b8');
+      // Thân lò đá nung
+      r(cx, 12, 24, 38, 32, '#14171e');
+      r(cx, 14, 26, 34, 28, '#64748b');
+      r(cx, 14, 26, 34, 5, '#94a3b8');
+      r(cx, 14, 48, 34, 6, '#475569');
+      // Họng lửa cam rực
+      r(cx, 20, 34, 20, 16, '#1a0702');
+      r(cx, 22, 37, 16, 12, '#c2410c');
+      r(cx, 24, 40, 12, 8, '#fb923c');
+      r(cx, 27, 43, 6, 5, '#fef08a');
+      // Khuôn đúc trước lò
+      r(cx, 24, 50, 12, 5, '#334155');
+      r(cx, 26, 51, 8, 3, '#ea580c');
+      _spriteCache[id] = { cv, w: 58, h: 64, ax: 29, ay: 54 };
+      return _spriteCache[id];
+    }
+
+    if (id === 'field_workbench') {
+      const { cv, cx } = makeCanvas(64, 52);
+      cx.fillStyle = 'rgba(0,0,0,0.34)';
+      cx.beginPath(); cx.ellipse(32, 44, 26, 7, 0, 0, Math.PI * 2); cx.fill();
+      // Chân bàn gỗ
+      r(cx, 10, 26, 7, 18, '#1a120b'); r(cx, 11, 27, 5, 16, '#6b4226');
+      r(cx, 47, 26, 7, 18, '#1a120b'); r(cx, 48, 27, 5, 16, '#6b4226');
+      r(cx, 17, 34, 30, 6, '#4e2f1a');
+      // Mặt bàn dày
+      r(cx, 6, 19, 52, 9, '#1a120b');
+      r(cx, 8, 21, 48, 6, '#8d5a32');
+      r(cx, 8, 21, 48, 2, '#b47b47');
+      // Bản vẽ cuộn giấy trái
+      r(cx, 12, 16, 13, 5, '#e7dec3'); r(cx, 14, 18, 9, 1, '#3b82f6');
+      // Đe mini + búa ở giữa
+      r(cx, 28, 12, 12, 9, '#334155');
+      r(cx, 26, 11, 16, 3, '#cbd5e1');
+      r(cx, 32, 6, 2, 5, '#7c4d2b'); r(cx, 30, 5, 6, 2, '#e2e8f0');
+      // Cưa tay răng thép bên phải
+      r(cx, 47, 11, 3, 12, '#cbd5e1');
+      r(cx, 46, 7, 5, 5, '#92400e');
+      r(cx, 47, 8, 3, 2, '#f59e0b');
+      _spriteCache[id] = { cv, w: 64, h: 52, ax: 32, ay: 42 };
+      return _spriteCache[id];
+    }
+
+    if (id === 'field_mortar') {
+      const { cv, cx } = makeCanvas(48, 46);
+      cx.fillStyle = 'rgba(0,0,0,0.34)';
+      cx.beginPath(); cx.ellipse(24, 38, 19, 6, 0, 0, Math.PI * 2); cx.fill();
+      // Đế gỗ thấp
+      r(cx, 6, 26, 36, 12, '#1a120b');
+      r(cx, 8, 28, 32, 8, '#6b4226');
+      r(cx, 8, 28, 32, 2, '#8f5d35');
+      // Cối đá dày
+      cx.fillStyle = '#14171e';
+      cx.beginPath(); cx.ellipse(20, 22, 11, 7, 0, 0, Math.PI * 2); cx.fill();
+      cx.fillStyle = '#64748b';
+      cx.beginPath(); cx.ellipse(20, 21, 9, 6, 0, 0, Math.PI * 2); cx.fill();
+      cx.fillStyle = '#94a3b8';
+      cx.beginPath(); cx.ellipse(20, 17, 9, 4, 0, 0, Math.PI * 2); cx.fill();
+      cx.fillStyle = '#1e293b';
+      cx.beginPath(); cx.ellipse(20, 17, 6, 2.5, 0, 0, Math.PI * 2); cx.fill();
+      // Chày gỗ nghiêng
+      r(cx, 20, 7, 3, 12, '#b45309');
+      r(cx, 21, 7, 1, 11, '#f59e0b');
+      // Lọ thuốc xanh lục bên phải
+      r(cx, 32, 17, 7, 11, '#14532d');
+      r(cx, 33, 19, 5, 8, '#22c55e');
+      r(cx, 34, 20, 2, 5, '#bbf7d0');
+      r(cx, 34, 15, 3, 2, '#e2e8f0');
+      _spriteCache[id] = { cv, w: 48, h: 46, ax: 24, ay: 36 };
+      return _spriteCache[id];
+    }
+
     if (id === 'field_bed') {
       const { cv, cx } = makeCanvas(64, 48);
       // Bóng tiếp đất
@@ -468,6 +554,20 @@
       ctx.fillRect(Math.round(b.x - 1), Math.round(b.y - 36), 2, 7);
     }
 
+    if (b.type === 'field_smelter') {
+      const sway = Math.sin((t || 0) * 10 + (b.x || 0) * 0.1) * 1.5;
+      const fx = Math.round(b.x);
+      const fy = Math.round(b.y - 12);
+      ctx.fillStyle = '#ea580c';
+      ctx.fillRect(fx - 4, fy - 4, 8, 5);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(Math.round(fx - 2 + sway * 0.4), fy - 2, 4, 3);
+      // Khói pixel từ ống khói lệch phải
+      const rise = Math.round(((t || 0) * 16) % 18);
+      ctx.fillStyle = 'rgba(100, 116, 139, 0.72)';
+      ctx.fillRect(Math.round(fx + 10 + sway * 0.6), Math.round(b.y - 54 - rise), 4, 3);
+    }
+
     if (b.type === 'standing_torch' && b.lit !== false) {
       const sway = Math.sin((t || 0) * 11 + (b.x || 0) * 0.1) * 1.5;
       const fy = Math.round(b.y - 47);
@@ -497,6 +597,9 @@
     if (!hud || typeof hud.drawGhostPreview !== 'function' || hud.drawGhostPreview._v220Wrapped) return;
     const orig = hud.drawGhostPreview;
     const labels = {
+      field_smelter: '🔥 Đặt Lò Nung Dã Chiến',
+      field_workbench: '⚒️ Đặt Bàn Chế Tạo Dã Chiến',
+      field_mortar: '⚗️ Đặt Cối Chày Dã Chiến',
       field_bed: '🛏️ Đặt Giường Dã Chiến',
       field_chest: '📦 Đặt Rương Dã Chiến',
       spike_wall: '🪵 Đặt Hàng Rào Gai',
@@ -1170,7 +1273,7 @@
     const builds = (state.builds && state.builds[state.zoneId]) || [];
     for (let i = 0; i < builds.length && lights.length < MAX_LIGHT_SOURCES; i++) {
       const b = builds[i];
-      if (b.type === 'campfire') pushLight(b.x, b.y - 8, 220, 0.96, 'rgba(255,178,72,0.13)');
+      if (b.type === 'campfire' || b.type === 'field_smelter') pushLight(b.x, b.y - 8, 220, 0.96, 'rgba(255,178,72,0.13)');
       else if (b.type === 'standing_torch' && b.lit !== false) pushLight(b.x, b.y - 44, 245, 0.98, 'rgba(255,170,64,0.13)');
     }
 

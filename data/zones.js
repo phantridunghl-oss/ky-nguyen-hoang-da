@@ -25,34 +25,34 @@ window.KNG.SEAL_GATES = [
   { id: 'altar_chronos_prime', zoneId: 'steel_ruins', x: 2400, y: 4800, name: 'Tế Đàn Lõi Thời Gian Chronos', seals: ['seal_moc', 'seal_doc', 'seal_nham', 'seal_hai', 'seal_bang', 'seal_hoa'], requireTribute: true, bossId: 'boss_chronos_prime', color: '#ff9a36' }
 ];
 
-// Central Hunter's Camp (2200x2200) + 12 Multi-Scale Zones (Grand / Corridor / Compact) on a seamless 4-way grid + 6 Underground Caves
+// Central Hunter's Camp (2800x2800) + 12 Multi-Scale Zones (Grand / Corridor / Compact) on a seamless 4-way grid + 6 Underground Caves
 window.KNG.ZONES = {
   camp: {
     id: 'camp', code: 'CAMP', name: 'Doanh Trại Thợ Săn', terrainStyle: 'camp', isCave: false,
-    width: 2200, height: 2200, mapPos: { x: 0.46, y: 0.58 },
+    width: 2800, height: 2800, mapPos: { x: 0.46, y: 0.58 },
     neighbors: { north: 'forest_glade', south: 'coastal_meadow', east: 'fresh_valley', west: 'redwood_steppe' },
     bg: '#4e9144', bgAlt: '#42803a', ditherA: '#5ba14f', ditherB: '#3a7033',
     pathColor: '#c9a36f', waterColor: '#2596be', flora: ['pine', 'sakura', 'autumn', 'willow'],
-    safeZone: true, recommendedLv: 1, spawnX: 1100, spawnY: 1148,
+    safeZone: true, recommendedLv: 1, spawnX: 1400, spawnY: 1465,
     structures: [
-      { type: 'stone_gate', x: 1100, y: 1970, label: 'Cổng Nam — Đồng Cỏ Ven Biển' },
-      { type: 'campfire', x: 1100, y: 1080, label: 'Lửa Trại Chính', interact: 'campfire' },
-      // Góc Tây Bắc (Khu Chỉ Huy & Nhân Vật)
-      { type: 'tent', x: 640, y: 680, label: 'Lều Chỉ Huy', interact: 'camp', campId: 'tent' },
-      { type: 'hero_pedestal', x: 920, y: 740, label: 'Đài Chuyển Chức Tướng', interact: 'heroes' },
-      { type: 'enhancer', x: 620, y: 960, label: 'Bàn Nâng Cấp Chỉ Số', interact: 'enhance' },
+      { type: 'stone_gate', x: 1400, y: 2560, label: 'Cổng Nam — Đồng Cỏ Ven Biển' },
+      { type: 'campfire', x: 1400, y: 1380, label: 'Lửa Trại Chính', interact: 'campfire' },
+      // Góc Tây Bắc (Khu Chỉ Huy & Nâng Cấp Chỉ Số)
+      { type: 'tent', x: 740, y: 720, label: 'Lều Chỉ Huy', interact: 'camp', campId: 'tent' },
+      { type: 'hero_pedestal', x: 1080, y: 720, label: 'Đài Chuyển Chức Tướng', interact: 'heroes' },
+      { type: 'enhancer', x: 740, y: 1060, label: 'Bàn Nâng Cấp Chỉ Số', interact: 'enhance' },
       // Góc Đông Bắc (Khu Kho & Dịch Chuyển)
-      { type: 'vault', x: 1300, y: 720, label: 'Rương Tổng', interact: 'vault', campId: 'vault' },
-      { type: 'teleporter', x: 1560, y: 720, label: 'Trạm Dịch Chuyển (23 Khu)', interact: 'teleporter' },
-      { type: 'beacon_tower', x: 1580, y: 980, label: 'Tháp Radar & Dịch Chuyển', interact: 'beacon_tower', campId: 'beacon_tower' },
+      { type: 'vault', x: 1720, y: 720, label: 'Rương Tổng', interact: 'vault', campId: 'vault' },
+      { type: 'teleporter', x: 2060, y: 720, label: 'Trạm Dịch Chuyển (23 Khu)', interact: 'teleporter' },
+      { type: 'beacon_tower', x: 2060, y: 1060, label: 'Tháp Radar & Dịch Chuyển', interact: 'beacon_tower', campId: 'beacon_tower' },
       // Góc Tây Nam (Khu Chăn Nuôi & Ấp Trứng)
-      { type: 'incubator', x: 900, y: 1340, label: 'Lồng Ấp Trứng', interact: 'bio_hatchery', campId: 'incubator' },
-      { type: 'bio_hatchery', x: 620, y: 1340, label: 'Lò Ấp Sinh Học', interact: 'bio_hatchery', campId: 'bio_hatchery' },
-      { type: 'cryo_depot', x: 760, y: 1600, label: 'Kho Đông Lạnh Cryo', interact: 'cryo_depot', campId: 'cryo_depot' },
-      // Góc Đông Nam (Khu Rèn Đúc & Công Nghệ)
-      { type: 'workbench', x: 1300, y: 1340, label: 'Bàn Chế Tạo', interact: 'craft', campId: 'workbench' },
-      { type: 'forge', x: 1580, y: 1340, label: 'Lò Rèn Cổ', interact: 'enhance', campId: 'forge' },
-      { type: 'mecha_foundry', x: 1440, y: 1600, label: 'Xưởng Lõi Aether', interact: 'mecha_foundry', campId: 'mecha_foundry' }
+      { type: 'bio_hatchery', x: 780, y: 1760, label: 'Lò Ấp Sinh Học & Trứng', interact: 'bio_hatchery', campId: 'bio_hatchery' },
+      { type: 'cryo_depot', x: 1080, y: 2040, label: 'Kho Đông Lạnh Cryo', interact: 'cryo_depot', campId: 'cryo_depot' },
+      // Góc Đông Nam (Khu Chế Tác, Nung Luyện, Giả Kim & Công Nghệ — mỗi bàn cách nhau 340px)
+      { type: 'workbench', x: 1720, y: 1740, label: 'Bàn Chế Tạo Thủ Công', interact: 'craft_workbench', campId: 'workbench' },
+      { type: 'smelter', x: 2060, y: 1740, label: 'Lò Nung Nguyên Liệu', interact: 'smelter', campId: 'forge' },
+      { type: 'alchemy_table', x: 1720, y: 2080, label: 'Bàn Giả Kim & Cối Chày', interact: 'craft_alchemy', campId: 'alchemy_table' },
+      { type: 'mecha_foundry', x: 2060, y: 2080, label: 'Xưởng Cơ Khí & Aether', interact: 'mecha_foundry', campId: 'mecha_foundry' }
     ],
     portals: [],
     creatures: []
@@ -344,8 +344,9 @@ window.KNG.GIFTCODES = {
 
 window.KNG.CAMP_BUILDINGS = [
   { id: 'tent', name: 'Lều Chỉ Huy', icon: '⛺', maxLv: 10, desc: 'Hồi máu & thể lực nhanh hơn tại Doanh Trại (+10%/cấp).' },
-  { id: 'forge', name: 'Lò Rèn Cổ', icon: '🔥', maxLv: 10, desc: 'Tăng tỉ lệ rèn trang bị phẩm chất hiếm & siêu cấp.' },
-  { id: 'workbench', name: 'Bàn Chế Tạo', icon: '⚒', maxLv: 10, desc: 'Mở rộng cấp công thức & hoàn trả nguyên liệu thừa.' },
+  { id: 'forge', name: 'Lò Nung Nguyên Liệu', icon: '🔥', maxLv: 10, desc: 'Tăng tốc nung quặng/hợp kim (+15%/cấp) & thưởng tỉ lệ cường hóa/phẩm chất hiếm.' },
+  { id: 'workbench', name: 'Bàn Chế Tạo Thủ Công', icon: '⚒', maxLv: 10, desc: 'Mở rộng cấp công thức & hoàn trả nguyên liệu thừa.' },
+  { id: 'alchemy_table', name: 'Bàn Giả Kim & Cối Chày', icon: '⚗️', maxLv: 10, desc: 'Tăng tốc pha thuốc, thuốc mê & Kibble (+15%/cấp).' },
   { id: 'incubator', name: 'Lồng Ấp Trứng', icon: '🥚', maxLv: 10, desc: 'Rút ngắn thời gian ấp trứng (18s ở Lv.1 → 3s ở Lv.10).' },
   { id: 'vault', name: 'Rương Tổng', icon: '🧰', maxLv: 10, desc: 'Mở rộng sức chứa kho đồ (20 → 200 ô vật phẩm).' },
   { id: 'bio_hatchery', name: 'Lò Ấp Sinh Học & Lai Tạo', icon: '🧬', maxLv: 10, desc: 'Tăng tốc ấp trứng & trưởng thành (+15%/cấp), giữ ấm & tăng Imprint.' },
@@ -356,6 +357,9 @@ window.KNG.CAMP_BUILDINGS = [
 
 window.KNG.FIELD_DEPLOYABLES = [
   { id: 'campfire', name: 'Lửa Trại', icon: '🔥', cost: { wood: 3, stone: 2 }, interact: 'campfire', heals: true, desc: 'Nấu thịt, giữ ấm & hồi máu nhẹ xung quanh' },
+  { id: 'field_smelter', name: 'Lò Nung Dã Chiến', icon: '🔥', cost: { stone: 18, flint: 8, wood: 10 }, interact: 'smelter', desc: 'Đặt lò nung ngoài trời để nung Sắt, Than Củi & Hợp Kim tại căn cứ phụ' },
+  { id: 'field_workbench', name: 'Bàn Chế Tạo Dã Chiến', icon: '⚒️', cost: { wood: 16, stone: 10, hide: 6, fiber: 8 }, interact: 'craft_workbench', desc: 'Đặt bàn chế tạo công cụ, vũ khí cận chiến, giáp & yên cơ bản tại căn cứ phụ' },
+  { id: 'field_mortar', name: 'Cối Chày Dã Chiến', icon: '⚗️', cost: { stone: 14, wood: 6, hide: 4 }, interact: 'craft_alchemy', desc: 'Đặt cối chày giả kim để pha Thuốc Hồi Máu, Thuốc Mê, Đạn Mê & Kibble' },
   { id: 'dino_gate', name: 'Cổng Bẫy Khủng Long', icon: '⛩', cost: { wood: 8, stone: 6 }, dinoGate: true, desc: 'Giữ chân thú hoang trong 12 giây để bắn thuốc mê' },
   { id: 'field_bed', name: 'Giường Dã Chiến', icon: '🛏️', cost: { wood: 10, fiber: 12, hide: 6 }, interact: 'field_bed', desc: 'Đặt điểm hồi sinh di động tại khu vực hiện tại' },
   { id: 'field_chest', name: 'Rương Gỗ Dã Chiến', icon: '📦', cost: { wood: 14, stone: 4, fiber: 4 }, interact: 'field_chest', desc: 'Cất giữ đồ tạm gần mỏ quặng hoặc cửa hang' },

@@ -36,8 +36,9 @@
   // ==========================================================================
   var CAMP_BUILDING_DESCS_VI = {
     tent: 'Hồi máu và thể lực cho chủ cùng toàn bộ thú tại Doanh Trại (7.5→30/giây), kèm hiệu ứng Nghỉ Ngơi (+5%→+20% EXP khi ra trận).',
-    workbench: 'Tăng tốc chế tạo (+15%/cấp) và hoàn trả nguyên liệu thừa (2%→20%).',
-    forge: 'Tăng tỉ lệ cường hóa cấp cao +10..+15 (+2%/cấp) và tăng tỉ lệ rèn ra trang bị hiếm (+3%/cấp).',
+    workbench: 'Tăng tốc chế tạo thủ công (+15%/cấp) và hoàn trả nguyên liệu thừa (2%→20%).',
+    forge: 'Tăng tốc nung quặng, hợp kim tại Lò Nung (+15%/cấp), thưởng tỉ lệ cường hóa +10..+15 (+2%/cấp) và rèn ra trang bị hiếm (+3%/cấp).',
+    alchemy_table: 'Tăng tốc pha thuốc hồi máu, thuốc mê, đạn mê và Kibble (+15%/cấp).',
     vault: 'Mở rộng sức chứa kho đồ (200→2.000 vật phẩm) và bảo quản đồ ăn, trứng lâu hỏng gấp 10 lần.',
     incubator: 'Ấp cùng lúc 1→5 trứng (gộp chung với Lò Ấp Sinh Học) và rút ngắn thời gian ấp xuống còn 18 giây→4 giây.',
     bio_hatchery: 'Nơi duy nhất ấp trứng, bơm Tinh Chất Đột Biến (2%→15%) & nuôi thú non lớn 3/5/8 phút theo cỡ (2/3/4 đợt chăm sóc đạt 100% Độ Gắn Kết).',

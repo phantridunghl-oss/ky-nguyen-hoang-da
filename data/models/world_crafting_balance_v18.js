@@ -324,6 +324,10 @@
     fossil_skeleton: 155,
     broken_antenna: 145,
     main_house: 155,
+    smelter: 145,
+    alchemy_table: 140,
+    workbench: 140,
+    enhancer: 140,
     mecha_foundry: 145,
     bio_hatchery: 140,
     beacon_tower: 135
@@ -411,9 +415,11 @@
 
     // 2. Doanh Trại Camp: giữ trung tâm hoàn toàn thông thoáng + trục đại lộ 4 hướng
     if (zone.id === 'camp') {
-      stampCircle(1100, 1100, 500);
-      stampRect(980, 0, 1220, zone.height);      // Đại lộ Bắc - Nam ra Cổng Đá
-      stampRect(0, 980, zone.width, 1220);       // Đại lộ Tây - Đông
+      const cx = zone.width * 0.5;
+      const cy = zone.height * 0.5;
+      stampCircle(cx, cy, 860);
+      stampRect(cx - 160, 0, cx + 160, zone.height); // Đại lộ Bắc - Nam ra Cổng Đá
+      stampRect(0, cy - 160, zone.width, cy + 160);  // Đại lộ Tây - Đông
     }
 
     // 3. Điểm spawn mặc định của zone
