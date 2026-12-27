@@ -2567,11 +2567,12 @@ body.force-touch .v194-act-btn {
 .altar-trib-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px;
 }
 .altar-trib-chip {
-  padding: 4px 8px;
-  font-size: 11px;
+  padding: 3px 6px;
+  font-size: 10.5px;
+  gap: 4px;
 }
 .altar-unlock-list {
   display: flex;

@@ -183,36 +183,41 @@
     const seals = (gate && Array.isArray(gate.seals)) ? gate.seals : [];
     const reqTrib = !!(gate && gate.requireTribute);
     const out = {};
+    const add = (k, n) => { if (k && n > 0) out[k] = (out[k] || 0) + Math.round(n); };
 
     if (diff.id === 'gamma') {
-      if (gid === 'altar_arachne') out.seal_moc = 1;
-      else if (gid === 'altar_wendigo') out.seal_bang = 1;
-      else if (gid === 'altar_ignis_rex') out.seal_hoa = 1;
-      else if (gid === 'altar_leviathan') out.seal_hai = 1;
+      if (gid === 'altar_arachne') { add('seal_moc', 1); add('chitin', 15); add('venom', 8); }
+      else if (gid === 'altar_wendigo') { add('seal_bang', 1); add('fur', 15); add('ice_crystal', 10); }
+      else if (gid === 'altar_ignis_rex') { add('seal_hoa', 1); add('lava_stone', 15); add('obsidian', 8); }
+      else if (gid === 'altar_leviathan') { add('seal_hai', 1); add('pearl', 15); add('shell', 10); }
       else if (gid === 'altar_chronos_prime') {
-        out.seal_moc = 1;
-        out.seal_bang = 1;
-        out.seal_hoa = 1;
+        add('seal_moc', 1); add('seal_bang', 1); add('seal_hoa', 1);
+        add('boss_tribute', 1); add('alloy', 10);
       } else if (seals.length > 0) {
-        out[seals[0]] = 1;
+        add(seals[0], 1);
       }
       return out;
     }
 
-    seals.forEach(s => {
-      out[s] = (out[s] || 0) + 1;
-    });
+    seals.forEach(s => add(s, 1));
 
     if (diff.id === 'beta') {
-      if (reqTrib) out.boss_tribute = (out.boss_tribute || 0) + 1;
+      if (gid === 'altar_arachne') { add('boss_tribute', 1); add('chitin', 30); add('venom', 15); add('element_crystal', 5); }
+      else if (gid === 'altar_wendigo') { add('boss_tribute', 1); add('fur', 30); add('ice_crystal', 20); add('element_crystal', 5); }
+      else if (gid === 'altar_ignis_rex') { add('boss_tribute', 1); add('lava_stone', 30); add('obsidian', 16); add('element_crystal', 6); }
+      else if (gid === 'altar_leviathan') { add('boss_tribute', 1); add('pearl', 25); add('black_pearl', 8); add('element_crystal', 6); }
+      else if (gid === 'altar_chronos_prime') { add('boss_tribute', 2); add('element_crystal', 12); add('energy_core', 2); }
+      else if (reqTrib) { add('boss_tribute', 1); }
       return out;
     }
 
     // Alpha (Khó)
-    out.boss_tribute = (out.boss_tribute || 0) + 2;
-    if (gid === 'altar_chronos_prime') {
-      out.element_crystal = (out.element_crystal || 0) + 5;
-    }
+    if (gid === 'altar_arachne') { add('boss_tribute', 3); add('chitin', 54); add('venom', 28); add('element_crystal', 10); }
+    else if (gid === 'altar_wendigo') { add('boss_tribute', 3); add('fur', 54); add('ice_crystal', 36); add('element_crystal', 10); }
+    else if (gid === 'altar_ignis_rex') { add('boss_tribute', 3); add('lava_stone', 54); add('obsidian', 28); add('element_crystal', 12); }
+    else if (gid === 'altar_leviathan') { add('boss_tribute', 3); add('pearl', 45); add('black_pearl', 14); add('element_crystal', 12); }
+    else if (gid === 'altar_chronos_prime') { add('boss_tribute', 3); add('alloy', 30); add('element_crystal', 18); add('energy_core', 4); }
+    else { add('boss_tribute', 3); add('element_crystal', 10); }
     return out;
   }
 

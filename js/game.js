@@ -48,7 +48,7 @@
   let selectedAltarDiff = 'beta', activeShopTab = 'buy', activeShopCat = 'mat', activeSellFilter = 'all', activeGuideTab = 'zones';
   let adminUnlocked = false, currentModal = null, gmTab = 'player';
   let statAllocMult = 1, showResetConfirm = false;
-  const GAME_VERSION = '2.5.6';
+  const GAME_VERSION = '2.5.7';
   window.KNG.getLiveState = () => state;
   const DEFAULT_WORLD_RATES = {
     exp: 1.0, harvest: 1.0, resourceRespawn: 1.0, smeltSpeed: 1.0, craftSpeed: 1.0, lootQuality: 1.0,
@@ -9963,14 +9963,18 @@
       const pods = state.inv.cryopod || 0;
       title.textContent = `❄️ Kho Đông Lạnh Cryo [Lv.${lv}/10] — Cryopod: ${pods}`;
       body.innerHTML = `<p>Sức chứa thú dự phòng: <b>${state.pets.length}/${cap}</b> • Đội hình ra trận: <b style="color:var(--cyan)">${countDeployedPets()}/${MAX_DEPLOYED_PETS}</b> • Mang thú gọn nhẹ trong Balo!</p>
-        <div class="form-row"><button class="pixel-btn cyan" id="cryo-buy">❄️ Chế 1 Cryopod (<span data-item-tip="alloy">3 Hợp Kim</span> + <span data-item-tip="ice_crystal">2 TT Băng</span> + <span data-item-tip="energy_core">1 Lõi NL</span>)</button><button class="pixel-btn gold" id="cryo-up">⛺ Nâng Cấp Kho</button></div>
+        <div class="form-row"><button class="pixel-btn cyan" id="cryo-buy">❄️ Chế 1 Cryopod (<span data-item-tip="alloy">6 Hợp Kim</span> + <span data-item-tip="ice_crystal">6 TT Băng</span> + <span data-item-tip="crystal">4 Pha Lê</span> + <span data-item-tip="energy_core">1 Lõi NL</span>)</button><button class="pixel-btn gold" id="cryo-up">⛺ Nâng Cấp Kho</button></div>
         <div class="grid-cards" style="margin-top:8px">` +
         state.pets.map(pt => `<div class="card"><div class="card-title">[Lv.${pt.lv}] ${pt.name}</div><div class="card-sub">${pt.zoneId ? 'Ngoài bãi: ' + pt.zoneId : '❄️ Trong Viên Nang'}</div><button class="pixel-btn ${pt.zoneId ? 'danger' : 'green'}" data-cryop="${pt.uid}">${pt.zoneId ? 'Thu Đông Lạnh' : 'Thả Ra Cạnh Chủ'}</button></div>`).join('') + `</div>`;
       body.querySelector('#cryo-buy').onclick = () => {
-        if ((state.inv.alloy || 0) >= 3 && (state.inv.ice_crystal || 0) >= 2 && (state.inv.energy_core || 0) >= 1) {
-          state.inv.alloy -= 3; state.inv.ice_crystal -= 2; state.inv.energy_core -= 1; addItem('cryopod', 1);
+        if ((state.inv.alloy || 0) >= 6 && (state.inv.ice_crystal || 0) >= 6 && (state.inv.crystal || 0) >= 4 && (state.inv.energy_core || 0) >= 1) {
+          state.inv.alloy -= 6; if (state.inv.alloy <= 0) delete state.inv.alloy;
+          state.inv.ice_crystal -= 6; if (state.inv.ice_crystal <= 0) delete state.inv.ice_crystal;
+          state.inv.crystal -= 4; if (state.inv.crystal <= 0) delete state.inv.crystal;
+          state.inv.energy_core -= 1; if (state.inv.energy_core <= 0) delete state.inv.energy_core;
+          addItem('cryopod', 1);
           toast('❄️ Đã chế tạo 1 Viên Nang Đông Lạnh Cryopod!', 'good'); saveGame(true); openModal('cryo_depot');
-        } else toast('Thiếu nguyên liệu (3 Hợp Kim, 2 Tinh Thể Băng, 1 Lõi NL)!', 'bad');
+        } else toast('Thiếu nguyên liệu (6 Hợp Kim, 6 Tinh Thể Băng, 4 Pha Lê, 1 Lõi NL)!', 'bad');
       };
       body.querySelector('#cryo-up').onclick = () => openModal('camp');
       body.querySelectorAll('[data-cryop]').forEach(b => b.onclick = () => {

@@ -135,6 +135,7 @@
 
     for (let i = 0; i < recipes.length; i++) {
       const r = recipes[i];
+      if (!r || r.isAltRecipe) continue;
       const key = getRecipeKey(r);
       const spec = RECIPE_BALANCE_MAP[key];
       if (!spec) continue;
@@ -162,87 +163,49 @@
   // ========================================================================
   // PHẦN 2: ĐƯỜNG CONG CHI PHÍ NÂNG CẤP CÔNG TRÌNH LV.1 -> LV.10 (CHUẨN ARK)
   // ========================================================================
-  // Chi phí để nâng từ cấp `currentLv` lên `currentLv + 1` (1..9 -> 2..10)
-  // 5 Kỷ Nguyên vật liệu:
-  //   Lv.1->2: Gỗ & Đá thô
-  //   Lv.2->4: Đá tảng, Đá lửa, Quặng sắt
-  //   Lv.4->6: Thỏi sắt, Pha lê, Linh kiện thép
-  //   Lv.6->8: Hợp kim, Chip mạch, Dây dẫn quang
-  //   Lv.8->10: Hắc Diện Thạch, Tinh thể Nguyên tố, Lõi Quang Tử, Ngọc Trai Đen
+  // Chi phí để nâng từ cấp `currentLv` lên `currentLv + 1` (targetLv = 2..10, đồng bộ v2.5.7 với v194/v199)
   const BUILDING_SPECIALTY = {
-    tent:          { mid: 'hide',        high: 'crystal',     end: 'amber' },
-    forge:         { mid: 'sulfur',      high: 'lava_stone',  end: 'obsidian' },
-    workbench:     { mid: 'flint',       high: 'tech_scrap',  end: 'chip' },
-    incubator:     { mid: 'fiber',       high: 'amber',       end: 'red_crystal' },
-    vault:         { mid: 'granite',     high: 'iron_ingot',  end: 'obsidian' },
-    bio_hatchery:  { mid: 'resin',       high: 'amber',       end: 'blue_crystal' },
-    cryo_depot:    { mid: 'ice_crystal', high: 'crystal',     end: 'blue_crystal' },
-    mecha_foundry: { mid: 'tech_scrap',  high: 'optic_wire',  end: 'chip' },
-    beacon_tower:  { mid: 'crystal',     high: 'optic_wire',  end: 'element_crystal' }
+    tent:          { early: 'hide',     mid: 'crystal',     late: 'element_crystal' },
+    forge:         { early: 'flint',    mid: 'lava_stone',  late: 'obsidian' },
+    workbench:     { early: 'fiber',    mid: 'charcoal',    late: 'chip' },
+    alchemy_table: { early: 'berry',    mid: 'venom',       late: 'element_crystal' },
+    incubator:     { early: 'thatch',   mid: 'resin',       late: 'amber' },
+    vault:         { early: 'stone',    mid: 'limestone',   late: 'obsidian' },
+    bio_hatchery:  { early: 'berry',    mid: 'resin',       late: 'black_pearl' },
+    cryo_depot:    { early: 'hide',     mid: 'ice_crystal', late: 'energy_core' },
+    mecha_foundry: { early: 'iron_ore', mid: 'tech_scrap',  late: 'energy_core' },
+    beacon_tower:  { early: 'flint',    mid: 'granite',     late: 'element_crystal' }
   };
 
   function getCampUpgradeCost(buildingId, currentLv) {
-    const lv = Math.max(1, Math.min(9, Math.floor(currentLv || 1)));
-    const spec = BUILDING_SPECIALTY[buildingId] || BUILDING_SPECIALTY.tent;
+    const targetLv = Math.max(2, Math.min(10, Math.floor(currentLv || 1) + 1));
+    const sp = BUILDING_SPECIALTY[buildingId] || { early: 'fiber', mid: 'crystal', late: 'element_crystal' };
     const cost = {};
     const add = (id, n) => {
-      if (n <= 0) return;
+      if (!id || n <= 0) return;
       cost[id] = (cost[id] || 0) + Math.round(n);
     };
 
-    if (lv === 1) {
-      // Lv.1 -> Lv.2 (Era 1 Gỗ Tranh Gia Cố)
-      add('wood', 10);
-      add('stone', 8);
-      add('thatch', 8);
-    } else if (lv === 2) {
-      // Lv.2 -> Lv.3 (Era 2 Đá Tảng)
-      add('wood', 14);
-      add('stone', 16);
-      add('iron_ore', 5);
-    } else if (lv === 3) {
-      // Lv.3 -> Lv.4 (Era 2 Đá Rèn + Đặc Thù)
-      add('stone', 22);
-      add('iron_ingot', 5);
-      add(spec.mid, 6);
-    } else if (lv === 4) {
-      // Lv.4 -> Lv.5 (Era 3 Thép Công Nghiệp)
-      add('iron_ingot', 10);
-      add('stone', 20);
-      add(spec.mid, 8);
-      add('crystal', 4);
-    } else if (lv === 5) {
-      // Lv.5 -> Lv.6 (Era 3 Thép Đinh Tán & Ống Đồng)
-      add('iron_ingot', 14);
-      add('alloy', 4);
-      add(spec.high, 6);
-      add('oil', 4);
-    } else if (lv === 6) {
-      // Lv.6 -> Lv.7 (Era 4 Hợp Kim Titan)
-      add('alloy', 8);
-      add('iron_ingot', 12);
-      add('chip', 4);
-      add(spec.high, 8);
-    } else if (lv === 7) {
-      // Lv.7 -> Lv.8 (Era 4 Titan & Hologram)
-      add('alloy', 12);
-      add('chip', 6);
-      add('optic_wire', 4);
-      add('element_crystal', 4);
-    } else if (lv === 8) {
-      // Lv.8 -> Lv.9 (Era 5 Hắc Diện Thạch & Vàng Kim)
-      add('obsidian', 10);
-      add('alloy', 16);
-      add('element_crystal', 8);
-      add('energy_core', 2);
-      add(spec.end, 6);
+    if (targetLv === 2) {
+      add('wood', 25); add('stone', 20); add('fiber', 18); add(sp.early, 8);
+    } else if (targetLv === 3) {
+      add('wood', 40); add('stone', 35); add('hide', 18); add('iron_ingot', 10); add(sp.early, 14);
+    } else if (targetLv === 4) {
+      add('iron_ingot', 20); add('charcoal', 18); add('crystal', 12); add('wood', 35); add(sp.mid, 12);
+    } else if (targetLv === 5) {
+      add('iron_ingot', 28); add('alloy', 10); add('lava_stone', 14); add('charcoal', 22);
+      if (buildingId === 'vault') add('cement', 6);
+      add(sp.mid, 16);
+    } else if (targetLv === 6) {
+      add('iron_ingot', 36); add('alloy', 16); add('crystal', 18); add('oil', 15); add(sp.mid, 20);
+    } else if (targetLv === 7) {
+      add('alloy', 26); add('obsidian', 16); add('chip', 8); add('element_crystal', 10); add(sp.late, 14);
+    } else if (targetLv === 8) {
+      add('alloy', 38); add('obsidian', 24); add('chip', 14); add('energy_core', 4); add(sp.late, 20);
+    } else if (targetLv === 9) {
+      add('alloy', 52); add('obsidian', 32); add('energy_core', 7); add('element_crystal', 22); add('boss_tribute', 2); add(sp.late, 25);
     } else {
-      // Lv.9 -> Lv.10 (Era 5 Đỉnh Cao Lõi Aether)
-      add('obsidian', 16);
-      add('alloy', 22);
-      add('element_crystal', 12);
-      add('energy_core', 4);
-      add('black_pearl', 4);
+      add('alloy', 70); add('obsidian', 42); add('energy_core', 10); add('element_crystal', 35); add('black_pearl', 12); add('boss_tribute', 3); add(sp.late, 32);
     }
     return cost;
   }

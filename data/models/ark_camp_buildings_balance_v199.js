@@ -231,8 +231,9 @@
         const cryopodDiscountPct = Math.min(40, Math.round(t * 40));
         const factor = 1 - cryopodDiscountPct / 100;
         const cryopodCost = {
-          alloy: Math.max(1, Math.round(3 * factor)),
-          ice_crystal: Math.max(1, Math.round(2 * factor)),
+          alloy: Math.max(1, Math.round(6 * factor)),
+          ice_crystal: Math.max(1, Math.round(6 * factor)),
+          crystal: Math.max(1, Math.round(4 * factor)),
           energy_core: 1
         };
         return {
@@ -291,23 +292,23 @@
     };
 
     if (lv === 2) {
-      add('wood', 10); add('stone', 8); add('fiber', 6); add(sp.early, 4);
+      add('wood', 25); add('stone', 20); add('fiber', 18); add(sp.early, 8);
     } else if (lv === 3) {
-      add('wood', 16); add('stone', 14); add('hide', 6); add('iron_ingot', 4); add(sp.early, 6);
+      add('wood', 40); add('stone', 35); add('hide', 18); add('iron_ingot', 10); add(sp.early, 14);
     } else if (lv === 4) {
-      add('iron_ingot', 8); add('charcoal', 6); add('crystal', 4); add('wood', 14); add(sp.mid, 4);
+      add('iron_ingot', 20); add('charcoal', 18); add('crystal', 12); add('wood', 35); add(sp.mid, 12);
     } else if (lv === 5) {
-      add('iron_ingot', 12); add('alloy', 4); add('lava_stone', 5); add('charcoal', 8); add(sp.mid, 6);
+      add('iron_ingot', 28); add('alloy', 10); add('lava_stone', 14); add('charcoal', 22); if (buildingId === 'vault') add('cement', 6); add(sp.mid, 16);
     } else if (lv === 6) {
-      add('iron_ingot', 16); add('alloy', 7); add('crystal', 6); add('oil', 5); add(sp.mid, 8);
+      add('iron_ingot', 36); add('alloy', 16); add('crystal', 18); add('oil', 15); add(sp.mid, 20);
     } else if (lv === 7) {
-      add('alloy', 12); add('obsidian', 6); add('chip', 4); add('element_crystal', 4); add(sp.late, 5);
+      add('alloy', 26); add('obsidian', 16); add('chip', 8); add('element_crystal', 10); add(sp.late, 14);
     } else if (lv === 8) {
-      add('alloy', 18); add('obsidian', 10); add('chip', 7); add('energy_core', 2); add(sp.late, 8);
+      add('alloy', 38); add('obsidian', 24); add('chip', 14); add('energy_core', 4); add(sp.late, 20);
     } else if (lv === 9) {
-      add('alloy', 24); add('obsidian', 14); add('energy_core', 4); add('element_crystal', 10); add('boss_tribute', 1); add(sp.late, 10);
+      add('alloy', 52); add('obsidian', 32); add('energy_core', 7); add('element_crystal', 22); add('boss_tribute', 2); add(sp.late, 25);
     } else {
-      add('alloy', 32); add('obsidian', 18); add('energy_core', 6); add('element_crystal', 16); add('black_pearl', 5); add('boss_tribute', 1); add(sp.late, 12);
+      add('alloy', 70); add('obsidian', 42); add('energy_core', 10); add('element_crystal', 35); add('black_pearl', 12); add('boss_tribute', 3); add(sp.late, 32);
     }
     return cost;
   }
@@ -811,20 +812,22 @@
     const buyBtn = body.querySelector('#cryo-buy');
     if (buyBtn) {
       const c = st.cryopodCost;
-      buyBtn.textContent = `❄️ Chế 1 Cryopod (${c.alloy} Hợp Kim + ${c.ice_crystal} Tinh Thể Băng + ${c.energy_core} Lõi NL)${st.cryopodDiscountPct > 0 ? ` [-${st.cryopodDiscountPct}%]` : ''}`;
+      buyBtn.innerHTML = `❄️ Chế 1 Cryopod (<span data-item-tip="alloy">${c.alloy} Hợp Kim</span> + <span data-item-tip="ice_crystal">${c.ice_crystal} TT Băng</span> + <span data-item-tip="crystal">${c.crystal} Pha Lê</span> + <span data-item-tip="energy_core">${c.energy_core} Lõi NL</span>)${st.cryopodDiscountPct > 0 ? ` [-${st.cryopodDiscountPct}%]` : ''}`;
       buyBtn.onclick = (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
         if (!state || !state.inv) return;
-        const ok = (inv.alloy || 0) >= c.alloy && (inv.ice_crystal || 0) >= c.ice_crystal && (inv.energy_core || 0) >= c.energy_core;
+        const ok = (inv.alloy || 0) >= c.alloy && (inv.ice_crystal || 0) >= c.ice_crystal && (inv.crystal || 0) >= c.crystal && (inv.energy_core || 0) >= c.energy_core;
         if (!ok) {
-          showToast(`Thiếu nguyên liệu (${c.alloy} Hợp Kim, ${c.ice_crystal} Tinh Thể Băng, ${c.energy_core} Lõi NL)!`, 'bad');
+          showToast(`Thiếu nguyên liệu (${c.alloy} Hợp Kim, ${c.ice_crystal} Tinh Thể Băng, ${c.crystal} Pha Lê, ${c.energy_core} Lõi NL)!`, 'bad');
           return;
         }
-        state.inv.alloy -= c.alloy;
-        state.inv.ice_crystal -= c.ice_crystal;
-        state.inv.energy_core -= c.energy_core;
+        state.inv.alloy -= c.alloy; if (state.inv.alloy <= 0) delete state.inv.alloy;
+        state.inv.ice_crystal -= c.ice_crystal; if (state.inv.ice_crystal <= 0) delete state.inv.ice_crystal;
+        state.inv.crystal -= c.crystal; if (state.inv.crystal <= 0) delete state.inv.crystal;
+        state.inv.energy_core -= c.energy_core; if (state.inv.energy_core <= 0) delete state.inv.energy_core;
         state.inv.cryopod = (state.inv.cryopod || 0) + 1;
+        if (KNG.saveGameNow) KNG.saveGameNow();
         showToast(`❄️ Đã chế 1 Cryopod (Giảm giá -${st.cryopodDiscountPct}%)! Hiện có: ${state.inv.cryopod}`, 'good');
         if (titleEl) {
           titleEl.textContent = `❄️ Kho Đông Lạnh Cryo [Lv.${lv}/10] — Cryopod: ${state.inv.cryopod}`;
