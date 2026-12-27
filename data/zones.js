@@ -225,7 +225,7 @@ window.KNG.ZONES = {
   deep_ocean: {
     id: 'deep_ocean', code: 'Z8', name: 'Vùng Biển Sâu Thẳm', terrainStyle: 'ocean', scaleClass: 'grand', isOcean: true, canDive: true, isCave: false,
     width: 7400, height: 6800, targetPop: 52, subBiomes: ['Thềm San Hô', 'Biển Sâu', 'Vực Thẳm'],
-    mapPos: { x: 0.48, y: 0.92 },
+    mapPos: { x: 0.48, y: 0.86 },
     neighbors: { north: 'beach', south: null, east: 'abyssal_ocean', west: null },
     bg: '#10496b', bgAlt: '#0c3a57', ditherA: '#175a82', ditherB: '#082c42', pathColor: '#257091', waterColor: '#09344f',
     flora: ['rock'], elementBias: 'ice', weatherBias: 'storm', recommendedLv: 38, wildLvMin: 180, wildLvMax: 300,
@@ -330,7 +330,7 @@ window.KNG.ZONES = {
   abyssal_ocean: {
     id: 'abyssal_ocean', code: 'Z14', name: 'Đại Dương Sâu Thẳm', terrainStyle: 'abyssal_ocean', scaleClass: 'grand', isOcean: true, canDive: true, hasFish: true, isCave: false,
     width: 6400, height: 6200, targetPop: 48, subBiomes: ['Đảo Đá Nổi', 'Rãnh Vực Sâu', 'Nghĩa Địa Thủy Quái'],
-    mapPos: { x: 0.89, y: 0.92 },
+    mapPos: { x: 0.89, y: 0.86 },
     neighbors: { north: 'coral_coast', south: null, east: null, west: 'deep_ocean' },
     bg: '#0d3f5e', bgAlt: '#092e47', ditherA: '#135178', ditherB: '#062033', pathColor: '#257091', waterColor: '#072a42',
     flora: ['rock'], elementBias: 'ice', weatherBias: 'storm', recommendedLv: 44, wildLvMin: 180, wildLvMax: 340,
@@ -374,7 +374,7 @@ window.KNG.ZONES = {
     creatures: ['griffin', 'rock_drake', 'crystal_drake', 'allosaurus', 'trex', 'brachiosaurus', 'giganotosaurus', 'ankylosaurus', 'doedicurus', 'argentavis']
   },
   // 8 Underground Caves (6 legacy + 2 new v2.4.1)
-  cave_moss: { id: 'cave_moss', code: 'C1', name: 'Hang Rêu Cổ', terrainStyle: 'cave', isCave: true, width: 1400, height: 1100, targetPop: 10, mapPos: { x: 0.60, y: 0.35 }, bg: '#332e27', bgAlt: '#29251f', ditherA: '#423c32', ditherB: '#1f1c18', pathColor: '#6b5e4d', waterColor: '#246f80', flora: [], elementBias: 'poison', recommendedLv: 16, wildLvMin: 180, wildLvMax: 300, portals: [{ x: 600, y: 950, target: 'forest', tx: 4960, ty: 2360, label: 'Rời Hang Rêu Cổ' }], creatures: ['swamp_spider', 'compy', 'emperor_scorp'] },
+  cave_moss: { id: 'cave_moss', code: 'C1', name: 'Hang Rêu Cổ', terrainStyle: 'cave', isCave: true, width: 1400, height: 1100, targetPop: 10, mapPos: { x: 0.60, y: 0.28 }, bg: '#332e27', bgAlt: '#29251f', ditherA: '#423c32', ditherB: '#1f1c18', pathColor: '#6b5e4d', waterColor: '#246f80', flora: [], elementBias: 'poison', recommendedLv: 16, wildLvMin: 180, wildLvMax: 300, portals: [{ x: 600, y: 950, target: 'forest', tx: 4960, ty: 2360, label: 'Rời Hang Rêu Cổ' }], creatures: ['swamp_spider', 'compy', 'emperor_scorp'] },
   cave_poison: { id: 'cave_poison', code: 'C2', name: 'Hang Độc Chướng', terrainStyle: 'cave', isCave: true, width: 1400, height: 1100, targetPop: 10, mapPos: { x: 0.87, y: 0.37 }, bg: '#253328', bgAlt: '#1e2920', ditherA: '#314536', ditherB: '#161f18', pathColor: '#526b54', waterColor: '#3d8f4f', flora: [], elementBias: 'poison', recommendedLv: 28, wildLvMin: 180, wildLvMax: 300, portals: [{ x: 600, y: 950, target: 'swamp', tx: 4650, ty: 4020, label: 'Rời Hang Độc Chướng' }], creatures: ['swamp_spider', 'emperor_scorp', 'giant_frog'] },
   cave_mountain: { id: 'cave_mountain', code: 'C3', name: 'Hang Khoáng Sản', terrainStyle: 'cave', isCave: true, width: 1400, height: 1100, targetPop: 10, mapPos: { x: 0.36, y: 0.14 }, bg: '#3d3c3a', bgAlt: '#302f2d', ditherA: '#4f4e4b', ditherB: '#242322', pathColor: '#7a756c', waterColor: '#287a94', flora: ['alloy'], recommendedLv: 32, wildLvMin: 180, wildLvMax: 300, portals: [{ x: 560, y: 881, target: 'rocky_mountains', tx: 5100, ty: 3520, label: 'Rời Hang Khoáng Sản' }], creatures: ['cave_bear', 'ankylosaurus', 'emperor_scorp'] },
   cave_coral: { id: 'cave_coral', code: 'C4', name: 'Hang San Hô', terrainStyle: 'cave', isCave: true, width: 1400, height: 1100, targetPop: 10, mapPos: { x: 0.62, y: 0.75 }, bg: '#1b4759', bgAlt: '#153947', ditherA: '#245d73', ditherB: '#0f2b36', pathColor: '#4fa3b8', waterColor: '#136b8c', flora: [], elementBias: 'ice', recommendedLv: 30, wildLvMin: 180, wildLvMax: 300, portals: [{ x: 600, y: 950, target: 'tropical_islands', tx: 4850, ty: 2220, label: 'Rời Hang San Hô' }], creatures: ['electric_ray', 'megalodon', 'giant_turtle'] },

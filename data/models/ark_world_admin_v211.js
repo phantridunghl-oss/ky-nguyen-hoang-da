@@ -194,7 +194,21 @@
     const targetAfterSub = parts.slice(2).join(' ').trim();
 
     if (cmd === '/help' || cmd === '/lenh') {
-      pushChat('📖 Lệnh hỗ trợ: /admin (bật/tắt) • /admin off • /admins (xem danh sách) • /op <tên> (cấp quyền) • /deop <tên> (thu hồi) • /respawn 0|5|10 (luật hồi sinh).', 'sys');
+      pushChat('📖 Lệnh hỗ trợ: /admin (bật/tắt) • /admin off • /admins (xem danh sách) • /op <tên> (cấp quyền) • /deop <tên> (thu hồi) • /respawn 0|5|10 (luật hồi sinh) • /thuoctinh (chỉnh Thuộc Tính Thế Giới).', 'sys');
+      return true;
+    }
+
+    if (cmd === '/thuoctinh' || cmd === '/worldprops') {
+      if (!isWorldOwner()) {
+        pushChat('⛔ Chỉ Chủ Thế Giới mới có thể chỉnh Thuộc Tính Thế Giới!', 'sys');
+        return true;
+      }
+      const aw = KNG.ActiveWorld;
+      if (aw && KNG.WorldManagerV200 && typeof KNG.WorldManagerV200.openWorldPropsEditorModal === 'function') {
+        KNG.WorldManagerV200.openWorldPropsEditorModal({ username: getActiveUsername() }, aw);
+      } else {
+        pushChat('ℹ️ Trình chỉnh Thuộc Tính Thế Giới chưa sẵn sàng.', 'sys');
+      }
       return true;
     }
 
@@ -380,6 +394,7 @@
     version: VERSION,
     _installed: true,
     isWorldOwner,
+    canEditWorldConfig: isWorldOwner,
     getOwnerName,
     getWorldAdmins,
     canUseAdmin,

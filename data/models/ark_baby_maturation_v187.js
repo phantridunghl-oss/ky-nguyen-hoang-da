@@ -194,8 +194,9 @@
     const tier = Number(sp && sp.sizeTier) || 1;
     // Cân đối 3 - 5 - 8 phút tùy sizeTier cho trải nghiệm chăm thú tự nhiên
     const baseSec = tier >= 3 ? 480 : (tier === 2 ? 300 : 180);
-    const breedRate = (KNG.getWorldRates && Number(KNG.getWorldRates().breed)) || 1.0;
-    return Math.max(30, Math.round(baseSec / Math.max(0.25, breedRate)));
+    const wr = KNG.getWorldRates ? KNG.getWorldRates() : {};
+    const matureRate = Math.max(0.5, Number(wr.matureSpeed || wr.breed) || 1.0);
+    return Math.max(15, Math.round(baseSec / matureRate));
   }
 
   function getMaturationSpeedFactor(m) {
@@ -713,7 +714,12 @@
     pet.breedCd = Math.max(pet.breedCd || 0, 30);
 
     // 4. Tiến trình lớn lên liên tục theo thời gian thực (0.0 -> 1.0)
-    const matureSec = Math.max(60, Number(pet.matureSec) || getMatureSecForSpec(sp));
+    const wrLive = KNG.getWorldRates ? KNG.getWorldRates() : {};
+    const matureRateLive = Math.max(0.5, Number(wrLive.matureSpeed || wrLive.breed) || 1.0);
+    const tierLive = Number((sp && sp.sizeTier) || 1);
+    const baseMatureSec = tierLive >= 3 ? 480 : (tierLive === 2 ? 300 : 180);
+    const matureSec = Math.max(15, Math.round(baseMatureSec / matureRateLive));
+    pet.matureSec = matureSec;
     const prevStage = getMaturationStage(pet.maturation);
     const nextMat = clamp((pet.maturation || 0) + dt / matureSec, 0, 1.0);
     pet.maturation = nextMat;

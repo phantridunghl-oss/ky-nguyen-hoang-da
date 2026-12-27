@@ -12,36 +12,100 @@
   const WORLD_LIST_PREFIX = 'kng_worlds_v200_';
 
   const DEFAULT_RATES = {
+    // Tab 1 — Tiến Độ & Tài Nguyên
     exp: 1.0,
     harvest: 1.0,
-    tame: 1.0,
-    breed: 1.0,
-    wildDmg: 1.0,
+    resourceRespawn: 1.0,
+    smeltSpeed: 1.0,
+    craftSpeed: 1.0,
+    lootQuality: 1.0,
+    // Tab 2 — Chiến Đấu & Sinh Tồn
     playerDmg: 1.0,
-    drain: 1.0
+    tamedDmg: 1.0,
+    wildDmg: 1.0,
+    hungerDrain: 1.0,
+    staminaDrain: 1.0,
+    weightMult: 1.0,
+    durabilityDrain: 1.0,
+    // Tab 3 — Thuần Hóa & Sinh Sản
+    tame: 1.0,
+    hatchSpeed: 1.0,
+    matureSpeed: 1.0,
+    matingSpeed: 1.0,
+    mutationRate: 1.0,
+    torporDrain: 1.0,
+    // Tab 4 — Thế Giới & Quy Tắc
+    dinoCount: 1.0,
+    daySpeed: 1.0,
+    spoilTime: 1.0
   };
   const DEFAULT_SETTINGS = {
     wildMaxLevel: 500,
     keepInvOnDeath: true,
     harshWeather: true,
     worldEvents: true,
-    instantRespawn: false
+    instantRespawn: false,
+    wildFleeOnTorpor: true
   };
+  const RATE_DEFS = [
+    // Tab 1
+    { tab: 'prog', key: 'exp',             label: '📈 Hệ số EXP',                min: 0.2,  max: 10.0, step: 0.1 },
+    { tab: 'prog', key: 'harvest',         label: '🪓 Hệ số Thu Hoạch',          min: 0.2,  max: 10.0, step: 0.1 },
+    { tab: 'prog', key: 'resourceRespawn', label: '🌱 Tốc độ Hồi Tài Nguyên',    min: 0.2,  max: 5.0,  step: 0.1 },
+    { tab: 'prog', key: 'smeltSpeed',      label: '🔥 Tốc độ Nung Lò & Nấu Ăn',  min: 0.5,  max: 10.0, step: 0.1 },
+    { tab: 'prog', key: 'craftSpeed',      label: '⚒️ Tốc độ Chế Tạo',           min: 0.5,  max: 10.0, step: 0.1 },
+    { tab: 'prog', key: 'lootQuality',     label: '💎 Chất lượng / Rơi Đồ Hiếm', min: 0.5,  max: 5.0,  step: 0.1 },
+    // Tab 2
+    { tab: 'combat', key: 'playerDmg',       label: '⚔️ Sát thương Người Chơi',    min: 0.2, max: 5.0,  step: 0.05 },
+    { tab: 'combat', key: 'tamedDmg',        label: '🐾 Sát thương Thú Đã Thuần',  min: 0.2, max: 5.0,  step: 0.05 },
+    { tab: 'combat', key: 'wildDmg',         label: '🦖 Sát thương Quái Hoang Dã', min: 0.2, max: 5.0,  step: 0.05 },
+    { tab: 'combat', key: 'hungerDrain',     label: '🍖 Tốc độ Tụt Đói',           min: 0.0, max: 3.0,  step: 0.05, zeroLabel: '0.0x (Tắt)' },
+    { tab: 'combat', key: 'staminaDrain',    label: '⚡ Tốc độ Tụt Thể Lực',       min: 0.0, max: 3.0,  step: 0.05, zeroLabel: '0.0x (Tắt)' },
+    { tab: 'combat', key: 'weightMult',      label: '⚖️ Hệ số Tải Trọng Mang Vác', min: 0.5, max: 10.0, step: 0.1 },
+    { tab: 'combat', key: 'durabilityDrain', label: '🛡️ Độ Hao Mòn Trang Bị',      min: 0.0, max: 3.0,  step: 0.05, zeroLabel: '0.0x (Tắt)' },
+    // Tab 3
+    { tab: 'tame', key: 'tame',         label: '🍖 Tốc độ Thuần Hóa',        min: 0.5, max: 15.0, step: 0.1 },
+    { tab: 'tame', key: 'hatchSpeed',   label: '🥚 Tốc độ Ấp Trứng',         min: 0.5, max: 20.0, step: 0.1 },
+    { tab: 'tame', key: 'matureSpeed',  label: '🐣 Tốc độ Lớn Thú Non',      min: 0.5, max: 20.0, step: 0.1 },
+    { tab: 'tame', key: 'matingSpeed',  label: '💕 Tốc độ Hồi Phối Giống',   min: 0.5, max: 10.0, step: 0.1 },
+    { tab: 'tame', key: 'mutationRate', label: '🧬 Tỉ lệ Đột Biến Chỉ Số',   min: 0.5, max: 5.0,  step: 0.1 },
+    { tab: 'tame', key: 'torporDrain',  label: '💫 Tốc độ Hồi Choáng Quái',  min: 0.3, max: 3.0,  step: 0.05 },
+    // Tab 4
+    { tab: 'world', key: 'dinoCount', label: '🦕 Mật độ Sinh Vật Hoang Dã',   min: 0.4,  max: 2.5,  step: 0.1 },
+    { tab: 'world', key: 'daySpeed',  label: '☀️ Tốc độ Chu Kỳ Ngày / Đêm',   min: 0.25, max: 4.0,  step: 0.05 },
+    { tab: 'world', key: 'spoilTime', label: '🧊 Thời gian Bảo Quản Thức Ăn', min: 0.5,  max: 10.0, step: 0.1 }
+  ];
+  const PROP_TABS = [
+    { id: 'prog',   label: '⛏ Tiến Độ & TN' },
+    { id: 'combat', label: '⚔ Chiến Đấu & ST' },
+    { id: 'tame',   label: '🥚 Thuần & Sinh Sản' },
+    { id: 'world',  label: '🌍 Thế Giới & Luật' }
+  ];
   const PRESETS = {
     relaxed: {
       id: 'relaxed', label: 'Thư Giãn',
-      rates: { exp: 2.0, harvest: 2.0, tame: 2.5, breed: 2.5, wildDmg: 0.7, playerDmg: 1.3, drain: 0.7 },
-      settings: { wildMaxLevel: 300, keepInvOnDeath: true, harshWeather: false, worldEvents: true, instantRespawn: true }
+      rates: {
+        exp: 2.0, harvest: 2.0, resourceRespawn: 2.0, smeltSpeed: 2.5, craftSpeed: 2.5, lootQuality: 1.5,
+        playerDmg: 1.3, tamedDmg: 1.3, wildDmg: 0.7, hungerDrain: 0.6, staminaDrain: 0.6, weightMult: 2.0, durabilityDrain: 0.5,
+        tame: 3.0, hatchSpeed: 3.0, matureSpeed: 3.0, matingSpeed: 2.5, mutationRate: 1.5, torporDrain: 0.75,
+        dinoCount: 1.0, daySpeed: 1.0, spoilTime: 2.0
+      },
+      settings: { wildMaxLevel: 300, keepInvOnDeath: true, harshWeather: false, worldEvents: true, instantRespawn: true, wildFleeOnTorpor: true }
     },
     standard: {
       id: 'standard', label: 'Chuẩn',
-      rates: { exp: 1.0, harvest: 1.0, tame: 1.0, breed: 1.0, wildDmg: 1.0, playerDmg: 1.0, drain: 1.0 },
-      settings: { wildMaxLevel: 500, keepInvOnDeath: true, harshWeather: true, worldEvents: true, instantRespawn: false }
+      rates: Object.assign({}, DEFAULT_RATES),
+      settings: Object.assign({}, DEFAULT_SETTINGS)
     },
     challenge: {
       id: 'challenge', label: 'Thử Thách',
-      rates: { exp: 0.8, harvest: 0.8, tame: 0.8, breed: 1.0, wildDmg: 1.5, playerDmg: 0.85, drain: 1.35 },
-      settings: { wildMaxLevel: 500, keepInvOnDeath: false, harshWeather: true, worldEvents: true, instantRespawn: false }
+      rates: {
+        exp: 0.8, harvest: 0.8, resourceRespawn: 0.8, smeltSpeed: 0.85, craftSpeed: 0.9, lootQuality: 1.2,
+        playerDmg: 0.85, tamedDmg: 0.85, wildDmg: 1.5, hungerDrain: 1.35, staminaDrain: 1.3, weightMult: 0.85, durabilityDrain: 1.35,
+        tame: 0.8, hatchSpeed: 1.0, matureSpeed: 1.0, matingSpeed: 0.85, mutationRate: 1.0, torporDrain: 1.3,
+        dinoCount: 1.25, daySpeed: 1.0, spoilTime: 0.75
+      },
+      settings: { wildMaxLevel: 500, keepInvOnDeath: false, harshWeather: true, worldEvents: true, instantRespawn: false, wildFleeOnTorpor: true }
     },
     custom: {
       id: 'custom', label: 'Tùy Chỉnh',
@@ -51,7 +115,7 @@
   };
   // Tương thích ngược tên preset cũ
   const PRESET_ALIASES = { normal: 'standard', casual: 'relaxed', hardcore: 'challenge' };
-  const ALLOWED_WILD_CAPS = [150, 300, 450, 500];
+  const ALLOWED_WILD_CAPS = [150, 300, 450, 500, 750, 1000];
   const HERO_ICONS = { hunter: '🏹', beastmaster: '🐾', engineer: '⚙️', vanguard: '🛡️' };
   const HERO_ROLES = {
     hunter: 'Cung thủ / Bắn tỉa linh hoạt',
@@ -69,15 +133,24 @@
   function normalizeRates(raw, presetId) {
     const pr = getPresetDef(presetId);
     const src = (raw && typeof raw === 'object') ? raw : {};
-    return {
-      exp: clampNum(src.exp, 0.5, 5.0, pr.rates.exp),
-      harvest: clampNum(src.harvest, 0.5, 5.0, pr.rates.harvest),
-      tame: clampNum(src.tame, 0.5, 5.0, pr.rates.tame),
-      breed: clampNum(src.breed, 0.5, 5.0, pr.rates.breed),
-      wildDmg: clampNum(src.wildDmg, 0.5, 2.5, pr.rates.wildDmg),
-      playerDmg: clampNum(src.playerDmg, 0.5, 2.5, pr.rates.playerDmg),
-      drain: clampNum(src.drain, 0.5, 2.0, pr.rates.drain)
-    };
+    const out = {};
+    const legacyBreed = Number.isFinite(Number(src.breed)) ? Number(src.breed) : undefined;
+    const legacyDrain = Number.isFinite(Number(src.drain)) ? Number(src.drain) : undefined;
+    const legacyPlayerDmg = Number.isFinite(Number(src.playerDmg)) ? Number(src.playerDmg) : undefined;
+    RATE_DEFS.forEach(d => {
+      let v = src[d.key];
+      if (v === undefined || v === null || !Number.isFinite(Number(v))) {
+        if (d.key === 'tamedDmg' && legacyPlayerDmg !== undefined) v = legacyPlayerDmg;
+        else if ((d.key === 'hungerDrain' || d.key === 'staminaDrain') && legacyDrain !== undefined) v = legacyDrain;
+        else if ((d.key === 'hatchSpeed' || d.key === 'matureSpeed' || d.key === 'matingSpeed') && legacyBreed !== undefined) v = legacyBreed;
+        else v = pr.rates[d.key] !== undefined ? pr.rates[d.key] : DEFAULT_RATES[d.key];
+      }
+      out[d.key] = clampNum(v, d.min, d.max, pr.rates[d.key] !== undefined ? pr.rates[d.key] : DEFAULT_RATES[d.key]);
+    });
+    // Alias tương thích ngược cho code cũ
+    out.breed = out.hatchSpeed;
+    out.drain = out.hungerDrain;
+    return out;
   }
 
   function normalizeSettings(raw, presetId, fallbackRespawnDelay) {
@@ -90,7 +163,8 @@
       keepInvOnDeath: typeof src.keepInvOnDeath === 'boolean' ? src.keepInvOnDeath : pr.settings.keepInvOnDeath,
       harshWeather: typeof src.harshWeather === 'boolean' ? src.harshWeather : pr.settings.harshWeather,
       worldEvents: typeof src.worldEvents === 'boolean' ? src.worldEvents : pr.settings.worldEvents,
-      instantRespawn: typeof src.instantRespawn === 'boolean' ? src.instantRespawn : (fallbackRespawnDelay === 0 ? true : pr.settings.instantRespawn)
+      instantRespawn: typeof src.instantRespawn === 'boolean' ? src.instantRespawn : (fallbackRespawnDelay === 0 ? true : pr.settings.instantRespawn),
+      wildFleeOnTorpor: typeof src.wildFleeOnTorpor === 'boolean' ? src.wildFleeOnTorpor : (pr.settings.wildFleeOnTorpor !== undefined ? pr.settings.wildFleeOnTorpor : true)
     };
   }
 
@@ -517,17 +591,20 @@
 
     const newId = genWorldId();
     const newSaveKey = `kng_save_${clean}__sp_${newId}`;
-    const copy = {
+    const copy = normalizeWorldConfig({
       id: newId,
       name: `${src.name} (Bản sao)`.slice(0, 52),
       mode: 'single',
       saveKey: newSaveKey,
       roomCode: '',
-      preset: src.preset || 'normal',
-      rates: Object.assign({ exp: 1, harvest: 1, tame: 1 }, src.rates || {}),
+      preset: src.preset || 'standard',
+      rates: Object.assign({}, DEFAULT_RATES, src.rates || {}),
+      settings: Object.assign({}, DEFAULT_SETTINGS, src.settings || {}),
+      worldAdmins: sanitizeAdminList(src.worldAdmins),
+      respawnDelaySec: normalizeRespawnDelay(src.respawnDelaySec, 0),
       createdAt: Date.now(),
       lastPlayedAt: Date.now()
-    };
+    });
 
     if (ls) {
       const raw = safeStorageGet(ls, src.saveKey);
@@ -582,8 +659,9 @@
         name: world.name,
         mode: world.mode,
         roomCode: world.roomCode || '',
-        preset: world.preset || 'normal',
-        rates: Object.assign({ exp: 1, harvest: 1, tame: 1 }, world.rates || {}),
+        preset: world.preset || 'standard',
+        rates: normalizeRates(world.rates, world.preset),
+        settings: normalizeSettings(world.settings, world.preset, world.respawnDelaySec),
         worldAdmins: sanitizeAdminList(world.worldAdmins),
         respawnDelaySec: normalizeRespawnDelay(world.respawnDelaySec, world.mode === 'single' ? 0 : 5),
         createdAt: world.createdAt || Date.now(),
@@ -650,23 +728,21 @@
     }
 
     const ratesSrc = (meta.rates && typeof meta.rates === 'object') ? meta.rates : preset.rates;
-    const world = {
+    const settingsSrc = (meta.settings && typeof meta.settings === 'object') ? meta.settings : preset.settings;
+    const world = normalizeWorldConfig({
       id: newId,
       name: `${baseName} (Khôi Phục)`.slice(0, 52),
       mode: isHost ? 'multi_host' : 'single',
       saveKey: newSaveKey,
       roomCode: isHost ? genRoomCode() : '',
       preset: preset.id,
-      rates: {
-        exp: Number(ratesSrc.exp) > 0 ? Number(ratesSrc.exp) : preset.rates.exp,
-        harvest: Number(ratesSrc.harvest) > 0 ? Number(ratesSrc.harvest) : preset.rates.harvest,
-        tame: Number(ratesSrc.tame) > 0 ? Number(ratesSrc.tame) : preset.rates.tame
-      },
+      rates: normalizeRates(ratesSrc, preset.id),
+      settings: normalizeSettings(settingsSrc, preset.id, isHost ? 5 : 0),
       worldAdmins: sanitizeAdminList(meta.worldAdmins),
       respawnDelaySec: normalizeRespawnDelay(meta.respawnDelaySec, isHost ? 5 : 0),
       createdAt: Date.now(),
       lastPlayedAt: Number(meta.lastPlayedAt) || 0
-    };
+    });
 
     const list = loadWorlds(clean);
     list.unshift(world);
@@ -1128,11 +1204,55 @@
         background: rgba(24, 92, 126, 0.85);
         color: #fff;
       }
+      .v200-prop-tabs {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 5px;
+        margin: 8px 0;
+      }
+      .v200-prop-tab {
+        min-height: 34px;
+        padding: 5px 6px;
+        border-radius: 6px;
+        border: 1px solid #38587b;
+        background: rgba(15, 25, 42, 0.92);
+        color: #b7d2ee;
+        font-size: 11px;
+        font-weight: 800;
+        cursor: pointer;
+        touch-action: manipulation;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .v200-prop-tab.active {
+        border-color: #ffd35c;
+        background: linear-gradient(180deg, rgba(66, 56, 24, 0.95), rgba(40, 34, 14, 0.95));
+        color: #fff3c4;
+      }
+      .v200-prop-pane { display: none; }
+      .v200-prop-pane.active { display: block; }
       .v200-sliders-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-        gap: 7px 12px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px 14px;
         margin-top: 6px;
+      }
+      @media (max-width: 520px) and (orientation: portrait) {
+        .v200-sliders-grid { grid-template-columns: 1fr; }
+        .v200-prop-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      }
+      .v200-reset-btn {
+        min-height: 34px;
+        padding: 5px 10px;
+        font-size: 11px;
+        font-weight: 800;
+        border-radius: 6px;
+        border: 1px solid #f59e0b;
+        background: rgba(120, 53, 15, 0.72);
+        color: #fde68a;
+        cursor: pointer;
+        touch-action: manipulation;
       }
       .v200-slider-item {
         display: flex;
@@ -1259,35 +1379,33 @@
     return ov;
   }
 
+  function fmtRateVal(val, def) {
+    const n = Number(val);
+    if (def && def.zeroLabel && n <= 0.001) return def.zeroLabel;
+    return `${n.toFixed(2).replace(/\.00$/, '.0').replace(/(\.\d)0$/, '$1')}x`;
+  }
+
   function buildWorldPropsFormHtml(prefix, cfg, openByDefault) {
     const presetId = (cfg && PRESETS[cfg.preset]) ? cfg.preset : 'standard';
     const r = normalizeRates(cfg && cfg.rates, presetId);
     const s = normalizeSettings(cfg && cfg.settings, presetId);
-    const sliderRow = (key, label, min, max, step, val) => `
+    const sliderRow = (d) => `
       <div class="v200-slider-item">
-        <label><span>${label}</span><b id="${prefix}-val-${key}" style="color:#7ef2ff">${Number(val).toFixed(2).replace(/\.00$/, '.0')}x</b></label>
-        <input type="range" id="${prefix}-r-${key}" min="${min}" max="${max}" step="${step}" value="${val}">
+        <label><span>${d.label}</span><b id="${prefix}-val-${d.key}" style="color:#7ef2ff">${fmtRateVal(r[d.key], d)}</b></label>
+        <input type="range" id="${prefix}-r-${d.key}" min="${d.min}" max="${d.max}" step="${d.step}" value="${r[d.key]}">
       </div>`;
-    return `
-      <details class="v200-props-wrap" ${openByDefault ? 'open' : ''}>
-        <summary>⚙ Thuộc Tính Hoạt Động Thế Giới (${escHtml(getPresetDef(presetId).label)}) — nhấn để mở/thu gọn</summary>
-        <div class="v200-preset-row" data-pre-wrap="${prefix}">
-          ${['relaxed', 'standard', 'challenge', 'custom'].map(pid =>
-            `<button type="button" class="v200-preset-btn ${presetId === pid ? 'active' : ''}" data-pre-id="${pid}">${PRESETS[pid].label}</button>`
-          ).join('')}
-        </div>
-        <div class="v200-sliders-grid">
-          ${sliderRow('exp', '📈 Hệ số EXP', 0.5, 5.0, 0.1, r.exp)}
-          ${sliderRow('harvest', '🪓 Hệ số Thu hoạch', 0.5, 5.0, 0.1, r.harvest)}
-          ${sliderRow('tame', '🍖 Tốc độ Thuần hóa', 0.5, 5.0, 0.1, r.tame)}
-          ${sliderRow('breed', '🥚 Ấp trứng & Trưởng thành', 0.5, 5.0, 0.1, r.breed)}
-          ${sliderRow('wildDmg', '🦖 Sát thương Quái hoang', 0.5, 2.5, 0.05, r.wildDmg)}
-          ${sliderRow('playerDmg', '⚔️ Sát thương Người/Thú', 0.5, 2.5, 0.05, r.playerDmg)}
-          ${sliderRow('drain', '🍗 Tốc độ đói & thể lực', 0.5, 2.0, 0.05, r.drain)}
-        </div>
+    const paneHtml = (tabId) => {
+      const items = RATE_DEFS.filter(d => d.tab === tabId).map(sliderRow).join('');
+      if (tabId !== 'world') {
+        return `<div class="v200-prop-pane ${tabId === 'prog' ? 'active' : ''}" data-prop-pane="${prefix}:${tabId}">
+          <div class="v200-sliders-grid">${items}</div>
+        </div>`;
+      }
+      return `<div class="v200-prop-pane" data-prop-pane="${prefix}:world">
+        <div class="v200-sliders-grid">${items}</div>
         <div class="v200-cap-row">
-          <span>👑 Trần cấp quái tối đa:</span>
-          <select id="${prefix}-s-wildMaxLevel" class="v200-select" style="flex:0 0 120px;min-width:100px">
+          <span>👑 Trần cấp quái hoang dã:</span>
+          <select id="${prefix}-s-wildMaxLevel" class="v200-select" style="flex:0 0 130px;min-width:110px">
             ${ALLOWED_WILD_CAPS.map(c => `<option value="${c}" ${s.wildMaxLevel === c ? 'selected' : ''}>Lv.${c}</option>`).join('')}
           </select>
         </div>
@@ -1296,7 +1414,25 @@
           <label class="v200-toggle"><input type="checkbox" id="${prefix}-s-harshWeather" ${s.harshWeather ? 'checked' : ''}> ⛈ Thời tiết khắc nghiệt</label>
           <label class="v200-toggle"><input type="checkbox" id="${prefix}-s-worldEvents" ${s.worldEvents ? 'checked' : ''}> 🌕 Sự kiện Thế Giới</label>
           <label class="v200-toggle"><input type="checkbox" id="${prefix}-s-instantRespawn" ${s.instantRespawn ? 'checked' : ''}> ⚡ Hồi sinh tức thì</label>
+          <label class="v200-toggle"><input type="checkbox" id="${prefix}-s-wildFleeOnTorpor" ${s.wildFleeOnTorpor ? 'checked' : ''}> 💫 Thú bỏ chạy khi sắp xỉu</label>
         </div>
+      </div>`;
+    };
+    return `
+      <details class="v200-props-wrap" ${openByDefault ? 'open' : ''}>
+        <summary>⚙ Thuộc Tính Thế Giới (${escHtml(getPresetDef(presetId).label)}) — nhấn để mở/thu gọn</summary>
+        <div class="v200-preset-row" data-pre-wrap="${prefix}">
+          ${['relaxed', 'standard', 'challenge', 'custom'].map(pid =>
+            `<button type="button" class="v200-preset-btn ${presetId === pid ? 'active' : ''}" data-pre-id="${pid}">${PRESETS[pid].label}</button>`
+          ).join('')}
+          <button type="button" class="v200-reset-btn" id="${prefix}-reset-defaults">↺ Đặt lại mặc định</button>
+        </div>
+        <div class="v200-prop-tabs" data-ptabs="${prefix}">
+          ${PROP_TABS.map((t, ti) =>
+            `<button type="button" class="v200-prop-tab ${ti === 0 ? 'active' : ''}" data-ptab="${t.id}">${t.label}</button>`
+          ).join('')}
+        </div>
+        ${PROP_TABS.map(t => paneHtml(t.id)).join('')}
       </details>`;
   }
 
@@ -1312,23 +1448,18 @@
     const activePre = container.querySelector(`[data-pre-wrap="${prefix}"] .v200-preset-btn.active`);
     const capEl = container.querySelector(`#${prefix}-s-wildMaxLevel`);
     const presetId = activePre ? activePre.dataset.preId : 'standard';
+    const rawRates = {};
+    RATE_DEFS.forEach(d => { rawRates[d.key] = num(d.key, DEFAULT_RATES[d.key]); });
     return {
       preset: presetId,
-      rates: normalizeRates({
-        exp: num('exp', 1),
-        harvest: num('harvest', 1),
-        tame: num('tame', 1),
-        breed: num('breed', 1),
-        wildDmg: num('wildDmg', 1),
-        playerDmg: num('playerDmg', 1),
-        drain: num('drain', 1)
-      }, presetId),
+      rates: normalizeRates(rawRates, presetId),
       settings: normalizeSettings({
         wildMaxLevel: capEl ? Number(capEl.value) : 500,
         keepInvOnDeath: chk('keepInvOnDeath', true),
         harshWeather: chk('harshWeather', true),
         worldEvents: chk('worldEvents', true),
-        instantRespawn: chk('instantRespawn', false)
+        instantRespawn: chk('instantRespawn', false),
+        wildFleeOnTorpor: chk('wildFleeOnTorpor', true)
       }, presetId)
     };
   }
@@ -1339,20 +1470,21 @@
     const sumEl = wrap.closest('details') && wrap.closest('details').querySelector('summary');
     const setActivePreset = (pid) => {
       wrap.querySelectorAll('.v200-preset-btn').forEach(b => b.classList.toggle('active', b.dataset.preId === pid));
-      if (sumEl) sumEl.textContent = `⚙ Thuộc Tính Hoạt Động Thế Giới (${getPresetDef(pid).label}) — nhấn để mở/thu gọn`;
+      if (sumEl) sumEl.textContent = `⚙ Thuộc Tính Thế Giới (${getPresetDef(pid).label}) — nhấn để mở/thu gọn`;
     };
     const applyPresetValues = (pid) => {
       const pr = PRESETS[pid];
       if (!pr || pid === 'custom') return;
-      Object.keys(pr.rates).forEach(k => {
-        const el = container.querySelector(`#${prefix}-r-${k}`);
-        const lbl = container.querySelector(`#${prefix}-val-${k}`);
-        if (el) el.value = pr.rates[k];
-        if (lbl) lbl.textContent = `${Number(pr.rates[k]).toFixed(2).replace(/\.00$/, '.0')}x`;
+      RATE_DEFS.forEach(d => {
+        const val = pr.rates[d.key] !== undefined ? pr.rates[d.key] : DEFAULT_RATES[d.key];
+        const el = container.querySelector(`#${prefix}-r-${d.key}`);
+        const lbl = container.querySelector(`#${prefix}-val-${d.key}`);
+        if (el) el.value = val;
+        if (lbl) lbl.textContent = fmtRateVal(val, d);
       });
       const capEl = container.querySelector(`#${prefix}-s-wildMaxLevel`);
       if (capEl) capEl.value = pr.settings.wildMaxLevel;
-      ['keepInvOnDeath', 'harshWeather', 'worldEvents', 'instantRespawn'].forEach(k => {
+      ['keepInvOnDeath', 'harshWeather', 'worldEvents', 'instantRespawn', 'wildFleeOnTorpor'].forEach(k => {
         const el = container.querySelector(`#${prefix}-s-${k}`);
         if (el) el.checked = !!pr.settings[k];
       });
@@ -1364,17 +1496,37 @@
         applyPresetValues(pid);
       };
     });
-    Object.keys(DEFAULT_RATES).forEach(k => {
-      const el = container.querySelector(`#${prefix}-r-${k}`);
-      const lbl = container.querySelector(`#${prefix}-val-${k}`);
+    const resetBtn = container.querySelector(`#${prefix}-reset-defaults`);
+    if (resetBtn) {
+      resetBtn.onclick = () => {
+        setActivePreset('standard');
+        applyPresetValues('standard');
+        showMiniToast('↺ Đã đặt lại toàn bộ Thuộc Tính Thế Giới về mặc định (Chuẩn)!', 'info');
+      };
+    }
+    const tabsWrap = container.querySelector(`[data-ptabs="${prefix}"]`);
+    if (tabsWrap) {
+      tabsWrap.querySelectorAll('[data-ptab]').forEach(btn => {
+        btn.onclick = () => {
+          const tid = btn.dataset.ptab;
+          tabsWrap.querySelectorAll('[data-ptab]').forEach(b => b.classList.toggle('active', b.dataset.ptab === tid));
+          container.querySelectorAll(`[data-prop-pane^="${prefix}:"]`).forEach(p => {
+            p.classList.toggle('active', p.dataset.propPane === `${prefix}:${tid}`);
+          });
+        };
+      });
+    }
+    RATE_DEFS.forEach(d => {
+      const el = container.querySelector(`#${prefix}-r-${d.key}`);
+      const lbl = container.querySelector(`#${prefix}-val-${d.key}`);
       if (el) {
         el.oninput = () => {
-          if (lbl) lbl.textContent = `${Number(el.value).toFixed(2).replace(/\.00$/, '.0')}x`;
+          if (lbl) lbl.textContent = fmtRateVal(el.value, d);
           setActivePreset('custom');
         };
       }
     });
-    ['wildMaxLevel', 'keepInvOnDeath', 'harshWeather', 'worldEvents', 'instantRespawn'].forEach(k => {
+    ['wildMaxLevel', 'keepInvOnDeath', 'harshWeather', 'worldEvents', 'instantRespawn', 'wildFleeOnTorpor'].forEach(k => {
       const el = container.querySelector(`#${prefix}-s-${k}`);
       if (el) el.onchange = () => setActivePreset('custom');
     });
@@ -1385,6 +1537,7 @@
     injectStyles();
     const old = document.getElementById('v200-props-modal');
     if (old) old.remove();
+    const acc = account || _currentAccount || (KNG.ActiveWorld ? { username: KNG.ActiveWorld.username || 'guest' } : { username: 'guest' });
     const modal = document.createElement('div');
     modal.id = 'v200-props-modal';
     modal.className = 'v200-submodal';
@@ -1407,10 +1560,21 @@
     modal.querySelector('#v200-pm-cancel').onclick = close;
     modal.querySelector('#v200-pm-save').onclick = () => {
       const cfg = readWorldPropsForm(modal, 'v200edit');
-      updateWorldConfig(account.username, world.id, cfg);
+      const updated = updateWorldConfig(acc.username, world.id, cfg);
+      if (updated && KNG.ActiveWorld && KNG.ActiveWorld.id === world.id) {
+        if (KNG.ActiveWorld.mode === 'multi_host' && KNG.MP && typeof KNG.MP.sendWorldRulesSync === 'function') {
+          KNG.MP.sendWorldRulesSync({ respawnDelaySec: updated.respawnDelaySec, rates: updated.rates, settings: updated.settings });
+        }
+        if (typeof KNG.onWorldConfigUpdated === 'function') {
+          try { KNG.onWorldConfigUpdated(updated); } catch (_) {}
+        }
+      }
       showMiniToast(`✅ Đã lưu thuộc tính thế giới "${world.name}" (${getPresetDef(cfg.preset).label})!`, 'good');
       close();
-      renderWorldOverlay(account);
+      const wo = document.getElementById('v200-world-overlay');
+      if (wo && !wo.classList.contains('hidden')) {
+        renderWorldOverlay(acc);
+      }
     };
   }
 
@@ -1884,8 +2048,8 @@
     if (aw.mode === 'single') {
       badge.className = '';
       badge.textContent = `🏕️ Chơi Đơn • ${aw.name}`;
-      badge.title = 'Đang ở chế độ Chơi Đơn (Offline 100%)';
-      badge.onclick = null;
+      badge.title = 'Nhấn để mở Thuộc Tính Thế Giới';
+      badge.onclick = () => openWorldPropsEditorModal({ username: aw.username || 'guest' }, aw);
     } else {
       badge.className = 'is-multi';
       badge.textContent = `🌐 Phòng: ${aw.roomCode} (${aw.mode === 'multi_host' ? 'HOST' : 'JOIN'})`;
@@ -1907,7 +2071,18 @@
       if (!isSettings || body.querySelector('#v200-switch-world-btn')) return;
 
       const wrap = document.createElement('div');
-      wrap.style.cssText = 'margin-top:10px;padding-top:8px;border-top:1px solid rgba(90,130,175,0.35);display:flex;justify-content:center;';
+      wrap.style.cssText = 'margin-top:10px;padding-top:8px;border-top:1px solid rgba(90,130,175,0.35);display:flex;flex-wrap:wrap;gap:8px;justify-content:center;';
+      const aw = KNG.ActiveWorld;
+      const canEditProps = !aw || aw.mode === 'single' || aw.mode === 'multi_host' || (KNG.ArkWorldAdminV211 && typeof KNG.ArkWorldAdminV211.isWorldOwner === 'function' && KNG.ArkWorldAdminV211.isWorldOwner());
+      if (canEditProps && aw) {
+        const propsBtn = document.createElement('button');
+        propsBtn.type = 'button';
+        propsBtn.id = 'v200-in-game-props-btn';
+        propsBtn.className = 'pixel-btn gold';
+        propsBtn.textContent = '⚙ Thuộc Tính Thế Giới';
+        propsBtn.onclick = () => openWorldPropsEditorModal({ username: aw.username || 'guest' }, aw);
+        wrap.appendChild(propsBtn);
+      }
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.id = 'v200-switch-world-btn';

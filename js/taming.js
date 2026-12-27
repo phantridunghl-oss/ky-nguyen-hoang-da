@@ -206,7 +206,8 @@ window.KNG = window.KNG || {};
     const wPts = (player && player.stats && player.stats.weight) || 0;
     const lv = (player && player.lv) || 1;
     const perPt = lv >= 100 ? 12 : 10;
-    return 100 + wPts * perPt;
+    const wMult = (window.KNG.getWorldRates && Number(window.KNG.getWorldRates().weightMult)) || 1.0;
+    return Math.max(10, Math.round((100 + wPts * perPt) * Math.max(0.5, wMult)));
   };
 
   T.ensurePetInventory = function(pet, spec) {
@@ -225,7 +226,8 @@ window.KNG = window.KNG || {};
     if (req <= 0) return { added: 0, full: false };
     const unitW = T.getItemWeight(itemId) * T.getWeightReductionFactor(pet.creatureId, itemId);
     const curW = T.getInvWeight(pet.inv, pet.creatureId);
-    const rem = Math.max(0, pet.maxWeight - curW);
+    const effMaxW = window.KNG.getEffectivePetMaxWeight ? window.KNG.getEffectivePetMaxWeight(pet) : (pet.maxWeight || 250);
+    const rem = Math.max(0, effMaxW - curW);
     const canFit = unitW > 0 ? Math.floor((rem + 0.001) / unitW) : req;
     const added = Math.min(req, Math.max(0, canFit));
     if (added > 0) pet.inv[itemId] = (pet.inv[itemId] || 0) + added;
@@ -459,15 +461,21 @@ window.KNG = window.KNG || {};
   T.getBreedingTimers = function(spec) {
     const t = (spec && spec.sizeTier) || 1;
     const isDodo = spec && spec.id === 'dodo';
-    const breedRate = Math.max(0.25, (window.KNG.getWorldRates && Number(window.KNG.getWorldRates().breed)) || 1.0);
+    const wr = window.KNG.getWorldRates ? window.KNG.getWorldRates() : {};
+    const hatchRate = Math.max(0.5, Number(wr.hatchSpeed || wr.breed) || 1.0);
+    const matureRate = Math.max(0.5, Number(wr.matureSpeed || wr.breed) || 1.0);
+    const mateRate = Math.max(0.5, Number(wr.matingSpeed || wr.breed) || 1.0);
     const rawInc = t >= 3 ? 210 : t === 2 ? 120 : 60;
     const rawMat = t >= 3 ? 480 : t === 2 ? 300 : 180;
+    const rawMate = t >= 3 ? 45 : t === 2 ? 28 : 18;
+    const rawCd = t >= 3 ? 480 : t === 2 ? 270 : 150;
+    const rawUnfert = isDodo ? (110 + Math.random() * 30) : (t >= 3 ? (360 + Math.random() * 120) : t === 2 ? (270 + Math.random() * 90) : (180 + Math.random() * 60));
     return {
-      matingSec: t >= 3 ? 45 : t === 2 ? 28 : 18,
-      cooldownSec: t >= 3 ? 480 : t === 2 ? 270 : 150,
-      incubateSec: Math.max(10, Math.round(rawInc / breedRate)),
-      matureSec: Math.max(30, Math.round(rawMat / breedRate)),
-      unfertInterval: isDodo ? (110 + Math.random() * 30) : (t >= 3 ? (360 + Math.random() * 120) : t === 2 ? (270 + Math.random() * 90) : (180 + Math.random() * 60))
+      matingSec: Math.max(4, Math.round(rawMate / mateRate)),
+      cooldownSec: Math.max(15, Math.round(rawCd / mateRate)),
+      incubateSec: Math.max(5, Math.round(rawInc / hatchRate)),
+      matureSec: Math.max(15, Math.round(rawMat / matureRate)),
+      unfertInterval: Math.max(30, rawUnfert / mateRate)
     };
   };
 

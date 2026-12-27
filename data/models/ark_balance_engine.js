@@ -819,10 +819,9 @@
       W.getTorporDrainRate = function (creature) {
         const sp = (creature && (creature.spec || (KNG.CREATURE_MAP && KNG.CREATURE_MAP[creature.creatureId]))) || null;
         const lv = Number((creature && (creature.lv ?? creature.level)) || 1);
-        if (sp && KNG.getCreatureTorporDrain) {
-          return KNG.getCreatureTorporDrain(sp, lv);
-        }
-        return Math.max(1.2, 2.0 + lv * 0.015);
+        const mult = (KNG.getWorldRates && Number(KNG.getWorldRates().torporDrain)) || 1.0;
+        const base = (sp && KNG.getCreatureTorporDrain) ? KNG.getCreatureTorporDrain(sp, lv) : Math.max(1.2, 2.0 + lv * 0.015);
+        return Math.max(0.3, base * mult);
       };
     }
 

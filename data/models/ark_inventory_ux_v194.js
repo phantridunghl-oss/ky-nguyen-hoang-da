@@ -335,7 +335,8 @@
       };
     }
     const petInvW = (T && typeof T.getInvWeight === 'function') ? Number(T.getInvWeight(pet.inv, pet.creatureId) || 0) : 0;
-    const maxW = Math.max(1, round1(pet.maxWeight || 200));
+    const rawMaxW = (typeof KNG.getEffectivePetMaxWeight === 'function') ? KNG.getEffectivePetMaxWeight(pet) : (pet.maxWeight || 200);
+    const maxW = Math.max(1, round1(rawMaxW));
     const totW = round1(petInvW);
     return {
       petInvWeight: totW,
@@ -555,7 +556,8 @@
     else if (containerKey === 'vault' || modalType === 'vault') { mult = 20; envTag = ' (x20 Rương)'; }
     else if (containerKey && containerKey.startsWith('station:')) { mult = 8; envTag = ' (x8 Kho Trạm)'; }
 
-    const totalSec = baseSec * mult;
+    const spoilMult = (KNG.getWorldRates && Number(KNG.getWorldRates().spoilTime)) || 1.0;
+    const totalSec = Math.max(10, Math.round(baseSec * mult * spoilMult));
     const anchorKey = `${containerKey || 'player'}|${itemId}`;
     const now = Date.now();
     if (!_spoilAnchors[anchorKey] || _spoilAnchors[anchorKey].totalSec !== totalSec) {
@@ -797,6 +799,10 @@
 
   function executeTransfer(sel, qtyMode, ctx) {
     if (!sel || sel.kind !== 'item' || !ctx || !ctx.hasTarget || !ctx.targetInv || !_liveState) return false;
+    if (sel.src === 'player' && typeof KNG.isPinnedOnHotbar === 'function' && KNG.isPinnedOnHotbar(sel.id, sel.kind)) {
+      showToast('📌 Vật phẩm đang gắn trên Thanh Công Cụ — hãy tháo khỏi Thanh Công Cụ trước khi chuyển!', 'bad');
+      return false;
+    }
     const st = _liveState;
     const fromIsPlayer = sel.src === 'player';
     const fromInv = fromIsPlayer ? st.inv : ctx.targetInv;
@@ -882,6 +888,7 @@
     const itemsMap = KNG.ITEMS || {};
     let totalMoved = 0;
     let anyFull = false;
+    let skippedPinned = 0;
 
     const ids = Object.keys(st.inv || {}).filter(id => {
       const q = Number(st.inv[id]) || 0;
@@ -891,6 +898,10 @@
         ? 'use' : (it.type === 'saddle' || it.type === 'gear' || it.type === 'tool') ? 'eq' : 'mat';
       if (filter !== 'all' && cat !== filter) return false;
       if (searchVal && !(it.name || id).toLowerCase().includes(searchVal) && !id.toLowerCase().includes(searchVal)) return false;
+      if (typeof KNG.isPinnedOnHotbar === 'function' && KNG.isPinnedOnHotbar(id, 'item')) {
+        skippedPinned++;
+        return false;
+      }
       return true;
     });
 
@@ -906,8 +917,10 @@
     reconcileSplitsForInv(ctx.targetKey || 'target', ctx.targetInv);
     _selected = null;
 
-    if (anyFull) showToast(`Đã chuyển ${totalMoved} vật phẩm (kho đích đầy tải trọng, giữ lại phần dư)!`, 'info');
-    else if (totalMoved > 0) showToast(`📦 Đã chuyển tất cả (${totalMoved} vật phẩm) sang ${ctx.targetLabel || 'kho đích'}!`, 'good');
+    const pinNote = skippedPinned > 0 ? ` (Đã giữ lại ${skippedPinned} vật phẩm đang gắn trên Thanh Công Cụ)` : '';
+    if (anyFull) showToast(`Đã chuyển ${totalMoved} vật phẩm (kho đích đầy tải trọng, giữ lại phần dư)!${pinNote}`, 'info');
+    else if (totalMoved > 0) showToast(`📦 Đã chuyển tất cả (${totalMoved} vật phẩm) sang ${ctx.targetLabel || 'kho đích'}!${pinNote}`, 'good');
+    else if (skippedPinned > 0) showToast(`📌 Đã giữ lại ${skippedPinned} vật phẩm đang gắn trên Thanh Công Cụ.`, 'info');
     else showToast('Không có vật phẩm nào chuyển được.', 'info');
 
     // Kích hoạt refresh sạch thông qua nút sort/tab hoặc tái dựng DOM
@@ -1353,7 +1366,9 @@
       const dV = KNG.ArkDurabilityV226;
       const durHtml = (dV && (s.kind === 'weapon' || s.kind === 'armor')) ? dV.renderDurBarHtml(s.kind, s.id, _liveState) : '';
       const brCls = (dV && (s.kind === 'weapon' || s.kind === 'armor') && dV.isBroken(s.kind, s.id, _liveState)) ? 'is-broken' : '';
-      out.push(`<div class="ark-item-cell has-item ${isSel ? 'sel selected v194-selected' : ''} ${catCls} ${rarCls} ${enhCls} ${brCls}"
+      const isHbPinned = srcTag === 'player' && typeof KNG.isPinnedOnHotbar === 'function' && KNG.isPinnedOnHotbar(s.id, s.kind);
+      const pinCls = isHbPinned ? 'is-hb-pinned' : '';
+      out.push(`<div class="ark-item-cell has-item ${isSel ? 'sel selected v194-selected' : ''} ${catCls} ${rarCls} ${enhCls} ${brCls} ${pinCls}"
         data-v194-cell="1"
         data-v194-src="${srcTag}"
         data-v194-token="${escHtml(s.token)}"
@@ -1367,8 +1382,9 @@
         data-drag-token="${escHtml(s.token)}"
         data-drag-id="${escHtml(s.id)}"
         data-drag-qty="${s.qty}"
-        title="${escHtml(s.name)}${s.qty > 1 ? ' x' + s.qty : ''} (${fmtNum(s.wt)}kg${redTag})">
+        title="${escHtml(s.name)}${s.qty > 1 ? ' x' + s.qty : ''} (${fmtNum(s.wt)}kg${redTag})${isHbPinned ? ' • 📌 Đang gắn trên Thanh Công Cụ' : ''}">
         <span class="wt">${s.wt > 0 ? fmtNum(s.wt) + 'kg' : ''}</span>
+        ${isHbPinned ? '<span class="v194-hb-pin" title="Đang gắn trên Thanh Công Cụ">📌</span>' : ''}
         <span class="ic">${getIconHTML(s.id, s.icon, 26, s.rarity)}</span>
         ${s.qty > 1 ? `<span class="qt">x${s.qty}</span>` : ''}
         ${s.enhLv > 0 ? `<span class="en">+${s.enhLv}</span>` : ''}
@@ -1447,13 +1463,20 @@
       btns.push('<button type="button" class="pixel-btn v194-act-btn" data-v194-act="split_one">✂ Tách 1</button>');
       btns.push('<button type="button" class="pixel-btn v194-act-btn" data-v194-act="split_half">½ Tách đôi</button>');
     }
+    const isPinned = _selected.src === 'player' && typeof KNG.isPinnedOnHotbar === 'function' && KNG.isPinnedOnHotbar(_selected.id, _selected.kind);
     if (detail.canTransfer) {
       const dirArrow = _selected.src === 'player' ? '→' : '←';
-      btns.push(`<button type="button" class="pixel-btn cyan v194-act-btn" data-v194-act="xfer_one">${dirArrow} Chuyển 1</button>`);
-      btns.push(`<button type="button" class="pixel-btn cyan v194-act-btn" data-v194-act="xfer_all">${dirArrow} Chuyển cả stack (T)</button>`);
+      const pinCls = isPinned ? ' v194-btn-pinned' : '';
+      const pinTip = isPinned ? ' title="📌 Đang gắn trên Thanh Công Cụ — hãy tháo khỏi Thanh Công Cụ trước khi chuyển!"' : '';
+      btns.push(`<button type="button" class="pixel-btn cyan v194-act-btn${pinCls}" data-v194-act="xfer_one"${pinTip}>${dirArrow} Chuyển 1</button>`);
+      btns.push(`<button type="button" class="pixel-btn cyan v194-act-btn${pinCls}" data-v194-act="xfer_all"${pinTip}>${dirArrow} Chuyển cả stack (T)</button>`);
     }
     if (_selected.src === 'player' && _selected.token) {
-      btns.push('<button type="button" class="pixel-btn v194-act-btn" data-v194-act="hotbar" title="Gắn nhanh ra Hotbar">＋HB</button>');
+      if (isPinned) {
+        btns.push('<button type="button" class="pixel-btn danger v194-act-btn" data-v194-act="unpin_hotbar" title="Tháo khỏi Thanh Công Cụ">✖ Tháo HB</button>');
+      } else {
+        btns.push('<button type="button" class="pixel-btn v194-act-btn" data-v194-act="hotbar" title="Gắn nhanh ra Hotbar">＋HB</button>');
+      }
     }
     if (detail.durInfo && !detail.durInfo.infinite && detail.durInfo.cur < detail.durInfo.max) {
       btns.push(`<button type="button" class="pixel-btn ${detail.canRepHere && detail.canAffRep ? 'green' : ''} v194-act-btn" data-v194-act="repair" ${detail.canRepHere && detail.canAffRep ? '' : 'disabled'}>🔧 Sửa</button>`);
@@ -1539,7 +1562,25 @@
         } else if (act === 'hotbar') {
           if (typeof _capturedDropHandlers.onDropHotbar === 'function') {
             _capturedDropHandlers.onDropHotbar(-1, { src: 'player', id: _selected.id, token: _selected.token, qty: _selected.qty });
+            upgradeModalDom(body);
+            renderInspectorPanel(body, detectModalContext(body));
           }
+        } else if (act === 'unpin_hotbar') {
+          let removed = false;
+          if (typeof KNG.unpinFromHotbar === 'function') {
+            removed = KNG.unpinFromHotbar(_selected.id, _selected.kind);
+          } else if (_liveState && Array.isArray(_liveState.hotbar)) {
+            for (let hi = 0; hi < _liveState.hotbar.length; hi++) {
+              const s = _liveState.hotbar[hi];
+              if (s && s.id === _selected.id && (!s.kind || s.kind === _selected.kind || (_selected.kind === 'item' && s.kind === 'place'))) {
+                _liveState.hotbar[hi] = null;
+                removed = true;
+              }
+            }
+          }
+          if (removed) showToast('📌 Đã tháo khỏi Thanh Công Cụ!', 'good');
+          upgradeModalDom(body);
+          renderInspectorPanel(body, detectModalContext(body));
         } else if (act === 'repair') {
           if (KNG.ArkDurabilityV226 && (_selected.kind === 'weapon' || _selected.kind === 'armor')) {
             const repCtx = (KNG._durabilityHooks && KNG._durabilityHooks.getCurrentModal && KNG._durabilityHooks.getCurrentModal()) || 'bag';
@@ -2331,6 +2372,22 @@
         touch-action: pan-x pan-y;
         user-select: none;
         -webkit-user-select: none;
+      }
+      .v194-hb-pin {
+        position: absolute;
+        top: 1px;
+        right: 2px;
+        font-size: 9px;
+        line-height: 1;
+        pointer-events: none;
+        z-index: 4;
+      }
+      .ark-item-cell.is-hb-pinned {
+        border-color: rgba(255, 211, 92, 0.72);
+      }
+      .v194-btn-pinned {
+        opacity: 0.55;
+        border-style: dashed !important;
       }
       #v194-drag-ghost {
         position: fixed;

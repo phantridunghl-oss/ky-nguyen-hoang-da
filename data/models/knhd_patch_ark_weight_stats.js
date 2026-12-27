@@ -364,7 +364,9 @@
     const petInvWeight = pet ? getInvWeightWithRules(pet.inv, pet) : 0;
     const riderWeight = isMounted ? getPlayerTotalWeightARK(player, playerInv) : 0;
     const totalWeight = Math.round((petInvWeight + riderWeight) * 10) / 10;
-    const maxWeight = Math.max(1, Number((pet && pet.maxWeight) || 250));
+    const baseMaxW = Math.max(1, Number((pet && pet.maxWeight) || 250));
+    const wMult = (global.KNG && global.KNG.getWorldRates && Number(global.KNG.getWorldRates().weightMult)) || 1.0;
+    const maxWeight = Math.max(1, Math.round(baseMaxW * Math.max(0.5, wMult)));
     return {
       petInvWeight,
       riderWeight,
@@ -379,7 +381,8 @@
   // =========================================================================
   function getTorporDrainRate(creature) {
     const lv = Number((creature && (creature.lv ?? creature.level)) || 1);
-    return Math.max(1.2, 1.8 + lv * 0.012);
+    const mult = (global.KNG && global.KNG.getWorldRates && Number(global.KNG.getWorldRates().torporDrain)) || 1.0;
+    return Math.max(0.3, Math.max(1.2, 1.8 + lv * 0.012) * mult);
   }
 
   function getTorporWakeupSeconds(creature) {
@@ -472,7 +475,11 @@
     creature.maxFood = maxF;
     let curF = creature.food !== undefined ? Number(creature.food) : maxF;
 
-    const drainRate = o.sleeping ? 0.45 : o.healing ? 0.65 : o.moving ? 0.30 : 0.12;
+    const baseDrainRate = o.sleeping ? 0.45 : o.healing ? 0.65 : o.moving ? 0.30 : 0.12;
+    const hDrain = (global.KNG && global.KNG.getWorldRates && Number.isFinite(Number(global.KNG.getWorldRates().hungerDrain)))
+      ? Number(global.KNG.getWorldRates().hungerDrain)
+      : 1.0;
+    const drainRate = baseDrainRate * hDrain;
     curF = Math.max(0, curF - drainRate * step);
     creature.food = curF;
 

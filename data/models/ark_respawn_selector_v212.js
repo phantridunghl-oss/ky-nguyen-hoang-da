@@ -172,8 +172,18 @@
 
     KNG.onWorldRulesSync = function v212WorldRulesSync(payload) {
       if (!payload || typeof payload !== 'object') return;
-      _remoteRespawnDelaySec = normalizeDelay(payload.respawnDelaySec, 5);
-      pushChat(`⚙️ Chủ Phòng đã đặt thời gian chờ hồi sinh: ${_remoteRespawnDelaySec === 0 ? 'Tức thì (0s)' : _remoteRespawnDelaySec + ' giây'}.`, 'sys');
+      if (payload.respawnDelaySec !== undefined) {
+        _remoteRespawnDelaySec = normalizeDelay(payload.respawnDelaySec, 5);
+        pushChat(`⚙️ Chủ Phòng đã đặt thời gian chờ hồi sinh: ${_remoteRespawnDelaySec === 0 ? 'Tức thì (0s)' : _remoteRespawnDelaySec + ' giây'}.`, 'sys');
+      }
+      if (KNG.ActiveWorld && (payload.rates || payload.settings)) {
+        if (payload.rates && typeof payload.rates === 'object') KNG.ActiveWorld.rates = Object.assign({}, payload.rates);
+        if (payload.settings && typeof payload.settings === 'object') KNG.ActiveWorld.settings = Object.assign({}, payload.settings);
+        if (typeof KNG.onWorldConfigUpdated === 'function') {
+          try { KNG.onWorldConfigUpdated(KNG.ActiveWorld); } catch (_) {}
+        }
+        pushChat('⚙️ Chủ Phòng đã cập nhật Thuộc Tính Thế Giới.', 'sys');
+      }
     };
   }
 

@@ -131,7 +131,11 @@
     if (!state || !id) return null;
     const max = getMaxDurability(kind, id, state);
     if (max <= 0) return null;
-    const loss = Math.max(0, Number(amount) || 0);
+    const wDurDrain = (KNG.getWorldRates && Number.isFinite(Number(KNG.getWorldRates().durabilityDrain)))
+      ? Number(KNG.getWorldRates().durabilityDrain)
+      : 1.0;
+    if (wDurDrain <= 0) return getDurability(kind, id, state);
+    const loss = Math.max(0, (Number(amount) || 0) * wDurDrain);
     if (loss <= 0) return getDurability(kind, id, state);
 
     const store = ensureStore(state);

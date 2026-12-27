@@ -47,24 +47,55 @@
   let activeEnhTab = 'upgrade', selectedEnhKey = '';
   let adminUnlocked = false, currentModal = null, gmTab = 'player';
   let statAllocMult = 1, showResetConfirm = false;
-  const GAME_VERSION = '2.3.11';
-  const DEFAULT_WORLD_RATES = { exp: 1.0, harvest: 1.0, tame: 1.0, breed: 1.0, wildDmg: 1.0, playerDmg: 1.0, drain: 1.0 };
-  const DEFAULT_WORLD_SETTINGS = { wildMaxLevel: 500, keepInvOnDeath: true, harshWeather: true, worldEvents: true, instantRespawn: false };
+  const GAME_VERSION = '2.4.2';
+  const DEFAULT_WORLD_RATES = {
+    exp: 1.0, harvest: 1.0, resourceRespawn: 1.0, smeltSpeed: 1.0, craftSpeed: 1.0, lootQuality: 1.0,
+    playerDmg: 1.0, tamedDmg: 1.0, wildDmg: 1.0, hungerDrain: 1.0, staminaDrain: 1.0, weightMult: 1.0, durabilityDrain: 1.0,
+    tame: 1.0, hatchSpeed: 1.0, matureSpeed: 1.0, matingSpeed: 1.0, mutationRate: 1.0, torporDrain: 1.0,
+    dinoCount: 1.0, daySpeed: 1.0, spoilTime: 1.0
+  };
+  const DEFAULT_WORLD_SETTINGS = {
+    wildMaxLevel: 500, keepInvOnDeath: true, harshWeather: true, worldEvents: true, instantRespawn: false, wildFleeOnTorpor: true
+  };
   function getWorldRates() {
     const aw = window.KNG && window.KNG.ActiveWorld;
     const src = (aw && aw.rates && typeof aw.rates === 'object') ? aw.rates : {};
-    const num = (k, lo, hi) => {
-      const n = Number(src[k]);
+    const num = (k, lo, hi, fb) => {
+      const raw = src[k];
+      const n = Number(raw !== undefined && raw !== null ? raw : fb);
       return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : DEFAULT_WORLD_RATES[k];
     };
+    const legBreed = Number.isFinite(Number(src.breed)) ? Number(src.breed) : undefined;
+    const legDrain = Number.isFinite(Number(src.drain)) ? Number(src.drain) : undefined;
+    const legPDmg = Number.isFinite(Number(src.playerDmg)) ? Number(src.playerDmg) : undefined;
+    const hatchSpeed = num('hatchSpeed', 0.5, 20.0, legBreed);
+    const hungerDrain = num('hungerDrain', 0.0, 3.0, legDrain);
     return {
-      exp: num('exp', 0.5, 5.0),
-      harvest: num('harvest', 0.5, 5.0),
-      tame: num('tame', 0.5, 5.0),
-      breed: num('breed', 0.5, 5.0),
-      wildDmg: num('wildDmg', 0.5, 2.5),
-      playerDmg: num('playerDmg', 0.5, 2.5),
-      drain: num('drain', 0.5, 2.0)
+      exp: num('exp', 0.2, 10.0),
+      harvest: num('harvest', 0.2, 10.0),
+      resourceRespawn: num('resourceRespawn', 0.2, 5.0),
+      smeltSpeed: num('smeltSpeed', 0.5, 10.0),
+      craftSpeed: num('craftSpeed', 0.5, 10.0),
+      lootQuality: num('lootQuality', 0.5, 5.0),
+      playerDmg: num('playerDmg', 0.2, 5.0),
+      tamedDmg: num('tamedDmg', 0.2, 5.0, legPDmg),
+      wildDmg: num('wildDmg', 0.2, 5.0),
+      hungerDrain,
+      staminaDrain: num('staminaDrain', 0.0, 3.0, legDrain),
+      weightMult: num('weightMult', 0.5, 10.0),
+      durabilityDrain: num('durabilityDrain', 0.0, 3.0),
+      tame: num('tame', 0.5, 15.0),
+      hatchSpeed,
+      matureSpeed: num('matureSpeed', 0.5, 20.0, legBreed),
+      matingSpeed: num('matingSpeed', 0.5, 10.0, legBreed),
+      mutationRate: num('mutationRate', 0.5, 5.0),
+      torporDrain: num('torporDrain', 0.3, 3.0),
+      dinoCount: num('dinoCount', 0.4, 2.5),
+      daySpeed: num('daySpeed', 0.25, 4.0),
+      spoilTime: num('spoilTime', 0.5, 10.0),
+      // Alias tương thích ngược
+      breed: hatchSpeed,
+      drain: hungerDrain
     };
   }
   function getWorldSettings() {
@@ -72,15 +103,23 @@
     const src = (aw && aw.settings && typeof aw.settings === 'object') ? aw.settings : {};
     const cap = Number(src.wildMaxLevel);
     return {
-      wildMaxLevel: [150, 300, 450, 500].includes(cap) ? cap : DEFAULT_WORLD_SETTINGS.wildMaxLevel,
+      wildMaxLevel: [150, 300, 450, 500, 750, 1000].includes(cap) ? cap : DEFAULT_WORLD_SETTINGS.wildMaxLevel,
       keepInvOnDeath: typeof src.keepInvOnDeath === 'boolean' ? src.keepInvOnDeath : DEFAULT_WORLD_SETTINGS.keepInvOnDeath,
       harshWeather: typeof src.harshWeather === 'boolean' ? src.harshWeather : DEFAULT_WORLD_SETTINGS.harshWeather,
       worldEvents: typeof src.worldEvents === 'boolean' ? src.worldEvents : DEFAULT_WORLD_SETTINGS.worldEvents,
-      instantRespawn: typeof src.instantRespawn === 'boolean' ? src.instantRespawn : DEFAULT_WORLD_SETTINGS.instantRespawn
+      instantRespawn: typeof src.instantRespawn === 'boolean' ? src.instantRespawn : DEFAULT_WORLD_SETTINGS.instantRespawn,
+      wildFleeOnTorpor: typeof src.wildFleeOnTorpor === 'boolean' ? src.wildFleeOnTorpor : DEFAULT_WORLD_SETTINGS.wildFleeOnTorpor
     };
+  }
+  function getEffectivePetMaxWeight(pet) {
+    return Math.max(1, Math.round(Number((pet && pet.maxWeight) || 250) * getWorldRates().weightMult));
   }
   window.KNG.getWorldRates = getWorldRates;
   window.KNG.getWorldSettings = getWorldSettings;
+  window.KNG.getEffectivePetMaxWeight = getEffectivePetMaxWeight;
+  window.KNG.onWorldConfigUpdated = () => {
+    try { recalcStats(); updateHUD(); } catch (_) {}
+  };
 
   const CLOSE_SKILL_PATTERNS = new Set([
     'cone_breath', 'aoe_pulse', 'predator_pounce', 'barrel_roll', 'physics_charge',
@@ -703,7 +742,8 @@
     return (window.KNG.RARITIES || []).find(r => r.id === rid) || { id: 'common', name: 'Thô sơ', color: '#e6e8ec', mult: 1.0 };
   }
   function rollRarity(minIdx) {
-    const r = Math.random();
+    const q = Math.max(0.5, getWorldRates().lootQuality || 1.0);
+    const r = Math.pow(Math.random(), 1 / q);
     const arr = window.KNG.RARITIES;
     const idx = r > 0.96 ? 4 : r > 0.86 ? 3 : r > 0.65 ? 2 : r > 0.35 ? 1 : 0;
     return arr[Math.max(minIdx || 0, idx)];
@@ -1996,15 +2036,16 @@
     const dx = state.player.x + Math.cos(ang) * 34;
     const dy = state.player.y + Math.sin(ang) * 34;
     const near = state.droppedItems.find(b => b && b.zoneId === state.zoneId && Math.hypot(b.x - dx, b.y - dy) <= 48);
+    const spoilMs = Math.round(300000 * Math.max(0.5, getWorldRates().spoilTime));
     if (near) {
       near.items[itemId] = (near.items[itemId] || 0) + amt;
-      near.expiresAt = Date.now() + 300000;
+      near.expiresAt = Date.now() + spoilMs;
       delete near.itemId;
     } else {
       state.droppedItems.push({
         id: 'drop_' + Date.now() + '_' + Math.floor(Math.random() * 999),
         zoneId: state.zoneId, x: Math.round(dx), y: Math.round(dy),
-        itemId, items: { [itemId]: amt }, expiresAt: Date.now() + 300000
+        itemId, items: { [itemId]: amt }, expiresAt: Date.now() + spoilMs
       });
     }
     const nm = (window.KNG.ITEMS[itemId] && window.KNG.ITEMS[itemId].name) || itemId;
@@ -2040,7 +2081,7 @@
     const playerMult = 1 + cPts * 0.20;
     const stLv = (state.campLevels && state.campLevels[stationId || 'workbench']) || 1;
     const stationMult = 1 + Math.max(0, stLv - 1) * 0.18;
-    return playerMult * stationMult;
+    return playerMult * stationMult * getWorldRates().craftSpeed;
   }
   function getStationInv(stationId) {
     if (!state.stationInv) state.stationInv = {};
@@ -2151,9 +2192,10 @@
   // ===== v2.4.0: SMELTER ENGINE (BACKGROUND TIME + FUEL) =====
   function getSmelterSpeedFactor() {
     const forgeLv = (state.campLevels && state.campLevels.forge) || 1;
-    return 1 + Math.max(0, forgeLv - 1) * 0.15;
+    return (1 + Math.max(0, forgeLv - 1) * 0.15) * getWorldRates().smeltSpeed;
   }
   function loadSmelterFuel(itemId, qty) {
+    if (isPinnedOnHotbar(itemId, 'item')) { toast(HOTBAR_PINNED_MSG, 'bad'); return false; }
     const fuels = window.KNG.SMELTER_FUELS || {};
     if (!fuels[itemId]) return false;
     const have = Math.floor(Number(state.inv[itemId]) || 0);
@@ -2172,13 +2214,19 @@
   }
   function quickLoadSmelterFuel() {
     const pref = ['charcoal', 'wood', 'thatch', 'ancient_wood', 'oil', 'gasoline'];
+    let skippedPinned = 0;
     for (let i = 0; i < pref.length; i++) {
       const k = pref[i];
       if ((state.inv[k] || 0) > 0) {
+        if (isPinnedOnHotbar(k, 'item')) { skippedPinned++; continue; }
         return loadSmelterFuel(k, Math.min(5, state.inv[k]));
       }
     }
-    toast('Trong túi không có Gỗ, Than Củi, Rơm, Dầu hoặc Xăng để đốt lò!', 'bad');
+    if (skippedPinned > 0) {
+      toast(`📌 Đã giữ lại ${skippedPinned} vật phẩm đang gắn trên Thanh Công Cụ.`, 'info');
+    } else {
+      toast('Trong túi không có Gỗ, Than Củi, Rơm, Dầu hoặc Xăng để đốt lò!', 'bad');
+    }
     return false;
   }
   function consumeNextSmelterFuelUnit() {
@@ -2515,6 +2563,30 @@
       }
     }
   }
+
+  const HOTBAR_PINNED_MSG = '📌 Vật phẩm đang gắn trên Thanh Công Cụ — hãy tháo khỏi Thanh Công Cụ trước khi chuyển!';
+  function isPinnedOnHotbar(id, kind) {
+    if (!id || !state || !Array.isArray(state.hotbar)) return false;
+    return state.hotbar.some(s => s && s.id === id && (!kind || s.kind === kind || (kind === 'item' && s.kind === 'place')));
+  }
+  function unpinFromHotbar(id, kind) {
+    if (!id || !state || !Array.isArray(state.hotbar)) return false;
+    let removed = false;
+    for (let i = 0; i < state.hotbar.length; i++) {
+      const s = state.hotbar[i];
+      if (s && s.id === id && (!kind || s.kind === kind || (kind === 'item' && s.kind === 'place'))) {
+        state.hotbar[i] = null;
+        removed = true;
+      }
+    }
+    if (removed) {
+      saveGame(true);
+      updateHUD();
+    }
+    return removed;
+  }
+  window.KNG.isPinnedOnHotbar = isPinnedOnHotbar;
+  window.KNG.unpinFromHotbar = unpinFromHotbar;
 
   function assignTokenToHotbar(token, targetIdx) {
     if (!_v151 || !token) return false;
@@ -2873,6 +2945,11 @@
       const tInv = getTargetInvFn();
       const xferQty = payload.splitHalf ? undefined : (payload.qty || 'all');
       if (zone === 'target' && payload.src === 'player') {
+        const pKind = payload.token && payload.token.startsWith('w:') ? 'weapon' : payload.token && payload.token.startsWith('a:') ? 'armor' : 'item';
+        if (isPinnedOnHotbar(payload.id, pKind)) {
+          toast(HOTBAR_PINNED_MSG, 'bad');
+          return;
+        }
         const res = safeMove
           ? safeMove(state.inv, tInv, payload.id, xferQty, { splitHalf: !!payload.splitHalf, targetMaxWeight: targetMaxW, targetCreatureId })
           : window.KNG.Taming.transferItem(state.inv, tInv, payload.id, xferQty || 'all', targetMaxW, targetCreatureId);
@@ -3001,6 +3078,11 @@
         const id = el.dataset.pcell;
         arkSelectedItem = id; arkSelectedSrc = 'player';
         if (getTargetInvFn) {
+          if (isPinnedOnHotbar(id, 'item')) {
+            toast(HOTBAR_PINNED_MSG, 'bad');
+            refreshFn();
+            return;
+          }
           const tInv = getTargetInvFn();
           const res = window.KNG.Taming.transferItem(state.inv, tInv, id, arkTransferMult, targetMaxW, targetCreatureId);
           if (res.full) toast('Kho đích không đủ tải trọng!', 'bad');
@@ -3037,6 +3119,10 @@
           const tInv = getTargetInvFn();
           const xferQty = payload.splitHalf ? undefined : (payload.qty || 'all');
           if (zone === 'target' && payload.src === 'player') {
+            if (isPinnedOnHotbar(payload.id, 'item')) {
+              toast(HOTBAR_PINNED_MSG, 'bad');
+              return;
+            }
             safeMove(state.inv, tInv, payload.id, xferQty, { splitHalf: !!payload.splitHalf, targetMaxWeight: targetMaxW, targetCreatureId });
             saveGame(true); refreshFn();
           } else if (zone === 'player' && payload.src === 'target') {
@@ -3373,7 +3459,7 @@
       if ((isTr && canTree) || (isRk && canRock) || (isCharge && isSoftBush)) {
         pr.hp = 0;
         pr.falling = { t: 0, dur: 0.25, dir: actor.x <= pr.x ? 1 : -1 };
-        pr.regrowAt = state.time + 90 + Math.random() * 30;
+        pr.regrowAt = state.time + (90 + Math.random() * 30) / Math.max(0.2, getWorldRates().resourceRespawn);
         broke++;
         const chipCol = isRk ? '#9aa5b4' : (pr.kind === 'bush' || pr.kind === 'tall_grass') ? '#4caf50' : '#8d6e4c';
         spawnParticles(pr.x, pr.y - 12, 'dot', isRk ? 7 : 6, chipCol);
@@ -3759,8 +3845,11 @@
 
   function getZoneTargetPop(zone) {
     if (!zone || !zone.creatures || !zone.creatures.length) return 0;
-    if (zone.targetPop) return zone.targetPop;
-    return zone.isCave ? 10 : Math.min(62, Math.max(28, Math.round((zone.width * zone.height) / 820000)));
+    const base = zone.targetPop
+      ? zone.targetPop
+      : (zone.isCave ? 10 : Math.min(62, Math.max(28, Math.round((zone.width * zone.height) / 820000))));
+    if (zone.safeZone || zone.id === 'camp') return 0;
+    return Math.max(4, Math.min(95, Math.round(base * getWorldRates().dinoCount)));
   }
 
   function isInSafeEntryBuffer(zone, x, y) {
@@ -3782,7 +3871,11 @@
     const terrain = state.terrain || window.KNG.Render.buildZoneTerrain(zone);
     const sm = getMargin(zone) + 60;
     const wMin = zone.wildLvMin || 5;
-    const wMax = Math.min(MAX_WILD_LEVEL, zone.wildLvMax || 80);
+    const wCap = getWorldSettings().wildMaxLevel;
+    const zMax = zone.wildLvMax || 80;
+    const wMax = wCap <= 500
+      ? Math.min(wCap, zMax)
+      : Math.min(wCap, Math.round(zMax * (wCap / 500)));
     const isBloodMoon = !!(state.worldEvent && state.worldEvent.type === 'blood_moon');
     const targetTotal = maxSpawnOverride !== undefined ? maxSpawnOverride : getZoneTargetPop(zone);
     const baseMaxSpecials = zone.scaleClass === 'grand' ? 3 : zone.isCave ? 1 : 2;
@@ -4005,7 +4098,7 @@
           if (e.torpor > 0) {
             if (_arkWS && _arkWS.tickSleepingTorpor) _arkWS.tickSleepingTorpor(e, elapsedSec);
             else {
-              e.torpor = Math.max(0, e.torpor - elapsedSec * 1.2);
+              e.torpor = Math.max(0, e.torpor - elapsedSec * 1.2 * getWorldRates().torporDrain);
               if (e.torpor <= 0) e.sleeping = false;
             }
           }
@@ -4114,6 +4207,10 @@
   const getWeapon = () => window.KNG.WEAPONS.find(w => w.id === state.player.weaponId) || window.KNG.WEAPONS[0];
 
   function syncWildTorporFlee(ent, sourceRef) {
+    if (!getWorldSettings().wildFleeOnTorpor) {
+      if (ent) ent.torporFleeing = false;
+      return false;
+    }
     if (!ent || ent.isBoss || ent.mecha || ent.isTamed || ent.isDummy || ent.dead) {
       if (ent) ent.torporFleeing = false;
       return false;
@@ -4182,8 +4279,10 @@
     }
     if (ent.sleeping) ent.tameEff = Math.max(20, (ent.tameEff || 100) - 18);
     let dmg = Math.max(1, Math.round(rawDmg));
-    if (atkKind === 'player' || atkKind === 'pet') {
+    if (atkKind === 'player') {
       dmg = Math.max(1, Math.round(dmg * getWorldRates().playerDmg));
+    } else if (atkKind === 'pet') {
+      dmg = Math.max(1, Math.round(dmg * getWorldRates().tamedDmg));
     }
     if (opts.armorPierce) {
       dmg = Math.round(dmg * (ent.spec.domeShield || ent.mecha ? 1.25 : 1.0));
@@ -4325,7 +4424,7 @@
           window.KNG.Taming.grantPetExp(pet, Math.round(expGain * 0.7), toast);
         }
       });
-      const goldGain = ent.isBoss ? 900 : Math.round(12 + ent.lv * 3);
+      const goldGain = Math.round((ent.isBoss ? 900 : (12 + ent.lv * 3)) * Math.max(0.5, getWorldRates().lootQuality));
       state.player.gold += goldGain;
       floater(ent.x, ent.y - 48, `+${expGain} EXP +${goldGain}G`, '#ffe666');
       const lootPet = (state.mounted && state.activePet && (atkKey === state.activePet.uid || atkKey === 'player'))
@@ -4345,7 +4444,7 @@
         else routeLoot(k, dropQty, lootPet, ent.x, ent.y, true);
       });
       if (!(ent.spec.drops && ent.spec.drops.acid_gland) && (ent.element === 'poison' || state.zoneId === 'swamp' || state.zoneId === 'cave_poison')) {
-        const agRate = ent.element === 'poison' ? 0.55 : 0.35;
+        const agRate = Math.min(1, (ent.element === 'poison' ? 0.55 : 0.35) * Math.max(0.5, getWorldRates().lootQuality));
         if (Math.random() < agRate) {
           routeLoot('acid_gland', applyBmBonus('acid_gland', ent.isElite ? 2 : 1), lootPet, ent.x, ent.y, true);
         }
@@ -4425,7 +4524,7 @@
     spawnParticles(pr.x, pr.y - 6, 'dot', 4, '#cbd5e1');
     if (window.KNG.Audio) window.KNG.Audio.play('mine_rock');
     pr.hp = 0;
-    pr.regrowAt = state.time + 50;
+    pr.regrowAt = state.time + 50 / Math.max(0.2, getWorldRates().resourceRespawn);
     return true;
   }
 
@@ -4545,12 +4644,13 @@
           if (pr.hp <= 0) {
             if (handleMeteorNodeBroken(pr, harvestPet)) return true;
             pr.falling = ORGANIC_NODES.has(k) && !BUSH_NODES.has(k) ? { t: 0, dur: 0.25, dir: state.player.x <= pr.x ? 1 : -1 } : null;
-            pr.regrowAt = state.time + 35;
+            const regrowDurSec = 35 / Math.max(0.2, getWorldRates().resourceRespawn);
+            pr.regrowAt = state.time + regrowDurSec;
             const tryRespawn = () => {
               if (Math.hypot(state.player.x - pr.x, state.player.y - pr.y) < 44) setTimeout(tryRespawn, 4000);
               else { pr.hp = pr.maxHp; pr.regrowAt = 0; }
             };
-            setTimeout(tryRespawn, 35000);
+            setTimeout(tryRespawn, Math.round(regrowDurSec * 1000));
           }
           return true;
         }
@@ -4933,8 +5033,9 @@
     if (!prof || !prof.canRoar) { toast('Loài này không có chiêu Gầm Vang!', 'info'); return; }
     if (state.activePet.roarCd > 0) { toast(`Chờ ${Math.ceil(state.activePet.roarCd)}s để gầm lại!`, 'info'); return; }
     ensurePetStamina(state.activePet, sp);
-    if (state.activePet.sta < 10) { flashStaBar(); toast('⚡ Thú không đủ Thể lực để Gầm (cần 10)!', 'bad'); return; }
-    state.activePet.sta -= 10;
+    const roarStaCost = 10 * getWorldRates().staminaDrain;
+    if (state.activePet.sta < roarStaCost) { flashStaBar(); toast('⚡ Thú không đủ Thể lực để Gầm (cần 10)!', 'bad'); return; }
+    state.activePet.sta = Math.max(0, state.activePet.sta - roarStaCost);
     state.activePet.roarCd = 8; state.activePet.specialCd = 8; state.activePet.specialMaxCd = 8;
     state.activePet.roarT = 0.65;
     state.camShake = 0.35;
@@ -5062,11 +5163,13 @@
   }
 
   function performDash() {
-    const p = state.player, zone = window.KNG.ZONES[state.zoneId]; if (p.dashCd > 0 || p.sta < 18 || !zone) return;
+    const p = state.player, zone = window.KNG.ZONES[state.zoneId];
+    const dashStaCost = 18 * getWorldRates().staminaDrain;
+    if (p.dashCd > 0 || p.sta < dashStaCost || !zone) return;
     const arm = window.KNG.ARMORS.find(a => a.id === p.armorId);
     const dashMult = (p.armorTraits && p.armorTraits.dashCdMult) || (arm && arm.dashCdMult) || 1;
     state.sitting = false;
-    p.sta -= 18; p.dashCd = 0.85 * dashMult; p.dashIframes = 0.20;
+    p.sta = Math.max(0, p.sta - dashStaCost); p.dashCd = 0.85 * dashMult; p.dashIframes = 0.20;
     const ang = p.aimAngle || 0;
     state.dashState = { t: 0.20, maxT: 0.20, ang, ghostCd: 0 };
     // Backward footstep dust burst at launch point
@@ -6735,6 +6838,15 @@
     if (state.ignoreMountCollisionTimer > 0) state.ignoreMountCollisionTimer = Math.max(0, state.ignoreMountCollisionTimer - dt);
     state.time += dt;
     state.playTimeSeconds = (Number(state.playTimeSeconds) || 0) + dt;
+    // Chu kỳ Ngày / Đêm tự động theo daySpeed (Ngày 360s, Đêm 240s)
+    const _dayLen = 360, _nightLen = 240, _cycleLen = _dayLen + _nightLen;
+    if (state.dayCycleSec === undefined) state.dayCycleSec = state.isNight ? _dayLen + 10 : 60;
+    state.dayCycleSec = (state.dayCycleSec + dt * getWorldRates().daySpeed) % _cycleLen;
+    const _nextNight = state.dayCycleSec >= _dayLen;
+    if (_nextNight !== !!state.isNight) {
+      state.isNight = _nextNight;
+      toast(_nextNight ? '🌙 Màn đêm đã buông xuống — thú săn đêm bắt đầu hoạt động!' : '☀️ Bình minh lên rồi — bầu trời sáng trở lại!', 'info');
+    }
     tickGiantFootsteps(dt);
     if (window.KNG.ArkCreatureSkillsV222) window.KNG.ArkCreatureSkillsV222.tick(dt, state, getSkillV222Api());
     state._chestSyncCd = (state._chestSyncCd || 0) - dt;
@@ -6783,12 +6895,12 @@
         const sprintingM = !!(keys['ShiftLeft'] || keys['ShiftRight'] || state.sprintHold);
         if (state.flying) {
           // ARK rule: Flying mounts DO NOT regenerate STA mid-air; must land!
-          const airDrain = sprintingM ? 4.5 : 1.2;
+          const airDrain = (sprintingM ? 4.5 : 1.2) * getWorldRates().staminaDrain;
           mt.sta = Math.max(0, mt.sta - airDrain * dt);
           mt.lastStaUseAt = state.time;
           if (mt.sta <= 0.05) mt.staExhausted = true;
         } else if (sprintingM && !mt.staExhausted) {
-          mt.sta = Math.max(0, mt.sta - 12 * dt);
+          mt.sta = Math.max(0, mt.sta - 12 * getWorldRates().staminaDrain * dt);
           mt.lastStaUseAt = state.time;
           if (mt.sta <= 0.05) mt.staExhausted = true;
         } else if ((state.time - (mt.lastStaUseAt || -99)) >= 0.85 && mt.sta < mt.maxSta) {
@@ -6796,7 +6908,7 @@
           const stvMult = (mt.food || 0) <= 0 ? 0.25 : 1.0;
           const mGain = Math.min(mt.maxSta - mt.sta, mt.maxSta * 0.12 * mvMult * stvMult * dt);
           mt.sta += mGain;
-          if (mGain > 0 && (mt.food || 0) > 0) mt.food = Math.max(0, (mt.food || 0) - (mGain / 10) * 0.10);
+          if (mGain > 0 && (mt.food || 0) > 0) mt.food = Math.max(0, (mt.food || 0) - (mGain / 10) * 0.10 * getWorldRates().hungerDrain);
           if (mt.staExhausted && mt.sta >= mt.maxSta * 0.15) mt.staExhausted = false;
         }
         tickPetSurvival(mt, mspTick, dt);
@@ -6806,7 +6918,7 @@
         if ((state.time - (mt.lastStaUseAt || -99)) >= 0.85) {
           const mGain = Math.min(mt.maxSta - mt.sta, mt.maxSta * 0.12 * ((mt.food || 0) <= 0 ? 0.25 : 1.0) * dt);
           mt.sta += mGain;
-          if (mGain > 0 && (mt.food || 0) > 0) mt.food = Math.max(0, (mt.food || 0) - (mGain / 10) * 0.10);
+          if (mGain > 0 && (mt.food || 0) > 0) mt.food = Math.max(0, (mt.food || 0) - (mGain / 10) * 0.10 * getWorldRates().hungerDrain);
           if (mt.staExhausted && mt.sta >= mt.maxSta * 0.15) mt.staExhausted = false;
         }
       }
@@ -6923,9 +7035,11 @@
     const coldProtected = (p.coldResist || 0) >= 50 || !!(p.armorTraits && p.armorTraits.frostImmune);
     const coldZone = zone && zone.id === 'snow_peaks' && !coldProtected;
     // Passive hunger drain (idle slow, walk medium, sprint/combat/cold faster)
-    const wDrainRate = getWorldRates().drain;
-    const passiveFoodDrain = ((sprinting || p.atkCd > 0 || coldZone) ? 0.48 : (isMovingNow ? 0.22 : 0.10)) * wDrainRate;
-    if (!state.gmGodMode) p.food = Math.max(0, (p.food === undefined ? p.maxFood : p.food) - passiveFoodDrain * dt);
+    const wRatesStep = getWorldRates();
+    const wHungerDrain = wRatesStep.hungerDrain;
+    const wStaDrain = wRatesStep.staminaDrain;
+    const passiveFoodDrain = ((sprinting || p.atkCd > 0 || coldZone) ? 0.48 : (isMovingNow ? 0.22 : 0.10)) * wHungerDrain;
+    if (!state.gmGodMode && wHungerDrain > 0) p.food = Math.max(0, (p.food === undefined ? p.maxFood : p.food) - passiveFoodDrain * dt);
 
     // Smooth HoT (Healing over Time from food & potions)
     if (Array.isArray(p.hotList) && p.hotList.length) {
@@ -6941,31 +7055,31 @@
     // Track stamina expenditure & exhaustion lock (<0 -> must recover to 15% to sprint again)
     if ((p.lastStaUseAt || -99) > state.time) p.lastStaUseAt = -99;
     if ((p.lastDamagedAt || -99) > state.time) p.lastDamagedAt = -99;
-    const isStarving = (p.food || 0) <= 0;
+    const isStarving = (p.food || 0) <= 0 && wHungerDrain > 0;
     if (sprinting && !p.staExhausted && !state.swimming) {
-      p.sta = Math.max(0, p.sta - 14 * wDrainRate * dt);
+      p.sta = Math.max(0, p.sta - 14 * wStaDrain * dt);
       p.lastStaUseAt = state.time;
-      if (p.sta <= 0.05) p.staExhausted = true;
+      if (p.sta <= 0.05 && wStaDrain > 0) p.staExhausted = true;
     } else if (state.swimming) {
-      p.sta = Math.max(0, p.sta - waterStaDrain * wDrainRate * dt);
+      p.sta = Math.max(0, p.sta - waterStaDrain * wStaDrain * dt);
       p.lastStaUseAt = state.time;
-      if (p.sta <= 0.05) p.staExhausted = true;
+      if (p.sta <= 0.05 && wStaDrain > 0) p.staExhausted = true;
     } else if ((state.time - (p.lastStaUseAt || -99)) >= 0.85 && p.sta < p.maxSta) {
       const stateMult = state.sitting ? 1.45 : (!isMovingNow ? 1.0 : 0.55);
       const starveMult = isStarving ? 0.25 : 1.0;
       const staGain = Math.min(p.maxSta - p.sta, p.maxSta * 0.12 * stateMult * starveMult * dt);
       p.sta += staGain;
-      if (!isStarving && staGain > 0 && !state.gmGodMode) p.food = Math.max(0, p.food - (staGain / 10) * 0.10);
+      if (!isStarving && staGain > 0 && !state.gmGodMode && wHungerDrain > 0) p.food = Math.max(0, p.food - (staGain / 10) * 0.10 * wHungerDrain);
       if (p.staExhausted && p.sta >= p.maxSta * 0.15) p.staExhausted = false;
     }
 
     // Natural HP Regen (only after 6s without taking damage, food > 0 AND oxy > 0; costs 0.15 Food per 1 HP!)
     if (!isStarving && (p.oxy || 0) > 0 && p.hp < p.maxHp && (state.time - (p.lastDamagedAt || -99)) >= 6.0) {
       const hpGain = Math.min(p.maxHp - p.hp, p.maxHp * 0.01 * dt);
-      const foodCost = hpGain * 0.15;
-      if (p.food >= foodCost || state.gmGodMode) {
+      const foodCost = hpGain * 0.15 * wHungerDrain;
+      if (p.food >= foodCost || state.gmGodMode || wHungerDrain <= 0) {
         p.hp += hpGain;
-        if (!state.gmGodMode) p.food = Math.max(0, p.food - foodCost);
+        if (!state.gmGodMode && wHungerDrain > 0) p.food = Math.max(0, p.food - foodCost);
       }
     }
 
@@ -7155,7 +7269,7 @@
     if (getEnc) {
       if (state.mounted && state.activePet) {
         const wb = _arkWS ? _arkWS.getMountWeightBreakdownARK(state.activePet, p, state.inv, true)
-          : { totalWeight: window.KNG.Taming.getInvWeight(state.activePet.inv, state.activePet.creatureId) + pCurW, maxWeight: state.activePet.maxWeight || 300 };
+          : { totalWeight: window.KNG.Taming.getInvWeight(state.activePet.inv, state.activePet.creatureId) + pCurW, maxWeight: getEffectivePetMaxWeight(state.activePet) };
         state.mountWeightInfo = wb;
         enc = getEnc(wb.totalWeight, wb.maxWeight);
       } else {
@@ -7531,7 +7645,7 @@
           Array.isArray(state.corpses) && state.corpses.length > 0) {
         const hasNearFoe = (state.entities || []).some(en => en && !en.dead && !en.sleeping && !en.hackable && !en.isDummy && Math.hypot(en.x - pet.x, en.y - pet.y) <= 220);
         const curPW = (window.KNG.Taming && window.KNG.Taming.getInvWeight) ? window.KNG.Taming.getInvWeight(pet.inv, pet.creatureId) : 0;
-        const maxPW = pet.maxWeight || 300;
+        const maxPW = getEffectivePetMaxWeight(pet);
         if (!hasNearFoe && curPW < maxPW * 0.85) {
           let nearC = null, nearCD = 260;
           for (let ci = 0; ci < state.corpses.length; ci++) {
@@ -7647,7 +7761,7 @@
               state.eggs.push({
                 zoneId: state.zoneId, creatureId: sp.id, fertilized: false, itemId,
                 x: pet.x + (Math.random() - 0.5) * 28, y: pet.y + 18,
-                color: sp.accent || '#e6dfd0', expiresAt: Date.now() + 360000
+                color: sp.accent || '#e6dfd0', expiresAt: Date.now() + Math.round(360000 * Math.max(0.5, getWorldRates().spoilTime))
               });
               floater(pet.x, pet.y - 28, '🥚 Đẻ trứng!', '#ffe9b8');
             }
@@ -7657,7 +7771,7 @@
         if (state.zoneId === 'camp') {
           const nowMs = Date.now();
           if ((pet.mateCdUntil || 0) <= nowMs) {
-            pet.breedCd = (pet.breedCd || 18) - dt;
+            pet.breedCd = (pet.breedCd || 18) - dt * Math.max(0.5, getWorldRates().matingSpeed);
             if (pet.breedCd <= 0) {
               const mate = petsHere.find(o => o.moveMode === 'wander' && (o.mateCdUntil || 0) <= nowMs && window.KNG.Taming.canBreedPair(pet, o));
               if (mate) {
@@ -7724,7 +7838,7 @@
         e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.006 * dt);
       }
       if (!e.sleeping && !e.hackable && !e.mecha && !e.isBoss && !e.isDummy && (e.torpor || 0) > 0 && (state.time - (e.lastTorporAt || -99)) >= 6.0) {
-        const decayRate = Math.max(1.5, (e.maxTorpor || 100) * 0.015);
+        const decayRate = Math.max(1.5, (e.maxTorpor || 100) * 0.015) * getWorldRates().torporDrain;
         e.torpor = Math.max(0, e.torpor - decayRate * dt);
       }
       if (e.snareImmuneTimer > 0) e.snareImmuneTimer = Math.max(0, e.snareImmuneTimer - dt);
@@ -9123,11 +9237,17 @@
       body.querySelector('#st-take-all').onclick = () => { Object.keys(stInv).forEach(k => window.KNG.Taming.transferItem(stInv, state.inv, k, 'all', null)); saveGame(true); openModal('mecha_foundry', 'keep_tab'); };
       const mfDep = body.querySelector('#st-dep-mats');
       if (mfDep) mfDep.onclick = () => {
-        let moved = 0;
+        let moved = 0, skippedPinned = 0;
         Object.keys(state.inv).forEach(k => {
-          if (getItemCat(k) === 'mat' && (state.inv[k] || 0) > 0) moved += window.KNG.Taming.transferItem(state.inv, stInv, k, 'all', null).moved;
+          if (getItemCat(k) === 'mat' && (state.inv[k] || 0) > 0) {
+            if (isPinnedOnHotbar(k, 'item')) { skippedPinned++; return; }
+            moved += window.KNG.Taming.transferItem(state.inv, stInv, k, 'all', null).moved;
+          }
         });
-        toast(moved > 0 ? `📥 Đã đổ ${moved} nguyên liệu vào Kho Xưởng!` : 'Không còn nguyên liệu trong túi.', moved > 0 ? 'good' : 'info');
+        const pinNote = skippedPinned > 0 ? ` (Đã giữ lại ${skippedPinned} vật phẩm đang gắn trên Thanh Công Cụ)` : '';
+        if (moved > 0) toast(`📥 Đã đổ ${moved} nguyên liệu vào Kho Xưởng!${pinNote}`, 'good');
+        else if (skippedPinned > 0) toast(`📌 Đã giữ lại ${skippedPinned} vật phẩm đang gắn trên Thanh Công Cụ.`, 'info');
+        else toast('Không còn nguyên liệu trong túi.', 'info');
         saveGame(true); openModal('mecha_foundry', 'keep_tab');
       };
     } else if (type === 'smelter') {
@@ -9148,12 +9268,14 @@
         const it = window.KNG.ITEMS[fid] || { name: fid, icon: '🪵' };
         const inBag = state.inv[fid] || 0;
         const inFurn = fInv[fid] || 0;
+        const isPin = isPinnedOnHotbar(fid, 'item');
+        const pinTitle = isPin ? ' title="Đang gắn trên Thanh Công Cụ — hãy tháo khỏi Thanh Công Cụ trước khi chuyển!"' : '';
         return `<div class="stat-row smelter-recipe-row">
-          <span>${hdIcon(fid, it.icon, 18)} <b>${it.name}</b> <small>(${sec}s • Túi: ${inBag} • Lò: ${inFurn})</small></span>
+          <span>${hdIcon(fid, it.icon, 18)} <b>${it.name}</b>${isPin ? ' <span title="Đang gắn trên Thanh Công Cụ">📌</span>' : ''} <small>(${sec}s • Túi: ${inBag} • Lò: ${inFurn})</small></span>
           <span class="cf-cook-btns">
-            <button type="button" class="pixel-btn gold" data-smfuel="${fid}:1" ${inBag < 1 ? 'disabled' : ''}>+1</button>
-            <button type="button" class="pixel-btn gold" data-smfuel="${fid}:5" ${inBag < 5 ? 'disabled' : ''}>+5</button>
-            <button type="button" class="pixel-btn cyan" data-smfuel="${fid}:all" ${inBag < 1 ? 'disabled' : ''}>Tất cả</button>
+            <button type="button" class="pixel-btn gold${isPin ? ' v194-btn-pinned' : ''}" data-smfuel="${fid}:1"${pinTitle} ${inBag < 1 ? 'disabled' : ''}>+1</button>
+            <button type="button" class="pixel-btn gold${isPin ? ' v194-btn-pinned' : ''}" data-smfuel="${fid}:5"${pinTitle} ${inBag < 5 ? 'disabled' : ''}>+5</button>
+            <button type="button" class="pixel-btn cyan${isPin ? ' v194-btn-pinned' : ''}" data-smfuel="${fid}:all"${pinTitle} ${inBag < 1 ? 'disabled' : ''}>Tất cả</button>
           </span>
         </div>`;
       }).join('');
@@ -9612,11 +9734,17 @@
       body.querySelector('#st-take-all').onclick = () => { Object.keys(stInv).forEach(k => window.KNG.Taming.transferItem(stInv, state.inv, k, 'all', null)); saveGame(true); openModal(type, fieldBuild ? { fieldBuild } : 'keep_tab'); };
       const depBtn = body.querySelector('#st-dep-mats');
       if (depBtn) depBtn.onclick = () => {
-        let moved = 0;
+        let moved = 0, skippedPinned = 0;
         Object.keys(state.inv).forEach(k => {
-          if (getItemCat(k) === 'mat' && (state.inv[k] || 0) > 0) moved += window.KNG.Taming.transferItem(state.inv, stInv, k, 'all', null).moved;
+          if (getItemCat(k) === 'mat' && (state.inv[k] || 0) > 0) {
+            if (isPinnedOnHotbar(k, 'item')) { skippedPinned++; return; }
+            moved += window.KNG.Taming.transferItem(state.inv, stInv, k, 'all', null).moved;
+          }
         });
-        toast(moved > 0 ? `📥 Đã đổ ${moved} nguyên liệu vào Kho Trạm!` : 'Không còn nguyên liệu trong túi.', moved > 0 ? 'good' : 'info');
+        const pinNote = skippedPinned > 0 ? ` (Đã giữ lại ${skippedPinned} vật phẩm đang gắn trên Thanh Công Cụ)` : '';
+        if (moved > 0) toast(`📥 Đã đổ ${moved} nguyên liệu vào Kho Trạm!${pinNote}`, 'good');
+        else if (skippedPinned > 0) toast(`📌 Đã giữ lại ${skippedPinned} vật phẩm đang gắn trên Thanh Công Cụ.`, 'info');
+        else toast('Không còn nguyên liệu trong túi.', 'info');
         saveGame(true); openModal(type, fieldBuild ? { fieldBuild } : 'keep_tab');
       };
       const stRepAll = body.querySelector('#st-repair-all');
@@ -9866,7 +9994,7 @@
       const pCurW = window.KNG.Taming.getInvWeight(state.inv);
       const isRidingThis = !!(state.mounted && state.activePet && state.activePet.uid === pet.uid);
       const wbInfo = _arkWS ? _arkWS.getMountWeightBreakdownARK(pet, state.player, state.inv, isRidingThis) : null;
-      const mMaxW = wbInfo ? wbInfo.maxWeight : (pet.maxWeight || 300);
+      const mMaxW = wbInfo ? wbInfo.maxWeight : getEffectivePetMaxWeight(pet);
       const mCurW = wbInfo ? wbInfo.totalWeight : window.KNG.Taming.getInvWeight(pet.inv, pet.creatureId);
       const mPct = Math.min(100, Math.round((mCurW / Math.max(1, mMaxW)) * 100));
       const isPortP = window.innerHeight > window.innerWidth;
@@ -10568,7 +10696,12 @@
           state.campLevels = { tent: 10, forge: 10, workbench: 10, incubator: 10, vault: 10, bio_hatchery: 10, cryo_depot: 10, mecha_foundry: 10, beacon_tower: 10 };
           toast('🏰 Đã nâng Max Lv.10 toàn bộ 9 công trình Doanh Trại!', 'good'); saveGame(true);
         };
-        body.querySelector('#gm-daynight').onclick = () => { state.isNight = !state.isNight; toast(state.isNight ? '🌙 Đã chuyển Ban Đêm!' : '☀ Đã chuyển Ban Ngày!', 'info'); openModal('admin'); };
+        body.querySelector('#gm-daynight').onclick = () => {
+          state.isNight = !state.isNight;
+          state.dayCycleSec = state.isNight ? 370 : 60;
+          toast(state.isNight ? '🌙 Đã chuyển Ban Đêm!' : '☀ Đã chuyển Ban Ngày!', 'info');
+          openModal('admin');
+        };
         body.querySelector('#gm-weather').onchange = e => { state.weather = e.target.value; toast(`Thời tiết: ${state.weather}`, 'info'); };
         body.querySelector('#gm-dive-tp').onclick = () => { closeModal(); enterZone('deep_ocean', 2500, 2500, { isTeleport: true }); setTimeout(() => { state.diving = true; updateHUD(); }, 260); };
         body.querySelectorAll('[data-tp]').forEach(b => b.onclick = () => { closeModal(); enterZone(b.dataset.tp, undefined, undefined, { isTeleport: true }); });

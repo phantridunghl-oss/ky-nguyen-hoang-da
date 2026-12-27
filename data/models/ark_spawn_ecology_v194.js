@@ -903,7 +903,8 @@
   function rescaleEntityStats(ent) {
     if (!ent || !ent.spec) return;
     var spec = ent.spec;
-    var lv = clamp(Math.round(Number(ent.lv) || 1), 1, ECO_CONFIG.highLevelMaxCap);
+    var wCap = (KNG.getWorldSettings && Number(KNG.getWorldSettings().wildMaxLevel)) || ECO_CONFIG.highLevelMaxCap;
+    var lv = clamp(Math.round(Number(ent.lv) || 1), 1, Math.max(150, wCap));
     ent.lv = lv;
     var elemMult = ent.element ? 1.5 : 1.0;
     var eliteMult = ent.isElite ? 2.5 : 1.0;
@@ -971,7 +972,9 @@
     if (!unprocessed.length) return;
 
     var cfg = ZONE_ECOLOGY_V194[zone.id];
-    var targetPop = (cfg && cfg.targetPop) || zone.targetPop || 28;
+    var baseTargetPop = (cfg && cfg.targetPop) || zone.targetPop || 28;
+    var dinoMult = (KNG.getWorldRates && Number(KNG.getWorldRates().dinoCount)) || 1.0;
+    var targetPop = Math.max(4, Math.min(95, Math.round(baseTargetPop * dinoMult)));
     var liveNow = alive.filter(function (x) { return !x.dead && !x.isBoss; });
 
     // 2. Trần mật độ chống lag (chỉ cắt bớt các cá thể mới spawn vượt quá targetPop + 4 ở xa người chơi)
@@ -1061,9 +1064,11 @@
         rescaleEntityStats(m);
       }
 
-      // Tỉ lệ cá thể cấp cao tiệm cận wildMaxLevel (Lv.500+) ở các vùng cao cấp
+      // Tỉ lệ cá thể cấp cao tiệm cận wildMaxLevel (150–1000) ở các vùng cao cấp
+      var curWildCap = (KNG.getWorldSettings && Number(KNG.getWorldSettings().wildMaxLevel)) || 500;
       if (!m.isBaby && (zone.wildLvMax || 0) >= 380 && Math.random() < ECO_CONFIG.highLevelApexChance) {
-        m.lv = Math.round(ECO_CONFIG.highLevelMinCap + Math.random() * (ECO_CONFIG.highLevelMaxCap - ECO_CONFIG.highLevelMinCap));
+        var loApex = Math.round(curWildCap * 0.92);
+        m.lv = Math.round(loApex + Math.random() * Math.max(10, curWildCap - loApex));
         rescaleEntityStats(m);
       }
 

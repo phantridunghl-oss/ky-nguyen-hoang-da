@@ -194,13 +194,15 @@
         if (st && typeof st.mutationChancePct === 'number') basePct = st.mutationChancePct;
       } catch (_) {}
     }
+    const mutRate = (KNG.getWorldRates && Number(KNG.getWorldRates().mutationRate)) || 1.0;
+    basePct = Math.round(basePct * Math.max(0.5, mutRate) * 10) / 10;
     const charges = (state && Number(state.mutationSerumCharges)) || 0;
     if (charges > 0) {
       let boosted = Math.round(basePct * 2.5 * 10) / 10;
       if (clampedLv >= 7) boosted = Math.max(35, boosted);
       return Math.min(95, boosted);
     }
-    return basePct;
+    return Math.min(95, basePct);
   }
 
   function pickRandomStatKey(pet) {

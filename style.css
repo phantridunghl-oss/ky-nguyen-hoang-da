@@ -1654,10 +1654,39 @@ body:has(#title-screen:not(.hidden)) #knhd-hotbar-wrap { display: none !importan
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
-@media (max-width: 780px) {
+@media (max-width: 780px) and (orientation: portrait) {
   .smelter-grid {
     grid-template-columns: 1fr;
   }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .smelter-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+    gap: 8px;
+    max-height: calc(100dvh - 76px);
+    overflow: hidden;
+  }
+  .smelter-grid .smelter-card {
+    min-height: 0;
+    overflow-y: auto;
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
+  }
+  .smelter-grid .smelter-list {
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+#smelt-collect-all {
+  min-height: 34px;
+  font-weight: 800;
+  padding: 5px 10px;
+  touch-action: manipulation;
 }
 .smelter-card {
   background: rgba(12, 18, 28, 0.92);
@@ -2318,4 +2347,38 @@ body.force-touch .hs-chip {
     padding: 3px 7px !important;
     font-size: 10px !important;
   }
+}
+
+/* === v2.4.2: Modal quantity & tab buttons min touch target 34px === */
+@media (pointer: coarse) {
+  .cf-cook-btns .pixel-btn,
+  .ark-bp-detail .bp-btns .pixel-btn,
+  .smelter-recipe-row .pixel-btn,
+  .ark-btn-row .pixel-btn,
+  .stat-mult-bar .pixel-btn,
+  .settings-tabs .pixel-btn,
+  .tech-tabs .pixel-btn,
+  .ark-pane-tab,
+  .v200-prop-tab,
+  .v200-preset-btn,
+  .v194-act-btn {
+    min-height: 34px !important;
+    min-width: 34px !important;
+    touch-action: manipulation !important;
+  }
+}
+body.force-touch .cf-cook-btns .pixel-btn,
+body.force-touch .ark-bp-detail .bp-btns .pixel-btn,
+body.force-touch .smelter-recipe-row .pixel-btn,
+body.force-touch .ark-btn-row .pixel-btn,
+body.force-touch .stat-mult-bar .pixel-btn,
+body.force-touch .settings-tabs .pixel-btn,
+body.force-touch .tech-tabs .pixel-btn,
+body.force-touch .ark-pane-tab,
+body.force-touch .v200-prop-tab,
+body.force-touch .v200-preset-btn,
+body.force-touch .v194-act-btn {
+  min-height: 34px !important;
+  min-width: 34px !important;
+  touch-action: manipulation !important;
 }

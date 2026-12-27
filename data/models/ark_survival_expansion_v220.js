@@ -696,11 +696,14 @@
             </div>
             <div class="v220-card">
               <div class="v220-card-top"><span>🎒 Túi Đồ (${bagEntries.length} loại)</span></div>
-              ${bagEntries.length ? bagEntries.map(([id, q]) => `
+              ${bagEntries.length ? bagEntries.map(([id, q]) => {
+                const isPin = typeof KNG.isPinnedOnHotbar === 'function' && KNG.isPinnedOnHotbar(id, 'item');
+                return `
                 <div class="v220-item-row">
-                  <span>${getItemIcon(id)} ${escHtml(getItemName(id))} <b>x${q}</b></span>
-                  <button class="pixel-btn gold" data-put="${escHtml(id)}">Cất ${multLbl}</button>
-                </div>`).join('') : '<div class="v220-sub">Túi đồ trống.</div>'}
+                  <span>${getItemIcon(id)} ${escHtml(getItemName(id))}${isPin ? ' <span title="Đang gắn trên Thanh Công Cụ">📌</span>' : ''} <b>x${q}</b></span>
+                  <button class="pixel-btn gold${isPin ? ' v194-btn-pinned' : ''}" data-put="${escHtml(id)}"${isPin ? ' title="📌 Đang gắn trên Thanh Công Cụ — hãy tháo trước khi chuyển!"' : ''}>Cất ${multLbl}</button>
+                </div>`;
+              }).join('') : '<div class="v220-sub">Túi đồ trống.</div>'}
             </div>
           </div>
           <div class="v220-row" style="justify-content:flex-end;margin-top:4px">
@@ -718,6 +721,10 @@
       });
       ov.querySelectorAll('[data-put]').forEach(btn => {
         btn.onclick = () => {
+          if (typeof KNG.isPinnedOnHotbar === 'function' && KNG.isPinnedOnHotbar(btn.dataset.put, 'item')) {
+            showToast('📌 Vật phẩm đang gắn trên Thanh Công Cụ — hãy tháo khỏi Thanh Công Cụ trước khi chuyển!', 'bad');
+            return;
+          }
           const moved = transferDictItem(state.inv, buildObj.inv, btn.dataset.put, _chestTransferMult);
           if (moved > 0) {
             if (h.saveGame) h.saveGame(true);
@@ -1404,9 +1411,14 @@
       if (typeof p.maxSta === 'number') p.sta = Math.min(p.maxSta, (p.sta || 0) + 3.5);
     }
 
+    const harshOn = !(KNG.getWorldSettings && KNG.getWorldSettings().harshWeather === false);
+    const hDrain = (KNG.getWorldRates && Number.isFinite(Number(KNG.getWorldRates().hungerDrain)))
+      ? Number(KNG.getWorldRates().hungerDrain)
+      : 1.0;
+
     // Bão tuyết ở snow_peaks
-    if (zone.id === 'snow_peaks' && !state.diving && !isProtectedFromCold(state)) {
-      if (typeof p.food === 'number' && p.food > 1) p.food = Math.max(1, p.food - 0.9);
+    if (harshOn && zone.id === 'snow_peaks' && !state.diving && !isProtectedFromCold(state)) {
+      if (typeof p.food === 'number' && p.food > 1 && hDrain > 0) p.food = Math.max(1, p.food - 0.9 * hDrain);
       if (pill) {
         pill.className = 'cold';
         pill.textContent = '❄️ Lạnh Bão Tuyết • Mặc Giáp Lông/Aether hoặc gần Lửa/Đuốc';
@@ -1415,8 +1427,8 @@
     }
 
     // Khí nóng ở volcano_ash
-    if (zone.id === 'volcano_ash' && !state.diving && !isProtectedFromHeat(state)) {
-      if (typeof p.food === 'number' && p.food > 1) p.food = Math.max(1, p.food - 0.85);
+    if (harshOn && zone.id === 'volcano_ash' && !state.diving && !isProtectedFromHeat(state)) {
+      if (typeof p.food === 'number' && p.food > 1 && hDrain > 0) p.food = Math.max(1, p.food - 0.85 * hDrain);
       if (pill) {
         pill.className = 'hot';
         pill.textContent = '🔥 Khí Nóng Núi Lửa • Mặc Giáp Aether/Thép/Bọ để giảm hao Đói';
