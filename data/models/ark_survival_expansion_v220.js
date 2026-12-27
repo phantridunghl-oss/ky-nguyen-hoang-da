@@ -714,7 +714,11 @@
         </div>
       </div>`;
 
-      ov.querySelector('#v220-chest-close').onclick = () => ov.remove();
+      ov.querySelector('#v220-chest-close').onclick = () => {
+        if (h.saveGame) h.saveGame(true);
+        else if (KNG.saveGameNow) KNG.saveGameNow();
+        ov.remove();
+      };
       ov.querySelectorAll('[data-cm]').forEach(btn => {
         btn.onclick = () => {
           _chestTransferMult = btn.dataset.cm === 'all' ? 'all' : Number(btn.dataset.cm);
@@ -767,7 +771,13 @@
       };
     };
 
-    ov.addEventListener('click', ev => { if (ev.target === ov) ov.remove(); });
+    ov.addEventListener('click', ev => {
+      if (ev.target === ov) {
+        if (h.saveGame) h.saveGame(true);
+        else if (KNG.saveGameNow) KNG.saveGameNow();
+        ov.remove();
+      }
+    });
     document.body.appendChild(ov);
     render();
   }

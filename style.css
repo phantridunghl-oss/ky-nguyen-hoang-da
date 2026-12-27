@@ -2049,34 +2049,84 @@ body.force-touch #chat-panel {
   margin-bottom: 16px !important;
 }
 
-/* === v2.3.5 MOBILE MODAL HOTBAR CLEARANCE & ARMOR SET BADGE === */
-body.knhd-modal-hotbar-keep #modal-box {
-  max-height: calc(100vh - 88px) !important;
+/* === v2.5.2 HOTBAR ALWAYS VISIBLE BELOW BAG/VAULT/PET + ARMOR SET BADGE === */
+body.knhd-modal-hotbar-keep #knhd-hotbar-wrap {
+  display: flex !important;
+  z-index: 80 !important;
+  bottom: calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+}
+body.knhd-modal-hotbar-keep .knhd-hb-slot {
+  width: 48px !important;
+  height: 48px !important;
+  min-width: 48px !important;
+}
+body.knhd-modal-hotbar-keep #modal-overlay {
+  z-index: 65 !important;
+  padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
+}
+body.knhd-modal-hotbar-keep #modal-box.ark-split-mode {
+  height: calc(100dvh - 70px) !important;
+  max-height: calc(100dvh - 70px) !important;
 }
 #modal-content {
   padding-bottom: 12px;
 }
 @media (max-width: 960px), (max-height: 580px), (pointer: coarse) {
   body.knhd-modal-hotbar-keep #knhd-hotbar-wrap {
-    display: none !important;
+    display: flex !important;
+    z-index: 80 !important;
+    bottom: calc(3px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  body.knhd-modal-hotbar-keep #knhd-hotbar.hotbar-10 {
+    padding: 3px !important;
+    gap: 3px !important;
+    background: rgba(6, 18, 30, 0.94) !important;
+    border: 1.5px solid rgba(56, 189, 248, 0.6) !important;
+  }
+  body.knhd-modal-hotbar-keep .knhd-hb-slot {
+    width: 42px !important;
+    height: 42px !important;
+    min-width: 42px !important;
   }
   body.knhd-modal-hotbar-keep #modal-overlay {
-    z-index: 82 !important;
-    padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+    z-index: 65 !important;
+    padding-bottom: calc(54px + env(safe-area-inset-bottom, 0px)) !important;
   }
-  body.knhd-modal-hotbar-keep #modal-box {
-    max-height: calc(100vh - 16px) !important;
+  body.knhd-modal-hotbar-keep #modal-box.ark-split-mode {
+    height: calc(100dvh - 60px) !important;
+    max-height: calc(100dvh - 60px) !important;
+  }
+}
+@media (orientation: portrait) and (max-width: 480px) {
+  body.knhd-modal-hotbar-keep .knhd-hb-slot {
+    width: 34px !important;
+    height: 34px !important;
+    min-width: 34px !important;
   }
 }
 body.force-touch.knhd-modal-hotbar-keep #knhd-hotbar-wrap {
-  display: none !important;
+  display: flex !important;
+  z-index: 80 !important;
+  bottom: calc(3px + env(safe-area-inset-bottom, 0px)) !important;
+}
+body.force-touch.knhd-modal-hotbar-keep #knhd-hotbar.hotbar-10 {
+  padding: 3px !important;
+  gap: 3px !important;
+  background: rgba(6, 18, 30, 0.94) !important;
+  border: 1.5px solid rgba(56, 189, 248, 0.6) !important;
+}
+body.force-touch.knhd-modal-hotbar-keep .knhd-hb-slot {
+  width: 42px !important;
+  height: 42px !important;
+  min-width: 42px !important;
 }
 body.force-touch.knhd-modal-hotbar-keep #modal-overlay {
-  z-index: 82 !important;
-  padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+  z-index: 65 !important;
+  padding-bottom: calc(54px + env(safe-area-inset-bottom, 0px)) !important;
 }
-body.force-touch.knhd-modal-hotbar-keep #modal-box {
-  max-height: calc(100vh - 16px) !important;
+body.force-touch.knhd-modal-hotbar-keep #modal-box.ark-split-mode {
+  height: calc(100dvh - 60px) !important;
+  max-height: calc(100dvh - 60px) !important;
 }
 .ark-set-bonus-pill {
   margin-top: 5px;
@@ -2769,4 +2819,220 @@ body.force-touch .v194-act-btn {
   .dq-milestones { grid-template-columns: 1fr; }
   .guide-tab-body { max-height: 48vh; }
   .guide-tab-btn { font-size: 9.5px; padding: 4px 6px; }
+}
+
+/* ==========================================================================
+ * v2.5.2: ARK Mobile 3-Column Polish, Stats Grid Fix, Hotbar Drag Glow
+ * ========================================================================== */
+#modal-box.ark-split-mode {
+  background: rgba(6, 17, 28, 0.92);
+  border: 1.5px solid rgba(56, 189, 248, 0.50);
+  border-radius: 8px;
+}
+#modal-box.ark-split-mode .ark-col,
+#modal-box.ark-split-mode .ark-col.ark-center {
+  background: rgba(8, 22, 34, 0.88);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  border-radius: 6px;
+}
+#modal-box.ark-split-mode .ark-col-head {
+  font-size: 11px;
+  padding-bottom: 4px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid rgba(56, 189, 248, 0.25);
+}
+
+/* ARK Item Cell: qty top-left, weight bottom-right, thin bottom spoil/dur bar */
+.ark-item-cell .qt,
+.ark-grid-5 .ark-item-cell .qt {
+  top: 1px !important;
+  left: 2px !important;
+  right: auto !important;
+  bottom: auto !important;
+  padding: 0 2px;
+  background: rgba(6, 14, 24, 0.78);
+  color: #fde68a;
+  font-size: 8.5px;
+  font-weight: 900;
+  line-height: 1.15;
+  border-radius: 2px;
+  z-index: 3;
+}
+.ark-item-cell .wt,
+.ark-grid-5 .ark-item-cell .wt {
+  top: auto !important;
+  left: auto !important;
+  right: 2px !important;
+  bottom: 3px !important;
+  font-size: 7.5px;
+  color: #bae6fd;
+  font-weight: 800;
+  line-height: 1;
+  text-shadow: 1px 1px 0 #000;
+  z-index: 3;
+}
+.ark-grid-5 .ark-item-cell .en {
+  top: auto !important;
+  right: auto !important;
+  left: 2px !important;
+  bottom: 3px !important;
+  font-size: 7.5px;
+  color: #67e8f9;
+  z-index: 3;
+}
+.v194-hb-pin {
+  top: 1px !important;
+  right: 2px !important;
+  font-size: 8.5px !important;
+}
+.v194-spoil-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.5px;
+  background: rgba(0, 0, 0, 0.7);
+  overflow: hidden;
+  border-radius: 0 0 6px 6px;
+  pointer-events: none;
+  z-index: 2;
+}
+.v194-spoil-bar > i {
+  display: block;
+  height: 100%;
+}
+
+/* Single-row Quick Toolbar & Unclipped Category Pills */
+.ark-cat-pills {
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  scrollbar-width: none;
+  gap: 3px !important;
+}
+.ark-cat-pill {
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  padding: 2px 7px !important;
+  min-height: 24px !important;
+  font-size: 10px !important;
+}
+.ark-compact-toolbar {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 3px !important;
+}
+.ark-compact-toolbar .ark-search-input {
+  flex: 1 1 60px !important;
+  min-width: 52px !important;
+  height: 26px !important;
+}
+.ark-btn-row {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+  align-items: center;
+}
+.ark-btn-row .pixel-btn {
+  white-space: nowrap;
+  font-size: 10px;
+  padding: 3px 6px;
+}
+
+/* Hotbar Drag Target Glow */
+body.v194-dragging #knhd-hotbar.hotbar-10 {
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.55), 0 0 14px rgba(56, 189, 248, 0.45) !important;
+}
+.knhd-hb-slot.is-drag-over {
+  border: 2px solid #38bdf8 !important;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.85) !important;
+  background: rgba(14, 74, 110, 0.92) !important;
+}
+
+/* Right Stats Column: Strict 3-Column Single Horizontal Row (no wrapped + button) */
+.ark-stat-row {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto 28px !important;
+  align-items: center !important;
+  gap: 4px !important;
+  white-space: nowrap !important;
+  padding: 2px 5px !important;
+  min-height: 28px !important;
+}
+.ark-stat-row .st-lbl {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+}
+.ark-stat-row .st-val-group {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  min-width: 0;
+  white-space: nowrap;
+  position: relative;
+  z-index: 1;
+}
+.ark-stat-row .st-val {
+  white-space: nowrap;
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #ffe8a3;
+}
+.ark-stat-row .st-preview {
+  white-space: nowrap;
+  font-size: 8.5px;
+  margin-left: 0;
+  color: #5ef29a;
+}
+.ark-stat-plus {
+  width: 26px !important;
+  min-width: 26px !important;
+  height: 24px !important;
+  min-height: 24px !important;
+  padding: 0 !important;
+  font-size: 14px !important;
+  line-height: 1 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: linear-gradient(180deg, #2d8a56, #195432);
+  border: 1px solid #7cffad;
+  border-radius: 4px;
+  color: #fff;
+  justify-self: end;
+}
+.ark-stat-plus:disabled {
+  opacity: 0.3;
+  background: #1e2a38;
+  border-color: #415163;
+}
+.st-plus-spacer {
+  display: block;
+  width: 26px;
+  height: 24px;
+}
+
+@media (max-height: 540px), (pointer: coarse) {
+  #modal-box.ark-split-mode #modal-header {
+    height: 34px !important;
+    min-height: 34px !important;
+    padding: 2px 8px !important;
+  }
+  #modal-box.ark-split-mode #modal-title {
+    font-size: 12px !important;
+  }
+  #modal-box.ark-split-mode #modal-close {
+    width: 28px !important;
+    height: 28px !important;
+    min-width: 28px !important;
+    min-height: 28px !important;
+    font-size: 14px !important;
+  }
 }

@@ -769,9 +769,9 @@
     const pillDefs = [
       ['all', 'Tất cả'],
       ['eq', 'Trang bị'],
-      ['mat', 'Nguyên liệu'],
+      ['mat', 'NL'],
       ['food', 'Thức ăn'],
-      ['ammo', 'Bẫy & Đạn'],
+      ['ammo', 'Đạn/Bẫy'],
       ['saddle', 'Yên']
     ];
 
@@ -807,7 +807,7 @@
         const durHtml = (dV && (e.kind === 'weapon' || e.kind === 'armor')) ? dV.renderDurBarHtml(e.kind, e.id, state) : '';
         const brCls = (dV && (e.kind === 'weapon' || e.kind === 'armor') && dV.isBroken(e.kind, e.id, state)) ? 'is-broken' : '';
         cells.push(`<div class="ark-item-cell has-item ${sel} ${catCls} ${rarCls} ${enhCls} ${brCls}" data-drag-src="player" data-drag-token="${escHtml(e.token)}" data-drag-id="${escHtml(e.id)}" data-drag-qty="${e.qty}" data-pcell="${escHtml(e.token)}" title="${escHtml(e.name)}${e.qty > 1 ? ' x' + e.qty : ''} (${e.wt}kg)">
-          <span class="wt">${e.wt > 0 ? e.wt + 'kg' : ''}</span>
+          <span class="wt">${e.wt > 0 ? e.wt : ''}</span>
           <span class="ic">${getIconHTML(e.id, e.icon, 26, e.rarity)}</span>
           ${e.qty > 1 ? `<span class="qt">x${e.qty}</span>` : ''}
           ${e.enhLv > 0 ? `<span class="en">+${e.enhLv}</span>` : ''}
@@ -1070,10 +1070,10 @@
       ['oxy', '🫧', 'Oxy', `${oxyCur}/${oxyMax}`, Math.min(100, Math.round(oxyCur / oxyMax * 100)), `+${20 * step}`],
       ['food', '🍖', 'Độ No', `${fdCur}/${fdMax}`, Math.min(100, Math.round(fdCur / fdMax * 100)), `+${10 * step}`],
       ['weight', '⚖️', 'Cân Nặng', `${curW}/${wMax} kg`, Math.min(100, Math.round(curW / wMax * 100)), `+${wtStep * step}kg`],
-      ['atk', '⚔️', 'Sát Thương', `${atkPct}% (${p.atk || 10} ST)`, Math.min(100, Math.round(atkPct / 3)), `+${5 * step}%`],
+      ['atk', '⚔️', 'Sát Thương', `${atkPct}% (${p.atk || 10})`, Math.min(100, Math.round(atkPct / 3)), `+${5 * step}%`],
       ['spd', '🏃', 'Tốc Chạy', `${spdPct}%`, Math.min(100, Math.round((spdPct / 175) * 100)), `+${(1.5 * step).toFixed(1)}%`],
       ['craft', '🔨', 'Chế Tạo', `${craftPct}%`, Math.min(100, Math.round(Number(craftPct) / 3)), `+${10 * step}%`],
-      ['torpor', '🛡️', 'Độ Choáng', `${torpCur}/100 (Bền ${fortVal})`, Math.min(100, torpCur), `+${2 * step} Bền`]
+      ['torpor', '🛡️', 'Độ Choáng', `${torpCur}/100 (B.${fortVal})`, Math.min(100, torpCur), `+${2 * step} B.`]
     ];
 
     return `<div class="ark-col ark-right-stats">
@@ -1087,8 +1087,7 @@
         ${stats.map(([k, ic, lb, val, pct, prev]) => `<div class="ark-stat-row has-live-bar ${k === 'food' && isStarving ? 'is-starving' : ''}" data-stat-row="${k}">
           <div class="ark-stat-fill ${k}" data-live-fill="${k}" style="width:${pct}%"></div>
           <span class="st-lbl">${ic} ${lb}</span>
-          <span class="st-val" data-live-stat="${k}">${val}</span>
-          ${hasPts ? `<span class="st-preview">(${prev})</span>` : ''}
+          <span class="st-val-group"><span class="st-val" data-live-stat="${k}">${val}</span>${hasPts ? `<span class="st-preview">${prev}</span>` : ''}</span>
           <button type="button" class="ark-stat-plus" data-bst="${k === 'torpor' ? 'fort' : k}" ${!hasPts ? 'disabled' : ''} title="Nhấn giữ để cộng liên tục">+</button>
         </div>`).join('')}
       </div>
@@ -1144,9 +1143,8 @@
         ${rows.map(([k, stKey, ic, lb, val, pct, prev]) => `<div class="ark-stat-row has-live-bar">
           <div class="ark-stat-fill ${k.replace('pet_', '')}" data-live-fill="${k}" style="width:${pct}%"></div>
           <span class="st-lbl">${ic} ${lb}</span>
-          <span class="st-val" data-live-stat="${k}">${val}</span>
-          ${prev ? `<span class="st-preview">${prev}</span>` : ''}
-          ${stKey ? `<button type="button" class="ark-stat-plus" data-pet-stat="${stKey}" ${availPts <= 0 ? 'disabled' : ''}>+</button>` : ''}
+          <span class="st-val-group"><span class="st-val" data-live-stat="${k}">${val}</span>${prev ? `<span class="st-preview">${prev}</span>` : ''}</span>
+          ${stKey ? `<button type="button" class="ark-stat-plus" data-pet-stat="${stKey}" ${availPts <= 0 ? 'disabled' : ''}>+</button>` : '<span class="st-plus-spacer"></span>'}
         </div>`).join('')}
       </div>
       ${(pet.allocatedCount || 0) > 0 ? `<button type="button" class="pixel-btn danger" data-pet-reset="1" style="width:100%;margin-top:4px;font-size:10px">🔄 Tẩy điểm Thú</button>` : ''}

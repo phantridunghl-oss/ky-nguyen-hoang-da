@@ -40,7 +40,7 @@
   // ==========================================================================
   const DRAG_THRESHOLD_PX = 8;
   const DOUBLE_TAP_MS = 300;
-  const TOUCH_LONG_PRESS_MS = 260;
+  const TOUCH_LONG_PRESS_MS = 180;
   const LIVE_SYNC_INTERVAL_MS = 600;
   const MODAL_RENDER_THROTTLE_MS = 250;
 
@@ -244,7 +244,7 @@
     }
 
     // 2. Vault Storage Modal
-    if (b.querySelector('#v-take-all') || b.querySelector('[data-vget]') || /Rương/i.test(titleTxt)) {
+    if (b.querySelector('[data-vault-storage="1"]') || b.querySelector('#v-take-all') || b.querySelector('[data-vget]') || /Rương/i.test(titleTxt)) {
       if (!st.vaultStorage) st.vaultStorage = {};
       return {
         modalType: 'vault',
@@ -261,8 +261,14 @@
     }
 
     // 3. Crafting Station Modal
-    if (b.querySelector('#st-take-all') || b.querySelector('#st-dep-mats') || b.querySelector('[data-stget]') || /Chế Tạo|Lò Rèn/i.test(titleTxt)) {
-      const stationId = (_lastLeftOpts && _lastLeftOpts.stationId) || 'workbench';
+    const stEl = b.querySelector('[data-station-id]');
+    if (stEl || b.querySelector('#st-take-all') || b.querySelector('#st-dep-mats') || b.querySelector('[data-stget]') || /Chế Tạo|Giả Kim|Cối Chày|Xưởng Cơ Khí|Aether|Lò Rèn/i.test(titleTxt)) {
+      let stationId = stEl ? (stEl.dataset.stationId || '') : '';
+      if (!stationId) {
+        if (/Giả Kim|Cối Chày/i.test(titleTxt)) stationId = 'alchemy_table';
+        else if (/Xưởng Cơ Khí|Aether/i.test(titleTxt)) stationId = 'mecha_foundry';
+        else stationId = (_lastLeftOpts && _lastLeftOpts.stationId) || 'workbench';
+      }
       if (!st.stationInv) st.stationInv = {};
       if (!st.stationInv[stationId]) st.stationInv[stationId] = {};
       return {
@@ -565,13 +571,14 @@
     }
     const elapsed = Math.floor((now - _spoilAnchors[anchorKey].startedAt) / 1000) % totalSec;
     const rem = Math.max(1, totalSec - elapsed);
+    const pct = Math.max(2, Math.min(100, Math.round((rem / totalSec) * 100)));
     const hrs = Math.floor(rem / 3600);
     const mins = Math.floor((rem % 3600) / 60);
     const secs = rem % 60;
     const fmt = hrs > 0
       ? `${hrs}g ${String(mins).padStart(2, '0')}p`
       : `${mins}p ${String(secs).padStart(2, '0')}s`;
-    return { perishable: true, text: `⏱ ${fmt}${envTag}`, rem };
+    return { perishable: true, text: `⏱ ${fmt}${envTag}`, rem, pct };
   }
 
   function getItemCategoryLabel(kind, it) {
@@ -781,9 +788,16 @@
   // ==========================================================================
   // 5. HÀNH ĐỘNG KHO ĐỒ AN TOÀN (BẢO TOÀN 100% SỐ LƯỢNG)
   // ==========================================================================
+  function persistSaveNow() {
+    if (typeof KNG.saveGameNow === 'function') {
+      try { KNG.saveGameNow(); } catch (_) {}
+    }
+  }
+
   function saveAndSyncUi(body, opts) {
     const o = opts || {};
     syncAllLiveWeights(body);
+    persistSaveNow();
     if (o.rebuild) {
       rerenderInventoryModalSafe(body);
     }
@@ -854,6 +868,7 @@
         }
       }
       syncAllLiveWeights();
+      persistSaveNow();
       return moved > 0;
     }
 
@@ -934,6 +949,7 @@
       }
     }
     syncAllLiveWeights();
+    persistSaveNow();
     return totalMoved;
   }
 
@@ -973,6 +989,7 @@
         }
       }
       syncAllLiveWeights();
+      persistSaveNow();
       return dropped > 0;
     }
 
@@ -1052,6 +1069,7 @@
         nativeBtn.onclick();
         deductFromChunkAfterMutation('player', st.inv, sel.id, sel.chunkIdx, 1);
         syncAllLiveWeights();
+        persistSaveNow();
         return true;
       }
       // Fallback xử lý ăn/hồi trực tiếp chuẩn game.js
@@ -1101,6 +1119,7 @@
       if (!st.player) return false;
       st.player.weaponId = sel.id;
       showToast(`⚔️ Đã trang bị ${(getWeaponObj(sel.id) || {}).name || sel.id}!`, 'good');
+      persistSaveNow();
       const activeTab = body && body.querySelector('[data-left-tab].active');
       if (activeTab && typeof activeTab.onclick === 'function') activeTab.onclick();
       else saveAndSyncUi(body, { rebuild: true });
@@ -1161,6 +1180,7 @@
       slotEl._v194OrigUnequip();
       _selected = null;
       syncAllLiveWeights();
+      persistSaveNow();
       return true;
     }
     const eq = _liveState.player.equipSlots;
@@ -1169,6 +1189,7 @@
     if (slotKey === 'chest') _liveState.player.armorId = null;
     if (KNG.HeroEngine && typeof KNG.HeroEngine.clearCache === 'function') KNG.HeroEngine.clearCache();
     _selected = null;
+    persistSaveNow();
     const activeTab = body && body.querySelector('[data-left-tab].active, [data-prt].active');
     if (activeTab && typeof activeTab.onclick === 'function') activeTab.onclick();
     else saveAndSyncUi(body, { rebuild: true });
@@ -1365,6 +1386,14 @@
       const redTag = s.redPct > 0 ? ` (-${s.redPct}%)` : '';
       const dV = KNG.ArkDurabilityV226;
       const durHtml = (dV && (s.kind === 'weapon' || s.kind === 'armor')) ? dV.renderDurBarHtml(s.kind, s.id, _liveState) : '';
+      let spoilBarHtml = '';
+      if (!durHtml && s.kind === 'item') {
+        const spInfo = getSpoilInfo(s.id, srcTag === 'target' ? 'target' : 'player', '');
+        if (spInfo && spInfo.perishable) {
+          const spColor = spInfo.pct < 25 ? '#f87171' : (spInfo.pct < 55 ? '#facc15' : '#4ade80');
+          spoilBarHtml = `<div class="v194-spoil-bar"><i style="width:${spInfo.pct}%;background:${spColor}"></i></div>`;
+        }
+      }
       const brCls = (dV && (s.kind === 'weapon' || s.kind === 'armor') && dV.isBroken(s.kind, s.id, _liveState)) ? 'is-broken' : '';
       const isHbPinned = srcTag === 'player' && typeof KNG.isPinnedOnHotbar === 'function' && KNG.isPinnedOnHotbar(s.id, s.kind);
       const pinCls = isHbPinned ? 'is-hb-pinned' : '';
@@ -1383,13 +1412,13 @@
         data-drag-id="${escHtml(s.id)}"
         data-drag-qty="${s.qty}"
         title="${escHtml(s.name)}${s.qty > 1 ? ' x' + s.qty : ''} (${fmtNum(s.wt)}kg${redTag})${isHbPinned ? ' • 📌 Đang gắn trên Thanh Công Cụ' : ''}">
-        <span class="wt">${s.wt > 0 ? fmtNum(s.wt) + 'kg' : ''}</span>
+        <span class="wt">${s.wt > 0 ? fmtNum(s.wt) : ''}</span>
         ${isHbPinned ? '<span class="v194-hb-pin" title="Đang gắn trên Thanh Công Cụ">📌</span>' : ''}
         <span class="ic">${getIconHTML(s.id, s.icon, 26, s.rarity)}</span>
         ${s.qty > 1 ? `<span class="qt">x${s.qty}</span>` : ''}
         ${s.enhLv > 0 ? `<span class="en">+${s.enhLv}</span>` : ''}
         ${s.equipped ? '<span class="eq-dot" title="Đang cầm">●</span>' : ''}
-        ${durHtml}
+        ${durHtml}${spoilBarHtml}
       </div>`);
     }
     return out.join('');
@@ -1562,6 +1591,7 @@
         } else if (act === 'hotbar') {
           if (typeof _capturedDropHandlers.onDropHotbar === 'function') {
             _capturedDropHandlers.onDropHotbar(-1, { src: 'player', id: _selected.id, token: _selected.token, qty: _selected.qty });
+            persistSaveNow();
             upgradeModalDom(body);
             renderInspectorPanel(body, detectModalContext(body));
           }
@@ -1579,12 +1609,14 @@
             }
           }
           if (removed) showToast('📌 Đã tháo khỏi Thanh Công Cụ!', 'good');
+          persistSaveNow();
           upgradeModalDom(body);
           renderInspectorPanel(body, detectModalContext(body));
         } else if (act === 'repair') {
           if (KNG.ArkDurabilityV226 && (_selected.kind === 'weapon' || _selected.kind === 'armor')) {
             const repCtx = (KNG._durabilityHooks && KNG._durabilityHooks.getCurrentModal && KNG._durabilityHooks.getCurrentModal()) || 'bag';
             KNG.ArkDurabilityV226.repairItem(_selected.kind, _selected.id, _liveState, { context: repCtx });
+            persistSaveNow();
             upgradeModalDom(body);
             renderInspectorPanel(body, detectModalContext(body));
           }
@@ -1879,6 +1911,7 @@
     cancelLongPressTimer();
     _dragState.active = true;
     KNG.isDraggingItem = true;
+    if (document.body) document.body.classList.add('v194-dragging');
     if (pd.srcEl) pd.srcEl.classList.add('v194-dragging-src');
     ensureDragGhost(pd.iconHtml, pd.xferQty);
     updateDragHoverTarget(pd, clientX, clientY);
@@ -1889,6 +1922,7 @@
     cancelDragRaf();
     if (_dragState.ghostEl) _dragState.ghostEl.style.display = 'none';
     clearDragHighlights();
+    if (document.body) document.body.classList.remove('v194-dragging');
     _dragState.pending = null;
     _dragState.active = false;
     KNG.isDraggingItem = false;
@@ -1914,6 +1948,11 @@
         rawQty: pd.rawQty,
         splitHalf: pd.splitHalf
       });
+      persistSaveNow();
+      if (body) {
+        upgradeModalDom(body);
+        renderInspectorPanel(body, detectModalContext(body));
+      }
       return;
     }
 
@@ -1967,6 +2006,7 @@
       if (pd.kind === 'item' && dstKind === 'item' && pd.id === dstId) {
         if (mergeStacksLocal(cKey, invObj, pd.id, pd.chunkIdx, dstChunk)) {
           _selected = null;
+          persistSaveNow();
           upgradeModalDom(body);
           showToast(`📦 Đã gộp stack ${((KNG.ITEMS || {})[pd.id] || {}).name || pd.id}!`, 'good');
         }
@@ -1978,6 +2018,7 @@
       if (grid) {
         const curKeys = Array.from(grid.querySelectorAll('[data-v194-cell]')).map(el => el.dataset.v194SlotKey);
         if (swapSlotsInOrder(cKey, curKeys, pd.slotKey, dstSlotKey)) {
+          persistSaveNow();
           upgradeModalDom(body);
         }
       }

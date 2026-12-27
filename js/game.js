@@ -48,7 +48,7 @@
   let selectedAltarDiff = 'beta', activeShopTab = 'buy', activeShopCat = 'mat', activeSellFilter = 'all', activeGuideTab = 'zones';
   let adminUnlocked = false, currentModal = null, gmTab = 'player';
   let statAllocMult = 1, showResetConfirm = false;
-  const GAME_VERSION = '2.5.1';
+  const GAME_VERSION = '2.5.2';
   window.KNG.getLiveState = () => state;
   const DEFAULT_WORLD_RATES = {
     exp: 1.0, harvest: 1.0, resourceRespawn: 1.0, smeltSpeed: 1.0, craftSpeed: 1.0, lootQuality: 1.0,
@@ -592,6 +592,8 @@
       smeltQueue: [], smelterFuelSec: 0, smelterFuelMax: 0, smelterFuelInv: {}, smelterOutput: {},
       activatedWaypoints: {}, ruinCrateCd: {},
       vaultStorage: {},
+      stationInv: {},
+      craftQueue: [],
       bossProgress: {},
       unlockedBossRecipes: [],
       v220Stats: { visitedZones: ['camp'], smeltedCount: 0, shopTrades: 0, shopGoldEarned: 0 },
@@ -734,6 +736,29 @@
   }
 
   function loadSave() {
+    const cloneItemMap = (obj) => {
+      const out = {};
+      if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return out;
+      Object.keys(obj).forEach(k => {
+        const v = Number(obj[k]);
+        if (Number.isFinite(v) && v > 0) out[k] = v;
+      });
+      return out;
+    };
+    const cloneStationInv = (obj) => {
+      const out = {};
+      if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return out;
+      Object.keys(obj).forEach(stKey => {
+        const sub = obj[stKey];
+        if (sub && typeof sub === 'object' && !Array.isArray(sub)) {
+          out[stKey] = cloneItemMap(sub);
+        }
+      });
+      return out;
+    };
+    const cloneDeepSafe = (val, fallback) => {
+      try { return JSON.parse(JSON.stringify(val)); } catch (_) { return fallback; }
+    };
     try {
       const parseSafe = (k) => { try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : null; } catch (_) { return null; } };
       const primary = parseSafe(SAVE_KEY);
@@ -751,11 +776,11 @@
       merged.player.stats = Object.assign(base.player.stats, (parsed.player && parsed.player.stats) || {});
       if (!window.KNG.ZONES[merged.zoneId]) merged.zoneId = 'camp';
       if (!window.KNG.HEROES.some(h => h.id === merged.player.heroId)) merged.player.heroId = 'hunter';
-      merged.inv = Object.assign({}, base.inv, parsed.inv || {});
+      merged.inv = cloneItemMap(parsed.inv);
       merged.campLevels = Object.assign(base.campLevels, parsed.campLevels || {});
       merged.activatedWaypoints = Object.assign({}, parsed.activatedWaypoints || {});
       merged.ruinCrateCd = Object.assign({}, parsed.ruinCrateCd || {});
-      merged.vaultStorage = Object.assign({}, parsed.vaultStorage || {});
+      merged.vaultStorage = cloneItemMap(parsed.vaultStorage);
       merged.bossProgress = (parsed.bossProgress && typeof parsed.bossProgress === 'object') ? Object.assign({}, parsed.bossProgress) : {};
       merged.unlockedBossRecipes = Array.isArray(parsed.unlockedBossRecipes) ? parsed.unlockedBossRecipes.slice() : [];
       merged.v220Stats = Object.assign(
@@ -763,14 +788,15 @@
         (parsed.v220Stats && typeof parsed.v220Stats === 'object') ? parsed.v220Stats : {}
       );
       if (!Array.isArray(merged.v220Stats.visitedZones)) merged.v220Stats.visitedZones = ['camp'];
-      merged.stationInv = (parsed.stationInv && typeof parsed.stationInv === 'object') ? parsed.stationInv : {};
-      merged.craftQueue = Array.isArray(parsed.craftQueue) ? parsed.craftQueue : [];
-      merged.smeltQueue = Array.isArray(parsed.smeltQueue) ? parsed.smeltQueue : [];
+      merged.stationInv = cloneStationInv(parsed.stationInv);
+      merged.craftQueue = Array.isArray(parsed.craftQueue) ? cloneDeepSafe(parsed.craftQueue, []) : [];
+      merged.smeltQueue = Array.isArray(parsed.smeltQueue) ? cloneDeepSafe(parsed.smeltQueue, []) : [];
       merged.smelterFuelSec = Math.max(0, Number(parsed.smelterFuelSec) || 0);
       merged.smelterFuelMax = Math.max(0, Number(parsed.smelterFuelMax) || 0);
-      merged.smelterFuelInv = (parsed.smelterFuelInv && typeof parsed.smelterFuelInv === 'object') ? Object.assign({}, parsed.smelterFuelInv) : {};
-      merged.smelterOutput = (parsed.smelterOutput && typeof parsed.smelterOutput === 'object') ? Object.assign({}, parsed.smelterOutput) : {};
-      merged.enhanceJob = (parsed.enhanceJob && typeof parsed.enhanceJob === 'object') ? parsed.enhanceJob : null;
+      merged.smelterFuelInv = cloneItemMap(parsed.smelterFuelInv);
+      merged.smelterOutput = cloneItemMap(parsed.smelterOutput);
+      merged.builds = (parsed.builds && typeof parsed.builds === 'object' && !Array.isArray(parsed.builds)) ? cloneDeepSafe(parsed.builds, {}) : {};
+      merged.enhanceJob = (parsed.enhanceJob && typeof parsed.enhanceJob === 'object') ? cloneDeepSafe(parsed.enhanceJob, null) : null;
       merged.dummyPos = (parsed.dummyPos && typeof parsed.dummyPos.x === 'number') ? parsed.dummyPos : { x: 1400, y: 1650 };
       merged.droppedItems = Array.isArray(parsed.droppedItems) ? parsed.droppedItems.filter(b => b && b.expiresAt > Date.now()) : [];
       merged.gmInstantCraft = !!parsed.gmInstantCraft;
@@ -780,11 +806,14 @@
       merged.settings = Object.assign(base.settings, parsed.settings || {});
       merged.unlockedTech = Array.isArray(parsed.unlockedTech) ? parsed.unlockedTech : ['w_stone_tools', 'a_cloth', 'tm_blowpipe', 'tl_campfire'];
       if (parsed.tutorialStep === undefined) merged.tutorialStep = 0;
-      merged.pets = (Array.isArray(merged.pets) ? merged.pets : []).map(pt => {
-        if (pt.zoneId === undefined) pt.zoneId = merged.zoneId || 'camp';
-        if (pt.anchorX === undefined) pt.anchorX = pt.x || merged.player.x;
-        if (pt.anchorY === undefined) pt.anchorY = pt.y || merged.player.y;
-        return pt;
+      merged.pets = (Array.isArray(parsed.pets) ? parsed.pets : []).map(pt => {
+        if (!pt || typeof pt !== 'object') return pt;
+        const copy = cloneDeepSafe(pt, pt);
+        copy.inv = cloneItemMap(copy.inv);
+        if (copy.zoneId === undefined) copy.zoneId = merged.zoneId || 'camp';
+        if (copy.anchorX === undefined) copy.anchorX = copy.x || merged.player.x;
+        if (copy.anchorY === undefined) copy.anchorY = copy.y || merged.player.y;
+        return copy;
       });
       migrateSaveV168(merged);
       sanitizeSessionTimers(merged);
@@ -842,6 +871,7 @@
       if (!silent) toast('Đã lưu tiến trình!', 'good');
     } catch (e) { if (!silent) toast('Lỗi lưu dữ liệu.', 'bad'); }
   }
+  window.KNG.saveGameNow = () => saveGame(true);
 
   function getRarityObj(rid) {
     return (window.KNG.RARITIES || []).find(r => r.id === rid) || { id: 'common', name: 'Thô sơ', color: '#e6e8ec', mult: 1.0 };
@@ -9037,7 +9067,9 @@
   }
 
   let _modalRenderSkip = 0;
+  const _saveOnCloseModals = new Set(['bag', 'vault', 'campfire', 'smelter', 'craft_workbench', 'craft_alchemy', 'mecha_foundry', 'pet_detail', 'dino_inv', 'enhance', 'shop']);
   function closeModal() {
+    if (currentModal && _saveOnCloseModals.has(currentModal)) saveGame(true);
     _modalRenderSkip = 0;
     document.getElementById('modal-overlay').classList.add('hidden');
     if (document.body) {
@@ -9071,8 +9103,7 @@
     }
     currentModal = type;
     const isArk3 = (type === 'pet_detail' || type === 'bag' || type === 'craft_workbench' || type === 'craft_alchemy' || type === 'mecha_foundry' || type === 'vault' || type === 'campfire' || type === 'worldmap');
-    const compactMobile = isTouchUI() || window.innerHeight <= 580 || window.innerWidth <= 960;
-    const keepHotbar = !compactMobile && (type === 'bag' || type === 'vault' || type === 'campfire' || type === 'craft_workbench' || type === 'craft_alchemy' || type === 'mecha_foundry' || type === 'pet_detail' || type === 'dino_inv');
+    const keepHotbar = (type === 'bag' || type === 'vault' || type === 'campfire' || type === 'craft_workbench' || type === 'craft_alchemy' || type === 'mecha_foundry' || type === 'pet_detail' || type === 'dino_inv');
     if (document.body) {
       document.body.classList.toggle('knhd-modal-hotbar-keep', keepHotbar);
       document.body.classList.toggle('knhd-modal-hide-hotbar', !keepHotbar);
@@ -9459,7 +9490,7 @@
       body.innerHTML = `<div class="ark-split-grid ark-v151">
         ${_v151 ? _v151.renderArkLeftPane({ state, leftTab: arkLeftTab, filter: arkFilter, search: arkSearch, sortMode: arkSortMode, selectedToken: arkSelectedToken, selectedRecipeIdx: arkSelectedRecipeIdx, pCurW: pCurMf, pMaxW: pMaxMf, isPortrait: isPortMf, hasTarget: true, stationId: 'mecha_foundry', stationFilter: 'mecha_foundry', spdMult, getAvailMat }) : renderPlayerInvPane('')}
         ${_v151 ? _v151.renderArkCenterHeroPane(state, petCenterTab, state.activePet) : ''}
-        <div class="ark-col" data-drop-zone="target">
+        <div class="ark-col" data-drop-zone="target" data-station-id="mecha_foundry">
           <div class="ark-col-head"><span>⚡ XƯỞNG CƠ KHÍ &amp; AETHER</span><button class="ark-sort-btn" data-ark-sort="target">⇅</button></div>
           <p style="font-size:10.5px;margin:2px 0 5px">Chuyên súng, đạn, giáp công nghệ cao, Cryopod, Yên Thần Thoại &amp; sửa chữa Thú Cơ Khí!</p>
           <div class="form-row" style="margin-bottom:4px">
@@ -9794,7 +9825,7 @@
       body.innerHTML = `<div class="ark-split-grid ark-v151">
         ${_v151 ? _v151.renderArkLeftPane({ state, leftTab: arkLeftTab, filter: arkFilter, search: arkSearch, sortMode: arkSortMode, selectedToken: arkSelectedToken, selectedRecipeIdx: arkSelectedRecipeIdx, pCurW: pCurWv, pMaxW: pMaxWv, isPortrait: isPortV, hasTarget: true, stationId: 'workbench', spdMult: getCraftSpeedFactor('workbench'), getAvailMat }) : renderPlayerInvPane('')}
         ${_v151 ? _v151.renderArkCenterHeroPane(state, petCenterTab, state.activePet) : ''}
-        <div class="ark-col" data-drop-zone="target">
+        <div class="ark-col" data-drop-zone="target" data-vault-storage="1">
           <div class="ark-col-head"><span>📦 TRONG RƯƠNG TỔNG</span><button class="ark-sort-btn" data-ark-sort="target">⇅</button></div>
           <div class="ark-btn-row">
             <button class="pixel-btn cyan" id="v-take-all">« Lấy Tất Cả</button>
@@ -9883,6 +9914,7 @@
         ent.tameInv[fid] = (ent.tameInv[fid] || 0) + moveQty;
         const it = window.KNG.ITEMS[fid];
         toast(`🎒 Đã bỏ ${moveQty} ${it ? it.name : fid} vào túi thuần hóa!`, 'good');
+        saveGame(true);
         openModal('dino_inv', ent);
       });
     } else if (type === 'campfire') {
@@ -9974,7 +10006,7 @@
       body.innerHTML = `<div class="ark-split-grid ark-v151">
         ${_v151 ? _v151.renderArkLeftPane({ state, leftTab: arkLeftTab, filter: arkFilter, search: arkSearch, sortMode: arkSortMode, selectedToken: arkSelectedToken, selectedRecipeIdx: arkSelectedRecipeIdx, pCurW: pCurWb, pMaxW: pMaxWb, isPortrait: isPortWb, hasTarget: true, stationId: stId, stationFilter: stId, spdMult, getAvailMat }) : renderPlayerInvPane('')}
         ${_v151 ? _v151.renderArkCenterHeroPane(state, petCenterTab, state.activePet) : ''}
-        <div class="ark-col" data-drop-zone="target">
+        <div class="ark-col" data-drop-zone="target" data-station-id="${stId}">
           <div class="ark-col-head"><span>${isAlch ? '⚗️ KHO GIẢ KIM & HÀNG ĐỢI' : '📦 KHO TRẠM & HÀNG ĐỢI'}</span><button class="ark-sort-btn" data-ark-sort="target">⇅</button></div>
           ${queueHtml}
           <div class="ark-btn-row">
