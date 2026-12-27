@@ -88,8 +88,8 @@ window.KNG.ITEMS = {
 
   // === ARK TOOLS & TACTICAL ===
   narcotic: { name: 'Thuốc Gây Mê Đậm Đặc', icon: '💉', type: 'tame', torporFill: 80, torporRestore: 80, torporDamage: 40, weight: 0.06, maxStack: 100 },
-  capsule: { name: 'Viên Nang Thu Thú', icon: '🔮', type: 'tame', weight: 0.15, maxStack: 30 },
-  cryopod: { name: 'Viên Nang Đông Lạnh Cryopod', icon: '❄️', type: 'utility', weight: 0.25, maxStack: 10, desc: 'Thu gọn thú cưng cất vào Balo mang đi xa rồi thả ra bất cứ đâu.' },
+  capsule: { name: 'Viên Nang Thu Thú', icon: '🔮', type: 'tame', weight: 0.15, maxStack: 30, desc: 'Dùng gần sinh vật hoang dã đang ngủ/EMP (≤240px, trừ Boss): +45% tiến trình thuần hóa & +15% hiệu suất (đạt 100% thuần hóa ngay lập tức).' },
+  cryopod: { name: 'Viên Nang Đông Lạnh Cryopod', icon: '❄️', type: 'utility', weight: 0.25, maxStack: 10, desc: 'Thu gọn thú cưng gần bạn (≤220px) vào Đông Lạnh (+15% HP, đóng băng đói & trưởng thành) hoặc mở danh sách thả thú ngay tại chỗ (hoàn lại 1 Cryopod rỗng khi thả).' },
   smoke_bomb: { name: 'Bom Khói', icon: '💨', type: 'util', weight: 0.15, maxStack: 20, desc: 'Tạo màn khói khiến quái mất mục tiêu 5 giây.' },
   stun_grenade: { name: 'Lựu Đạn Choáng', icon: '💣', type: 'util', weight: 0.18, maxStack: 20, desc: 'Làm choáng mọi quái xung quanh trong 4 giây.' },
   bola: { name: 'Bola Trói Chân', icon: '🪢', type: 'snare', snareTier: 1, snareDur: 15, weight: 0.25, maxStack: 20, desc: 'Ném trói chân sinh vật cỡ nhỏ trong 15 giây (Boss miễn nhiễm).' },

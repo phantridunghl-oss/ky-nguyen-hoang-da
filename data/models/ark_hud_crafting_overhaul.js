@@ -674,7 +674,7 @@
         <span class="sel-name">${getIconHTML(selEntry.id, selEntry.icon, 16, selEntry.rarity)} <b>${escHtml(selEntry.name)}</b></span>
         <div class="sel-acts">
           ${selEntry.kind === 'item' && selEntry.type === 'food' ? `<button type="button" class="pixel-btn green" data-eat-sel="${escHtml(selEntry.id)}">Ăn</button>` : ''}
-          ${selEntry.kind === 'item' && selEntry.type === 'util' ? `<button type="button" class="pixel-btn cyan" data-util-sel="${escHtml(selEntry.id)}">Dùng</button>` : ''}
+          ${selEntry.kind === 'item' && (selEntry.type === 'util' || selEntry.id === 'cryopod' || selEntry.id === 'capsule') ? `<button type="button" class="pixel-btn cyan" data-util-sel="${escHtml(selEntry.id)}">Dùng</button>` : ''}
           ${selEntry.kind === 'armor' ? `<button type="button" class="pixel-btn gold" data-equip-armor="${escHtml(selEntry.id)}">Mặc</button>` : ''}
           <button type="button" class="pixel-btn" data-assign-hb="${escHtml(selEntry.token)}" title="Gắn vào ô Hotbar trống">＋HB</button>
         </div>

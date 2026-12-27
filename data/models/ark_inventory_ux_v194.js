@@ -750,7 +750,7 @@
     const containerKey = sel.src === 'target' ? (ctx.targetKey || 'target') : 'player';
     const spoil = getSpoilInfo(sel.id, containerKey, ctx.modalType);
     const isFood = it.type === 'food';
-    const isUsable = it.type === 'util' || sel.id === 'spyglass' || sel.id === 'grappling_hook' || sel.id === 'smoke_bomb';
+    const isUsable = it.type === 'util' || sel.id === 'spyglass' || sel.id === 'grappling_hook' || sel.id === 'smoke_bomb' || sel.id === 'cryopod' || sel.id === 'capsule';
     const isSaddle = it.type === 'saddle';
     const isSeal = it.type === 'seal';
     const canFeedPet = !!(ctx.pet && isFood);
@@ -1063,6 +1063,18 @@
     // 3. Ăn / Dùng vật phẩm trong túi người
     if (sel.src === 'player' && sel.kind === 'item' && it) {
       if ((Number(st.inv && st.inv[sel.id]) || 0) <= 0) return false;
+      if ((sel.id === 'cryopod' || sel.id === 'capsule' || it.type === 'util') && typeof KNG.useConsumableById === 'function') {
+        const beforeQ = Number(st.inv[sel.id]) || 0;
+        const used = KNG.useConsumableById(sel.id);
+        const afterQ = Number(st.inv[sel.id]) || 0;
+        if (used) {
+          if (afterQ < beforeQ) deductFromChunkAfterMutation('player', st.inv, sel.id, sel.chunkIdx, beforeQ - afterQ);
+          syncAllLiveWeights();
+          persistSaveNow();
+          if (isModalOpen() && body && isInventoryModalDom(body)) upgradeModalDom(body);
+        }
+        return !!used;
+      }
       // Kiểm tra nếu game.js đã render sẵn nút [data-eat-sel] / [data-util-sel] khớp id này
       const nativeBtn = body && (body.querySelector(`[data-eat-sel="${sel.id}"]`) || body.querySelector(`[data-util-sel="${sel.id}"]`));
       if (nativeBtn && typeof nativeBtn.onclick === 'function') {
