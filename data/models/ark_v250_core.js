@@ -11,7 +11,7 @@
   'use strict';
 
   const KNG = (root.KNG = root.KNG || {});
-  const VERSION = '2.5.0';
+  const VERSION = '2.5.1';
 
   // --------------------------------------------------------------------------
   // 1. HỆ THỐNG 5 SIÊU BOSS — 3 CHẾ ĐỘ ĐỘ KHÓ (GAMMA / BETA / ALPHA)
@@ -585,17 +585,229 @@
     seal_hoa: 220
   };
 
-  function getItemSellPrice(itemId) {
+  // Giá bán ghi đè an toàn v2.5.1: khóa tuyệt đối mọi công thức nung/chế/nấu
+  // để tổng giá bán thành phẩm LUÔN <= tổng giá mua nguyên liệu (kể cả Hội Chợ -20% mua / +15% bán)
+  const SAFE_SELL_OVERRIDES = {
+    charcoal: 2,      // 3×2 = 6G <= 12G (fair: 6G <= 10G), <= 8G/viên
+    ammo: 2,          // 30×2 = 60G <= 70G & 96G (fair: 60G <= 77G)
+    plasma_cell: 18,  // 14×18 = 252G <= 280G & 390G (fair: 280G <= 312G)
+    iron_ingot: 12,   // 2×12 = 24G <= 36G (fair: 26G <= 28G)
+    glass: 9,         // 2×9 = 18G <= 28G (fair: 20G <= 22G)
+    alloy: 28,        // 4×28 = 112G <= 169G (fair: 128G <= 136G)
+    gasoline: 26,     // 2×26 = 52G <= 80G (fair: 58G <= 64G)
+    gunpowder: 6,     // 5×6 = 30G <= 53G (fair: 30G <= 42G)
+    crystal: 15,      // 2×15 = 30G <= 48G (fair: 34G <= 38G)
+    smoke_bomb: 15    // 3×15 = 45G <= 74G (fair: 51G <= 59G)
+  };
+
+  function isMerchantFairActive(state) {
+    if (!state || !state.worldEvent) return false;
+    return state.worldEvent.type === 'merchant_fair' && (state.worldEvent.endsAt || 0) > (state.time || 0);
+  }
+
+  function getEffectiveBuyPrice(basePrice, state) {
+    const bp = Math.max(1, Math.round(Number(basePrice) || 1));
+    if (isMerchantFairActive(state)) return Math.max(1, Math.round(bp * 0.80));
+    return bp;
+  }
+
+  function getItemSellPrice(itemId, state) {
     if (!itemId) return 0;
     const buy = SHOP_BUY_PRICE_MAP[itemId];
-    if (buy && buy > 0) {
-      // Bán luôn thấp hơn mua (44% giá mua, tối thiểu 2G, luôn < buy)
-      return Math.min(buy - 1, Math.max(2, Math.floor(buy * 0.44)));
+    let baseSell = 4;
+    if (SAFE_SELL_OVERRIDES[itemId] !== undefined) {
+      baseSell = SAFE_SELL_OVERRIDES[itemId];
+    } else if (buy && buy > 0) {
+      // Bán luôn thấp hơn mua (42% giá mua, tối thiểu 2G, luôn < buy)
+      baseSell = Math.min(buy - 1, Math.max(2, Math.floor(buy * 0.42)));
+    } else if (EXTRA_SELL_PRICES[itemId] !== undefined) {
+      baseSell = Math.max(2, EXTRA_SELL_PRICES[itemId]);
     }
-    if (EXTRA_SELL_PRICES[itemId] !== undefined) {
-      return Math.max(2, EXTRA_SELL_PRICES[itemId]);
+    let finalSell = baseSell;
+    if (isMerchantFairActive(state)) {
+      finalSell = Math.floor(baseSell * 1.15);
+      if (buy && buy > 0) {
+        finalSell = Math.min(getEffectiveBuyPrice(buy, state) - 1, finalSell);
+      }
     }
-    return 4;
+    return Math.max(1, finalSell);
+  }
+
+  // --------------------------------------------------------------------------
+  // 3. HỆ THỐNG 8 SỰ KIỆN THẾ GIỚI XOAY VÒNG (v2.5.1)
+  // --------------------------------------------------------------------------
+  const WORLD_EVENTS = {
+    element_storm: {
+      id: 'element_storm', icon: '⚡', name: 'Bão Nguyên Tố',
+      dur: 210, color: '#38f9ff', global: true,
+      desc: 'Tăng tỉ lệ xuất hiện thú mang nguyên tố & rơi thêm Tinh Thể Nguyên Tố.'
+    },
+    aether_meteor: {
+      id: 'aether_meteor', icon: '☄️', name: 'Mưa Thiên Thạch Khoáng Sản',
+      dur: 240, color: '#60a5fa', needsZone: 'land',
+      desc: 'Rơi cụm thiên thạch giàu Quặng Sắt, Hắc Diện Thạch, Tinh Thể & Vàng.'
+    },
+    supply_surge: {
+      id: 'supply_surge', icon: '📦', name: 'Đợt Tiếp Tế Khẩn Cấp',
+      dur: 240, color: '#a855f7', needsZone: 'surface',
+      desc: 'Thả liên tiếp 3 Hòm Tiếp Tế phẩm chất cao kèm vị trí trên Bản Đồ.'
+    },
+    blood_moon: {
+      id: 'blood_moon', icon: '🌕', name: 'Huyết Nguyệt Săn Mồi',
+      dur: 180, color: '#f87171', global: true,
+      desc: 'Quái hung hãn hơn (+15% ATK) nhưng thưởng ×2 EXP & ×2 Vàng rơi!'
+    },
+    silver_tide: {
+      id: 'silver_tide', icon: '🌊', name: 'Thủy Triều Bạc',
+      dur: 210, color: '#22d3ee', global: true,
+      desc: '×2 tài nguyên biển/sông (Ngọc Trai, Vỏ Sò, Dầu, Cá) & tăng thú thủy sinh hiếm.'
+    },
+    alpha_pack: {
+      id: 'alpha_pack', icon: '👑', name: 'Đàn Thú Alpha Xuất Hiện',
+      dur: 210, color: '#f59e0b', needsZone: 'wild',
+      desc: 'Xuất hiện đàn Tinh Anh / Alpha rơi nhiều Vàng, Da & Thịt Thượng Hạng.'
+    },
+    breeding_season: {
+      id: 'breeding_season', icon: '🐣', name: 'Mùa Sinh Sản Hoang Dã',
+      dur: 240, color: '#4ade80', global: true,
+      desc: 'Tăng thú hiếm/cấp cao, tốc độ thuần hóa ×1.6 & ấp trứng nhanh +35%.'
+    },
+    merchant_fair: {
+      id: 'merchant_fair', icon: '🎪', name: 'Hội Chợ Thương Nhân',
+      dur: 240, color: '#facc15', fixedZone: 'camp',
+      desc: 'Cửa Hàng Vàng giảm 20% giá mua & tăng 15% giá bán (an toàn cân bằng).'
+    }
+  };
+  const WORLD_EVENT_ORDER = [
+    'element_storm', 'aether_meteor', 'supply_surge', 'blood_moon',
+    'silver_tide', 'alpha_pack', 'breeding_season', 'merchant_fair'
+  ];
+
+  // --------------------------------------------------------------------------
+  // 4. NHIỆM VỤ HÀNG NGÀY (6/8 XOAY VÒNG + 2 RƯƠNG MỐC 3/6 & 6/6)
+  // --------------------------------------------------------------------------
+  const DAILY_QUEST_POOL = [
+    {
+      id: 'hunt',
+      titleFn: (g) => `Săn ${g} sinh vật hoang dã`,
+      goalFn: (lv) => Math.min(18, 5 + Math.floor((lv || 1) / 30) * 2),
+      goldBase: 180, expBase: 240,
+      rewardItems: { heal_potion: 2, tranq_dart: 8 }
+    },
+    {
+      id: 'harvest',
+      titleFn: (g) => `Thu hoạch ${g} cây/mỏ tài nguyên`,
+      goalFn: (lv) => Math.min(24, 8 + Math.floor((lv || 1) / 30) * 3),
+      goldBase: 160, expBase: 200,
+      rewardItems: { narcotic: 4, berry: 10 }
+    },
+    {
+      id: 'smelt',
+      titleFn: (g) => `Nung ${g} mẻ nguyên liệu tại Lò Nung`,
+      goalFn: (lv) => Math.min(12, 3 + Math.floor((lv || 1) / 40)),
+      goldBase: 200, expBase: 260,
+      rewardItems: { charcoal: 8, iron_ingot: 3 }
+    },
+    {
+      id: 'craft',
+      titleFn: (g) => `Chế tạo ${g} vật phẩm bất kỳ`,
+      goalFn: (lv) => Math.min(10, 3 + Math.floor((lv || 1) / 45)),
+      goldBase: 180, expBase: 220,
+      rewardItems: { kibble_regular: 2, fiber: 15 }
+    },
+    {
+      id: 'tame',
+      titleFn: (g) => `Thuần hóa hoặc ấp nở ${g} thú`,
+      goalFn: () => 1,
+      goldBase: 260, expBase: 320,
+      rewardItems: { kibble_superior: 2, tame_booster: 1 }
+    },
+    {
+      id: 'supply',
+      titleFn: (g) => `Mở ${g} Rương Báu hoặc Hòm Tiếp Tế`,
+      goalFn: (lv) => (lv || 1) >= 40 ? 2 : 1,
+      goldBase: 240, expBase: 300,
+      rewardItems: { element_crystal: 2, amber: 2 }
+    },
+    {
+      id: 'boss',
+      titleFn: (g) => `Hạ Tinh Anh/Boss (${g} điểm)`,
+      goalFn: () => 2,
+      goldBase: 380, expBase: 480,
+      rewardItems: { protect_charm: 1, element_crystal: 3 }
+    },
+    {
+      id: 'shop',
+      titleFn: (g) => `Giao dịch ${g} lần tại Cửa Hàng Vàng`,
+      goalFn: () => 2,
+      goldBase: 170, expBase: 210,
+      rewardItems: { heal_potion: 3, kibble_basic: 3 }
+    }
+  ];
+
+  const DAILY_MILESTONES = [
+    {
+      id: 'm3', req: 3, label: 'Rương Mốc 3/6',
+      gold: 600, exp: 800,
+      items: { kibble_superior: 2, narcotic: 5, element_crystal: 3 }
+    },
+    {
+      id: 'm6', req: 6, label: 'Rương Mốc 6/6',
+      gold: 1500, exp: 1800,
+      items: { protect_charm: 1, energy_core: 1, boss_tribute: 1, kibble_exceptional: 2 }
+    }
+  ];
+
+  function hashSeed(str) {
+    let h = 2166136261 >>> 0;
+    const s = String(str || '2026-01-01');
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return h >>> 0;
+  }
+
+  function generateDailyQuests(dateStr, playerLv) {
+    const lv = Math.max(1, Number(playerLv) || 1);
+    const lvScale = 1 + Math.min(2.5, Math.floor(lv / 25) * 0.25);
+    let seed = hashSeed(dateStr);
+    const rand = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+
+    // Luôn có 'hunt' và 1 trong ('harvest'|'craft'), sau đó chọn thêm 4 nhiệm vụ ngẫu nhiên khác nhau
+    const mustIds = ['hunt', rand() < 0.5 ? 'harvest' : 'craft'];
+    const rest = DAILY_QUEST_POOL.filter(t => !mustIds.includes(t.id));
+    for (let i = rest.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      const tmp = rest[i]; rest[i] = rest[j]; rest[j] = tmp;
+    }
+    const chosen = [
+      ...mustIds.map(id => DAILY_QUEST_POOL.find(t => t.id === id)),
+      ...rest.slice(0, 4)
+    ].filter(Boolean);
+
+    const list = chosen.map(t => {
+      const goal = Math.max(1, Math.round(t.goalFn(lv)));
+      return {
+        id: t.id,
+        title: t.titleFn(goal),
+        prog: 0,
+        goal,
+        rewardGold: Math.round(t.goldBase * lvScale),
+        rewardExp: Math.round(t.expBase * lvScale),
+        rewardItems: Object.assign({}, t.rewardItems || {}),
+        claimed: false
+      };
+    });
+
+    return {
+      date: dateStr,
+      list,
+      milestones: { m3: false, m6: false }
+    };
   }
 
   function isBlueprintOwned(entry, state) {
@@ -627,7 +839,15 @@
     SHOP_CATEGORIES,
     SHOP_ITEMS,
     SHOP_BUY_PRICE_MAP,
+    SAFE_SELL_OVERRIDES,
+    isMerchantFairActive,
+    getEffectiveBuyPrice,
     getItemSellPrice,
-    isBlueprintOwned
+    isBlueprintOwned,
+    WORLD_EVENTS,
+    WORLD_EVENT_ORDER,
+    DAILY_QUEST_POOL,
+    DAILY_MILESTONES,
+    generateDailyQuests
   };
 })(typeof window !== 'undefined' ? window : globalThis);

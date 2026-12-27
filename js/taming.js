@@ -634,7 +634,8 @@ window.KNG = window.KNG || {};
     const lvScale = Math.min(2.2, 1 + (Math.max(1, Number(entity.lv) || 1)) / 140);
     const effMult = tierMult <= 3.5 ? tierMult : (3.5 + (tierMult - 3.5) * 0.45);
     const worldTameRate = Math.max(0.25, (window.KNG.getWorldRates && Number(window.KNG.getWorldRates().tame)) || 1.0);
-    const rawProg = (baseGain * effMult * auraBonus * boostBonus * statBonus * worldTameRate) / (tierDiv * lvScale);
+    const breedingEvMult = (state.worldEvent && state.worldEvent.type === 'breeding_season' && state.worldEvent.endsAt > (state.time || 0)) ? 1.6 : 1.0;
+    const rawProg = (baseGain * effMult * auraBonus * boostBonus * statBonus * worldTameRate * breedingEvMult) / (tierDiv * lvScale);
     const progAdd = Math.max(1.2, Math.round(rawProg * 10) / 10);
     if (effKeep < 0.96) {
       const effLoss = Math.max(1, Math.round((1 - effKeep) * 26 * Math.min(1.5, progAdd / 16)));
@@ -711,7 +712,8 @@ window.KNG = window.KNG || {};
       else gain = 22 + Math.floor(Math.random() * 7);
       if (state.tameBoostTimer > 0) gain = Math.round(gain * 1.4);
       const babyTameRate = Math.max(0.25, (window.KNG.getWorldRates && Number(window.KNG.getWorldRates().tame)) || 1.0);
-      gain = Math.max(1, Math.round(gain * babyTameRate));
+      const breedingEvMultB = (state.worldEvent && state.worldEvent.type === 'breeding_season' && state.worldEvent.endsAt > (state.time || 0)) ? 1.6 : 1.0;
+      gain = Math.max(1, Math.round(gain * babyTameRate * breedingEvMultB));
       entity.tameProg = Math.min(100, (Number(entity.tameProg) || 0) + gain);
       if (api.floater) api.floater(entity.x, entity.y - 34, `🍖 +${gain}% Thuần hóa`, '#7cff9b');
       if (entity.tameProg >= 100) {

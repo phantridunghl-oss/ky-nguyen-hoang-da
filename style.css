@@ -2673,3 +2673,100 @@ body.force-touch .v194-act-btn {
   .gold-hud-pill { font-size: 10px; padding: 1px 6px; }
   .shop-buy-btns .pixel-btn, .altar-diff-btn { min-height: 32px; touch-action: manipulation; }
 }
+
+/* ==========================================================================
+ * v2.5.1: 7-Tab Guide, Daily Milestones, World Event Map Banner, Shop Fair
+ * ========================================================================== */
+.guide-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.guide-tab-btn {
+  font-size: 10.5px;
+  padding: 5px 8px;
+  min-height: 30px;
+  touch-action: manipulation;
+}
+.guide-tab-body {
+  max-height: 56vh;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.guide-sec-card {
+  padding: 10px 12px;
+  border-radius: 7px;
+  background: rgba(14, 22, 38, 0.92);
+  border: 1.5px solid #475569;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: #e2ecf9;
+}
+.guide-sec-card h4 {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  color: #fde047;
+}
+
+.dq-milestones {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  margin: 4px 0 6px;
+}
+.dq-ms-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 8px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1.5px solid #475569;
+}
+.dq-ms-card.is-ready {
+  border-color: #facc15;
+  background: rgba(68, 46, 12, 0.65);
+}
+.dq-ms-card.is-claimed {
+  border-color: rgba(74, 222, 128, 0.55);
+  opacity: 0.8;
+}
+.dq-ms-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11.5px;
+  color: #fde047;
+}
+.dq-quest-row {
+  align-items: center;
+  gap: 8px;
+}
+
+.wm-event-banner {
+  margin-bottom: 6px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(24, 20, 44, 0.92);
+  border: 1.5px solid #facc15;
+  font-size: 10.5px;
+  color: #fef08a;
+}
+
+.shop-fair-banner {
+  margin-bottom: 6px;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, rgba(146, 64, 14, 0.88), rgba(153, 27, 27, 0.85));
+  border: 1.5px solid #facc15;
+  color: #fef9c3;
+  font-size: 11px;
+  text-align: center;
+}
+
+@media (max-width: 780px), (orientation: landscape) and (max-height: 460px) {
+  .dq-milestones { grid-template-columns: 1fr; }
+  .guide-tab-body { max-height: 48vh; }
+  .guide-tab-btn { font-size: 9.5px; padding: 4px 6px; }
+}

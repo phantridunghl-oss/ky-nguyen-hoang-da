@@ -4127,6 +4127,16 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         ctx.strokeStyle = '#ff4d4d'; ctx.lineWidth = 2.2;
         ctx.beginPath(); ctx.moveTo(mx0 - 3.5, my0 - 3.5); ctx.lineTo(mx0 + 3.5, my0 + 3.5); ctx.moveTo(mx0 + 3.5, my0 - 3.5); ctx.lineTo(mx0 - 3.5, my0 + 3.5); ctx.stroke();
       }
+      // v2.5.1: Đánh dấu khu vực đang diễn ra Sự Kiện Thế Giới trên Bản Đồ (0% shadowBlur)
+      if (state.worldEvent && state.worldEvent.endsAt > (state.time || 0) && state.worldEvent.zoneId === z.id) {
+        ctx.strokeStyle = state.worldEvent.color || '#facc15';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.arc(x, y, r + 7, 0, Math.PI * 2); ctx.stroke();
+        const evIc = state.worldEvent.icon || '⚡';
+        ctx.font = isInter ? '12px sans-serif' : '10px sans-serif';
+        ctx.fillText(evIc, x - r - 4, y - r - 6);
+        ctx.font = isInter ? 'bold 10px Consolas, monospace' : 'bold 9px Consolas, monospace';
+      }
       if (!z.isCave || isCur || isSel || isInter) {
         const lblY = y + r + (isInter ? 11 : 10);
         ctx.fillStyle = '#070c14';

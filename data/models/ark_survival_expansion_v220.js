@@ -112,7 +112,7 @@
   }
 
   function ensureMeta(state) {
-    if (!state) return { unlockedAch: {}, equippedTitle: '' };
+    if (!state) return { unlockedAch: {}, claimedAch: {}, equippedTitle: '' };
     if (!state.v220Meta || typeof state.v220Meta !== 'object') {
       let loaded = null;
       const raw = safeGet(META_PREFIX + getWorldId(state));
@@ -122,11 +122,13 @@
       state.v220Meta = (loaded && typeof loaded === 'object')
         ? {
             unlockedAch: (loaded.unlockedAch && typeof loaded.unlockedAch === 'object') ? loaded.unlockedAch : {},
+            claimedAch: (loaded.claimedAch && typeof loaded.claimedAch === 'object') ? loaded.claimedAch : {},
             equippedTitle: typeof loaded.equippedTitle === 'string' ? loaded.equippedTitle : ''
           }
-        : { unlockedAch: {}, equippedTitle: '' };
+        : { unlockedAch: {}, claimedAch: {}, equippedTitle: '' };
     } else {
       if (!state.v220Meta.unlockedAch || typeof state.v220Meta.unlockedAch !== 'object') state.v220Meta.unlockedAch = {};
+      if (!state.v220Meta.claimedAch || typeof state.v220Meta.claimedAch !== 'object') state.v220Meta.claimedAch = {};
       if (typeof state.v220Meta.equippedTitle !== 'string') state.v220Meta.equippedTitle = '';
     }
     return state.v220Meta;
@@ -925,39 +927,108 @@
     );
   }
 
+  const BOSS_IDS_V251 = ['boss_arachne', 'boss_wendigo', 'boss_ignis_rex', 'boss_leviathan', 'boss_chronos_prime'];
   const ACHIEVEMENTS = [
     { id: 'first_tame', icon: '🐾', name: 'Tân Thủ Thuần Thú', desc: 'Thuần hóa sinh vật đầu tiên.', title: 'Tân Thủ Thuần Thú',
+      reward: { gold: 200, exp: 250, items: { kibble_basic: 3, narcotic: 4 } },
       check: (s, c) => (s.pets && s.pets.length >= 1) || c.tamedCount >= 1 },
     { id: 'tame_10', icon: '🦁', name: 'Người Chăn Thú', desc: 'Thuần hóa đủ 10 loài sinh vật khác nhau.', title: 'Người Chăn Thú',
+      reward: { gold: 800, exp: 900, items: { kibble_superior: 3, tame_booster: 2 } },
       check: (s, c) => c.tamedCount >= 10 },
     { id: 'dossier_20', icon: '📖', name: 'Nhà Thám Hiểm', desc: 'Ghi nhận 20 loài trong Đồ Giám.', title: 'Nhà Thám Hiểm',
+      reward: { gold: 450, exp: 500, items: { heal_potion: 5, tranq_dart: 20 } },
       check: (s, c) => c.seenCount >= 20 },
     { id: 'dossier_40', icon: '🧭', name: 'Học Giả Hoang Dã', desc: 'Ghi nhận 40 loài trong Đồ Giám.', title: 'Học Giả Hoang Dã',
+      reward: { gold: 1000, exp: 1200, items: { element_crystal: 6, amber: 4 } },
       check: (s, c) => c.seenCount >= 40 },
     { id: 'dossier_60', icon: '🌿', name: 'Chúa Tể Rừng Xanh', desc: 'Ghi nhận 60 loài trong Đồ Giám.', title: 'Chúa Tể Rừng Xanh',
+      reward: { gold: 1800, exp: 2200, items: { protect_charm: 2, energy_core: 2 } },
       check: (s, c) => c.seenCount >= 60 },
+    { id: 'dossier_67', icon: '📚', name: 'Bách Khoa Toàn Thư', desc: 'Ghi nhận đủ 67 loài trong Đồ Giám.', title: 'Bậc Thầy Sinh Học',
+      reward: { gold: 3000, exp: 3500, items: { protect_charm: 3, energy_core: 3, boss_tribute: 2 } },
+      check: (s, c) => c.seenCount >= 67 },
+    { id: 'zones_15', icon: '🗺️', name: 'Lữ Khách Đa Vùng', desc: 'Đặt chân tới 15/30 khu vực & hang động.', title: 'Lữ Khách',
+      reward: { gold: 600, exp: 750, items: { heal_potion: 4, grappling_hook: 1 } },
+      check: (s) => ((s.v220Stats && Array.isArray(s.v220Stats.visitedZones)) ? s.v220Stats.visitedZones.length : 1) >= 15 },
+    { id: 'zones_30', icon: '🌐', name: 'Chinh Phục 30 Vùng', desc: 'Khám phá trọn vẹn 30 khu vực & hang động.', title: 'Nhà Chinh Phục',
+      reward: { gold: 2500, exp: 3000, items: { protect_charm: 2, element_crystal: 10, energy_core: 2 } },
+      check: (s) => ((s.v220Stats && Array.isArray(s.v220Stats.visitedZones)) ? s.v220Stats.visitedZones.length : 1) >= 30 },
+    { id: 'smelter_25', icon: '🔥', name: 'Thợ Nung Lành Nghề', desc: 'Nung xong 25 mẻ nguyên liệu tại Lò Nung.', title: 'Thợ Nung',
+      reward: { gold: 500, exp: 600, items: { iron_ingot: 12, charcoal: 15 } },
+      check: (s) => ((s.v220Stats && s.v220Stats.smeltedCount) || 0) >= 25 },
+    { id: 'smelter_100', icon: '⚒️', name: 'Bậc Thầy Lò Luyện', desc: 'Nung xong 100 mẻ nguyên liệu tại Lò Nung.', title: 'Đại Sư Lò Luyện',
+      reward: { gold: 1600, exp: 1800, items: { alloy: 16, obsidian: 10, protect_charm: 1 } },
+      check: (s) => ((s.v220Stats && s.v220Stats.smeltedCount) || 0) >= 100 },
+    { id: 'shop_first', icon: '🏪', name: 'Khách Quen Thương Nhân', desc: 'Thực hiện giao dịch đầu tiên tại Cửa Hàng Vàng.', title: 'Thương Khách',
+      reward: { gold: 200, exp: 200, items: { heal_potion: 3 } },
+      check: (s) => ((s.v220Stats && s.v220Stats.shopTrades) || 0) >= 1 },
+    { id: 'shop_25', icon: '💰', name: 'Đại Gia Ký Ức Thép', desc: 'Hoàn tất 25 lượt mua/bán tại Cửa Hàng Vàng.', title: 'Đại Thương Gia',
+      reward: { gold: 1500, exp: 1400, items: { protect_charm: 2, kibble_superior: 3 } },
+      check: (s) => ((s.v220Stats && s.v220Stats.shopTrades) || 0) >= 25 },
     { id: 'camp_lv5', icon: '⛺', name: 'Thủ Lĩnh Doanh Trại', desc: 'Nâng 1 công trình Doanh Trại đạt Lv.5.', title: 'Thủ Lĩnh Doanh Trại',
+      reward: { gold: 700, exp: 800, items: { alloy: 8, iron_ingot: 10 } },
       check: (s) => Object.values(s.campLevels || {}).some(v => Number(v) >= 5) },
     { id: 'camp_lv10', icon: '🏰', name: 'Kiến Trúc Sư Thép', desc: 'Nâng 1 công trình Doanh Trại đạt Lv.10.', title: 'Kiến Trúc Sư Thép',
+      reward: { gold: 2800, exp: 3200, items: { energy_core: 3, black_pearl: 5, protect_charm: 2 } },
       check: (s) => Object.values(s.campLevels || {}).some(v => Number(v) >= 10) },
     { id: 'mutation_egg', icon: '🧬', name: 'Bậc Thầy Lai Tạo', desc: 'Ấp nở thành công thú Đột Biến.', title: 'Bậc Thầy Lai Tạo',
+      reward: { gold: 1200, exp: 1400, items: { kibble_exceptional: 3, awakening_elixir: 1 } },
       check: (s) => hasMutatedPet(s) },
+    { id: 'boss_gamma_any', icon: '🟢', name: 'Khởi Đầu Săn Boss', desc: 'Hạ gục 1 Siêu Boss ở độ khó Yếu (Gamma).', title: 'Kẻ Săn Boss',
+      reward: { gold: 900, exp: 1000, items: { protect_charm: 1, element_crystal: 5 } },
+      check: (s) => BOSS_IDS_V251.some(id => s.bossProgress && s.bossProgress[id] && s.bossProgress[id].gamma) },
+    { id: 'boss_beta_any', icon: '🟡', name: 'Chiến Binh Beta', desc: 'Hạ gục 1 Siêu Boss ở độ khó Trung Bình (Beta).', title: 'Chiến Binh Beta',
+      reward: { gold: 1800, exp: 2000, items: { protect_charm: 2, energy_core: 2 } },
+      check: (s) => BOSS_IDS_V251.some(id => s.bossProgress && s.bossProgress[id] && s.bossProgress[id].beta) },
+    { id: 'boss_alpha_any', icon: '🔴', name: 'Chinh Phục Alpha', desc: 'Hạ gục 1 Siêu Boss ở độ khó Khó (Alpha).', title: 'Dũng Sĩ Alpha',
+      reward: { gold: 3200, exp: 3500, items: { protect_charm: 3, energy_core: 4, boss_tribute: 1 } },
+      check: (s) => BOSS_IDS_V251.some(id => s.bossProgress && s.bossProgress[id] && s.bossProgress[id].alpha) },
     { id: 'boss_arachne', icon: '🕷️', name: 'Thợ Săn Đầm Lầy', desc: 'Hạ gục Nữ Hoàng Độc Tơ Arachne.', title: 'Thợ Săn Đầm Lầy',
+      reward: { gold: 1000, exp: 1200, items: { element_crystal: 5, protect_charm: 1 } },
       check: (s) => (s.player && Array.isArray(s.player.defeatedBosses) && s.player.defeatedBosses.includes('boss_arachne')) || ((s.bestiary && s.bestiary.boss_arachne && s.bestiary.boss_arachne.killed) || 0) > 0 },
     { id: 'boss_wendigo', icon: '❄️', name: 'Kẻ Chinh Phục Tuyết', desc: 'Hạ gục Cự Viên Băng Đỉnh Wendigo.', title: 'Kẻ Chinh Phục Tuyết',
+      reward: { gold: 1300, exp: 1500, items: { element_crystal: 6, energy_core: 2 } },
       check: (s) => (s.player && Array.isArray(s.player.defeatedBosses) && s.player.defeatedBosses.includes('boss_wendigo')) || ((s.bestiary && s.bestiary.boss_wendigo && s.bestiary.boss_wendigo.killed) || 0) > 0 },
     { id: 'boss_ignis_rex', icon: '🔥', name: 'Thợ Săn Cổ Đại', desc: 'Hạ gục Hỏa Long Vương Ignis Rex.', title: 'Thợ Săn Cổ Đại',
+      reward: { gold: 1600, exp: 1800, items: { obsidian: 10, energy_core: 2 } },
       check: (s) => (s.player && Array.isArray(s.player.defeatedBosses) && s.player.defeatedBosses.includes('boss_ignis_rex')) || ((s.bestiary && s.bestiary.boss_ignis_rex && s.bestiary.boss_ignis_rex.killed) || 0) > 0 },
     { id: 'boss_leviathan', icon: '🔱', name: 'Chúa Tể Đại Dương', desc: 'Hạ gục Thủy Thần Vực Thẳm Leviathan.', title: 'Chúa Tể Đại Dương',
+      reward: { gold: 2000, exp: 2200, items: { black_pearl: 6, energy_core: 3 } },
       check: (s) => (s.player && Array.isArray(s.player.defeatedBosses) && s.player.defeatedBosses.includes('boss_leviathan')) || ((s.bestiary && s.bestiary.boss_leviathan && s.bestiary.boss_leviathan.killed) || 0) > 0 },
     { id: 'boss_chronos_prime', icon: '⚡', name: 'Kẻ Diệt Thần Lõi', desc: 'Hạ gục Thần Lõi Tối Thượng Chronos Prime.', title: 'Kẻ Diệt Thần Lõi',
+      reward: { gold: 3000, exp: 3500, items: { element_crystal: 12, energy_core: 5, protect_charm: 2 } },
       check: (s) => (s.player && Array.isArray(s.player.defeatedBosses) && s.player.defeatedBosses.includes('boss_chronos_prime')) || ((s.bestiary && s.bestiary.boss_chronos_prime && s.bestiary.boss_chronos_prime.killed) || 0) > 0 },
     { id: 'all_5_bosses', icon: '👑', name: 'Huyền Thoại Ký Ức Thép', desc: 'Chinh phục trọn vẹn cả 5 Siêu Boss.', title: 'Huyền Thoại Ký Ức Thép',
-      check: (s) => ['boss_arachne', 'boss_wendigo', 'boss_ignis_rex', 'boss_leviathan', 'boss_chronos_prime'].every(id =>
+      reward: { gold: 5000, exp: 6000, items: { protect_charm: 4, energy_core: 6, black_pearl: 8 } },
+      check: (s) => BOSS_IDS_V251.every(id =>
         (s.player && Array.isArray(s.player.defeatedBosses) && s.player.defeatedBosses.includes(id)) ||
         ((s.bestiary && s.bestiary[id] && s.bestiary[id].killed) || 0) > 0
-      ) }
+      ) },
+    { id: 'boss_alpha_all', icon: '🏅', name: 'Đế Vương Tối Thượng Alpha', desc: 'Chinh phục đủ 5 Siêu Boss ở độ khó Khó (Alpha)!', title: 'Đế Vương Alpha',
+      reward: { gold: 10000, exp: 12000, items: { protect_charm: 6, energy_core: 10, black_pearl: 12 } },
+      check: (s) => BOSS_IDS_V251.every(id => s.bossProgress && s.bossProgress[id] && s.bossProgress[id].alpha) }
   ];
+
+  function claimAchievementReward(ach, state) {
+    if (!ach || !state || !state.player) return false;
+    const meta = ensureMeta(state);
+    if (!meta.unlockedAch[ach.id] || meta.claimedAch[ach.id]) return false;
+    meta.claimedAch[ach.id] = Date.now();
+    const rw = ach.reward || {};
+    if (rw.gold) state.player.gold = (state.player.gold || 0) + rw.gold;
+    if (rw.exp) {
+      if (typeof KNG.grantExp === 'function') KNG.grantExp(rw.exp);
+      else state.player.exp = (state.player.exp || 0) + rw.exp;
+    }
+    Object.entries(rw.items || {}).forEach(([k, v]) => {
+      if (typeof KNG.addItem === 'function') KNG.addItem(k, v);
+      else state.inv[k] = (state.inv[k] || 0) + v;
+    });
+    saveMeta(state);
+    if (typeof KNG.saveGame === 'function') KNG.saveGame(true);
+    if (typeof KNG.updateHUD === 'function') KNG.updateHUD();
+    return true;
+  }
 
   function checkAndUpdateProgress(state) {
     if (!state || !state.player) return;
@@ -1172,11 +1243,13 @@
     const render = () => {
       const meta = ensureMeta(state);
       const doneCount = ACHIEVEMENTS.filter(a => !!meta.unlockedAch[a.id]).length;
+      const unclaimed = ACHIEVEMENTS.filter(a => !!meta.unlockedAch[a.id] && !meta.claimedAch[a.id]);
       const pct = Math.round((doneCount / ACHIEVEMENTS.length) * 100);
       ov.innerHTML = `<div class="v220-panel">
         <div class="v220-head">
           <h3>🏆 Thành Tựu & Danh Hiệu (${doneCount}/${ACHIEVEMENTS.length})</h3>
           <div class="v220-row">
+            ${unclaimed.length ? `<button class="pixel-btn gold" id="v220-ach-claim-all">🎁 Nhận Tất Cả (${unclaimed.length})</button>` : ''}
             <button class="pixel-btn cyan" id="v220-ach-dos">📖 Đồ Giám</button>
             <button class="pixel-btn danger" id="v220-ach-close">✕</button>
           </div>
@@ -1187,13 +1260,25 @@
           <div class="v220-grid">
             ${ACHIEVEMENTS.map(a => {
               const unlocked = !!meta.unlockedAch[a.id];
+              const claimed = !!meta.claimedAch[a.id];
               const equipped = unlocked && meta.equippedTitle === a.title;
+              const rw = a.reward || {};
+              const itemChips = Object.entries(rw.items || {}).map(([k, v]) =>
+                `<span class="kng-mat-chip" data-item-tip="${escHtml(k)}">${getItemIcon(k)}×${v}</span>`
+              ).join(' ');
+              const rwHtml = `<div class="quest-item-chips">
+                ${rw.gold ? `<span class="kng-mat-chip" style="color:#fde047">💰+${rw.gold.toLocaleString('vi-VN')}G</span>` : ''}
+                ${rw.exp ? `<span class="kng-mat-chip" style="color:#67e8f9">✨+${rw.exp.toLocaleString('vi-VN')}</span>` : ''}
+                ${itemChips}
+              </div>`;
               return `<div class="v220-card ${unlocked ? 'done' : 'locked'}">
-                <div class="v220-card-top"><span>${a.icon} ${escHtml(a.name)}</span><span>${unlocked ? '✅' : '🔒'}</span></div>
-                <div class="v220-sub">${escHtml(a.desc)}<br>Phần thưởng: <b>${escHtml(a.title)}</b></div>
-                <div class="v220-row" style="margin-top:4px">
+                <div class="v220-card-top"><span>${a.icon} ${escHtml(a.name)}</span><span>${claimed ? '🎁' : unlocked ? '✅' : '🔒'}</span></div>
+                <div class="v220-sub">${escHtml(a.desc)}<br>Danh hiệu: <b>${escHtml(a.title)}</b></div>
+                ${rwHtml}
+                <div class="v220-row" style="margin-top:4px;flex-wrap:wrap">
+                  ${unlocked && !claimed ? `<button class="pixel-btn gold" data-claim-ach="${escHtml(a.id)}">🎁 Nhận Thưởng</button>` : (claimed ? '<span class="badge green">Đã nhận quà</span>' : '')}
                   ${unlocked
-                    ? `<button class="pixel-btn ${equipped ? 'green' : 'gold'}" data-equip-title="${escHtml(a.title)}">${equipped ? 'Đang đeo' : 'Đeo danh hiệu'}</button>`
+                    ? `<button class="pixel-btn ${equipped ? 'green' : 'cyan'}" data-equip-title="${escHtml(a.title)}">${equipped ? 'Đang đeo' : 'Đeo danh hiệu'}</button>`
                     : '<span class="v220-sub">Chưa đạt</span>'}
                 </div>
               </div>`;
@@ -1204,6 +1289,24 @@
 
       ov.querySelector('#v220-ach-close').onclick = () => ov.remove();
       ov.querySelector('#v220-ach-dos').onclick = () => { ov.remove(); openDossierModal(state); };
+      const cAll = ov.querySelector('#v220-ach-claim-all');
+      if (cAll) {
+        cAll.onclick = () => {
+          let cnt = 0;
+          unclaimed.forEach(a => { if (claimAchievementReward(a, state)) cnt++; });
+          if (cnt > 0) showToast(`🎁 Đã nhận thưởng ${cnt} thành tựu!`, 'good');
+          render();
+        };
+      }
+      ov.querySelectorAll('[data-claim-ach]').forEach(btn => {
+        btn.onclick = () => {
+          const ach = ACHIEVEMENTS.find(x => x.id === btn.dataset.claimAch);
+          if (ach && claimAchievementReward(ach, state)) {
+            showToast(`🎁 Đã nhận thưởng thành tựu: ${ach.name}!`, 'good');
+            render();
+          }
+        };
+      });
       const uBtn = ov.querySelector('#v220-unequip-title');
       if (uBtn) {
         uBtn.onclick = () => {
