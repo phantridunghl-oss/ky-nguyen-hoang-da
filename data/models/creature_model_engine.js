@@ -1086,7 +1086,10 @@
    * Lazy Offscreen Sprite Sheet Cache (LRU) — giữ nguyên chữ ký v1.8.9 + truyền thêm helpers v1.8.9 ở tham số thứ 6
    */
   function getOrBuildSheet(modelDef, palette) {
-    const cacheKey = `${modelDef.id}::${palette.key}`;
+    const poseKey = (modelDef.isFly || palette.landed !== undefined)
+      ? (palette.landed ? '::land' : '::fly')
+      : '';
+    const cacheKey = `${modelDef.id}::${palette.key}${poseKey}`;
     if (SHEET_CACHE.has(cacheKey)) {
       const hit = SHEET_CACHE.get(cacheKey);
       SHEET_CACHE.delete(cacheKey);
@@ -1781,8 +1784,14 @@
     drawCreatureHeadOverlay(ctx, entity, opts) {
       const tf = (entity && entity._lockedBodyTf) || Engine.computeBodyTransform(entity, opts);
       if (!ctx || !tf || tf.dir !== 'down' || tf.isKO || tf.isCorpse) return false;
-      const palette = resolvePalette(tf.spec, entity);
-      const sheetEntry = getOrBuildSheet(tf.model, palette);
+      const isAirModel = !!(tf.spec && tf.spec.habitat === 'air') || !!(tf.model && (tf.model.isFly || tf.model.habitat === 'air'));
+      let palette = tf.palette || resolvePalette(tf.spec, entity);
+      if (isAirModel && (palette.landed !== !tf.isFly || palette.isFly !== !!tf.isFly)) {
+        palette = Object.assign({}, palette, { landed: !tf.isFly, isFly: !!tf.isFly });
+      }
+      const sheetEntry = (tf.sheetEntry && tf.palette === palette)
+        ? tf.sheetEntry
+        : getOrBuildSheet(tf.model, palette);
       if (!sheetEntry) return false;
 
       const frameIdx = resolveFrameIndex(sheetEntry, tf);
@@ -1811,8 +1820,14 @@
     drawCreatureTailOverlay(ctx, entity, opts) {
       const tf = (entity && entity._lockedBodyTf) || Engine.computeBodyTransform(entity, opts);
       if (!ctx || !tf || tf.dir !== 'up' || tf.isKO || tf.isCorpse) return false;
-      const palette = resolvePalette(tf.spec, entity);
-      const sheetEntry = getOrBuildSheet(tf.model, palette);
+      const isAirModel = !!(tf.spec && tf.spec.habitat === 'air') || !!(tf.model && (tf.model.isFly || tf.model.habitat === 'air'));
+      let palette = tf.palette || resolvePalette(tf.spec, entity);
+      if (isAirModel && (palette.landed !== !tf.isFly || palette.isFly !== !!tf.isFly)) {
+        palette = Object.assign({}, palette, { landed: !tf.isFly, isFly: !!tf.isFly });
+      }
+      const sheetEntry = (tf.sheetEntry && tf.palette === palette)
+        ? tf.sheetEntry
+        : getOrBuildSheet(tf.model, palette);
       if (!sheetEntry) return false;
 
       const frameIdx = resolveFrameIndex(sheetEntry, tf);
@@ -1896,8 +1911,14 @@
       }
 
       // 2. Chọn Frame cốt lõi từ Lazy Offscreen Sprite Sheet (hoặc hook drawLive cho model v1.8.9 nâng cao)
-      const palette = tf.palette || resolvePalette(spec, entity);
-      const sheetEntry = tf.sheetEntry || getOrBuildSheet(model, palette);
+      const isAirModel = !!(spec && spec.habitat === 'air') || !!(model && (model.isFly || model.habitat === 'air'));
+      let palette = tf.palette || resolvePalette(spec, entity);
+      if (isAirModel && (palette.landed !== !isFly || palette.isFly !== !!isFly)) {
+        palette = Object.assign({}, palette, { landed: !isFly, isFly: !!isFly });
+      }
+      const sheetEntry = (tf.sheetEntry && tf.palette === palette)
+        ? tf.sheetEntry
+        : getOrBuildSheet(model, palette);
       const frameIdx = resolveFrameIndex(sheetEntry, tf);
       const fAlpha = (entity && entity.hitFlash > 0.005) ? Math.min(0.85, (entity.hitFlash / 0.12) * 0.85) : 0;
       const yOff = (typeof tf.yOff === 'number') ? tf.yOff : ((inWater ? 6 : 4) * totalScale);
