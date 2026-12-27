@@ -704,7 +704,11 @@
       : (r.requiresSmelter ? 'smelter' : 'workbench');
     const stMeta = getStationBadgeMeta(targetStation);
     const isSmelterOnly = !!(r.requiresSmelter || targetStation === 'smelter');
-    const unlocked = !r.techNode || (state.unlockedTech || []).includes(r.techNode);
+    const unlocked = (global.KNG.V250 && typeof global.KNG.V250.isRecipeUnlocked === 'function')
+      ? global.KNG.V250.isRecipeUnlocked(r, state)
+      : (!r.techNode || (state.unlockedTech || []).includes(r.techNode));
+    const bossReq = (global.KNG.V250 && typeof global.KNG.V250.getBossRecipeRequirement === 'function')
+      ? global.KNG.V250.getBossRecipeRequirement(r) : null;
     const nodeObj = (global.KNG.TECH_NODES || []).find(x => x.id === r.techNode);
     const reqSt = (global.KNG.UnifiedV143 && global.KNG.UnifiedV143.getRecipeRequiredStation)
       ? global.KNG.UnifiedV143.getRecipeRequiredStation(r) : null;
@@ -728,14 +732,17 @@
     const costHtml = Object.entries(r.cost || {}).map(([k, v]) => {
       const have = getAvail(k, stationId);
       const cls = have < v ? 'ing-miss' : 'ing-ok';
-      return `<span class="${cls}">${getIconHTML(k, (itemsMap[k] || {}).icon || '📦', 14)} ${have}/${v}</span>`;
+      return `<span class="${cls}" data-item-tip="${escHtml(k)}" title="Chạm xem nguồn kiếm">${getIconHTML(k, (itemsMap[k] || {}).icon || '📦', 14)} ${have}/${v}</span>`;
     }).join(' ');
+    const unlockWarn = bossReq
+      ? `🔒 Hạ ${escHtml(bossReq.icon)} ${escHtml(bossReq.bossName)} [${escHtml(bossReq.diffLabel)}] tại Tế Đàn`
+      : `🔒 Cần học "${escHtml(nodeObj ? nodeObj.name : r.techNode)}" [T]`;
 
     return `<div class="ark-bp-detail">
       <div class="bp-head"><b>${escHtml(nm)}</b><span>⏱ ${estT.toFixed(1)}s</span></div>
       <div class="bp-station-tag">${stMeta.icon} ${escHtml(stMeta.label)}</div>
       ${isSmelterOnly ? `<div class="bp-warn">🔥 Cần nung tại <b>Lò Nung Nguyên Liệu</b> (hoặc Lò Nung Dã Chiến)</div>` : ''}
-      ${!isSmelterOnly && !unlocked ? `<div class="bp-warn">🔒 Cần học "${escHtml(nodeObj ? nodeObj.name : r.techNode)}" [T]</div>` : ''}
+      ${!isSmelterOnly && !unlocked ? `<div class="bp-warn">${unlockWarn}</div>` : ''}
       ${!isSmelterOnly && stLocked ? `<div class="bp-warn">🔒 Cần ${escHtml(reqSt.name)} Lv.${reqSt.minLv}</div>` : ''}
       <div class="bp-cost">${costHtml}</div>
       <div class="bp-btns">
@@ -872,7 +879,9 @@
         ? global.KNG.getRecipeStation(r)
         : (r.requiresSmelter ? 'smelter' : 'workbench');
       const isSmelterOnly = !!(r.requiresSmelter || rStation === 'smelter');
-      const unlocked = !r.techNode || (state.unlockedTech || []).includes(r.techNode);
+      const unlocked = (global.KNG.V250 && typeof global.KNG.V250.isRecipeUnlocked === 'function')
+        ? global.KNG.V250.isRecipeUnlocked(r, state)
+        : (!r.techNode || (state.unlockedTech || []).includes(r.techNode));
       const reqSt = (global.KNG.UnifiedV143 && global.KNG.UnifiedV143.getRecipeRequiredStation)
         ? global.KNG.UnifiedV143.getRecipeRequiredStation(r) : null;
       const stLvNow = (reqSt && reqSt.campKey) ? ((state.campLevels && state.campLevels[reqSt.campKey]) || 1) : 1;

@@ -1577,7 +1577,7 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
     crystal_node: 'crystal', obsidian_node: 'obsidian', sulfur: 'lava_stone',
     ruin_scrap: 'aether', alloy: 'aether'
   };
-  const _tallStructSet = new Set(['tent','main_house','forge','workbench','vault','incubator','stone_gate','ancient_arena','crystal_mine','sky_observatory','bio_hatchery','cryo_depot','mecha_foundry','beacon_tower','abandoned_lab','broken_antenna']);
+  const _tallStructSet = new Set(['tent','main_house','forge','workbench','vault','incubator','stone_gate','ancient_arena','crystal_mine','sky_observatory','bio_hatchery','cryo_depot','mecha_foundry','beacon_tower','merchant_shop','abandoned_lab','broken_antenna']);
   const _smallPropSet = new Set(['rock','vine_rock','loose_stone','metal_node','crystal_node','obsidian_node','ruin_scrap','alloy','sulfur','moss_log','glow_shroom','bush','tall_grass']);
   const _swayableSet = new Set(['pine','autumn','sakura','willow','palm','oak','big_green']);
   const _drawPool = [];

@@ -816,7 +816,7 @@
             const can = costEntries.every(([k, v]) => (Number(state.inv && state.inv[k]) || 0) >= v);
             const costHtml = costEntries.map(([k, v]) => {
               const have = Number(state.inv && state.inv[k]) || 0;
-              return `<span style="color:${have >= v ? '#7cffb2' : '#ff8a8a'}">${getItemIcon(k)} ${getItemName(k)} ${have}/${v}</span>`;
+              return `<span data-item-tip="${escHtml(k)}" style="color:${have >= v ? '#7cffb2' : '#ff8a8a'}">${getItemIcon(k)} ${getItemName(k)} ${have}/${v}</span>`;
             }).join(' • ');
             return `<div class="v220-card ${can ? 'done' : ''}">
               <div class="v220-card-top"><span>${d.icon || '🛠️'} ${escHtml(d.name)}</span></div>

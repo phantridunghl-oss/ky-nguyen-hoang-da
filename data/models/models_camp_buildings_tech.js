@@ -188,6 +188,73 @@
       drawAetherCrown(ctx, x, y, 82, t, lv);
     }
   });
+
+  // 6) merchant_shop — Quầy Thương Nhân Vàng (v2.5.0 HD Pixel Art, mái bạt đỏ-vàng & hòm vàng, 0% shadowBlur)
+  B.register('merchant_shop', {
+    w: 72, h: 64, scale: 1.48, footY: 58, shadowRx: 36, shadowRy: 12,
+    bake: function (ctx, px, pal, info) {
+      const era = info.era, isEven = info.isEven;
+      // Nền gỗ/đá chợ
+      px.drawPlatform(ctx, 6, 51, 60, 7, pal, era, isEven);
+      // Thân quầy gỗ phía dưới
+      px.bevelBox(ctx, 11, 35, 50, 16, '#9a6337', '#784824', '#4d2c15');
+      // Ván dọc mặt trước quầy
+      px.vline(ctx, 21, 37, 13, '#4d2c15');
+      px.vline(ctx, 31, 37, 13, '#4d2c15');
+      px.vline(ctx, 41, 37, 13, '#4d2c15');
+      px.vline(ctx, 51, 37, 13, '#4d2c15');
+      // Huy hiệu đồng vàng mặt trước quầy
+      px.oval(ctx, 36, 43, 5, 5, '#b45309');
+      px.oval(ctx, 36, 42, 3, 3, '#facc15');
+      px.dot(ctx, 35, 41, '#fef9c3');
+      // Mặt bàn gỗ sáng
+      px.bevelBox(ctx, 9, 32, 54, 4, '#d99b5d', '#b5743c', '#734420');
+      // Hòm vàng mở nắp bên trái quầy (đầy tiền vàng)
+      px.bevelBox(ctx, 13, 25, 16, 8, '#a16207', '#854d0e', '#451a03');
+      px.hline(ctx, 14, 24, 14, '#facc15');
+      px.hline(ctx, 15, 23, 12, '#fef08a');
+      px.rect(ctx, 13, 20, 16, 4, '#713f12');
+      px.hline(ctx, 14, 20, 14, '#d97706');
+      px.rect(ctx, 19, 27, 4, 3, '#fde047');
+      // Bình thuốc xanh & đỏ trưng bày bên phải quầy
+      px.rect(ctx, 39, 26, 5, 6, '#dc2626');
+      px.dot(ctx, 40, 27, '#fecaca');
+      px.rect(ctx, 40, 24, 3, 2, '#9ca3af');
+      px.rect(ctx, 47, 25, 5, 7, '#0284c7');
+      px.dot(ctx, 48, 26, '#bae6fd');
+      px.rect(ctx, 48, 23, 3, 2, '#9ca3af');
+      // Túi vàng nhỏ đặt cạnh bình thuốc
+      px.oval(ctx, 56, 29, 3, 3, '#ca8a04');
+      px.dot(ctx, 55, 28, '#fef08a');
+      // Hai trụ gỗ chống mái bạt
+      px.drawPillar(ctx, 10, 16, 4, 17, pal, 1);
+      px.drawPillar(ctx, 58, 16, 4, 17, pal, 1);
+      // Mái bạt sọc Đỏ - Vàng nổi bật
+      px.bevelBox(ctx, 6, 9, 60, 10, '#facc15', '#dc2626', '#991b1b');
+      for (let i = 0; i < 6; i++) {
+        const sx = 6 + i * 10;
+        const isGold = i % 2 === 1;
+        px.rect(ctx, sx, 10, 10, 8, isGold ? '#facc15' : '#dc2626');
+        px.hline(ctx, sx, 10, 10, isGold ? '#fef08a' : '#ef4444');
+        // Diềm mái bạt lượn sóng
+        px.rect(ctx, sx + 1, 18, 8, 3, isGold ? '#eab308' : '#b91c1c');
+        px.hline(ctx, sx + 2, 21, 6, isGold ? '#ca8a04' : '#7f1d1d');
+      }
+      // Biển hiệu vương miện vàng trên đỉnh mái
+      px.bevelBox(ctx, 27, 4, 18, 6, '#fef08a', '#eab308', '#92400e');
+      px.hline(ctx, 31, 6, 10, '#78350f');
+    },
+    vfx: function (ctx, x, y, t) {
+      // Lấp lánh pixel vàng trên hòm châu báu (0% shadowBlur)
+      const phase = Math.floor(t * 4) % 4;
+      const rx = Math.round(x);
+      const ry = Math.round(y);
+      if (phase === 0) PX.rect(ctx, rx - 24, ry - 44, 2, 2, '#fef9c3');
+      else if (phase === 1) PX.rect(ctx, rx - 16, ry - 48, 2, 2, '#facc15');
+      else if (phase === 2) PX.rect(ctx, rx + 24, ry - 38, 2, 2, '#fef08a');
+      else PX.rect(ctx, rx - 2, ry - 68, 2, 2, '#ffffff');
+    }
+  });
 })(typeof window !== 'undefined' ? window : globalThis);
 
 

@@ -26,6 +26,7 @@
     mecha_foundry: true,
     teleporter: true,
     beacon_tower: true,
+    merchant_shop: true,
     hero_pedestal: true,
     stone_gate: true
   };

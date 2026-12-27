@@ -337,7 +337,8 @@
     enhancer: 140,
     mecha_foundry: 145,
     bio_hatchery: 140,
-    beacon_tower: 135
+    beacon_tower: 135,
+    merchant_shop: 145
   };
 
   /**

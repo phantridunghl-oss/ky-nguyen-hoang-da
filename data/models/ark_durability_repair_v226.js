@@ -309,7 +309,7 @@
       const it = itemsMap[mat] || {};
       const have = state ? getAvailableMatForRepair(mat, state, context) : 0;
       const ok = have >= need;
-      return `<span class="${ok ? 'v226-cost-ok' : 'v226-cost-miss'}">${it.icon || '📦'} ${need} (${have})</span>`;
+      return `<span class="${ok ? 'v226-cost-ok' : 'v226-cost-miss'}" data-item-tip="${mat}" title="Chạm xem nguồn kiếm">${it.icon || '📦'} ${need} (${have})</span>`;
     }).join(' ');
   }
 

@@ -41,9 +41,10 @@ window.KNG.ZONES = {
       { type: 'tent', x: 740, y: 720, label: 'Lều Chỉ Huy', interact: 'camp', campId: 'tent' },
       { type: 'hero_pedestal', x: 1080, y: 720, label: 'Đài Chuyển Chức Tướng', interact: 'heroes' },
       { type: 'enhancer', x: 740, y: 1060, label: 'Bàn Nâng Cấp Chỉ Số', interact: 'enhance' },
-      // Góc Đông Bắc (Khu Kho & Dịch Chuyển)
+      // Góc Đông Bắc (Khu Kho, Cửa Hàng & Dịch Chuyển)
       { type: 'vault', x: 1720, y: 720, label: 'Rương Tổng', interact: 'vault', campId: 'vault' },
       { type: 'teleporter', x: 2060, y: 720, label: 'Trạm Dịch Chuyển (30 Khu)', interact: 'teleporter' },
+      { type: 'merchant_shop', x: 1720, y: 1060, label: 'Quầy Thương Nhân Vàng', interact: 'shop' },
       { type: 'beacon_tower', x: 2060, y: 1060, label: 'Tháp Radar & Dịch Chuyển', interact: 'beacon_tower', campId: 'beacon_tower' },
       // Góc Tây Nam (Khu Chăn Nuôi & Ấp Trứng)
       { type: 'bio_hatchery', x: 780, y: 1760, label: 'Lò Ấp Sinh Học & Trứng', interact: 'bio_hatchery', campId: 'bio_hatchery' },
@@ -435,18 +436,18 @@ window.KNG.CHEST_SPAWNS = [
 ];
 
 window.KNG.GIFTCODES = {
-  TANTHU2026: { label: 'Gói Tân Thủ 2026', items: { capsule: 6, cooked_meat: 10, berry: 12, wood: 25, stone: 25 }, gold: 300 },
-  XAYNHA999: { label: 'Gói Xây Nhà', items: { wood: 50, stone: 50, alloy: 10, iron_ingot: 10 }, gold: 350 },
-  THOSANPRO: { label: 'Gói Thợ Săn Pro', items: { ammo: 50, narcotic: 10, prime_meat: 8, spyglass: 1 }, gold: 400 },
-  KYNGUYENTHEP: { label: 'Gói Kỷ Nguyên Thép', items: { alloy: 16, chip: 12, energy_core: 4, hacker_tool: 2 }, gold: 600 },
-  SIEUQUANGTU: { label: 'Gói Siêu Quang Tử', items: { plasma_cell: 30, element_crystal: 12, energy_core: 3 }, gold: 700 },
-  THUANTHU88: { label: 'Gói Thuần Thú', items: { capsule: 10, kibble: 8, tranq_dart: 25, narcotic: 12 }, gold: 400 },
+  TANTHU2026: { label: 'Gói Tân Thủ 2026', items: { wood: 20, stone: 20, fiber: 15, cooked_meat: 8, heal_potion: 3, bola: 4, tranq_dart: 12 }, gold: 250 },
+  XAYNHA999: { label: 'Gói Xây Nhà', items: { wood: 40, stone: 40, fiber: 20, hide: 12, iron_ingot: 8, charcoal: 10 }, gold: 300 },
+  THOSANPRO: { label: 'Gói Thợ Săn Pro', items: { ammo: 40, tranq_dart: 16, heal_potion: 4, prime_meat: 6, spyglass: 1 }, gold: 350 },
+  KYNGUYENTHEP: { label: 'Gói Kỷ Nguyên Thép', items: { alloy: 8, chip: 5, optic_wire: 4, energy_core: 1, hacker_tool: 1 }, gold: 500 },
+  SIEUQUANGTU: { label: 'Gói Siêu Quang Tử', items: { plasma_cell: 16, emp_cell: 10, element_crystal: 6, energy_core: 1 }, gold: 600 },
+  THUANTHU88: { label: 'Gói Thuần Thú', items: { bola: 6, kibble_basic: 4, kibble_regular: 3, tranq_dart: 20, narcotic: 10, tame_booster: 1 }, gold: 350 },
   ANKYMOC: { label: 'Ấn Ký Mộc Linh', items: { seal_moc: 1, seal_doc: 1 }, gold: 250 },
   ANKYNHAM: { label: 'Ấn Ký Nham Hải', items: { seal_nham: 1, seal_hai: 1 }, gold: 250 },
   ANKYHOA: { label: 'Ấn Ký Băng Hỏa', items: { seal_bang: 1, seal_hoa: 1 }, gold: 250 },
-  TRIEUHOIBOSS: { label: 'Cổ Vật Triệu Hồi', items: { boss_tribute: 4, smoke_bomb: 5, kibble: 5 }, gold: 500 },
-  VIPGITHUB: { label: 'Quà VIP GitHub Pages', items: { capsule: 8, element_crystal: 10, grappling_hook: 2, alloy: 12 }, exp: 1800, gold: 800 },
-  DEVMASTER: { label: 'Quà Nhà Phát Triển', items: { energy_core: 6, alloy: 20, chip: 15, kibble: 10, boss_tribute: 3 }, exp: 3000, gold: 1200 }
+  TRIEUHOIBOSS: { label: 'Cổ Vật Triệu Hồi', items: { boss_tribute: 2, heal_potion: 4, smoke_bomb: 4, protect_charm: 1 }, gold: 450 },
+  VIPGITHUB: { label: 'Quà VIP GitHub Pages', items: { protect_charm: 1, element_crystal: 5, grappling_hook: 2, alloy: 8, cryopod: 1 }, exp: 1200, gold: 700 },
+  DEVMASTER: { label: 'Quà Nhà Phát Triển', items: { energy_core: 2, alloy: 12, chip: 6, kibble_superior: 4, protect_charm: 2, boss_tribute: 2 }, exp: 2000, gold: 1000 }
 };
 
 window.KNG.CAMP_BUILDINGS = [

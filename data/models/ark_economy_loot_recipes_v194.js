@@ -876,98 +876,98 @@
    * Key định dạng: "item:<id>", "weapon:<id>", "armor:<id>", "pet:<id>"
    */
   var RECIPE_BALANCE_V194 = {
-    // ===== BẬC 1: NGUYÊN THỦY (PRIMITIVE) =====
-    'weapon:stone_axe':      { era: 1, qty: 1, craftTime: 2.0, cost: { wood: 4, thatch: 3, stone: 3 } },
-    'weapon:stone_pick':     { era: 1, qty: 1, craftTime: 2.0, cost: { wood: 4, thatch: 3, stone: 3 } },
-    'item:bola':             { era: 1, qty: 2, craftTime: 2.2, cost: { wood: 3, stone: 3, fiber: 6, hide: 2 } },
-    'weapon:bone_spear':     { era: 1, qty: 1, craftTime: 2.5, cost: { wood: 6, fiber: 4, bone: 2 } },
-    'weapon:spiked_club':    { era: 1, qty: 1, craftTime: 2.5, cost: { wood: 7, fiber: 4, flint: 3 } },
-    'weapon:bow':            { era: 1, qty: 1, craftTime: 3.0, cost: { wood: 9, fiber: 8, hide: 3 } },
-    'weapon:blowpipe':       { era: 1, qty: 1, craftTime: 2.5, cost: { wood: 4, fiber: 3 } },
-    'item:tranq_dart':       { era: 1, qty: 12, craftTime: 2.0, cost: { wood: 2, fiber: 2, berry: 4 } },
-    'item:narcotic':         { era: 1, qty: 4, craftTime: 2.0, cost: { berry: 6, resin: 1 } },
-    'armor:armor_cloth':     { era: 1, qty: 1, craftTime: 3.0, cost: { fiber: 14, thatch: 6 } },
-    'armor:armor_hide':      { era: 1, qty: 1, craftTime: 4.0, cost: { hide: 16, fiber: 8 } },
-    'armor:armor_fur':       { era: 1, qty: 1, craftTime: 5.0, cost: { fur: 18, hide: 10, fiber: 8 } },
-    'item:saddle_land':      { era: 1, qty: 1, craftTime: 4.0, cost: { hide: 14, wood: 8, fiber: 8 } },
-    'item:kibble_basic':     { era: 1, qty: 3, craftTime: 3.0, cost: { egg_small: 1, berry: 5, fiber: 4, cooked_meat: 1 } },
-    'item:spyglass':         { era: 1, qty: 1, craftTime: 3.0, cost: { wood: 5, crystal: 2, fiber: 4 } },
-    'item:flippers':         { era: 1, qty: 1, craftTime: 3.5, cost: { hide: 10, shell: 5, fiber: 6 } },
+    // ===== BẬC 1: NGUYÊN THỦY (PRIMITIVE — v2.5.0 smooth curve) =====
+    'weapon:stone_axe':      { era: 1, qty: 1, craftTime: 1.8, cost: { wood: 3, thatch: 2, stone: 2 } },
+    'weapon:stone_pick':     { era: 1, qty: 1, craftTime: 1.8, cost: { wood: 3, thatch: 2, stone: 2 } },
+    'item:bola':             { era: 1, qty: 2, craftTime: 2.0, cost: { wood: 3, stone: 2, fiber: 5, hide: 2 } },
+    'weapon:bone_spear':     { era: 1, qty: 1, craftTime: 2.2, cost: { wood: 5, fiber: 3, bone: 2 } },
+    'weapon:spiked_club':    { era: 1, qty: 1, craftTime: 2.2, cost: { wood: 6, fiber: 3, flint: 2 } },
+    'weapon:bow':            { era: 1, qty: 1, craftTime: 2.6, cost: { wood: 8, fiber: 6, hide: 2 } },
+    'weapon:blowpipe':       { era: 1, qty: 1, craftTime: 2.2, cost: { wood: 4, fiber: 3 } },
+    'item:tranq_dart':       { era: 1, qty: 16, craftTime: 1.8, cost: { wood: 2, fiber: 2, berry: 3 } },
+    'item:narcotic':         { era: 1, qty: 5, craftTime: 1.8, cost: { berry: 5, resin: 1 } },
+    'armor:armor_cloth':     { era: 1, qty: 1, craftTime: 2.5, cost: { fiber: 10, thatch: 5 } },
+    'armor:armor_hide':      { era: 1, qty: 1, craftTime: 3.2, cost: { hide: 12, fiber: 6 } },
+    'armor:armor_fur':       { era: 1, qty: 1, craftTime: 4.2, cost: { fur: 14, hide: 8, fiber: 6 } },
+    'item:saddle_land':      { era: 1, qty: 1, craftTime: 3.5, cost: { hide: 10, wood: 6, fiber: 6 } },
+    'item:kibble_basic':     { era: 1, qty: 4, craftTime: 2.5, cost: { egg_small: 1, berry: 4, fiber: 3, cooked_meat: 1 } },
+    'item:spyglass':         { era: 1, qty: 1, craftTime: 2.8, cost: { wood: 4, crystal: 2, fiber: 4 } },
+    'item:flippers':         { era: 1, qty: 1, craftTime: 3.0, cost: { hide: 8, shell: 4, fiber: 5 } },
 
     // ===== BẬC 2: SẮT / THÉP (IRON & STEEL) =====
-    'item:iron_ingot':       { era: 2, qty: 2, craftTime: 2.5, cost: { iron_ore: 3, wood: 2 } },
-    'weapon:iron_axe':       { era: 2, qty: 1, craftTime: 4.0, cost: { iron_ingot: 5, wood: 4, hide: 3 } },
-    'weapon:iron_pick':      { era: 2, qty: 1, craftTime: 4.0, cost: { iron_ingot: 5, wood: 4, hide: 3 } },
-    'weapon:iron_sword':     { era: 2, qty: 1, craftTime: 4.5, cost: { iron_ingot: 8, wood: 3, hide: 4 } },
-    'weapon:repeat_xbow':    { era: 2, qty: 1, craftTime: 5.0, cost: { iron_ingot: 6, wood: 8, fiber: 8, resin: 2 } },
-    'weapon:harpoon_gun':    { era: 2, qty: 1, craftTime: 5.5, cost: { iron_ingot: 7, wood: 6, fiber: 8, chitin: 4 } },
-    'item:ammo':             { era: 2, qty: 24, craftTime: 2.5, cost: { iron_ingot: 2, sulfur: 2, flint: 2 } },
-    'weapon:pistol':         { era: 2, qty: 1, craftTime: 5.5, cost: { iron_ingot: 5, wood: 2, sulfur: 2 } },
-    'weapon:air_tranq':      { era: 2, qty: 1, craftTime: 5.0, cost: { iron_ingot: 6, wood: 4, narcotic: 4 } },
-    'weapon:fire_xbow':      { era: 2, qty: 1, craftTime: 6.0, cost: { iron_ingot: 7, wood: 6, lava_stone: 5, red_crystal: 3 } },
-    'weapon:ice_xbow':       { era: 2, qty: 1, craftTime: 6.0, cost: { iron_ingot: 7, wood: 6, ice_crystal: 5, blue_crystal: 3 } },
-    'weapon:volt_xbow':      { era: 2, qty: 1, craftTime: 6.0, cost: { iron_ingot: 7, wood: 6, chip: 2, element_crystal: 2 } },
-    'armor:armor_chitin':    { era: 2, qty: 1, craftTime: 6.0, cost: { chitin: 22, hide: 12, iron_ingot: 6 } },
-    'armor:diving_suit':     { era: 2, qty: 1, craftTime: 6.5, cost: { hide: 14, chitin: 12, pearl: 6, iron_ingot: 6 } },
-    'armor:armor_steel':     { era: 2, qty: 1, craftTime: 7.5, cost: { iron_ingot: 20, alloy: 6, hide: 10 } },
-    'item:saddle_water':     { era: 2, qty: 1, craftTime: 5.0, cost: { hide: 14, chitin: 8, iron_ingot: 6, pearl: 3 } },
-    'item:saddle_air':       { era: 2, qty: 1, craftTime: 6.0, cost: { hide: 14, feather: 14, iron_ingot: 8, fiber: 8 } },
-    'item:kibble_regular':   { era: 2, qty: 3, craftTime: 3.5, cost: { egg_med: 1, berry: 6, fiber: 5, cooked_meat: 2 } },
-    'item:kibble_superior':  { era: 2, qty: 2, craftTime: 4.0, cost: { egg_large: 1, berry: 6, fiber: 5, prime_meat: 2 } },
-    'item:grappling_hook':   { era: 2, qty: 3, craftTime: 3.5, cost: { iron_ingot: 4, fiber: 10, resin: 2 } },
-    'item:smoke_bomb':       { era: 2, qty: 3, craftTime: 3.0, cost: { sulfur: 2, wood: 3, fiber: 3 } },
-    'item:stun_grenade':     { era: 2, qty: 2, craftTime: 3.5, cost: { sulfur: 3, iron_ingot: 3, oil: 2 } },
-    'item:flare':            { era: 2, qty: 5, craftTime: 2.0, cost: { sulfur: 1, fiber: 3, resin: 1 } },
-    'item:tame_booster':     { era: 2, qty: 1, craftTime: 4.0, cost: { berry: 8, amber: 2, narcotic: 2 } },
-    'item:net_medium':       { era: 2, qty: 2, craftTime: 3.5, cost: { iron_ingot: 2, fiber: 14, hide: 6 } },
+    'item:iron_ingot':       { era: 2, qty: 2, craftTime: 2.5, cost: { iron_ore: 2, wood: 2 } },
+    'weapon:iron_axe':       { era: 2, qty: 1, craftTime: 3.5, cost: { iron_ingot: 4, wood: 3, hide: 2 } },
+    'weapon:iron_pick':      { era: 2, qty: 1, craftTime: 3.5, cost: { iron_ingot: 4, wood: 3, hide: 2 } },
+    'weapon:iron_sword':     { era: 2, qty: 1, craftTime: 4.0, cost: { iron_ingot: 6, wood: 2, hide: 3 } },
+    'weapon:repeat_xbow':    { era: 2, qty: 1, craftTime: 4.5, cost: { iron_ingot: 5, wood: 6, fiber: 6, resin: 2 } },
+    'weapon:harpoon_gun':    { era: 2, qty: 1, craftTime: 5.0, cost: { iron_ingot: 6, wood: 5, fiber: 6, chitin: 3 } },
+    'item:ammo':             { era: 2, qty: 30, craftTime: 2.2, cost: { iron_ingot: 1, sulfur: 2, charcoal: 1 } },
+    'weapon:pistol':         { era: 2, qty: 1, craftTime: 5.0, cost: { iron_ingot: 5, wood: 2, sulfur: 2 } },
+    'weapon:air_tranq':      { era: 2, qty: 1, craftTime: 4.5, cost: { iron_ingot: 5, wood: 4, narcotic: 3 } },
+    'weapon:fire_xbow':      { era: 2, qty: 1, craftTime: 5.5, cost: { iron_ingot: 6, wood: 5, lava_stone: 4, red_crystal: 2 } },
+    'weapon:ice_xbow':       { era: 2, qty: 1, craftTime: 5.5, cost: { iron_ingot: 6, wood: 5, ice_crystal: 4, blue_crystal: 2 } },
+    'weapon:volt_xbow':      { era: 2, qty: 1, craftTime: 5.5, cost: { iron_ingot: 6, wood: 5, chip: 2, element_crystal: 1 } },
+    'armor:armor_chitin':    { era: 2, qty: 1, craftTime: 5.2, cost: { chitin: 16, hide: 10, iron_ingot: 5 } },
+    'armor:diving_suit':     { era: 2, qty: 1, craftTime: 5.8, cost: { hide: 12, chitin: 10, pearl: 5, iron_ingot: 5 } },
+    'armor:armor_steel':     { era: 2, qty: 1, craftTime: 6.8, cost: { iron_ingot: 16, alloy: 5, hide: 8 } },
+    'item:saddle_water':     { era: 2, qty: 1, craftTime: 4.5, cost: { hide: 12, chitin: 6, iron_ingot: 5, pearl: 2 } },
+    'item:saddle_air':       { era: 2, qty: 1, craftTime: 5.2, cost: { hide: 12, feather: 10, iron_ingot: 6, fiber: 6 } },
+    'item:kibble_regular':   { era: 2, qty: 4, craftTime: 3.0, cost: { egg_med: 1, berry: 5, fiber: 4, cooked_meat: 2 } },
+    'item:kibble_superior':  { era: 2, qty: 3, craftTime: 3.5, cost: { egg_large: 1, berry: 5, fiber: 4, prime_meat: 1 } },
+    'item:grappling_hook':   { era: 2, qty: 3, craftTime: 3.0, cost: { iron_ingot: 3, fiber: 8, resin: 2 } },
+    'item:smoke_bomb':       { era: 2, qty: 3, craftTime: 2.5, cost: { sulfur: 2, wood: 2, fiber: 3 } },
+    'item:stun_grenade':     { era: 2, qty: 2, craftTime: 3.0, cost: { sulfur: 2, iron_ingot: 2, oil: 1 } },
+    'item:flare':            { era: 2, qty: 5, craftTime: 1.8, cost: { sulfur: 1, fiber: 2, resin: 1 } },
+    'item:tame_booster':     { era: 2, qty: 1, craftTime: 3.5, cost: { berry: 6, amber: 1, narcotic: 2 } },
+    'item:net_medium':       { era: 2, qty: 2, craftTime: 3.0, cost: { iron_ingot: 2, fiber: 10, hide: 5 } },
 
     // ===== BẬC 3: CÔNG NGHỆ / MECHA (TECH & MECHA) =====
-    'weapon:rifle':          { era: 3, qty: 1, craftTime: 7.5, cost: { iron_ingot: 10, alloy: 6, oil: 3, sulfur: 3 } },
-    'weapon:shotgun':        { era: 3, qty: 1, craftTime: 7.5, cost: { iron_ingot: 10, alloy: 7, sulfur: 4, oil: 2 } },
-    'weapon:grenade_launcher': { era: 3, qty: 1, craftTime: 8.5, cost: { alloy: 10, iron_ingot: 8, sulfur: 6, oil: 4 } },
-    'weapon:sniper':         { era: 3, qty: 1, craftTime: 8.5, cost: { alloy: 10, crystal: 6, optic_wire: 3 } },
-    'item:acid_flask':       { era: 3, qty: 8, craftTime: 3.0, cost: { acid_gland: 2, crystal: 2, berry: 3 } },
-    'weapon:acid_gun':       { era: 3, qty: 1, craftTime: 8.0, cost: { alloy: 8, acid_gland: 4, crystal: 5, oil: 2 } },
-    'weapon:tranq_rifle':    { era: 3, qty: 1, craftTime: 7.5, cost: { alloy: 8, iron_ingot: 5, chip: 3, narcotic: 5 } },
-    'item:emp_cell':         { era: 3, qty: 10, craftTime: 3.5, cost: { alloy: 2, chip: 1, element_crystal: 1 } },
-    'weapon:emp_gun':        { era: 3, qty: 1, craftTime: 8.5, cost: { alloy: 10, chip: 4, optic_wire: 3, energy_core: 1 } },
-    'item:hacker_tool':      { era: 3, qty: 1, craftTime: 7.0, cost: { alloy: 6, chip: 4, optic_wire: 2, energy_core: 1 } },
-    'item:capsule':          { era: 3, qty: 2, craftTime: 4.5, cost: { alloy: 4, crystal: 4, chip: 1 } },
-    'item:cryopod':          { era: 3, qty: 1, craftTime: 5.5, cost: { alloy: 5, ice_crystal: 4, crystal: 3, energy_core: 1 } },
-    'item:saddle_sauropod':  { era: 3, qty: 1, craftTime: 7.5, cost: { hide: 22, iron_ingot: 12, alloy: 8, fiber: 14 } },
-    'item:kibble_exceptional': { era: 3, qty: 2, craftTime: 4.5, cost: { egg_special: 1, berry: 6, fiber: 5, prime_meat: 2 } },
-    'item:kibble':           { era: 3, qty: 3, craftTime: 4.5, cost: { cooked_meat: 2, prime_meat: 1, berry: 6, element_crystal: 1 } },
-    'item:pet_exp_potion':   { era: 3, qty: 1, craftTime: 4.5, cost: { prime_meat: 3, element_crystal: 2, berry: 5 } },
-    'item:mindwipe_tonic':   { era: 3, qty: 1, craftTime: 5.0, cost: { element_crystal: 3, venom: 3, amber: 2 } },
-    'item:protect_charm':    { era: 3, qty: 1, craftTime: 5.5, cost: { crystal: 6, element_crystal: 3, black_pearl: 1 } },
-    'item:net_large':        { era: 3, qty: 2, craftTime: 4.5, cost: { alloy: 4, fiber: 18, chitin: 8, optic_wire: 2 } },
-    'pet:recon_drone':       { era: 3, qty: 1, craftTime: 9.0, cost: { alloy: 10, chip: 4, optic_wire: 3, energy_core: 1 } },
-    'pet:chrono_raptor':     { era: 3, qty: 1, craftTime: 10.5, cost: { alloy: 14, chip: 6, element_crystal: 4, energy_core: 2 } },
-    'pet:aether_trike':      { era: 3, qty: 1, craftTime: 11.5, cost: { alloy: 16, obsidian: 5, chip: 6, energy_core: 2 } },
+    'weapon:rifle':          { era: 3, qty: 1, craftTime: 6.5, cost: { iron_ingot: 8, alloy: 5, oil: 2, sulfur: 2 } },
+    'weapon:shotgun':        { era: 3, qty: 1, craftTime: 6.5, cost: { iron_ingot: 8, alloy: 6, sulfur: 3, oil: 2 } },
+    'weapon:grenade_launcher': { era: 3, qty: 1, craftTime: 7.5, cost: { alloy: 8, iron_ingot: 6, sulfur: 5, oil: 3 } },
+    'weapon:sniper':         { era: 3, qty: 1, craftTime: 7.5, cost: { alloy: 8, crystal: 5, optic_wire: 2 } },
+    'item:acid_flask':       { era: 3, qty: 10, craftTime: 2.5, cost: { acid_gland: 1, crystal: 1, berry: 3 } },
+    'weapon:acid_gun':       { era: 3, qty: 1, craftTime: 7.0, cost: { alloy: 7, acid_gland: 3, crystal: 4, oil: 2 } },
+    'weapon:tranq_rifle':    { era: 3, qty: 1, craftTime: 6.5, cost: { alloy: 6, iron_ingot: 4, chip: 2, narcotic: 4 } },
+    'item:emp_cell':         { era: 3, qty: 12, craftTime: 3.0, cost: { alloy: 2, chip: 1, crystal: 1 } },
+    'weapon:emp_gun':        { era: 3, qty: 1, craftTime: 7.5, cost: { alloy: 8, chip: 3, optic_wire: 2, energy_core: 1 } },
+    'item:hacker_tool':      { era: 3, qty: 1, craftTime: 6.0, cost: { alloy: 5, chip: 3, optic_wire: 2, energy_core: 1 } },
+    'item:capsule':          { era: 3, qty: 3, craftTime: 4.0, cost: { alloy: 3, crystal: 3, chip: 1 } },
+    'item:cryopod':          { era: 3, qty: 1, craftTime: 4.8, cost: { alloy: 4, ice_crystal: 3, crystal: 2, energy_core: 1 } },
+    'item:saddle_sauropod':  { era: 3, qty: 1, craftTime: 6.5, cost: { hide: 18, iron_ingot: 10, alloy: 6, fiber: 10 } },
+    'item:kibble_exceptional': { era: 3, qty: 3, craftTime: 4.0, cost: { egg_special: 1, berry: 5, fiber: 4, prime_meat: 2 } },
+    'item:kibble':           { era: 3, qty: 4, craftTime: 3.8, cost: { cooked_meat: 2, prime_meat: 1, berry: 5 } },
+    'item:pet_exp_potion':   { era: 3, qty: 1, craftTime: 4.0, cost: { prime_meat: 2, element_crystal: 1, berry: 5 } },
+    'item:mindwipe_tonic':   { era: 3, qty: 1, craftTime: 4.5, cost: { element_crystal: 2, venom: 2, amber: 2 } },
+    'item:protect_charm':    { era: 3, qty: 1, craftTime: 4.8, cost: { crystal: 5, element_crystal: 2, black_pearl: 1 } },
+    'item:net_large':        { era: 3, qty: 2, craftTime: 4.0, cost: { alloy: 3, fiber: 14, chitin: 6, optic_wire: 1 } },
+    'pet:recon_drone':       { era: 3, qty: 1, craftTime: 8.0, cost: { alloy: 8, chip: 3, optic_wire: 2, energy_core: 1 } },
+    'pet:chrono_raptor':     { era: 3, qty: 1, craftTime: 9.5, cost: { alloy: 12, chip: 5, element_crystal: 3, energy_core: 2 } },
+    'pet:aether_trike':      { era: 3, qty: 1, craftTime: 10.5, cost: { alloy: 14, obsidian: 4, chip: 5, energy_core: 2 } },
 
     // ===== BẬC 4: AETHER / THẦN THOẠI (AETHER & MYTHIC) =====
-    'weapon:plasma_sword':   { era: 4, qty: 1, craftTime: 10.0, cost: { alloy: 12, obsidian: 5, optic_wire: 4, energy_core: 2 } },
-    'item:plasma_cell':      { era: 4, qty: 10, craftTime: 4.0, cost: { alloy: 2, element_crystal: 2, energy_core: 1 } },
-    'weapon:plasma_rifle':   { era: 4, qty: 1, craftTime: 11.0, cost: { alloy: 14, chip: 5, optic_wire: 4, energy_core: 3 } },
-    'weapon:ion_cannon':     { era: 4, qty: 1, craftTime: 12.5, cost: { alloy: 18, obsidian: 8, chip: 6, energy_core: 4 } },
-    'armor:armor_quantum':   { era: 4, qty: 1, craftTime: 12.0, cost: { alloy: 18, obsidian: 8, black_pearl: 4, energy_core: 3 } },
-    'item:saddle_mythic':    { era: 4, qty: 1, craftTime: 9.0, cost: { hide: 18, feather: 12, alloy: 8, element_crystal: 6, crystal: 6 } },
-    'item:saddle_quantum':   { era: 4, qty: 1, craftTime: 10.0, cost: { alloy: 12, obsidian: 6, black_pearl: 3, energy_core: 2 } },
-    'pet:aether_rex':        { era: 4, qty: 1, craftTime: 14.0, cost: { alloy: 22, obsidian: 8, chip: 8, energy_core: 4, element_crystal: 8 } },
-    'item:super_emp_cell':   { era: 4, qty: 8, craftTime: 4.5, cost: { alloy: 3, chip: 2, energy_core: 1, element_crystal: 2 } },
-    'item:awakening_elixir': { era: 4, qty: 1, craftTime: 6.5, cost: { element_crystal: 6, black_pearl: 3, amber: 3 } },
+    'weapon:plasma_sword':   { era: 4, qty: 1, craftTime: 8.5, cost: { alloy: 10, obsidian: 4, optic_wire: 3, energy_core: 2 } },
+    'item:plasma_cell':      { era: 4, qty: 14, craftTime: 3.5, cost: { alloy: 2, element_crystal: 1, crystal: 2 } },
+    'weapon:plasma_rifle':   { era: 4, qty: 1, craftTime: 9.5, cost: { alloy: 12, chip: 4, optic_wire: 3, energy_core: 2 } },
+    'weapon:ion_cannon':     { era: 4, qty: 1, craftTime: 11.0, cost: { alloy: 15, obsidian: 6, chip: 5, energy_core: 3 } },
+    'armor:armor_quantum':   { era: 4, qty: 1, craftTime: 10.5, cost: { alloy: 16, obsidian: 6, black_pearl: 3, energy_core: 3 } },
+    'item:saddle_mythic':    { era: 4, qty: 1, craftTime: 8.0, cost: { hide: 14, feather: 10, alloy: 6, element_crystal: 4, crystal: 5 } },
+    'item:saddle_quantum':   { era: 4, qty: 1, craftTime: 8.8, cost: { alloy: 10, obsidian: 4, black_pearl: 2, energy_core: 2 } },
+    'pet:aether_rex':        { era: 4, qty: 1, craftTime: 12.5, cost: { alloy: 18, obsidian: 6, chip: 6, energy_core: 3, element_crystal: 6 } },
+    'item:super_emp_cell':   { era: 4, qty: 10, craftTime: 3.8, cost: { alloy: 3, chip: 2, element_crystal: 2 } },
+    'item:awakening_elixir': { era: 4, qty: 1, craftTime: 5.5, cost: { element_crystal: 5, black_pearl: 2, amber: 2 } },
 
     // Trang bị Boss Tekgram (Bậc 4 — vừa sức sau khi hạ Boss 1–2 lần)
-    'weapon:boss_arachne_bow':      { era: 4, qty: 1, craftTime: 11.0, cost: { chitin: 22, venom: 14, element_crystal: 8, boss_tribute: 1 } },
-    'armor:armor_arachne':          { era: 4, qty: 1, craftTime: 11.0, cost: { chitin: 20, hide: 16, venom: 10, boss_tribute: 1 } },
-    'weapon:boss_wendigo_scythe':   { era: 4, qty: 1, craftTime: 12.0, cost: { ice_crystal: 18, alloy: 14, element_crystal: 10, boss_tribute: 1 } },
-    'armor:armor_wendigo':          { era: 4, qty: 1, craftTime: 12.0, cost: { fur: 22, ice_crystal: 16, hide: 14, boss_tribute: 1 } },
-    'weapon:boss_ignis_cannon':     { era: 4, qty: 1, craftTime: 13.0, cost: { lava_stone: 20, obsidian: 10, alloy: 16, energy_core: 4, boss_tribute: 1 } },
-    'weapon:boss_ignis_blade':      { era: 4, qty: 1, craftTime: 12.5, cost: { lava_stone: 18, obsidian: 8, iron_ingot: 18, element_crystal: 10, boss_tribute: 1 } },
-    'weapon:boss_leviathan_trident':{ era: 4, qty: 1, craftTime: 13.5, cost: { black_pearl: 14, pearl: 20, energy_core: 5, boss_tribute: 1 } },
-    'armor:armor_leviathan':        { era: 4, qty: 1, craftTime: 13.5, cost: { black_pearl: 12, shell: 18, alloy: 16, boss_tribute: 1 } },
-    'weapon:boss_aether_railgun':   { era: 4, qty: 1, craftTime: 15.0, cost: { alloy: 24, obsidian: 12, chip: 14, energy_core: 7, element_crystal: 16, boss_tribute: 1 } },
-    'armor:armor_aether':           { era: 4, qty: 1, craftTime: 15.0, cost: { alloy: 22, obsidian: 10, chip: 12, energy_core: 6, black_pearl: 6, boss_tribute: 1 } }
+    'weapon:boss_arachne_bow':      { era: 4, qty: 1, craftTime: 10.0, cost: { chitin: 20, venom: 12, element_crystal: 8, boss_tribute: 1 } },
+    'armor:armor_arachne':          { era: 4, qty: 1, craftTime: 10.0, cost: { chitin: 18, hide: 14, venom: 8, boss_tribute: 1 } },
+    'weapon:boss_wendigo_scythe':   { era: 4, qty: 1, craftTime: 11.0, cost: { ice_crystal: 16, alloy: 12, element_crystal: 8, boss_tribute: 1 } },
+    'armor:armor_wendigo':          { era: 4, qty: 1, craftTime: 11.0, cost: { fur: 20, ice_crystal: 14, hide: 12, boss_tribute: 1 } },
+    'weapon:boss_ignis_cannon':     { era: 4, qty: 1, craftTime: 12.0, cost: { lava_stone: 18, obsidian: 8, alloy: 14, energy_core: 3, boss_tribute: 1 } },
+    'weapon:boss_ignis_blade':      { era: 4, qty: 1, craftTime: 11.5, cost: { lava_stone: 16, obsidian: 6, iron_ingot: 16, element_crystal: 8, boss_tribute: 1 } },
+    'weapon:boss_leviathan_trident':{ era: 4, qty: 1, craftTime: 12.5, cost: { black_pearl: 12, pearl: 18, energy_core: 4, boss_tribute: 1 } },
+    'armor:armor_leviathan':        { era: 4, qty: 1, craftTime: 12.5, cost: { black_pearl: 10, shell: 16, alloy: 14, boss_tribute: 1 } },
+    'weapon:boss_aether_railgun':   { era: 4, qty: 1, craftTime: 13.5, cost: { alloy: 22, obsidian: 10, chip: 12, energy_core: 6, element_crystal: 14, boss_tribute: 1 } },
+    'armor:armor_aether':           { era: 4, qty: 1, craftTime: 13.5, cost: { alloy: 20, obsidian: 8, chip: 10, energy_core: 5, black_pearl: 5, boss_tribute: 1 } }
   };
 
   function getRecipeKey(r) {
@@ -984,25 +984,24 @@
   // ==========================================================================
 
   var BUILDING_SPECIALTY_V194 = {
-    tent:          { early: 'hide',      mid: 'crystal',    late: 'element_crystal' },
-    forge:         { early: 'flint',     mid: 'lava_stone', late: 'obsidian' },
-    workbench:     { early: 'fiber',     mid: 'tech_scrap', late: 'chip' },
-    alchemy_table: { early: 'berry',     mid: 'venom',      late: 'element_crystal' },
-    incubator:     { early: 'thatch',    mid: 'amber',      late: 'element_crystal' },
-    vault:         { early: 'stone',     mid: 'iron_ingot', late: 'obsidian' },
-    bio_hatchery:  { early: 'berry',     mid: 'amber',      late: 'black_pearl' },
-    cryo_depot:    { early: 'resin',     mid: 'ice_crystal',late: 'energy_core' },
-    mecha_foundry: { early: 'iron_ore',  mid: 'optic_wire', late: 'energy_core' },
-    beacon_tower:  { early: 'crystal',   mid: 'optic_wire', late: 'element_crystal' }
+    tent:          { early: 'hide',     mid: 'crystal',     late: 'element_crystal' },
+    forge:         { early: 'flint',    mid: 'lava_stone',  late: 'obsidian' },
+    workbench:     { early: 'fiber',    mid: 'charcoal',    late: 'chip' },
+    alchemy_table: { early: 'berry',    mid: 'venom',       late: 'element_crystal' },
+    incubator:     { early: 'thatch',   mid: 'resin',       late: 'amber' },
+    vault:         { early: 'stone',    mid: 'iron_ingot',  late: 'obsidian' },
+    bio_hatchery:  { early: 'berry',    mid: 'resin',       late: 'black_pearl' },
+    cryo_depot:    { early: 'hide',     mid: 'ice_crystal', late: 'energy_core' },
+    mecha_foundry: { early: 'iron_ore', mid: 'tech_scrap',  late: 'energy_core' },
+    beacon_tower:  { early: 'flint',    mid: 'crystal',     late: 'element_crystal' }
   };
 
   /**
    * Trả về chi phí nâng cấp lên cấp `targetLv` (2..10) cho từng công trình Doanh Trại.
-   * Lộ trình 4 bậc:
-   *  - Lv.2–3: Nguyên Thủy (Gỗ, Đá, Rơm/Sợi/Da)
-   *  - Lv.4–6: Sắt / Thép (Phôi Sắt, Dầu, Lưu Huỳnh, đặc sản công trình)
-   *  - Lv.7–8: Công Nghệ / Mecha (Hợp Kim, Chip, Hắc Diện Thạch, đặc sản công trình)
-   *  - Lv.9–10: Aether / Thần Thoại (Hợp Kim, Hắc Diện Thạch, Lõi Năng Lượng, Tinh Thể Nguyên Tố)
+   * Lộ trình 3 bậc mượt v2.5.0:
+   *  - Lv.2–3: CHỈ nguyên liệu cơ bản (Gỗ, Đá, Sợi, Da, Thỏi Sắt, đặc sản basic)
+   *  - Lv.4–6: Thêm Tinh Thể, Đá Dung Nham, Than Củi, Hợp Kim, Dầu
+   *  - Lv.7–10: Mới dùng nguyên liệu hang/Boss/Aether (Hắc Diện Thạch, Chip, Lõi, Cổ Vật Boss)
    */
   function getCampUpgradeCostV194(buildingId, targetLv) {
     var lv = clamp(Math.round(Number(targetLv) || 2), 2, 10);
@@ -1015,55 +1014,62 @@
     }
 
     if (lv === 2) {
-      add('wood', 14);
-      add('stone', 12);
-      add(sp.early, 6);
+      add('wood', 10);
+      add('stone', 8);
+      add('fiber', 6);
+      add(sp.early, 4);
     } else if (lv === 3) {
-      add('wood', 22);
-      add('stone', 20);
-      add('iron_ore', 8);
-      add(sp.early, 10);
+      add('wood', 16);
+      add('stone', 14);
+      add('hide', 6);
+      add('iron_ingot', 4);
+      add(sp.early, 6);
     } else if (lv === 4) {
-      add('iron_ingot', 10);
-      add('wood', 18);
-      add('stone', 16);
-      add(sp.mid, 5);
+      add('iron_ingot', 8);
+      add('charcoal', 6);
+      add('crystal', 4);
+      add('wood', 14);
+      add(sp.mid, 4);
     } else if (lv === 5) {
-      add('iron_ingot', 16);
+      add('iron_ingot', 12);
       add('alloy', 4);
-      add('oil', 4);
-      add(sp.mid, 8);
+      add('lava_stone', 5);
+      add('charcoal', 8);
+      add(sp.mid, 6);
     } else if (lv === 6) {
-      add('iron_ingot', 22);
-      add('alloy', 8);
-      add('oil', 6);
-      add('sulfur', 6);
-      add(sp.mid, 10);
+      add('iron_ingot', 16);
+      add('alloy', 7);
+      add('crystal', 6);
+      add('oil', 5);
+      add(sp.mid, 8);
     } else if (lv === 7) {
-      add('alloy', 14);
+      add('alloy', 12);
       add('obsidian', 6);
-      add('chip', 5);
-      add(sp.late, 6);
+      add('chip', 4);
+      add('element_crystal', 4);
+      add(sp.late, 5);
     } else if (lv === 8) {
-      add('alloy', 20);
+      add('alloy', 18);
       add('obsidian', 10);
-      add('chip', 8);
+      add('chip', 7);
       add('energy_core', 2);
-      add(sp.late, 10);
+      add(sp.late, 8);
     } else if (lv === 9) {
-      add('alloy', 26);
+      add('alloy', 24);
       add('obsidian', 14);
       add('energy_core', 4);
       add('element_crystal', 10);
-      add(sp.late, 12);
+      add('boss_tribute', 1);
+      add(sp.late, 10);
     } else {
       // Lv.10 tối thượng
-      add('alloy', 34);
+      add('alloy', 32);
       add('obsidian', 18);
       add('energy_core', 6);
       add('element_crystal', 16);
-      add('black_pearl', 6);
-      add(sp.late, 14);
+      add('black_pearl', 5);
+      add('boss_tribute', 1);
+      add(sp.late, 12);
     }
 
     return cost;

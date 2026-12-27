@@ -580,13 +580,13 @@ window.KNG.RECIPES = [
   { outWeapon: 'boss_aether_railgun', techNode: 'tek_chronos', craftExp: 920, cost: { alloy: 24, chip: 14, energy_core: 8, element_crystal: 16 } },
   { outArmor: 'armor_aether', techNode: 'tek_chronos', craftExp: 880, cost: { alloy: 22, chip: 12, energy_core: 7, black_pearl: 6 } },
   { out: 'super_emp_cell', qty: 5, techNode: 'tek_chronos', craftExp: 180, cost: { alloy: 4, chip: 3, energy_core: 1 } },
-  // Consumables & Refined Core Materials (v2.2.11)
-  { out: 'heal_potion', qty: 2, techNode: 'tl_campfire', eraTier: 1, craftTime: 2.0, craftExp: 18, cost: { berry: 6, fiber: 3, resin: 1 } },
-  { out: 'alloy', qty: 2, techNode: 'w_iron_tools', eraTier: 2, craftTime: 3.5, craftExp: 32, cost: { iron_ingot: 2, obsidian: 2, sulfur: 1 }, requiresSmelter: true, station: 'smelter' },
-  { out: 'chip', qty: 2, techNode: 'tm_emp_hacker', eraTier: 3, craftTime: 4.0, craftExp: 48, cost: { gold_ore: 2, crystal: 2, oil: 2 } },
-  { out: 'optic_wire', qty: 3, techNode: 'tm_emp_hacker', eraTier: 3, craftTime: 3.0, craftExp: 40, cost: { crystal: 2, fiber: 6, oil: 1 } },
-  { out: 'energy_core', qty: 1, techNode: 'tm_emp_hacker', eraTier: 3, craftTime: 5.0, craftExp: 65, cost: { element_crystal: 3, blue_crystal: 2, alloy: 2 } },
-  { out: 'acid_gland', qty: 2, techNode: 'w_iron_tools', eraTier: 2, craftTime: 2.5, craftExp: 26, cost: { venom: 2, sulfur: 2, berry: 4 } }
+  // Consumables & Refined Core Materials (v2.5.0 balanced)
+  { out: 'heal_potion', qty: 3, techNode: 'tl_campfire', eraTier: 1, craftTime: 2.0, craftExp: 18, cost: { berry: 5, fiber: 2, resin: 1 } },
+  { out: 'alloy', qty: 2, techNode: 'w_iron_tools', eraTier: 2, craftTime: 3.5, craftExp: 32, cost: { iron_ingot: 2, charcoal: 2, sulfur: 1 }, requiresSmelter: true, station: 'smelter' },
+  { out: 'chip', qty: 2, techNode: 'tm_emp_hacker', eraTier: 3, craftTime: 4.0, craftExp: 48, cost: { gold_ore: 1, crystal: 2, oil: 1 } },
+  { out: 'optic_wire', qty: 3, techNode: 'tm_emp_hacker', eraTier: 3, craftTime: 3.0, craftExp: 40, cost: { crystal: 2, fiber: 4, glass: 1 } },
+  { out: 'energy_core', qty: 1, techNode: 'tm_emp_hacker', eraTier: 3, craftTime: 5.0, craftExp: 65, cost: { element_crystal: 2, blue_crystal: 1, alloy: 2 } },
+  { out: 'acid_gland', qty: 2, techNode: 'w_iron_tools', eraTier: 2, craftTime: 2.5, craftExp: 26, cost: { venom: 2, sulfur: 1, berry: 3 } }
 ];
 
 // === v2.3.5: TÁCH 11 CÔNG THỨC BỘ GIÁP THÀNH 55 CÔNG THỨC MẢNH RỜI (NÓN/ÁO/QUẦN/GĂNG/GIÀY) ===
@@ -658,14 +658,14 @@ window.KNG.SMELTER_FUELS = {
 };
 
 window.KNG.SMELTER_RECIPES = [
-  { id: 'smelt_iron', name: 'Thỏi Sắt', in: { iron_ore: 2 }, out: 'iron_ingot', outQty: 1, time: 4.0, exp: 18, desc: 'Nung 2 Quặng Sắt thành 1 Thỏi Sắt tinh luyện.' },
-  { id: 'smelt_charcoal', name: 'Than Củi', in: { wood: 2 }, out: 'charcoal', outQty: 2, time: 3.0, exp: 10, desc: 'Đốt yếm khí 2 Gỗ Thường thành 2 Than Củi cháy lâu.' },
-  { id: 'smelt_glass', name: 'Thủy Tinh Nung', in: { stone: 3, flint: 2 }, out: 'glass', outQty: 2, time: 4.5, exp: 16, desc: 'Nung chảy Đá Cuội & Đá Lửa thành Thủy Tinh / Gạch Nung.' },
-  { id: 'smelt_alloy', name: 'Hợp Kim Cổ', in: { iron_ingot: 2, obsidian: 2, sulfur: 1 }, out: 'alloy', outQty: 2, time: 6.5, exp: 36, desc: 'Luyện Thỏi Sắt với Hắc Diện Thạch & Lưu Huỳnh thành Hợp Kim Cổ.' },
-  { id: 'smelt_alloy_aether', name: 'Hợp Kim Tinh Thể', in: { iron_ingot: 2, gold_ore: 1, element_crystal: 1 }, out: 'alloy', outQty: 3, time: 7.5, exp: 48, desc: 'Nung Hợp Kim sản lượng cao từ Vàng & Tinh Thể Nguyên Tố.' },
-  { id: 'smelt_gasoline', name: 'Xăng Tinh Luyện', in: { oil: 3, hide: 3 }, out: 'gasoline', outQty: 2, time: 5.5, exp: 28, desc: 'Chưng cất Dầu Thô & Da Thú thành Xăng (65s/bình).' },
-  { id: 'smelt_gunpowder', name: 'Bột Thuốc Nổ', in: { charcoal: 2, sulfur: 2 }, out: 'gunpowder', outQty: 4, time: 3.5, exp: 22, desc: 'Tinh chế Than Củi & Lưu Huỳnh thành Bột Thuốc Nổ chế đạn.' },
-  { id: 'smelt_crystal', name: 'Pha Lê Trắng', in: { stone: 4, flint: 3, lava_stone: 1 }, out: 'crystal', outQty: 2, time: 6.0, exp: 30, desc: 'Kết tinh khoáng thạch ở nhiệt cao thành Pha Lê Trắng.' }
+  { id: 'smelt_iron', name: 'Thỏi Sắt', in: { iron_ore: 2 }, out: 'iron_ingot', outQty: 2, time: 3.2, exp: 18, desc: 'Nung 2 Quặng Sắt thành 2 Thỏi Sắt tinh luyện.' },
+  { id: 'smelt_charcoal', name: 'Than Củi', in: { wood: 2 }, out: 'charcoal', outQty: 3, time: 2.5, exp: 10, desc: 'Đốt yếm khí 2 Gỗ Thường thành 3 Than Củi cháy lâu.' },
+  { id: 'smelt_glass', name: 'Thủy Tinh Nung', in: { stone: 2, flint: 2 }, out: 'glass', outQty: 2, time: 3.5, exp: 16, desc: 'Nung chảy Đá Cuội & Đá Lửa thành Thủy Tinh / Gạch Nung.' },
+  { id: 'smelt_alloy', name: 'Hợp Kim Cổ', in: { iron_ingot: 2, charcoal: 2, sulfur: 1 }, out: 'alloy', outQty: 2, time: 5.0, exp: 36, desc: 'Luyện Thỏi Sắt với Than Củi & Lưu Huỳnh thành Hợp Kim Cổ (dễ tiếp cận giữa game).' },
+  { id: 'smelt_alloy_aether', name: 'Hợp Kim Hắc Diện', in: { iron_ingot: 2, obsidian: 1, crystal: 1 }, out: 'alloy', outQty: 4, time: 5.5, exp: 48, desc: 'Nung Hợp Kim sản lượng cao từ Hắc Diện Thạch & Pha Lê.' },
+  { id: 'smelt_gasoline', name: 'Xăng Tinh Luyện', in: { oil: 2, hide: 2 }, out: 'gasoline', outQty: 2, time: 4.5, exp: 28, desc: 'Chưng cất Dầu Thô & Da Thú thành Xăng (65s/bình).' },
+  { id: 'smelt_gunpowder', name: 'Bột Thuốc Nổ', in: { charcoal: 2, sulfur: 1 }, out: 'gunpowder', outQty: 5, time: 2.8, exp: 22, desc: 'Tinh chế Than Củi & Lưu Huỳnh thành Bột Thuốc Nổ chế đạn.' },
+  { id: 'smelt_crystal', name: 'Pha Lê Trắng', in: { stone: 3, flint: 2, charcoal: 1 }, out: 'crystal', outQty: 2, time: 4.5, exp: 30, desc: 'Kết tinh khoáng thạch ở nhiệt cao thành Pha Lê Trắng.' }
 ];
 
 window.KNG.getRecipeStation = function(recipe) {

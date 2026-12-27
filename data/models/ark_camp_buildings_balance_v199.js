@@ -22,18 +22,18 @@
     'beacon_tower'
   ];
 
-  // Đặc sản nguyên liệu dự phòng theo bậc công trình (fallback khi thiếu KNG.WorldBalance)
+  // Đặc sản nguyên liệu dự phòng theo bậc công trình (v2.5.0 đồng bộ với v194)
   const FALLBACK_SPECIALTY = {
-    tent:          { early: 'hide',      mid: 'crystal',     late: 'element_crystal' },
-    forge:         { early: 'flint',     mid: 'lava_stone',  late: 'obsidian' },
-    workbench:     { early: 'fiber',     mid: 'tech_scrap',  late: 'chip' },
-    alchemy_table: { early: 'berry',     mid: 'venom',       late: 'element_crystal' },
-    incubator:     { early: 'thatch',    mid: 'amber',       late: 'element_crystal' },
-    vault:         { early: 'stone',     mid: 'iron_ingot',  late: 'obsidian' },
-    bio_hatchery:  { early: 'berry',     mid: 'amber',       late: 'black_pearl' },
-    cryo_depot:    { early: 'resin',     mid: 'ice_crystal', late: 'energy_core' },
-    mecha_foundry: { early: 'iron_ore',  mid: 'optic_wire',  late: 'energy_core' },
-    beacon_tower:  { early: 'crystal',   mid: 'optic_wire',  late: 'element_crystal' }
+    tent:          { early: 'hide',     mid: 'crystal',     late: 'element_crystal' },
+    forge:         { early: 'flint',    mid: 'lava_stone',  late: 'obsidian' },
+    workbench:     { early: 'fiber',    mid: 'charcoal',    late: 'chip' },
+    alchemy_table: { early: 'berry',    mid: 'venom',       late: 'element_crystal' },
+    incubator:     { early: 'thatch',   mid: 'resin',       late: 'amber' },
+    vault:         { early: 'stone',    mid: 'iron_ingot',  late: 'obsidian' },
+    bio_hatchery:  { early: 'berry',    mid: 'resin',       late: 'black_pearl' },
+    cryo_depot:    { early: 'hide',     mid: 'ice_crystal', late: 'energy_core' },
+    mecha_foundry: { early: 'iron_ore', mid: 'tech_scrap',  late: 'energy_core' },
+    beacon_tower:  { early: 'flint',    mid: 'crystal',     late: 'element_crystal' }
   };
 
   // Trạng thái runtime nội bộ (không tạo vòng lặp rAF riêng)
@@ -291,23 +291,23 @@
     };
 
     if (lv === 2) {
-      add('wood', 14); add('stone', 12); add(sp.early, 6);
+      add('wood', 10); add('stone', 8); add('fiber', 6); add(sp.early, 4);
     } else if (lv === 3) {
-      add('wood', 22); add('stone', 20); add('iron_ore', 8); add(sp.early, 10);
+      add('wood', 16); add('stone', 14); add('hide', 6); add('iron_ingot', 4); add(sp.early, 6);
     } else if (lv === 4) {
-      add('iron_ingot', 10); add('wood', 18); add('stone', 16); add(sp.mid, 5);
+      add('iron_ingot', 8); add('charcoal', 6); add('crystal', 4); add('wood', 14); add(sp.mid, 4);
     } else if (lv === 5) {
-      add('iron_ingot', 16); add('alloy', 4); add('oil', 4); add(sp.mid, 8);
+      add('iron_ingot', 12); add('alloy', 4); add('lava_stone', 5); add('charcoal', 8); add(sp.mid, 6);
     } else if (lv === 6) {
-      add('iron_ingot', 22); add('alloy', 8); add('oil', 6); add('sulfur', 6); add(sp.mid, 10);
+      add('iron_ingot', 16); add('alloy', 7); add('crystal', 6); add('oil', 5); add(sp.mid, 8);
     } else if (lv === 7) {
-      add('alloy', 14); add('obsidian', 6); add('chip', 5); add(sp.late, 6);
+      add('alloy', 12); add('obsidian', 6); add('chip', 4); add('element_crystal', 4); add(sp.late, 5);
     } else if (lv === 8) {
-      add('alloy', 20); add('obsidian', 10); add('chip', 8); add('energy_core', 2); add(sp.late, 10);
+      add('alloy', 18); add('obsidian', 10); add('chip', 7); add('energy_core', 2); add(sp.late, 8);
     } else if (lv === 9) {
-      add('alloy', 26); add('obsidian', 14); add('energy_core', 4); add('element_crystal', 10); add(sp.late, 12);
+      add('alloy', 24); add('obsidian', 14); add('energy_core', 4); add('element_crystal', 10); add('boss_tribute', 1); add(sp.late, 10);
     } else {
-      add('alloy', 34); add('obsidian', 18); add('energy_core', 6); add('element_crystal', 16); add('black_pearl', 6); add(sp.late, 14);
+      add('alloy', 32); add('obsidian', 18); add('energy_core', 6); add('element_crystal', 16); add('black_pearl', 5); add('boss_tribute', 1); add(sp.late, 12);
     }
     return cost;
   }
@@ -598,7 +598,8 @@
         const meta = getItemMeta(k);
         const have = inv[k] || 0;
         const ok = have >= v;
-        return `<span class="v199-cost-pill ${ok ? 'is-ok' : 'is-lack'}" title="${escHtml(meta.name)}">${meta.icon || '📦'}${v}<small>(${have})</small></span>`;
+        const icHtml = (typeof KNG.getItemIconHTML === 'function' && KNG.getItemIconHTML(k, { px: 14 })) || (meta.icon || '📦');
+        return `<span class="v199-cost-pill ${ok ? 'is-ok' : 'is-lack'}" data-item-tip="${escHtml(k)}" title="${escHtml(meta.name)} — chạm để xem nguồn kiếm">${icHtml}${v}<small>(${have})</small></span>`;
       }).join(' ');
 
       // Thay dòng chi phí cũ ngay trước nút nâng cấp
