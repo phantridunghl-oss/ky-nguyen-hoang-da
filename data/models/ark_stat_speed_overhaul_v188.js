@@ -685,73 +685,73 @@
   // - Thú bơi:     waterMult 1.56–1.92 (234–288 px/s, sprint *1.25 ~290–315 px/s)
   const BALANCED_SPECIES_TABLE = {
     // --- HỆ CẠN (21 gốc) ---
-    dodo:            { hp: 45,   atk: 4,   spd: 75,  walkMult: 0.52, sprintMult: 0.82 },
+    dodo:            { hp: 45,   atk: 4,   spd: 68,  walkMult: 0.46, sprintMult: 0.74 },
     compy:           { hp: 55,   atk: 9,   spd: 125, walkMult: 0.85, sprintMult: 1.32 },
     dilo:            { hp: 110,  atk: 14,  spd: 120, walkMult: 0.82, sprintMult: 1.28 },
-    raptor:          { hp: 185,  atk: 20,  spd: 185, walkMult: 1.24, sprintMult: 1.98 },
-    deinonychus:     { hp: 220,  atk: 28,  spd: 188, walkMult: 1.25, sprintMult: 2.02 },
-    sabertooth:      { hp: 270,  atk: 28,  spd: 182, walkMult: 1.22, sprintMult: 1.96 },
+    raptor:          { hp: 180,  atk: 22,  spd: 196, walkMult: 1.28, sprintMult: 2.08 },
+    deinonychus:     { hp: 215,  atk: 30,  spd: 202, walkMult: 1.32, sprintMult: 2.14 },
+    sabertooth:      { hp: 265,  atk: 30,  spd: 190, walkMult: 1.25, sprintMult: 2.02 },
     pachy:           { hp: 175,  atk: 16,  spd: 122, walkMult: 0.84, sprintMult: 1.34 },
     parasaur:        { hp: 210,  atk: 14,  spd: 142, walkMult: 0.96, sprintMult: 1.54 },
-    stego:           { hp: 580,  atk: 34,  spd: 88,  walkMult: 0.58, sprintMult: 1.06 },
-    triceratops:     { hp: 420,  atk: 32,  spd: 108, walkMult: 0.72, sprintMult: 1.38 },
+    stego:           { hp: 640,  atk: 38,  spd: 82,  walkMult: 0.54, sprintMult: 0.96 },
+    triceratops:     { hp: 460,  atk: 36,  spd: 102, walkMult: 0.68, sprintMult: 1.42 },
     emperor_scorp:   { hp: 290,  atk: 28,  spd: 118, walkMult: 0.80, sprintMult: 1.26 },
-    elk:             { hp: 210,  atk: 18,  spd: 180, walkMult: 1.20, sprintMult: 1.96 },
+    elk:             { hp: 200,  atk: 16,  spd: 198, walkMult: 1.30, sprintMult: 2.12 },
     cave_bear:       { hp: 520,  atk: 46,  spd: 132, walkMult: 0.88, sprintMult: 1.56 },
     woolly_rhino:    { hp: 560,  atk: 44,  spd: 118, walkMult: 0.78, sprintMult: 1.52 },
-    mammoth:         { hp: 860,  atk: 50,  spd: 94,  walkMult: 0.62, sprintMult: 1.14 },
+    mammoth:         { hp: 940,  atk: 56,  spd: 88,  walkMult: 0.58, sprintMult: 1.06 },
     lava_beetle:     { hp: 320,  atk: 30,  spd: 92,  walkMult: 0.62, sprintMult: 1.05 },
-    ankylosaurus:    { hp: 660,  atk: 42,  spd: 84,  walkMult: 0.56, sprintMult: 1.02 },
-    allosaurus:      { hp: 640,  atk: 52,  spd: 148, walkMult: 0.98, sprintMult: 1.62 },
-    carno:           { hp: 480,  atk: 38,  spd: 158, walkMult: 1.04, sprintMult: 1.72 },
-    spinosaurus:     { hp: 920,  atk: 62,  spd: 148, walkMult: 0.98, sprintMult: 1.66, waterMult: 1.68 },
-    trex:            { hp: 1180, atk: 74,  spd: 142, walkMult: 0.95, sprintMult: 1.62 },
+    ankylosaurus:    { hp: 720,  atk: 46,  spd: 76,  walkMult: 0.50, sprintMult: 0.92 },
+    allosaurus:      { hp: 660,  atk: 54,  spd: 156, walkMult: 1.04, sprintMult: 1.70 },
+    carno:           { hp: 460,  atk: 40,  spd: 168, walkMult: 1.12, sprintMult: 1.82 },
+    spinosaurus:     { hp: 960,  atk: 66,  spd: 150, walkMult: 0.98, sprintMult: 1.68, waterMult: 1.82 },
+    trex:            { hp: 1320, atk: 84,  spd: 136, walkMult: 0.90, sprintMult: 1.56 },
 
     // --- HỆ NƯỚC (10 gốc) ---
     coelacanth:      { hp: 40,   atk: 0,   spd: 82,  walkMult: 0.55, sprintMult: 0.80, waterMult: 1.25 },
     giant_frog:      { hp: 185,  atk: 18,  spd: 132, walkMult: 0.88, sprintMult: 1.44, waterMult: 1.52 },
     swamp_spider:    { hp: 220,  atk: 25,  spd: 124, walkMult: 0.82, sprintMult: 1.30 },
     giant_beaver:    { hp: 240,  atk: 20,  spd: 112, walkMult: 0.74, sprintMult: 1.20, waterMult: 1.48 },
-    sarco:           { hp: 480,  atk: 42,  spd: 122, walkMult: 0.74, sprintMult: 1.16, waterMult: 1.66 },
-    giant_turtle:    { hp: 680,  atk: 24,  spd: 78,  walkMult: 0.52, sprintMult: 0.96, waterMult: 1.42 },
+    sarco:           { hp: 480,  atk: 42,  spd: 122, walkMult: 0.68, sprintMult: 1.16, waterMult: 1.80 },
+    giant_turtle:    { hp: 680,  atk: 24,  spd: 66,  walkMult: 0.44, sprintMult: 0.78, waterMult: 1.38 },
     electric_ray:    { hp: 310,  atk: 34,  spd: 135, walkMult: 0.62, sprintMult: 0.90, waterMult: 1.74 },
-    megalodon:       { hp: 680,  atk: 54,  spd: 145, walkMult: 0.60, sprintMult: 0.88, waterMult: 1.72 },
-    plesiosaur:      { hp: 940,  atk: 62,  spd: 142, walkMult: 0.62, sprintMult: 0.90, waterMult: 1.68 },
-    tusoteuthis:     { hp: 1450, atk: 78,  spd: 136, walkMult: 0.58, sprintMult: 0.85, waterMult: 1.60 },
+    megalodon:       { hp: 680,  atk: 54,  spd: 152, walkMult: 0.60, sprintMult: 0.88, waterMult: 1.82 },
+    plesiosaur:      { hp: 940,  atk: 62,  spd: 148, walkMult: 0.62, sprintMult: 0.90, waterMult: 1.78 },
+    tusoteuthis:     { hp: 1650, atk: 88,  spd: 134, walkMult: 0.58, sprintMult: 0.85, waterMult: 1.62 },
 
     // --- HỆ BAY (7 gốc) ---
-    terror_bird:     { hp: 210,  atk: 20,  spd: 172, walkMult: 1.15, sprintMult: 1.88, flyMult: 1.40 },
-    pteranodon:      { hp: 220,  atk: 20,  spd: 162, walkMult: 0.84, sprintMult: 1.24, flyMult: 1.68 },
-    argentavis:      { hp: 410,  atk: 28,  spd: 150, walkMult: 0.80, sprintMult: 1.18, flyMult: 1.48 },
-    quetzal:         { hp: 1050, atk: 46,  spd: 138, walkMult: 0.72, sprintMult: 1.06, flyMult: 1.40 },
-    fire_drake:      { hp: 1380, atk: 84,  spd: 168, walkMult: 0.88, sprintMult: 1.32, flyMult: 1.64 },
-    ice_wyvern:      { hp: 1420, atk: 86,  spd: 170, walkMult: 0.88, sprintMult: 1.32, flyMult: 1.66 },
+    terror_bird:     { hp: 205,  atk: 22,  spd: 186, walkMult: 1.24, sprintMult: 1.98, flyMult: 1.40 },
+    pteranodon:      { hp: 200,  atk: 18,  spd: 178, walkMult: 0.86, sprintMult: 1.28, flyMult: 1.86 },
+    argentavis:      { hp: 460,  atk: 32,  spd: 136, walkMult: 0.74, sprintMult: 1.10, flyMult: 1.42 },
+    quetzal:         { hp: 1280, atk: 46,  spd: 112, walkMult: 0.62, sprintMult: 0.92, flyMult: 1.18 },
+    fire_drake:      { hp: 1480, atk: 90,  spd: 172, walkMult: 0.88, sprintMult: 1.32, flyMult: 1.78 },
+    ice_wyvern:      { hp: 1540, atk: 94,  spd: 176, walkMult: 0.88, sprintMult: 1.32, flyMult: 1.80 },
     recon_drone:     { hp: 360,  atk: 38,  spd: 170, walkMult: 0.96, sprintMult: 1.36, flyMult: 1.68 },
 
     // --- HỆ CƠ KHÍ (7 gốc) ---
-    chrono_raptor:   { hp: 540,  atk: 56,  spd: 192, walkMult: 1.28, sprintMult: 2.08 },
+    chrono_raptor:   { hp: 540,  atk: 56,  spd: 208, walkMult: 1.38, sprintMult: 2.24 },
     aether_trike:    { hp: 1120, atk: 66,  spd: 118, walkMult: 0.78, sprintMult: 1.42 },
     mecha_stego:     { hp: 1020, atk: 60,  spd: 94,  walkMult: 0.62, sprintMult: 1.12 },
-    cyber_ptera:     { hp: 580,  atk: 54,  spd: 172, walkMult: 0.90, sprintMult: 1.32, flyMult: 1.72 },
+    cyber_ptera:     { hp: 580,  atk: 54,  spd: 186, walkMult: 0.90, sprintMult: 1.32, flyMult: 1.94 },
     mecha_megalodon: { hp: 1120, atk: 76,  spd: 152, walkMult: 0.64, sprintMult: 0.92, waterMult: 1.82 },
     mecha_spino:     { hp: 1380, atk: 86,  spd: 154, walkMult: 1.02, sprintMult: 1.70, waterMult: 1.76 },
-    aether_rex:      { hp: 1650, atk: 98,  spd: 148, walkMult: 0.98, sprintMult: 1.68 },
+    aether_rex:      { hp: 1850, atk: 108, spd: 144, walkMult: 0.94, sprintMult: 1.66 },
 
     // --- 14 LOÀI MỞ RỘNG (#51 -> #64) ---
-    brontosaurus:    { hp: 2350, atk: 58,  spd: 82,  walkMult: 0.54, sprintMult: 1.00 },
-    brachiosaurus:   { hp: 2850, atk: 74,  spd: 76,  walkMult: 0.50, sprintMult: 0.96 },
+    brontosaurus:    { hp: 2600, atk: 62,  spd: 74,  walkMult: 0.49, sprintMult: 0.90 },
+    brachiosaurus:   { hp: 3200, atk: 78,  spd: 68,  walkMult: 0.45, sprintMult: 0.84 },
     diplodocus:      { hp: 1520, atk: 36,  spd: 122, walkMult: 0.80, sprintMult: 1.34 },
-    therizinosaurus: { hp: 1080, atk: 72,  spd: 144, walkMult: 0.96, sprintMult: 1.64 },
-    doedicurus:      { hp: 840,  atk: 36,  spd: 84,  walkMult: 0.56, sprintMult: 1.24 },
-    giganotosaurus:  { hp: 2950, atk: 136, spd: 152, walkMult: 1.02, sprintMult: 1.74 },
-    griffin:         { hp: 1120, atk: 68,  spd: 176, walkMult: 0.90, sprintMult: 1.36, flyMult: 1.76 },
-    phoenix:         { hp: 1380, atk: 78,  spd: 180, walkMult: 0.92, sprintMult: 1.38, flyMult: 1.82 },
-    unicorn:         { hp: 960,  atk: 48,  spd: 192, walkMult: 1.28, sprintMult: 2.10 },
-    kirin:           { hp: 1420, atk: 86,  spd: 196, walkMult: 1.30, sprintMult: 2.14 },
-    roc:             { hp: 1880, atk: 92,  spd: 156, walkMult: 0.82, sprintMult: 1.22, flyMult: 1.56 },
+    therizinosaurus: { hp: 1100, atk: 82,  spd: 146, walkMult: 0.96, sprintMult: 1.62 },
+    doedicurus:      { hp: 880,  atk: 38,  spd: 78,  walkMult: 0.52, sprintMult: 1.35 },
+    giganotosaurus:  { hp: 3400, atk: 165, spd: 148, walkMult: 0.96, sprintMult: 1.72 },
+    griffin:         { hp: 1120, atk: 68,  spd: 186, walkMult: 0.90, sprintMult: 1.36, flyMult: 1.92 },
+    phoenix:         { hp: 1380, atk: 78,  spd: 192, walkMult: 0.92, sprintMult: 1.38, flyMult: 1.98 },
+    unicorn:         { hp: 960,  atk: 48,  spd: 206, walkMult: 1.36, sprintMult: 2.22 },
+    kirin:           { hp: 1420, atk: 86,  spd: 212, walkMult: 1.40, sprintMult: 2.28 },
+    roc:             { hp: 2050, atk: 98,  spd: 152, walkMult: 0.82, sprintMult: 1.22, flyMult: 1.52 },
     cerberus:        { hp: 1680, atk: 96,  spd: 178, walkMult: 1.18, sprintMult: 1.94 },
-    rock_drake:      { hp: 1420, atk: 78,  spd: 186, walkMult: 1.24, sprintMult: 2.04 },
-    mosasaurus:      { hp: 2650, atk: 114, spd: 156, walkMult: 0.56, sprintMult: 0.82, waterMult: 1.88 }
+    rock_drake:      { hp: 1420, atk: 78,  spd: 196, walkMult: 1.30, sprintMult: 2.15 },
+    mosasaurus:      { hp: 2950, atk: 126, spd: 164, walkMult: 0.56, sprintMult: 0.82, waterMult: 1.96 }
   };
 
   // Nâng sức mạnh 5 Ngũ Đại Siêu Boss tương xứng với hệ cấp độ Player Lv.500 & Thú Lv.749-1049
@@ -764,16 +764,23 @@
   };
 
   function applySpeciesAndBossRebalance() {
+    const applyOne = (c) => {
+      if (!c || !c.id) return;
+      const bal = BALANCED_SPECIES_TABLE[c.id];
+      if (!bal) return;
+      c.hp = bal.hp;
+      c.atk = bal.atk;
+      c.spd = bal.spd;
+      c.walkMult = bal.walkMult;
+      c.sprintMult = bal.sprintMult;
+      c.flyMult = bal.flyMult != null ? bal.flyMult : (c.habitat === 'air' ? 1.56 : 1.0);
+      c.waterMult = bal.waterMult != null ? bal.waterMult : (c.habitat === 'water' ? 1.65 : 0.82);
+    };
     if (Array.isArray(KNG.CREATURES)) {
-      KNG.CREATURES.forEach(c => {
-        if (!c || !c.id) return;
-        const bal = BALANCED_SPECIES_TABLE[c.id];
-        if (bal) {
-          c.hp = bal.hp;
-          c.atk = bal.atk;
-          c.spd = bal.spd;
-        }
-      });
+      KNG.CREATURES.forEach(applyOne);
+    }
+    if (KNG.CREATURE_MAP) {
+      Object.values(KNG.CREATURE_MAP).forEach(applyOne);
     }
     if (KNG.BOSSES) {
       Object.keys(BALANCED_BOSSES_TABLE).forEach(bid => {
@@ -1064,10 +1071,10 @@
         if (typeof origSpeeds === 'function') {
           const s = origSpeeds.call(this, spec);
           return {
-            walkMult: Math.min(1.30, (s.walkMult || 1.0) * 0.85),
-            sprintMult: Math.min(2.14, (s.sprintMult || 1.45) * 0.88),
-            waterMult: Math.min(1.90, s.waterMult || 1.55),
-            flyMult: Math.min(1.82, s.flyMult || 1.55)
+            walkMult: Math.min(1.45, (s.walkMult || 1.0) * 0.85),
+            sprintMult: Math.min(2.30, (s.sprintMult || 1.45) * 0.88),
+            waterMult: Math.min(2.00, s.waterMult || 1.55),
+            flyMult: Math.min(2.00, s.flyMult || 1.55)
           };
         }
         return { walkMult: 0.90, sprintMult: 1.45, waterMult: 0.82, flyMult: 1.50 };

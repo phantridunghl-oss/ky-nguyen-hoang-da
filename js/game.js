@@ -47,7 +47,7 @@
   let activeEnhTab = 'upgrade', selectedEnhKey = 'w:fists';
   let adminUnlocked = false, currentModal = null, gmTab = 'player';
   let statAllocMult = 1, showResetConfirm = false;
-  const GAME_VERSION = '2.3.7';
+  const GAME_VERSION = '2.3.8';
   const DEFAULT_WORLD_RATES = { exp: 1.0, harvest: 1.0, tame: 1.0, breed: 1.0, wildDmg: 1.0, playerDmg: 1.0, drain: 1.0 };
   const DEFAULT_WORLD_SETTINGS = { wildMaxLevel: 500, keepInvOnDeath: true, harshWeather: true, worldEvents: true, instantRespawn: false };
   function getWorldRates() {
@@ -1402,10 +1402,13 @@
         if (!best.isBoss && !best.mecha && !best.dead) {
           const tAdd = spSkill.torporAdd || 42;
           best.torpor = Math.min(best.maxTorpor || 100, (best.torpor || 0) + tAdd);
+          best.lastTorporAt = state.time;
           floater(best.x, best.y - 44, `💤 +${tAdd} Gây Mê`, '#86efac');
           if (best.torpor >= (best.maxTorpor || 100) && !best.sleeping) {
-            best.sleeping = true; best.tameProg = best.tameProg || 0; best.tameEff = best.tameEff || 100;
+            best.sleeping = true; best.torporFleeing = false; best.tameProg = best.tameProg || 0; best.tameEff = best.tameEff || 100;
             floater(best.x, best.y - 58, '😴 XỈU!', '#a5f3fc');
+          } else {
+            syncWildTorporFlee(best, origin);
           }
         }
       } else {
@@ -2566,17 +2569,23 @@
         el.classList.add('sel', 'selected');
         if (_v151 && _v151.renderRecipeDetailHtml) {
           const leftCol = body.querySelector('.ark-left-col') || body;
+          const gridEl = leftCol.querySelector('.ark-item-grid');
+          const prevScroll = gridEl ? gridEl.scrollTop : 0;
           const oldDet = leftCol.querySelector('.ark-bp-detail');
           const nextHtml = _v151.renderRecipeDetailHtml(state, arkSelectedRecipeIdx, {
             stationId, spdMult: getCraftSpeedFactor(stationId), getAvailMat
           });
           if (oldDet) {
             oldDet.outerHTML = nextHtml;
-            bindRecipeDetailActs(leftCol.querySelector('.ark-bp-detail'));
           } else {
             leftCol.insertAdjacentHTML('beforeend', nextHtml);
-            bindRecipeDetailActs(leftCol.querySelector('.ark-bp-detail'));
           }
+          const newDet = leftCol.querySelector('.ark-bp-detail');
+          if (newDet) {
+            newDet.scrollTop = 0;
+            bindRecipeDetailActs(newDet);
+          }
+          if (gridEl) gridEl.scrollTop = prevScroll;
         } else {
           refreshPreservingScroll();
         }
@@ -3895,6 +3904,35 @@
 
   const getWeapon = () => window.KNG.WEAPONS.find(w => w.id === state.player.weaponId) || window.KNG.WEAPONS[0];
 
+  function syncWildTorporFlee(ent, sourceRef) {
+    if (!ent || ent.isBoss || ent.mecha || ent.isTamed || ent.isDummy || ent.dead) {
+      if (ent) ent.torporFleeing = false;
+      return false;
+    }
+    if (ent.sleeping || ent.hackable) {
+      ent.torporFleeing = false;
+      return false;
+    }
+    const torporRatio = (ent.torpor || 0) / Math.max(1, ent.maxTorpor || 100);
+    if (torporRatio >= 0.75) {
+      if (!ent.torporFleeing) {
+        ent.torporFleeing = true;
+        floater(ent.x, ent.y - 48, '💫 Sắp xỉu — Bỏ chạy!', '#ffe28a');
+      }
+      ent.aiTarget = null;
+      ent.provoked = 0;
+      ent.chargeState = null;
+      if (sourceRef && typeof sourceRef.x === 'number' && typeof sourceRef.y === 'number') {
+        ent._torporFleeFrom = { x: sourceRef.x, y: sourceRef.y, at: state.time };
+      }
+      return true;
+    }
+    if (ent.torporFleeing && torporRatio < 0.60) {
+      ent.torporFleeing = false;
+    }
+    return !!ent.torporFleeing;
+  }
+
   function damageEntity(ent, rawDmg, opts) {
     opts = opts || {};
     if (ent.dead) return;
@@ -3990,13 +4028,22 @@
     if (opts.torpor && !ent.mecha) {
       const mT = ent.maxTorpor || 100;
       ent.torpor = Math.min(mT, (ent.torpor || 0) + opts.torpor);
+      ent.lastTorporAt = state.time;
       if (ent.torpor >= mT && !ent.sleeping) {
         ent.sleeping = true;
+        ent.torporFleeing = false;
         // ARK KO-before-kill: tranq shot that triggers KO never accidentally kills the target!
         if (!ent.isBoss && ent.hp <= 0) ent.hp = Math.max(1, Math.round(ent.maxHp * 0.05));
         if (_arkWS && _arkWS.getTorporWakeupSeconds) ent.wakeupSec = _arkWS.getTorporWakeupSeconds(ent);
         dropTargetsOnEntity(ent);
         floater(ent.x, ent.y - 46, '💤 ĐÃ NGỦ (E: Túi thú)!', '#d48aff');
+      } else {
+        let srcRef = state.player;
+        if (opts.attackerId && opts.attackerId !== 'player') {
+          const aPet = (state.pets || []).find(x => x.uid === opts.attackerId);
+          if (aPet) srcRef = aPet;
+        }
+        syncWildTorporFlee(ent, srcRef);
       }
     }
     if (opts.emp && ent.mecha) {
@@ -4015,8 +4062,8 @@
     if (opts.elem === 'acid') applyStatus(ent, 'acid', 1, opts.attackerId);
     if (opts.bleed) applyStatus(ent, 'bleed', 1, opts.attackerId);
 
-    // Hit-Reaction AI by temperament
-    if (ent.hp > 0 && !ent.sleeping && !ent.hackable) {
+    // Hit-Reaction AI by temperament (skips provoke while torporFleeing >= 75%)
+    if (ent.hp > 0 && !ent.sleeping && !ent.hackable && !ent.torporFleeing) {
       const temp = ent.temperament || (window.KNG.getTemperament ? window.KNG.getTemperament(ent.spec) : 'predator_smart');
       if (ent.isBaby || temp === 'passive_flee') {
         if (!ent.fleeTimer || ent.fleeTimer <= 0) floater(ent.x, ent.y - 46, '! Hoảng sợ!', '#ffe28a');
@@ -4024,7 +4071,7 @@
       } else if (temp === 'defensive_herd') {
         ent.provoked = 16;
         state.entities.forEach(o => {
-          if (!o.dead && o !== ent && o.creatureId === ent.creatureId && !o.isBaby && Math.hypot(o.x - ent.x, o.y - ent.y) <= 400) {
+          if (!o.dead && o !== ent && o.creatureId === ent.creatureId && !o.isBaby && !o.torporFleeing && Math.hypot(o.x - ent.x, o.y - ent.y) <= 400) {
             if (!o.provoked || o.provoked <= 0) floater(o.x, o.y - 44, '📢 Gọi bầy!', '#ff9a36');
             o.provoked = 16;
           }
@@ -4032,8 +4079,7 @@
       } else if (temp === 'predator_smart') {
         ent.provoked = 14;
         const lowHp = (ent.hp / ent.maxHp) < 0.15;
-        const highTorpor = ((ent.torpor || 0) / (ent.maxTorpor || 100)) >= 0.80;
-        if (lowHp || highTorpor) {
+        if (lowHp) {
           if (!ent.fleeTimer || ent.fleeTimer <= 0) floater(ent.x, ent.y - 46, '🏃 Bỏ chạy!', '#ffe28a');
           ent.fleeTimer = 5;
         }
@@ -4861,12 +4907,17 @@
       const bestFoodIt = bestFood && window.KNG.ITEMS[bestFood.id];
       const hpPct = Math.round((ref.hp / Math.max(1, ref.maxHp)) * 100);
       const tPct = Math.round(((ref.torpor || 0) / Math.max(1, ref.maxTorpor || 100)) * 100);
+      const spSpd = window.KNG.getSpeciesSpeeds ? window.KNG.getSpeciesSpeeds(ref.spec) : {};
+      const spdTags = [`🏃 ${Math.round((spSpd.sprintMult || 1) * 100)}%`];
+      if (ref.habitat === 'air' || ref.spec.habitat === 'air') spdTags.push(`🪽 ${Math.round((spSpd.flyMult || 1) * 100)}%`);
+      if (ref.habitat === 'water' || (spSpd.waterMult && spSpd.waterMult > 1.2)) spdTags.push(`🌊 ${Math.round((spSpd.waterMult || 1) * 100)}%`);
+      const fleeBadge = (ref.torporFleeing && !ref.sleeping) ? ' • <b style="color:#ffe28a">💫 Đang bỏ chạy</b>' : '';
       html = `<div class="spy-head"><b>${ref.spec.icon || '🦖'} [Lv.${ref.lv}] ${escHtml(ref.name)}</b>${gTag(ref.gender)}<button class="pixel-btn danger" id="spy-close" style="padding:1px 5px">✕</button></div>
         <div class="spy-body">
-          <span class="badge ${ref.habitat}">${ref.habitat.toUpperCase()}</span> ${ref.element ? window.KNG.ELEMENTS[ref.element].icon + ' ' + window.KNG.ELEMENTS[ref.element].name : 'Thường'} • ATK: <b>${ref.atk}</b> • Cách: <b>${Math.round(tgt.dist / 18)}m</b>
+          <span class="badge ${ref.habitat}">${ref.habitat.toUpperCase()}</span> ${ref.element ? window.KNG.ELEMENTS[ref.element].icon + ' ' + window.KNG.ELEMENTS[ref.element].name : 'Thường'} • ATK: <b>${ref.atk}</b> • SPD: <b>${Math.round(ref.spd || ref.spec.spd || 0)}</b> (${spdTags.join(' ')}) • Cách: <b>${Math.round(tgt.dist / 18)}m</b>${fleeBadge}
           <div class="spy-bar"><i style="width:${hpPct}%;background:#e84545"></i></div>
           HP: ${Math.round(ref.hp)}/${ref.maxHp} • Choáng: ${Math.round(ref.torpor || 0)}/${ref.maxTorpor || 100}
-          <div class="spy-bar"><i style="width:${tPct}%;background:#b86bff"></i></div>
+          <div class="spy-bar"><i style="width:${tPct}%;background:${ref.torporFleeing ? '#e879f9' : '#b86bff'}"></i></div>
           Thuần: <b>Lv.${ref.spec.requiredLevel}</b> (${ref.spec.method}) • Ưa thích: <b>${pref ? pref.icon + ' ' + pref.name : ref.spec.preferredFood}</b><br>
           ${snareReq.icon} Cỡ trói: <b>${snareReq.label}</b> • 🍽️ Nhanh nhất: <b>${bestFoodIt ? bestFoodIt.icon + ' ' + bestFoodIt.name + ' (' + bestFood.mult + 'x)' : '—'}</b>
         </div>`;
@@ -4877,7 +4928,7 @@
         <div class="spy-body">
           Chủ: <b>${escHtml(state.player.name)}</b> ${state.tribe ? `([${escHtml(state.tribe.tag)}])` : ''} • ${window.KNG.Taming.getBehaviorIcons(ref)}<br>
           <div class="spy-bar"><i style="width:${hpPct}%;background:#42c96b"></i></div>
-          HP: ${Math.round(ref.hp)}/${ref.maxHp} • Đói: ${Math.round(ref.food || 100)}/100 • Imprint: <b>${ref.imprinted ? '20%' : '0%'}</b><br>
+          HP: ${Math.round(ref.hp)}/${ref.maxHp} • ATK: <b>${Math.round(ref.atk || 0)}</b> • SPD: <b>${Math.round(ref.spd || 0)}</b> • Đói: ${Math.round(ref.food || 100)}/100 • Imprint: <b>${ref.imprinted ? '20%' : '0%'}</b><br>
           <div class="spy-bar"><i style="width:${expPct}%;background:#b86bff"></i></div>
           Yên: <b>${ref.saddle ? 'Đã lắp' : 'Chưa lắp'}</b> • Lệnh: <b>${ref.moveMode || 'follow'} / ${ref.combatStance || 'neutral'}</b>
         </div>`;
@@ -7443,6 +7494,10 @@
       if (!e.sleeping && !e.hackable && !e.isDummy && e.hp < e.maxHp && (state.time - (e.lastDamagedAt || -99)) >= 3.5) {
         e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.006 * dt);
       }
+      if (!e.sleeping && !e.hackable && !e.mecha && !e.isBoss && !e.isDummy && (e.torpor || 0) > 0 && (state.time - (e.lastTorporAt || -99)) >= 6.0) {
+        const decayRate = Math.max(1.5, (e.maxTorpor || 100) * 0.015);
+        e.torpor = Math.max(0, e.torpor - decayRate * dt);
+      }
       if (e.snareImmuneTimer > 0) e.snareImmuneTimer = Math.max(0, e.snareImmuneTimer - dt);
       if (e.snaredTimer > 0) {
         e.snaredTimer = Math.max(0, e.snaredTimer - dt);
@@ -7556,7 +7611,45 @@
       const diet = e.spec.diet || 'carn';
       const temp = e.temperament || 'predator_smart';
 
-      // Flee behavior: Babies, passive_flee when hit, or predator_smart at HP<15% / Torpor>=80%
+      // Universal ARK Torpor Flee AI (>= 75% torpor, recovers below 60%) for all biological wild creatures
+      syncWildTorporFlee(e, null);
+      if (e.torporFleeing && !e.sleeping && !e.hackable) {
+        e.aiTarget = null;
+        e.provoked = 0;
+        if (!(e.snaredTimer > 0) && !(e.bolad > 0) && !(e.netted > 0)) {
+          let srcX = p.x, srcY = p.y;
+          let minSrcD = (state.respawnTimer > 0) ? Infinity : Math.hypot(p.x - e.x, p.y - e.y);
+          for (let pi = 0; pi < petsHere.length; pi++) {
+            const pt = petsHere[pi];
+            if (!pt || pt.hp <= 0) continue;
+            const dPt = Math.hypot(pt.x - e.x, pt.y - e.y);
+            if (dPt < minSrcD) { minSrcD = dPt; srcX = pt.x; srcY = pt.y; }
+          }
+          if (!Number.isFinite(minSrcD) && e._torporFleeFrom && (state.time - (e._torporFleeFrom.at || -99)) <= 5.0) {
+            srcX = e._torporFleeFrom.x; srcY = e._torporFleeFrom.y;
+          }
+          let awayAng = Math.atan2(e.y - srcY, e.x - srcX);
+          if (e.x < 120 || e.x > zone.width - 120 || e.y < 120 || e.y > zone.height - 120) {
+            const inAng = Math.atan2(zone.height * 0.5 - e.y, zone.width * 0.5 - e.x);
+            const diff = Math.atan2(Math.sin(inAng - awayAng), Math.cos(inAng - awayAng));
+            awayAng += diff * 0.55;
+          }
+          const eOpts = { flying: e.habitat === 'air', pureAquatic: isPureAquaticSpecies(e.spec || e), canClimb: window.KNG.canSpeciesClimb && window.KNG.canSpeciesClimb(e.spec), radius: 14 };
+          const fleeAng = steerAroundObstacles(zone, e.x, e.y, awayAng, sp * 0.96 * dt, eOpts);
+          const mvF = moveWithSlide(zone, e.x, e.y, Math.cos(fleeAng) * sp * 0.96 * dt, Math.sin(fleeAng) * sp * 0.96 * dt, eOpts);
+          e.x = mvF.x; e.y = mvF.y;
+          e.faceX = Math.cos(fleeAng) >= 0 ? 1 : -1;
+          e.moving = true;
+          e.climbing = !!mvF.climbing;
+          if (eOpts.pureAquatic && !state.diving && state.terrain && state.terrain.getWaterDepth && state.terrain.getWaterDepth(e.x, e.y) < 1 && state.terrain.findNearestDeepWater) {
+            const dw = state.terrain.findNearestDeepWater(e.x, e.y, 800);
+            if (dw) { e.x = dw.x; e.y = dw.y; }
+          }
+        }
+        return;
+      }
+
+      // Flee behavior: Babies, passive_flee when hit, or predator_smart at HP<15%
       if (e.fleeTimer > 0) {
         const a = Math.atan2(e.y - p.y, e.x - p.x);
         e.faceX = Math.cos(a) >= 0 ? 1 : -1;
@@ -9435,6 +9528,10 @@
           const isBoss = !!c.id.startsWith('boss_');
           const sk = window.KNG.getCreatureSpecial && window.KNG.getCreatureSpecial(c, null);
           const prefIt = c.preferredFood && window.KNG.ITEMS[c.preferredFood];
+          const spSpd = window.KNG.getSpeciesSpeeds ? window.KNG.getSpeciesSpeeds(c) : null;
+          const spdExtra = spSpd
+            ? ` (Đi ${Math.round((spSpd.walkMult || 1) * 100)}%/Chạy ${Math.round((spSpd.sprintMult || 1) * 100)}%${c.habitat === 'air' ? ' • Bay ' + Math.round((spSpd.flyMult || 1) * 100) + '%' : ''}${c.habitat === 'water' || (spSpd.waterMult && spSpd.waterMult > 1.2) ? ' • Bơi ' + Math.round((spSpd.waterMult || 1) * 100) + '%' : ''})`
+            : '';
           return `<div class="card ${unlocked?(isBoss?'active':''):'locked'}">
             <div style="display:flex;gap:8px;align-items:center">
               ${unlocked ? `<canvas class="bestiary-portrait" data-bp="${c.id}" width="42" height="42"></canvas>` : `<div class="bestiary-sil">${c.icon||'❓'}</div>`}
@@ -9444,7 +9541,7 @@
               </div>
             </div>
             ${unlocked
-              ? `<div style="font-size:9.5px;color:#dbe6f5">HP ${c.hp} • ATK ${c.atk} • SPD ${c.spd}<br>Bắt: <b>${isBoss?'Siêu Boss':c.method||'—'}</b> • Ăn: ${prefIt?prefIt.icon+prefIt.name:'—'}<br>Chiêu: ${sk?sk.icon+' '+sk.name:'Cận chiến'}<br>Gặp:${b.seen} Hạ:${b.killed} Thuần:${b.tamed}</div>`
+              ? `<div style="font-size:9.5px;color:#dbe6f5">HP ${c.hp} • ATK ${c.atk} • SPD ${c.spd}${spdExtra}<br>Bắt: <b>${isBoss?'Siêu Boss':c.method||'—'}</b> • Ăn: ${prefIt?prefIt.icon+prefIt.name:'—'}<br>Chiêu: ${sk?sk.icon+' '+sk.name:'Cận chiến'}<br>Gặp:${b.seen} Hạ:${b.killed} Thuần:${b.tamed}</div>`
               : `<div class="card-sub">📍 Gợi ý: ${zoneHints[c.id] || 'Thế giới hoang dã'}</div>`}
           </div>`;
         }).join('') + `</div>`;

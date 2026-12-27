@@ -1347,7 +1347,6 @@ body:has(#title-screen:not(.hidden)) #knhd-hotbar-wrap { display: none !importan
   background: #111827;
   border: 1px solid rgba(148, 179, 214, 0.22);
   border-radius: 8px;
-  contain: layout style paint;
 }
 .ark-col.ark-center {
   background: linear-gradient(180deg, #141c2c 0%, #0f1624 100%);
@@ -1383,9 +1382,6 @@ body:has(#title-screen:not(.hidden)) #knhd-hotbar-wrap { display: none !importan
   overscroll-behavior: contain;
   touch-action: pan-y;
   -webkit-overflow-scrolling: touch;
-}
-.ark-item-grid {
-  contain: layout style paint;
 }
 
 /* Item Cards, Hotbar & Equip Slots */
@@ -2081,4 +2077,103 @@ body.force-touch .hs-chip {
   width: 22px;
   height: 22px;
   font-size: 11px;
+}
+
+/* ============================================================================
+ * v2.3.8 — Split Modal Layout Lock, Recipe Pinning & Compact Landscape Inspector
+ * ============================================================================ */
+#modal-box.ark-split-mode #modal-content {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+}
+.ark-split-grid.ark-v151 {
+  grid-template-rows: minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+  flex: 1 1 0;
+  overflow: hidden;
+}
+.ark-split-grid.ark-v151 > .ark-col {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  max-height: 100%;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+}
+.ark-split-grid.ark-v151 > .ark-col.ark-left-col {
+  overflow: hidden;
+}
+.ark-split-grid.ark-v151 > .ark-col.ark-center,
+.ark-split-grid.ark-v151 > .ark-col.ark-right-col {
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+.ark-left-col .ark-item-grid.ark-grid-5 {
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+}
+.ark-pane-tabs,
+.ark-weight-bar,
+.ark-cat-pills,
+.ark-compact-toolbar,
+.ark-bp-detail,
+.ark-sel-detail {
+  flex-shrink: 0;
+}
+.ark-cat-pills {
+  min-height: 30px;
+  touch-action: pan-x;
+}
+.ark-bp-detail {
+  flex-shrink: 0;
+  max-height: 44%;
+  overflow-y: auto;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  #v194-inspector,
+  .v194-inspector {
+    padding: 4px 6px !important;
+    margin-top: 2px !important;
+    font-size: 10px !important;
+    flex-shrink: 0 !important;
+  }
+  #v194-inspector .v194-ins-top,
+  .v194-inspector .v194-ins-top {
+    gap: 6px !important;
+  }
+  #v194-inspector .v194-ins-icon,
+  .v194-inspector .v194-ins-icon {
+    flex: 0 0 34px !important;
+    width: 34px !important;
+    height: 34px !important;
+  }
+  #v194-inspector .v194-ins-desc,
+  .v194-inspector .v194-ins-desc {
+    margin-bottom: 2px !important;
+    font-size: 9.5px !important;
+    line-height: 1.25 !important;
+  }
+  #v194-inspector .v194-ins-actions,
+  .v194-inspector .v194-ins-actions {
+    gap: 4px !important;
+    margin-top: 3px !important;
+    padding-top: 3px !important;
+  }
+  #v194-inspector .v194-act-btn,
+  .v194-inspector .v194-act-btn {
+    min-height: 32px !important;
+    padding: 3px 7px !important;
+    font-size: 10px !important;
+  }
 }

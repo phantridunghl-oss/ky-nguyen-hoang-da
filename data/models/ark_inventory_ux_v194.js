@@ -2326,7 +2326,6 @@
       .ark-item-grid, .ark-split-grid, #modal-content {
         -webkit-overflow-scrolling: touch;
         overscroll-behavior: contain;
-        contain: layout style;
       }
       [data-v194-cell] {
         touch-action: pan-x pan-y;

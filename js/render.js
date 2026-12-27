@@ -1658,7 +1658,12 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
     ctx.fillRect(x - barW / 2, y - 6, barW * ratio, 3);
     if (opts.torpor > 0) {
       ctx.fillStyle = '#0d1017'; ctx.fillRect(x - barW / 2, y - 1, barW, 2);
-      ctx.fillStyle = '#b96eff'; ctx.fillRect(x - barW / 2, y - 1, barW * Math.min(1, opts.torpor / (opts.maxTorpor || 100)), 2);
+      ctx.fillStyle = opts.torporFleeing ? '#e879f9' : '#b96eff';
+      ctx.fillRect(x - barW / 2, y - 1, barW * Math.min(1, opts.torpor / (opts.maxTorpor || 100)), 2);
+      if (opts.torporFleeing) {
+        ctx.fillStyle = '#ffe28a';
+        ctx.fillText('💫', x + barW / 2 + 6, y + 1);
+      }
     }
     if (opts.emp > 0) {
       ctx.fillStyle = '#0d1017'; ctx.fillRect(x - barW / 2, y - 1, barW, 2);
@@ -2809,13 +2814,15 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           }
           ctx.restore();
         }
-        const stText = (e.snaredTimer > 0 ? `🪢 TRÓI ${Math.ceil(e.snaredTimer)}s ` : '') + (e.trapped > 0 ? '⛩ BỊ BẪY' : e.sleeping ? `💤 Tỉnh: ${wakeFmt}` : e.hackable ? '⚡ EMP (E)' : e.fleeTimer > 0 ? '🏃 Chạy!' : e.isBaby ? (e.tameProg > 0 ? `🍼 [Non ${Math.round(e.tameProg)}%]` : '🍼 [Non]') : (e.element ? window.KNG.ELEMENTS[e.element].icon : '')) + (dotStr ? ' ' + dotStr : '');
+        const stText = (e.snaredTimer > 0 ? `🪢 TRÓI ${Math.ceil(e.snaredTimer)}s ` : '') + (e.trapped > 0 ? '⛩ BỊ BẪY' : e.sleeping ? `💤 Tỉnh: ${wakeFmt}` : e.hackable ? '⚡ EMP (E)' : e.torporFleeing ? '💫 Sắp xỉu!' : e.fleeTimer > 0 ? '🏃 Chạy!' : e.isBaby ? (e.tameProg > 0 ? `🍼 [Non ${Math.round(e.tameProg)}%]` : '🍼 [Non]') : (e.element ? window.KNG.ELEMENTS[e.element].icon : '')) + (dotStr ? ' ' + dotStr : '');
         const npX = ex, npY = ey - sz * 0.8 + bob, npLv = e.lv, npName = e.name, npHp = e.hp, npMax = e.maxHp;
         const npOpts = {
           prefix: e.isElite ? '★ TINH ANH' : '',
           wide: e.isBoss || e.isElite, gender: e.gender, mateBoost: e.mateBoost,
           nameColor: e.isBoss ? '#ff8a5b' : e.isElite ? '#ffae38' : e.mecha ? '#78f4ff' : '#fff',
-          torpor: e.torpor, maxTorpor: e.maxTorpor || 100, emp: e.emp, statusText: stText.trim()
+          torpor: e.torpor, maxTorpor: e.maxTorpor || 100, emp: e.emp,
+          torporFleeing: !!(e.torporFleeing && !e.sleeping),
+          statusText: stText.trim()
         };
         overheadList.push(() => drawNameplate(ctx, npX, npY, npLv, npName, npHp, npMax, npOpts));
       } else if (_kind === 9) {
