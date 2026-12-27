@@ -674,7 +674,7 @@
         <span class="sel-name">${getIconHTML(selEntry.id, selEntry.icon, 16, selEntry.rarity)} <b>${escHtml(selEntry.name)}</b></span>
         <div class="sel-acts">
           ${selEntry.kind === 'item' && selEntry.type === 'food' ? `<button type="button" class="pixel-btn green" data-eat-sel="${escHtml(selEntry.id)}">Ăn</button>` : ''}
-          ${selEntry.kind === 'item' && (selEntry.type === 'util' || selEntry.id === 'cryopod' || selEntry.id === 'capsule') ? `<button type="button" class="pixel-btn cyan" data-util-sel="${escHtml(selEntry.id)}">Dùng</button>` : ''}
+          ${selEntry.kind === 'item' && (selEntry.type === 'util' || selEntry.id === 'cryopod' || selEntry.id === 'capsule' || selEntry.id === 'narcotic' || selEntry.id === 'hacker_tool' || selEntry.id === 'flippers') ? `<button type="button" class="pixel-btn cyan" data-util-sel="${escHtml(selEntry.id)}">Dùng</button>` : ''}
           ${selEntry.kind === 'armor' ? `<button type="button" class="pixel-btn gold" data-equip-armor="${escHtml(selEntry.id)}">Mặc</button>` : ''}
           <button type="button" class="pixel-btn" data-assign-hb="${escHtml(selEntry.token)}" title="Gắn vào ô Hotbar trống">＋HB</button>
         </div>
@@ -715,7 +715,10 @@
     const stLvNow = (reqSt && reqSt.campKey) ? ((state.campLevels && state.campLevels[reqSt.campKey]) || 1) : 1;
     const stLocked = !!(reqSt && reqSt.campKey && stLvNow < reqSt.minLv);
     let nm = '', ownedToken = null;
-    if (r.out) {
+    if (r.altLabel) {
+      nm = r.altLabel;
+      if (r.out && (state.inv && state.inv[r.out]) > 0) ownedToken = 'i:' + r.out;
+    } else if (r.out) {
       nm = `${(itemsMap[r.out] || {}).name || r.out} x${r.qty || 1}`;
       if ((state.inv && state.inv[r.out]) > 0) ownedToken = 'i:' + r.out;
     } else if (r.outWeapon) {
@@ -853,7 +856,8 @@
       if (stationFilter && stationFilter !== 'all' && rStation !== stationFilter) return false;
       if (!search) return true;
       let nm = '';
-      if (r.out) nm = (itemsMap[r.out] && itemsMap[r.out].name) || r.out;
+      if (r.altLabel) nm = r.altLabel;
+      else if (r.out) nm = (itemsMap[r.out] && itemsMap[r.out].name) || r.out;
       else if (r.outWeapon) nm = (getWeaponObj(r.outWeapon) || {}).name || r.outWeapon;
       else if (r.outArmor) nm = (getArmorObj(r.outArmor) || {}).name || r.outArmor;
       else if (r.outPet) nm = ((global.KNG.CREATURE_MAP || {})[r.outPet] || {}).name || r.outPet;
@@ -897,7 +901,11 @@
 
       let iconId = r.out || r.outWeapon || r.outArmor || r.outPet || '';
       let fallback = '⚒', nm = iconId;
-      if (r.out) { const it = itemsMap[r.out] || {}; fallback = it.icon || '📦'; nm = it.name || r.out; }
+      if (r.altLabel) {
+        const it = r.out ? (itemsMap[r.out] || {}) : {};
+        fallback = it.icon || '♻';
+        nm = r.altLabel;
+      } else if (r.out) { const it = itemsMap[r.out] || {}; fallback = it.icon || '📦'; nm = it.name || r.out; }
       else if (r.outWeapon) { const w = getWeaponObj(r.outWeapon) || {}; fallback = w.icon || '⚔'; nm = w.name || r.outWeapon; }
       else if (r.outArmor) { const a = getArmorObj(r.outArmor) || {}; fallback = a.icon || '🛡️'; nm = a.name || r.outArmor; }
       else if (r.outPet) { const c = (global.KNG.CREATURE_MAP || {})[r.outPet] || {}; fallback = '🤖'; nm = c.name || r.outPet; }
@@ -911,6 +919,7 @@
         : ((!unlocked || stLocked) ? '<span class="bp-lock">🔒</span>' : (maxCraft > 0 ? `<span class="bp-cnt">${maxCraft}</span>` : ''));
       recCells.push(`<div class="ark-item-cell ark-bp-cell ${stateCls} ${selCls}" data-rec-pick="${idx}" title="${escHtml(nm)}${isSmelterOnly ? ' (Cần Lò Nung)' : ''}">
         <span class="ic">${getIconHTML(iconId, fallback, 26)}</span>
+        ${r.isAltRecipe ? '<span class="bp-alt-badge" title="Công thức nguyên liệu phụ" style="position:absolute;top:2px;left:2px;font-size:9px;line-height:1">♻</span>' : ''}
         ${badgeHtml}
       </div>`);
     }

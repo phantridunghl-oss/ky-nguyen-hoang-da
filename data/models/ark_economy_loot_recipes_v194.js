@@ -985,11 +985,11 @@
     workbench:     { early: 'fiber',    mid: 'charcoal',    late: 'chip' },
     alchemy_table: { early: 'berry',    mid: 'venom',       late: 'element_crystal' },
     incubator:     { early: 'thatch',   mid: 'resin',       late: 'amber' },
-    vault:         { early: 'stone',    mid: 'iron_ingot',  late: 'obsidian' },
+    vault:         { early: 'stone',    mid: 'limestone',   late: 'obsidian' },
     bio_hatchery:  { early: 'berry',    mid: 'resin',       late: 'black_pearl' },
     cryo_depot:    { early: 'hide',     mid: 'ice_crystal', late: 'energy_core' },
     mecha_foundry: { early: 'iron_ore', mid: 'tech_scrap',  late: 'energy_core' },
-    beacon_tower:  { early: 'flint',    mid: 'crystal',     late: 'element_crystal' }
+    beacon_tower:  { early: 'flint',    mid: 'granite',     late: 'element_crystal' }
   };
 
   /**
@@ -1031,6 +1031,7 @@
       add('alloy', 4);
       add('lava_stone', 5);
       add('charcoal', 8);
+      if (buildingId === 'vault') add('cement', 4);
       add(sp.mid, 6);
     } else if (lv === 6) {
       add('iron_ingot', 16);
@@ -1190,6 +1191,7 @@
     if (Array.isArray(KNG.RECIPES)) {
       for (var i = 0; i < KNG.RECIPES.length; i++) {
         var r = KNG.RECIPES[i];
+        if (r && r.isAltRecipe) continue;
         var key = getRecipeKey(r);
         var bal = RECIPE_BALANCE_V194[key];
         if (!bal) continue;

@@ -327,11 +327,12 @@
   function captureAdultBaseline(pet, spec) {
     const sp = getSpec(spec || pet);
     const curImpMult = 1 + 0.20 * (getImprintPct(pet) / 100);
+    const curAwakeMult = pet.awakened ? 1.20 : 1.0;
     const rawFoodFallback = Math.max(100, Math.round((pet.adultMaxFood || pet.baseMaxFood || (pet.postTameBase && pet.postTameBase.food) || pet.maxFood || 100) / curImpMult));
     if (!pet._arkAdultBase) {
-      // Nếu thú mới tạo đang ở dạng trưởng thành gốc, chụp làm baseline 100% (chưa tính imprint hiện tại)
-      const rawHp = Math.max(25, Math.round((pet.adultMaxHp || pet.maxHp || sp.hp || 100) / curImpMult));
-      const rawAtk = Math.max(4, Math.round((pet.atk || sp.atk || 12) / curImpMult));
+      // Nếu thú mới tạo đang ở dạng trưởng thành gốc, chụp làm baseline 100% (chưa tính imprint/awakened hiện tại)
+      const rawHp = Math.max(25, Math.round((pet.adultMaxHp || pet.maxHp || sp.hp || 100) / (curImpMult * curAwakeMult)));
+      const rawAtk = Math.max(4, Math.round((pet.atk || sp.atk || 12) / (curImpMult * curAwakeMult)));
       const rawWeight = Math.max(60, Math.round((pet.maxWeight || (140 + (sp.sizeTier || 2) * 140)) / curImpMult));
       const rawSpd = Math.max(50, Math.round((pet.spd || sp.spd || 100) / curImpMult));
       pet._arkAdultBase = {
@@ -368,13 +369,14 @@
       ? 1.0
       : (m < 0.10 ? lerp(0.15, 0.25, m / 0.10) : (0.25 + 0.75 * m));
 
-    const adultFullHp = Math.max(20, Math.round(base.maxHp * impMult));
+    const awakeMult = pet.awakened ? 1.20 : 1.0;
+    const adultFullHp = Math.max(20, Math.round(base.maxHp * impMult * awakeMult));
     const adultFullFood = Math.max(100, Math.round(base.maxFood * impMult));
     const matCapRatio = Math.max(0.05, Math.min(1.0, m));
     const curCapHp = m >= 1.0 ? adultFullHp : Math.max(10, Math.round(adultFullHp * matCapRatio));
     const curCapFood = m >= 1.0 ? adultFullFood : Math.max(10, Math.round(adultFullFood * matCapRatio));
 
-    const baseAtkWithMat = Math.max(2, Math.round(base.atk * impMult * matStatFactor));
+    const baseAtkWithMat = Math.max(2, Math.round(base.atk * impMult * awakeMult * matStatFactor));
     const newMaxWeight = Math.max(18, Math.round(base.maxWeight * impMult * weightFactor));
     const speedFactor = getMaturationSpeedFactor(m);
     const newSpd = Math.max(38, Math.round(base.spd * impMult * speedFactor));

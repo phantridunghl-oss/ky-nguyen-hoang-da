@@ -57,7 +57,8 @@ window.KNG.ITEMS = {
   tech_scrap: { name: 'Linh Kiện Thép', icon: '⚙️', type: 'mat', weight: 0.22, maxStack: 100 },
   charcoal: { name: 'Than Củi', icon: '🪨', type: 'mat', weight: 0.08, maxStack: 200, desc: 'Nhiên liệu cháy lâu gấp 2.5 lần Gỗ & nguyên liệu chế Bột Thuốc Nổ.' },
   glass: { name: 'Thủy Tinh Nung', icon: '🪟', type: 'mat', weight: 0.20, maxStack: 100, desc: 'Thủy tinh & gạch chịu nhiệt nung từ Đá Cuội và Đá Lửa.' },
-  gasoline: { name: 'Xăng Tinh Luyện', icon: '⛽', type: 'mat', weight: 0.18, maxStack: 100, desc: 'Nhiên liệu siêu bền (65s/bình) chưng cất từ Dầu Thô và Da Thú.' },
+  gasoline: { name: 'Xăng Tinh Luyện', icon: '⛽', type: 'mat', weight: 0.18, maxStack: 100, desc: 'Nhiên liệu siêu cấp Lò Nung (100s/bình — gấp 4× Than Củi & tăng tốc nung +25%), chưng từ Dầu Thô & Da Thú.' },
+  cement: { name: 'Xi Măng Gia Cường', icon: '🧱', type: 'mat', weight: 0.24, maxStack: 100, desc: 'Vữa xây dựng chế từ Đá Vôi & Đá Hoa Cương, dùng nâng cấp Doanh Trại & nung Hắc Diện Thạch tổng hợp.' },
   gunpowder: { name: 'Bột Thuốc Nổ', icon: '🧨', type: 'mat', weight: 0.10, maxStack: 200, desc: 'Thuốc súng tinh chế từ Than Củi & Lưu Huỳnh, dùng sản xuất đạn số lượng lớn.' },
 
   // === FOODS & UTILITY CONSUMABLES (ARK v1.8.5 Healing/Food/Stamina/Torpor/Weight) ===
@@ -80,11 +81,11 @@ window.KNG.ITEMS = {
   kibble_exceptional: { name: 'Kibble Đặc Biệt', icon: '🧁', type: 'food', heal: 105, foodRestore: 105, staRestore: 35, tamePower: 132, effKeep: 1.0, kibbleTier: 4, weight: 0.06, maxStack: 50 },
   heal_potion: { name: 'Thuốc Hồi Máu', icon: '🧪', type: 'food', heal: 180, foodRestore: 12, staRestore: 20, weight: 0.10, maxStack: 20 },
   mindwipe_tonic: { name: 'Thuốc Tẩy Điểm Tiềm Năng', icon: '🔄', type: 'util', weight: 0.15, maxStack: 5, desc: 'Hoàn trả toàn bộ Điểm Tiềm Năng nhân vật & thú đang gọi để cộng lại.' },
-  protect_charm: { id: 'protect_charm', name: 'Bùa Bảo Hộ Cường Hóa', icon: '🛡️', type: 'util', weight: 0.08, maxStack: 10, desc: 'Đảm bảo tỉ lệ thành công 100% khi cường hóa +10 đến +15.' },
+  protect_charm: { id: 'protect_charm', name: 'Bùa Bảo Hộ Cường Hóa', icon: '🛡️', type: 'util', weight: 0.08, maxStack: 10, desc: 'Tự động kích hoạt tại Đài Cường Hóa để giữ cấp khi đập đồ +6 trở lên (không bấm dùng trực tiếp).' },
   tame_booster: { name: 'Thuốc Tăng Tốc Thuần Hóa', icon: '💚', type: 'util', weight: 0.10, maxStack: 10, desc: 'Tăng gấp đôi tốc độ thuần hóa trong 60 giây.' },
   pet_exp_potion: { name: 'Thuốc Tăng EXP Thú', icon: '✨', type: 'util', weight: 0.10, maxStack: 20, desc: 'Cộng ngay +800 EXP cho thú đang xuất chiến.' },
   awakening_elixir: { name: 'Thuốc Thức Tỉnh Nguyên Tố', icon: '⚗️', type: 'util', weight: 0.15, maxStack: 5, desc: 'Tăng +20% HP & ATK vĩnh viễn cho thú đang gọi (1 lần).' },
-  flare: { name: 'Pháo Sáng', icon: '🎆', type: 'util', weight: 0.08, maxStack: 30, desc: 'Bắn tín hiệu pháo sáng soi rõ khu vực & thu hút đồng đội.' },
+  flare: { name: 'Pháo Sáng', icon: '🎆', type: 'util', weight: 0.08, maxStack: 30, desc: 'Chiếu sáng xuyên đêm/hang, lộ sinh vật trên minimap & xua đuổi thú ăn thịt nhỏ trong 30s.' },
 
   // === ARK TOOLS & TACTICAL ===
   narcotic: { name: 'Thuốc Gây Mê Đậm Đặc', icon: '💉', type: 'tame', torporFill: 80, torporRestore: 80, torporDamage: 40, weight: 0.06, maxStack: 100 },
@@ -586,7 +587,23 @@ window.KNG.RECIPES = [
   { out: 'chip', qty: 2, techNode: 'tm_emp_hacker', eraTier: 3, craftTime: 4.0, craftExp: 48, cost: { gold_ore: 1, crystal: 2, oil: 1 } },
   { out: 'optic_wire', qty: 3, techNode: 'tm_emp_hacker', eraTier: 3, craftTime: 3.0, craftExp: 40, cost: { crystal: 2, fiber: 4, glass: 1 } },
   { out: 'energy_core', qty: 1, techNode: 'tm_emp_hacker', eraTier: 3, craftTime: 5.0, craftExp: 65, cost: { element_crystal: 2, blue_crystal: 1, alloy: 2 } },
-  { out: 'acid_gland', qty: 2, techNode: 'w_iron_tools', eraTier: 2, craftTime: 2.5, craftExp: 26, cost: { venom: 2, sulfur: 1, berry: 3 } }
+  { out: 'acid_gland', qty: 2, techNode: 'w_iron_tools', eraTier: 2, craftTime: 2.5, craftExp: 26, cost: { venom: 2, sulfur: 1, berry: 3 } },
+  // === v2.5.6: Công thức thực dụng cho 9 nguyên liệu tồn kho (isAltRecipe để không bị v194 ghi đè) ===
+  { out: 'gasoline', qty: 2, station: 'alchemy_table', isAltRecipe: true, altLabel: 'Chưng Xăng Tinh Luyện', techNode: 'w_iron_tools', craftExp: 14, craftTime: 4.5, cost: { oil: 2, hide: 2 } },
+  { out: 'tranq_dart', qty: 5, station: 'workbench', isAltRecipe: true, altLabel: 'Đạn Gây Mê (Tre Trúc)', techNode: 'tm_blowpipe', craftExp: 12, craftTime: 2.2, cost: { bamboo: 3, fiber: 4, narcotic: 1 } },
+  { out: 'bola', qty: 2, station: 'workbench', isAltRecipe: true, altLabel: 'Bola Trói Chân (Tre Trúc)', techNode: 'w_stone_tools', craftExp: 10, craftTime: 2.0, cost: { bamboo: 2, fiber: 6, stone: 2 } },
+  { out: 'net_medium', qty: 2, station: 'workbench', isAltRecipe: true, altLabel: 'Lưới Bắt Cỡ Vừa (Tre Trúc)', techNode: 'tm_air_tranq', craftExp: 16, craftTime: 2.8, cost: { bamboo: 4, fiber: 10, hide: 4 } },
+  { out: 'kibble_basic', qty: 2, station: 'alchemy_table', isAltRecipe: true, altLabel: 'Kibble Cơ Bản (Hạt Giống)', techNode: 'tm_blowpipe', craftExp: 18, craftTime: 3.0, cost: { seed: 6, berry: 8, fiber: 4 } },
+  { out: 'heal_potion', qty: 2, station: 'alchemy_table', isAltRecipe: true, altLabel: 'Thuốc Hồi Máu (Hạt Giống)', techNode: 'tl_campfire', craftExp: 16, craftTime: 2.8, cost: { seed: 5, berry: 8, resin: 2 } },
+  { out: 'cement', qty: 3, station: 'workbench', isAltRecipe: true, altLabel: 'Xi Măng Gia Cường', techNode: 'w_iron_tools', craftExp: 14, craftTime: 2.5, cost: { limestone: 4, granite: 2, stone: 4 } },
+  { out: 'saddle_air', qty: 1, station: 'workbench', isAltRecipe: true, altLabel: 'Yên Bay Hạng Nặng (Gỗ Cổ & Sừng)', techNode: 'tm_saddle_air', craftExp: 45, craftTime: 4.5, cost: { ancient_wood: 10, ancient_horn: 3, hide: 12, fiber: 10 } },
+  { out: 'pet_exp_potion', qty: 2, station: 'alchemy_table', isAltRecipe: true, altLabel: 'Thuốc EXP Thú (Gỗ Cổ & Sừng)', techNode: 'tl_boosters', craftExp: 28, craftTime: 3.5, cost: { ancient_wood: 4, ancient_horn: 2, berry: 6 } },
+  { out: 'awakening_elixir', qty: 1, station: 'alchemy_table', isAltRecipe: true, altLabel: 'Thuốc Thức Tỉnh (Gỗ Cổ & Sừng)', techNode: 'tl_mindwipe', craftExp: 120, craftTime: 5.0, cost: { ancient_wood: 8, ancient_horn: 4, element_crystal: 2 } },
+  { out: 'narcotic', qty: 3, station: 'alchemy_table', isAltRecipe: true, altLabel: 'Thuốc Gây Mê x3 (Nanh Độc)', techNode: 'tm_blowpipe', craftExp: 14, craftTime: 2.5, cost: { venom_fang: 2, berry: 6 } },
+  { out: 'acid_flask', qty: 3, station: 'alchemy_table', isAltRecipe: true, altLabel: 'Bình Axit x3 (Nanh Độc)', techNode: 'w_elem_xbow', craftExp: 18, craftTime: 2.8, cost: { venom_fang: 2, crystal: 1, berry: 4 } },
+  { out: 'alloy', qty: 2, station: 'mecha_foundry', isAltRecipe: true, altLabel: 'Tái Chế Hợp Kim (Linh Kiện Thép)', techNode: 'tm_emp_hacker', craftExp: 20, craftTime: 3.0, cost: { tech_scrap: 4, iron_ingot: 1 } },
+  { out: 'emp_cell', qty: 8, station: 'mecha_foundry', isAltRecipe: true, altLabel: 'Pin EMP (Linh Kiện Thép)', techNode: 'tm_emp_hacker', craftExp: 22, craftTime: 3.0, cost: { tech_scrap: 3, crystal: 1 } },
+  { out: 'plasma_cell', qty: 8, station: 'mecha_foundry', isAltRecipe: true, altLabel: 'Pin Plasma (Linh Kiện Thép)', techNode: 'w_plasma_rifle', craftExp: 28, craftTime: 3.5, cost: { tech_scrap: 4, element_crystal: 1 } }
 ];
 
 // === v2.3.5: TÁCH 11 CÔNG THỨC BỘ GIÁP THÀNH 55 CÔNG THỨC MẢNH RỜI (NÓN/ÁO/QUẦN/GĂNG/GIÀY) ===
@@ -654,7 +671,7 @@ window.KNG.SMELTER_FUELS = {
   ancient_wood: 18,
   charcoal: 25,
   oil: 35,
-  gasoline: 65
+  gasoline: 100
 };
 
 window.KNG.SMELTER_RECIPES = [
@@ -663,9 +680,11 @@ window.KNG.SMELTER_RECIPES = [
   { id: 'smelt_glass', name: 'Thủy Tinh Nung', in: { stone: 2, flint: 2 }, out: 'glass', outQty: 2, time: 3.5, exp: 16, desc: 'Nung chảy Đá Cuội & Đá Lửa thành Thủy Tinh / Gạch Nung.' },
   { id: 'smelt_alloy', name: 'Hợp Kim Cổ', in: { iron_ingot: 2, charcoal: 2, sulfur: 1 }, out: 'alloy', outQty: 2, time: 5.0, exp: 36, desc: 'Luyện Thỏi Sắt với Than Củi & Lưu Huỳnh thành Hợp Kim Cổ (dễ tiếp cận giữa game).' },
   { id: 'smelt_alloy_aether', name: 'Hợp Kim Hắc Diện', in: { iron_ingot: 2, obsidian: 1, crystal: 1 }, out: 'alloy', outQty: 4, time: 5.5, exp: 48, desc: 'Nung Hợp Kim sản lượng cao từ Hắc Diện Thạch & Pha Lê.' },
-  { id: 'smelt_gasoline', name: 'Xăng Tinh Luyện', in: { oil: 2, hide: 2 }, out: 'gasoline', outQty: 2, time: 4.5, exp: 28, desc: 'Chưng cất Dầu Thô & Da Thú thành Xăng (65s/bình).' },
+  { id: 'smelt_gasoline', name: 'Xăng Tinh Luyện', in: { oil: 2, hide: 2 }, out: 'gasoline', outQty: 2, time: 4.5, exp: 28, desc: 'Chưng cất Dầu Thô & Da Thú thành Xăng (100s/bình • ⚡+25% tốc độ nung).' },
   { id: 'smelt_gunpowder', name: 'Bột Thuốc Nổ', in: { charcoal: 2, sulfur: 1 }, out: 'gunpowder', outQty: 5, time: 2.8, exp: 22, desc: 'Tinh chế Than Củi & Lưu Huỳnh thành Bột Thuốc Nổ chế đạn.' },
-  { id: 'smelt_crystal', name: 'Pha Lê Trắng', in: { stone: 3, flint: 2, charcoal: 1 }, out: 'crystal', outQty: 2, time: 4.5, exp: 30, desc: 'Kết tinh khoáng thạch ở nhiệt cao thành Pha Lê Trắng.' }
+  { id: 'smelt_crystal', name: 'Pha Lê Trắng', in: { stone: 3, flint: 2, charcoal: 1 }, out: 'crystal', outQty: 2, time: 4.5, exp: 30, desc: 'Kết tinh khoáng thạch ở nhiệt cao thành Pha Lê Trắng.' },
+  { id: 'smelt_synth_obsidian', name: 'Hắc Diện Thạch Tổng Hợp', in: { limestone: 3, granite: 3, lava_stone: 1 }, out: 'obsidian', outQty: 2, time: 5.5, exp: 18, desc: 'Nung Đá Vôi + Đá Hoa Cương + Đá Dung Nham thành Hắc Diện Thạch.' },
+  { id: 'smelt_cement_obsidian', name: 'Hắc Diện Thạch (Xi Măng)', in: { cement: 2, lava_stone: 1 }, out: 'obsidian', outQty: 2, time: 4.5, exp: 18, desc: 'Nung Xi Măng Gia Cường với Đá Dung Nham thành Hắc Diện Thạch.' }
 ];
 
 window.KNG.getRecipeStation = function(recipe) {

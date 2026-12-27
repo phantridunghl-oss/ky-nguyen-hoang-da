@@ -48,7 +48,7 @@
   let selectedAltarDiff = 'beta', activeShopTab = 'buy', activeShopCat = 'mat', activeSellFilter = 'all', activeGuideTab = 'zones';
   let adminUnlocked = false, currentModal = null, gmTab = 'player';
   let statAllocMult = 1, showResetConfirm = false;
-  const GAME_VERSION = '2.5.5';
+  const GAME_VERSION = '2.5.6';
   window.KNG.getLiveState = () => state;
   const DEFAULT_WORLD_RATES = {
     exp: 1.0, harvest: 1.0, resourceRespawn: 1.0, smeltSpeed: 1.0, craftSpeed: 1.0, lootQuality: 1.0,
@@ -589,7 +589,8 @@
       pets: [], activePetUid: null, incubating: [], tribe: null,
       mutationSerumCharges: 0,
       campLevels: { tent: 1, forge: 1, workbench: 1, alchemy_table: 1, incubator: 1, vault: 1, bio_hatchery: 1, cryo_depot: 1, mecha_foundry: 1, beacon_tower: 1 },
-      smeltQueue: [], smelterFuelSec: 0, smelterFuelMax: 0, smelterFuelInv: {}, smelterOutput: {},
+      smeltQueue: [], smelterFuelSec: 0, smelterFuelMax: 0, smelterFuelType: null, smelterFuelInv: {}, smelterOutput: {},
+      flareTimer: 0,
       activatedWaypoints: {}, ruinCrateCd: {},
       vaultStorage: {},
       stationInv: {},
@@ -793,6 +794,7 @@
       merged.smeltQueue = Array.isArray(parsed.smeltQueue) ? cloneDeepSafe(parsed.smeltQueue, []) : [];
       merged.smelterFuelSec = Math.max(0, Number(parsed.smelterFuelSec) || 0);
       merged.smelterFuelMax = Math.max(0, Number(parsed.smelterFuelMax) || 0);
+      merged.smelterFuelType = parsed.smelterFuelType || null;
       merged.smelterFuelInv = cloneItemMap(parsed.smelterFuelInv);
       merged.smelterOutput = cloneItemMap(parsed.smelterOutput);
       merged.builds = (parsed.builds && typeof parsed.builds === 'object' && !Array.isArray(parsed.builds)) ? cloneDeepSafe(parsed.builds, {}) : {};
@@ -852,6 +854,7 @@
         smeltQueue: state.smeltQueue || [],
         smelterFuelSec: Math.max(0, Number(state.smelterFuelSec) || 0),
         smelterFuelMax: Math.max(0, Number(state.smelterFuelMax) || 0),
+        smelterFuelType: state.smelterFuelType || null,
         smelterFuelInv: state.smelterFuelInv || {},
         smelterOutput: state.smelterOutput || {},
         enhanceJob: state.enhanceJob || null,
@@ -2386,6 +2389,7 @@
         const sec = fuels[k];
         state.smelterFuelSec = (Number(state.smelterFuelSec) || 0) + sec;
         state.smelterFuelMax = sec;
+        state.smelterFuelType = k;
         return true;
       }
     }
@@ -2457,18 +2461,22 @@
     if (!state.smelterOutput) state.smelterOutput = {};
     const wasBurning = (Number(state.smelterFuelSec) || 0) > 0;
     if ((Number(state.smelterFuelSec) || 0) <= 0 && !state.gmInstantCraft) {
+      state.smelterFuelType = null;
       consumeNextSmelterFuelUnit();
     }
     const burning = (Number(state.smelterFuelSec) || 0) > 0 || !!state.gmInstantCraft;
     let changed = (wasBurning !== burning);
     if (burning) {
+      const isGasBurn = !state.gmInstantCraft && (Number(state.smelterFuelSec) || 0) > 0 && state.smelterFuelType === 'gasoline';
+      const gasBoost = isGasBurn ? 1.25 : 1.0;
       if (!state.gmInstantCraft) {
         state.smelterFuelSec = Math.max(0, (Number(state.smelterFuelSec) || 0) - dt);
+        if (state.smelterFuelSec <= 0) state.smelterFuelType = null;
       }
       const job = state.smeltQueue[0];
       const rec = (window.KNG.SMELTER_RECIPES || []).find(x => x.id === job.recipeId);
       if (rec) {
-        job.prog += dt;
+        job.prog += dt * gasBoost;
         while (job.prog >= job.unitTime && job.done < job.qty) {
           job.prog -= job.unitTime;
           job.done += 1;
@@ -2506,7 +2514,10 @@
         const fSec = Number(state.smelterFuelSec) || 0;
         const fMax = Math.max(1, Number(state.smelterFuelMax) || 1);
         if (fBar) fBar.style.width = Math.min(100, Math.round((fSec / fMax) * 100)) + '%';
-        if (fTxt) fTxt.textContent = fSec > 0 ? `🔥 Đang cháy: ${fSec.toFixed(1)}s` : '💨 Tắt lửa (cần nhiên liệu)';
+        if (fTxt) {
+          const gasNote = state.smelterFuelType === 'gasoline' ? ' Xăng (⚡+25%)' : '';
+          fTxt.textContent = fSec > 0 ? `🔥 Đang cháy${gasNote}: ${fSec.toFixed(1)}s` : '💨 Tắt lửa (cần nhiên liệu)';
+        }
       }
     }
   }
@@ -2669,6 +2680,67 @@
       equipSnare(id);
       return true;
     }
+    if (id === 'protect_charm') {
+      toast('🛡️ Bùa Bảo Hộ được tự động kích hoạt tại Đài Cường Hóa (để giữ cấp khi đập đồ +6 trở lên)!', 'info');
+      return false;
+    }
+    if (id === 'narcotic') {
+      const p = state.player;
+      let targetEnt = null, bestD = 220;
+      (state.entities || []).forEach(e => {
+        if (!e || e.dead || e.isBoss || e.isDummy || !e.sleeping) return;
+        const d = Math.hypot((e.x || 0) - p.x, (e.y || 0) - p.y);
+        if (d <= bestD) { bestD = d; targetEnt = e; }
+      });
+      if (!targetEnt) {
+        toast('💉 Hãy đứng gần sinh vật hoang dã đang ngủ (≤220px) để bơm +45 Torpor!', 'info');
+        return false;
+      }
+      state.inv.narcotic -= 1;
+      if (state.inv.narcotic <= 0) delete state.inv.narcotic;
+      const maxT = Math.max(100, Number(targetEnt.maxTorpor) || 100);
+      targetEnt.torpor = Math.min(maxT, (Number(targetEnt.torpor) || 0) + 45);
+      if (_arkWS && _arkWS.getTorporWakeupSeconds) {
+        targetEnt.wakeupSec = _arkWS.getTorporWakeupSeconds(targetEnt);
+      }
+      floater(targetEnt.x, targetEnt.y - 44, '💤 +45 Mê', '#c084fc');
+      spawnParticles(targetEnt.x, targetEnt.y - 10, 'dot', 8, '#c084fc');
+      toast(`💉 Đã bơm +45 Torpor cho ${targetEnt.name} (${Math.round(targetEnt.torpor)}/${maxT})!`, 'good');
+      saveGame(true); updateHUD();
+      return true;
+    }
+    if (id === 'hacker_tool') {
+      const p = state.player;
+      let targetEnt = null, bestD = 220;
+      (state.entities || []).forEach(e => {
+        if (!e || e.dead || e.isBoss || e.isDummy || !e.hackable || !e.mecha) return;
+        const d = Math.hypot((e.x || 0) - p.x, (e.y || 0) - p.y);
+        if (d <= bestD) { bestD = d; targetEnt = e; }
+      });
+      if (!targetEnt) {
+        toast('📟 Hãy dùng đạn EMP làm tê liệt thú cơ khí rồi đứng gần (≤220px) để giải mã thu phục!', 'info');
+        return false;
+      }
+      if (window.KNG.Taming && window.KNG.Taming.canTame) {
+        const chk = window.KNG.Taming.canTame(p.lv, targetEnt.spec);
+        if (!chk.ok) { toast(chk.reason, 'bad'); return false; }
+      }
+      state.inv.hacker_tool -= 1;
+      if (state.inv.hacker_tool <= 0) delete state.inv.hacker_tool;
+      state.fx.push({ line: true, x: p.x, y: p.y - 14, tx: targetEnt.x, ty: targetEnt.y - 12, color: '#2ae8ff', lineW: 5, life: 0.35, maxLife: 0.35 });
+      spawnParticles(targetEnt.x, targetEnt.y - 10, 'dot', 12, '#2ae8ff');
+      if (window.KNG.Audio) window.KNG.Audio.play('ui');
+      targetEnt.dead = true;
+      targetEnt.hackable = false;
+      addTamedPet(targetEnt.spec, targetEnt.lv, targetEnt.element, 'Giải mã EMP', 1.0, false, { gender: targetEnt.gender });
+      if (currentModal === 'bag') closeModal();
+      saveGame(true); updateHUD();
+      return true;
+    }
+    if (id === 'flippers') {
+      toast('🏊 Chân Vịt tự động kích hoạt bị động khi có trong Balo (+100% tốc độ bơi dưới nước)!', 'info');
+      return false;
+    }
     if (it.type === 'util') {
       state.inv[id] -= 1;
       if (state.inv[id] <= 0) delete state.inv[id];
@@ -2679,8 +2751,44 @@
         toast(`🔄 Đã tẩy điểm! Hoàn trả ${refunded} Điểm Tiềm Năng.`, 'good');
       } else if (id === 'tame_booster') { state.tameBoostTimer = 60; toast('💚 x2 Tốc độ thuần hóa trong 60s!', 'good'); }
       else if (id === 'pet_exp_potion') { if (state.activePet) { window.KNG.Taming.grantPetExp(state.activePet, 800, toast); toast('✨ +800 EXP cho thú đang gọi!', 'good'); } else { addItem(id, 1); toast('Chưa có thú đang gọi!', 'bad'); } }
-      else if (id === 'awakening_elixir') { if (state.activePet && !state.activePet.awakened) { state.activePet.awakened = true; state.activePet.maxHp = Math.round(state.activePet.maxHp * 1.2); state.activePet.hp = state.activePet.maxHp; state.activePet.atk = Math.round(state.activePet.atk * 1.2); toast('⚗️ Thức tỉnh nguyên tố thú +20% HP/ATK!', 'good'); } else { addItem(id, 1); toast('Thú đã thức tỉnh hoặc chưa gọi thú!', 'bad'); } }
-      else if (id === 'flare') { state.fx.push({ x: state.player.x, y: state.player.y, r: 220, color: '#ffdf4d', lineW: 5, life: 1.5, maxLife: 1.5 }); toast('🎆 Đã bắn Pháo Sáng tín hiệu!', 'info'); }
+      else if (id === 'awakening_elixir') {
+        if (state.activePet && !state.activePet.awakened) {
+          state.activePet.awakened = true;
+          const _bmAw = window.KNG.ArkBabyMaturation;
+          if (_bmAw && typeof _bmAw.syncPetStatsForMaturation === 'function') {
+            _bmAw.syncPetStatsForMaturation(state.activePet, window.KNG.CREATURE_MAP[state.activePet.creatureId], state);
+            state.activePet.hp = state.activePet.maxHp;
+          } else {
+            state.activePet.maxHp = Math.round(state.activePet.maxHp * 1.2);
+            state.activePet.hp = state.activePet.maxHp;
+            state.activePet.atk = Math.round(state.activePet.atk * 1.2);
+          }
+          toast('⚗️ Thức tỉnh nguyên tố thú +20% HP/ATK vĩnh viễn!', 'good');
+        } else {
+          addItem(id, 1);
+          toast('Thú đã thức tỉnh hoặc chưa gọi thú!', 'bad');
+        }
+      }
+      else if (id === 'flare') {
+        state.flareTimer = 30;
+        state.fx.push({ x: state.player.x, y: state.player.y, r: 240, color: '#ffdf4d', lineW: 5, life: 1.5, maxLife: 1.5 });
+        spawnParticles(state.player.x, state.player.y - 18, 'dot', 14, '#ffe066');
+        (state.entities || []).forEach(e => {
+          if (!e || e.dead || e.isBoss || e.isElite || e.isDummy || e.sleeping || e.hackable) return;
+          const sp = e.spec || (window.KNG.CREATURE_MAP && window.KNG.CREATURE_MAP[e.creatureId]);
+          const sz = (sp && sp.sizeTier) || 2;
+          const diet = (sp && sp.diet) || '';
+          const isSmallCarnivore = sz <= 1 && (diet === 'carnivore' || diet === 'omnivore' || e.hostile || (sp && sp.hostile));
+          if (!isSmallCarnivore) return;
+          if (Math.hypot((e.x || 0) - state.player.x, (e.y || 0) - state.player.y) <= 240) {
+            e.fleeTimer = Math.max(e.fleeTimer || 0, 6);
+            e.provoked = 0;
+            e.aiTarget = null;
+            floater(e.x, e.y - 42, '🎆 Hoảng sợ!', '#ffe066');
+          }
+        });
+        toast('🎆 Pháo Sáng chiếu sáng xuyên đêm/hang & xua thú nhỏ trong 30s!', 'good');
+      }
       else if (id === 'stun_grenade') { state.entities.forEach(e => { if (!e.dead && Math.hypot(e.x - state.player.x, e.y - state.player.y) < 190) e.trapped = 4; }); state.fx.push({ x: state.player.x, y: state.player.y, r: 190, color: '#fff', lineW: 4, life: 0.4, maxLife: 0.4 }); toast('💣 Đã làm choáng quái xung quanh 4s!', 'good'); }
       return true;
     }
@@ -5785,6 +5893,9 @@
     if (state.tameAuraTimer > 0 || state.tameBoostTimer > 0) {
       pushFx('aura', '✨', 'is-buff-gold', 'Hào quang', 'Tăng thuần hóa/chiến đấu', Math.max(state.tameAuraTimer || 0, state.tameBoostTimer || 0), 0);
     }
+    if (state.flareTimer > 0) {
+      pushFx('flare', '🎆', 'is-buff-gold', 'Pháo Sáng', 'Chiếu sáng & lộ sinh vật', state.flareTimer, 0);
+    }
     if (state.wellRestedUntil && state.wellRestedUntil > Date.now()) {
       pushFx('rest', '⛺', 'is-buff', 'Nghỉ ngơi', 'Tăng EXP nhận được', (state.wellRestedUntil - Date.now()) / 1000, 0);
     }
@@ -7467,6 +7578,24 @@
     if (state.smokeTimer > 0) state.smokeTimer = Math.max(0, state.smokeTimer - dt);
     if (state.tameAuraTimer > 0) state.tameAuraTimer = Math.max(0, state.tameAuraTimer - dt);
     if (state.tameBoostTimer > 0) state.tameBoostTimer = Math.max(0, state.tameBoostTimer - dt);
+    if (state.flareTimer > 0) {
+      state.flareTimer = Math.max(0, state.flareTimer - dt);
+      if (state.flareTimer > 24 && state.player) {
+        (state.entities || []).forEach(e => {
+          if (!e || e.dead || e.isBoss || e.isElite || e.isDummy || e.sleeping || e.hackable) return;
+          const sp = e.spec || (window.KNG.CREATURE_MAP && window.KNG.CREATURE_MAP[e.creatureId]);
+          const sz = (sp && sp.sizeTier) || 2;
+          const diet = (sp && sp.diet) || '';
+          const isSmallCarnivore = sz <= 1 && (diet === 'carnivore' || diet === 'omnivore' || e.hostile || (sp && sp.hostile));
+          if (!isSmallCarnivore) return;
+          if (Math.hypot((e.x || 0) - state.player.x, (e.y || 0) - state.player.y) <= 240) {
+            e.fleeTimer = Math.max(e.fleeTimer || 0, 1.5);
+            e.provoked = 0;
+            e.aiTarget = null;
+          }
+        });
+      }
+    }
     // Frenzy & secondary bio-skill cooldown ticks for all tamed pets
     (state.pets || []).forEach(pt => {
       if (pt.frenzyTimer > 0) pt.frenzyTimer = Math.max(0, pt.frenzyTimer - dt);
@@ -9950,15 +10079,18 @@
       const outMap = state.smelterOutput || {};
       const qList = state.smeltQueue || [];
       const totalOut = Object.values(outMap).reduce((s, q) => s + (Number(q) || 0), 0);
-      title.textContent = `${fieldBuild ? '🔥 Lò Nung Dã Chiến' : `🔥 Lò Nung Nguyên Liệu [Lv.${forgeLv}/10]`} — Tốc độ x${spdMult.toFixed(2)}`;
+      const isGasBurnNow = (Number(state.smelterFuelSec) || 0) > 0 && state.smelterFuelType === 'gasoline';
+      const displaySpdMult = spdMult * (isGasBurnNow ? 1.25 : 1.0);
+      title.textContent = `${fieldBuild ? '🔥 Lò Nung Dã Chiến' : `🔥 Lò Nung Nguyên Liệu [Lv.${forgeLv}/10]`} — Tốc độ x${displaySpdMult.toFixed(2)}${isGasBurnNow ? ' (⚡ Xăng +25%)' : ''}`;
       const fuelRows = Object.entries(fuels).map(([fid, sec]) => {
         const it = window.KNG.ITEMS[fid] || { name: fid, icon: '🪵' };
         const inBag = state.inv[fid] || 0;
         const inFurn = fInv[fid] || 0;
         const isPin = isPinnedOnHotbar(fid, 'item');
         const pinTitle = isPin ? ' title="Đang gắn trên Thanh Công Cụ — hãy tháo khỏi Thanh Công Cụ trước khi chuyển!"' : '';
+        const gasTag = fid === 'gasoline' ? ' • ⚡+25% tốc độ' : '';
         return `<div class="stat-row smelter-recipe-row">
-          <span class="kng-mat-chip" data-item-tip="${fid}" title="Chạm xem thông tin nhiên liệu">${hdIcon(fid, it.icon, 18)} <b>${it.name}</b>${isPin ? ' <span title="Đang gắn trên Thanh Công Cụ">📌</span>' : ''} <small>(${sec}s • Túi: ${inBag} • Lò: ${inFurn})</small></span>
+          <span class="kng-mat-chip" data-item-tip="${fid}" title="Chạm xem thông tin nhiên liệu">${hdIcon(fid, it.icon, 18)} <b>${it.name}</b>${isPin ? ' <span title="Đang gắn trên Thanh Công Cụ">📌</span>' : ''} <small>(${sec}s${gasTag} • Túi: ${inBag} • Lò: ${inFurn})</small></span>
           <span class="cf-cook-btns">
             <button type="button" class="pixel-btn gold${isPin ? ' v194-btn-pinned' : ''}" data-smfuel="${fid}:1"${pinTitle} ${inBag < 1 ? 'disabled' : ''}>+1</button>
             <button type="button" class="pixel-btn gold${isPin ? ' v194-btn-pinned' : ''}" data-smfuel="${fid}:5"${pinTitle} ${inBag < 5 ? 'disabled' : ''}>+5</button>
@@ -10003,7 +10135,7 @@
       body.innerHTML = `<div class="smelter-grid">
         <div class="smelter-card">
           <div class="ark-col-head"><span>🔥 NHIÊN LIỆU &amp; HÀNG ĐỢI NUNG</span><button type="button" class="pixel-btn gold" id="smelt-quick-fuel">⚡ Nạp Nhanh</button></div>
-          <div class="smelter-fuel-bar"><div id="smelt-fuel-fill" class="smelter-fuel-fill" style="width:${fPct}%"></div><span id="smelt-fuel-txt">${fSec > 0 ? `🔥 Đang cháy: ${fSec.toFixed(1)}s` : '💨 Tắt lửa (cần nhiên liệu)'}</span></div>
+          <div class="smelter-fuel-bar"><div id="smelt-fuel-fill" class="smelter-fuel-fill" style="width:${fPct}%"></div><span id="smelt-fuel-txt">${fSec > 0 ? `🔥 Đang cháy${state.smelterFuelType === 'gasoline' ? ' Xăng (⚡+25%)' : ''}: ${fSec.toFixed(1)}s` : '💨 Tắt lửa (cần nhiên liệu)'}</span></div>
           <div class="smelter-list">${fuelRows}</div>
           <div class="craft-queue-box" style="margin-top:8px">
             <div style="font-size:10.5px;font-weight:800;color:var(--gold);margin-bottom:4px">⏱ ĐANG NUNG (${qList.length})${state.gmInstantCraft ? ' • ⚡ GM 0.1s' : ''}</div>

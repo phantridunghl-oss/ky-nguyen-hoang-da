@@ -29,11 +29,11 @@
     workbench:     { early: 'fiber',    mid: 'charcoal',    late: 'chip' },
     alchemy_table: { early: 'berry',    mid: 'venom',       late: 'element_crystal' },
     incubator:     { early: 'thatch',   mid: 'resin',       late: 'amber' },
-    vault:         { early: 'stone',    mid: 'iron_ingot',  late: 'obsidian' },
+    vault:         { early: 'stone',    mid: 'limestone',   late: 'obsidian' },
     bio_hatchery:  { early: 'berry',    mid: 'resin',       late: 'black_pearl' },
     cryo_depot:    { early: 'hide',     mid: 'ice_crystal', late: 'energy_core' },
     mecha_foundry: { early: 'iron_ore', mid: 'tech_scrap',  late: 'energy_core' },
-    beacon_tower:  { early: 'flint',    mid: 'crystal',     late: 'element_crystal' }
+    beacon_tower:  { early: 'flint',    mid: 'granite',     late: 'element_crystal' }
   };
 
   // Trạng thái runtime nội bộ (không tạo vòng lặp rAF riêng)

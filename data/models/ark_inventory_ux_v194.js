@@ -750,7 +750,7 @@
     const containerKey = sel.src === 'target' ? (ctx.targetKey || 'target') : 'player';
     const spoil = getSpoilInfo(sel.id, containerKey, ctx.modalType);
     const isFood = it.type === 'food';
-    const isUsable = it.type === 'util' || sel.id === 'spyglass' || sel.id === 'grappling_hook' || sel.id === 'smoke_bomb' || sel.id === 'cryopod' || sel.id === 'capsule';
+    const isUsable = it.type === 'util' || sel.id === 'spyglass' || sel.id === 'grappling_hook' || sel.id === 'smoke_bomb' || sel.id === 'cryopod' || sel.id === 'capsule' || sel.id === 'narcotic' || sel.id === 'hacker_tool' || sel.id === 'flippers';
     const isSaddle = it.type === 'saddle';
     const isSeal = it.type === 'seal';
     const canFeedPet = !!(ctx.pet && isFood);
@@ -1063,7 +1063,7 @@
     // 3. Ăn / Dùng vật phẩm trong túi người
     if (sel.src === 'player' && sel.kind === 'item' && it) {
       if ((Number(st.inv && st.inv[sel.id]) || 0) <= 0) return false;
-      if ((sel.id === 'cryopod' || sel.id === 'capsule' || it.type === 'util') && typeof KNG.useConsumableById === 'function') {
+      if ((sel.id === 'cryopod' || sel.id === 'capsule' || sel.id === 'narcotic' || sel.id === 'hacker_tool' || sel.id === 'flippers' || it.type === 'util') && typeof KNG.useConsumableById === 'function') {
         const beforeQ = Number(st.inv[sel.id]) || 0;
         const used = KNG.useConsumableById(sel.id);
         const afterQ = Number(st.inv[sel.id]) || 0;

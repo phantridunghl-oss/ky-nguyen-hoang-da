@@ -3888,10 +3888,20 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         window.KNG.ArkSurvivalV220.drawNightLighting(ctx, state, zone, camX, camY, vw, vh, t, q);
       } else if (state.isNight && !zone.isCave) {
         ctx.save();
-        ctx.fillStyle = 'rgba(8, 16, 40, 0.32)';
+        ctx.fillStyle = (Number(state.flareTimer) || 0) > 0 ? 'rgba(8, 16, 40, 0.14)' : 'rgba(8, 16, 40, 0.32)';
         ctx.fillRect(0, 0, vw, vh);
         ctx.restore();
       }
+    } else if ((Number(state.flareTimer) || 0) > 0 && !state.diving && p) {
+      const fx = p.x - camX, fy = p.y - 12 - camY;
+      const fr = 240;
+      ctx.save();
+      const fg = ctx.createRadialGradient(fx, fy, 8, fx, fy, fr);
+      fg.addColorStop(0, 'rgba(255, 224, 102, 0.14)');
+      fg.addColorStop(1, 'rgba(255, 224, 102, 0)');
+      ctx.fillStyle = fg;
+      ctx.beginPath(); ctx.arc(fx, fy, fr, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
     }
 
     // Layer 2: High-altitude parallax organic cloud wisps (1.26x parallax, stronger when flying, off in caves & underwater!)
@@ -3973,7 +3983,28 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
     ctx.drawImage(terrain.canvas, 0, 0, w, h);
     const sx = w / zone.width, sy = h / zone.height;
     ctx.fillStyle = '#ffe44a'; (zone.portals || []).forEach(p => ctx.fillRect(p.x * sx - 2, p.y * sy - 2, 5, 5));
-    ctx.fillStyle = '#ff4a4a'; (state.entities || []).forEach(e => { if (!e.dead && !e.isDummy) ctx.fillRect(e.x * sx - 1, e.y * sy - 1, e.isBoss ? 5 : 2, e.isBoss ? 5 : 2); });
+    const _flareOnMini = (Number(state.flareTimer) || 0) > 0;
+    if (_flareOnMini && state.player) {
+      ctx.strokeStyle = 'rgba(255, 224, 102, 0.72)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(state.player.x * sx, state.player.y * sy, Math.max(8, 520 * sx), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    (state.entities || []).forEach(e => {
+      if (e.dead || e.isDummy) return;
+      if (_flareOnMini && state.player && Math.hypot((e.x || 0) - state.player.x, (e.y || 0) - state.player.y) <= 560) {
+        const ex = Math.round(e.x * sx), ey = Math.round(e.y * sy);
+        ctx.fillStyle = (e.sleeping || e.hackable) ? '#38f5c8' : '#ffdf4d';
+        ctx.fillRect(ex - 2, ey - 2, e.isBoss ? 6 : 4, e.isBoss ? 6 : 4);
+        ctx.strokeStyle = '#ff3b3b';
+        ctx.lineWidth = 0.8;
+        ctx.strokeRect(ex - 2, ey - 2, e.isBoss ? 6 : 4, e.isBoss ? 6 : 4);
+      } else {
+        ctx.fillStyle = '#ff4a4a';
+        ctx.fillRect(e.x * sx - 1, e.y * sy - 1, e.isBoss ? 5 : 2, e.isBoss ? 5 : 2);
+      }
+    });
     if (state.worldEvent && state.worldEvent.type === 'aether_meteor' && state.worldEvent.zoneId === state.zoneId) {
       ctx.fillStyle = '#2ae8ff'; ctx.fillRect(state.worldEvent.x * sx - 4, state.worldEvent.y * sy - 4, 8, 8);
       ctx.strokeStyle = '#ffe169'; ctx.lineWidth = 1.5; ctx.strokeRect(state.worldEvent.x * sx - 5, state.worldEvent.y * sy - 5, 10, 10);

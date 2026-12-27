@@ -564,6 +564,7 @@
     chip: 45,
     optic_wire: 40,
     glass: 12,
+    cement: 14,
     gasoline: 35,
     gunpowder: 10,
     berry: 2,

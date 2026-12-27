@@ -1373,7 +1373,10 @@
     cx.save();
     cx.globalCompositeOperation = 'source-over';
     cx.clearRect(0, 0, hw, hh);
-    const darkAlpha = isCave ? 0.34 : (q === 'low' ? 0.26 : 0.40);
+    const flareOn = (Number(state.flareTimer) || 0) > 0;
+    const darkAlpha = flareOn
+      ? (isCave ? 0.14 : (q === 'low' ? 0.10 : 0.16))
+      : (isCave ? 0.34 : (q === 'low' ? 0.26 : 0.40));
     cx.fillStyle = isCave ? `rgba(8, 12, 26, ${darkAlpha})` : `rgba(7, 14, 34, ${darkAlpha})`;
     cx.fillRect(0, 0, hw, hh);
 
@@ -1386,8 +1389,14 @@
       lights.push({ sx: sx * 0.5, sy: sy * 0.5, rad: rad * 0.5, fullX: sx, fullY: sy, fullR: rad, power, tint });
     };
 
-    // Người chơi luôn có vùng nhìn dịu để không tối mù
-    if (state.player) pushLight(state.player.x, state.player.y - 12, 140, 0.62, null);
+    // Người chơi luôn có vùng nhìn dịu để không tối mù (mở rộng mạnh khi Pháo Sáng đang cháy!)
+    if (state.player) {
+      if (flareOn) {
+        pushLight(state.player.x, state.player.y - 12, 390, 0.99, 'rgba(255, 224, 102, 0.18)');
+      } else {
+        pushLight(state.player.x, state.player.y - 12, 140, 0.62, null);
+      }
+    }
 
     // Lửa trại & Đuốc đứng
     const builds = (state.builds && state.builds[state.zoneId]) || [];
