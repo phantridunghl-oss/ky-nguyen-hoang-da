@@ -278,7 +278,7 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         const keepSafeCenter = rad < 0.10;
 
         let e = 0;
-        const isSteppedMtn = (st === 'mountain' || st === 'snow' || st === 'frost_foothills' || st === 'charred_canyon' || st === 'volcano');
+        const isSteppedMtn = (st === 'mountain' || st === 'snow' || st === 'frost_foothills' || st === 'charred_canyon' || st === 'volcano' || st === 'red_canyon');
         if (isSteppedMtn) {
           // v2.3.7: Địa hình núi phân tầng 2.5D kiểu Minecraft (0 -> +1 -> +2 -> +3 đỉnh cao nguyên rộng)
           const macroN = fbmNoise(wx * 2.35, wy * 2.35, seed + 5);
@@ -326,6 +326,38 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           const islandMask = (fbmNoise(wx * 3.1, wy * 3.1, seed + 11) + (0.36 - rad * 0.72));
           if (islandMask < 0.43 && !keepSafeCenter) { b = 1; e = -2; }
           else { e = islandMask > 0.78 ? 3 : islandMask > 0.64 ? 2 : 1; b = 0; }
+        } else if (st === 'coral_coast') {
+          const shoreLine = 0.50 + Math.sin(u * Math.PI * 2.2 + 0.4) * 0.08 + (fbmNoise(u * 6, 1.8, seed) - 0.5) * 0.08;
+          if (v > shoreLine + 0.20) { b = 1; e = -2; }
+          else if (v > shoreLine + 0.03) { b = 1; e = -1; }
+          else { b = 2; e = 0; }
+        } else if (st === 'river') {
+          const rvCenter = 0.50 + Math.sin(u * Math.PI * 2.0 + seed * 0.07) * 0.16;
+          const rvWidth = 0.095 + fbmNoise(u * 6.5, 2.2, seed + 4) * 0.03;
+          const dRv = Math.abs(v - rvCenter);
+          if (dRv < rvWidth && !keepSafeCenter) { b = 1; e = dRv < rvWidth * 0.5 ? -2 : -1; }
+          else if (dRv < rvWidth + 0.045) { b = 2; e = 0; }
+          else { e = n > 0.78 ? 2 : n > 0.58 ? 1 : 0; b = 0; }
+        } else if (st === 'abyssal_ocean') {
+          const isl = fbmNoise(wx * 4.5, wy * 4.5, seed + 21) + (0.20 - rad * 0.22);
+          if (isl < 0.56 && !keepSafeCenter) { b = 1; e = isl < 0.36 ? -2 : -1; }
+          else if (isl < 0.64) { b = 2; e = 0; }
+          else { b = 0; e = isl > 0.74 ? 1 : 0; }
+        } else if (st === 'desert') {
+          const oasisA = Math.hypot((u - 0.36) * 1.1, (v - 0.42) * 1.2);
+          const oasisB = Math.hypot((u - 0.68) * 1.15, (v - 0.66) * 1.15);
+          if (oasisA < 0.065 || oasisB < 0.055) { b = 1; e = -1; }
+          else if (oasisA < 0.11 || oasisB < 0.095) { b = 0; e = 0; }
+          else { b = 2; e = n > 0.78 ? 2 : n > 0.64 ? 1 : 0; }
+        } else if (st === 'cave_crystal') {
+          const poolN = fbmNoise(u * 5.2 + 2.0, v * 5.2 - 1.5, seed + 33);
+          e = n > 0.74 ? 2 : n > 0.56 ? 1 : 0;
+          b = (poolN < 0.26 && !keepSafeCenter && v < 0.76) ? 1 : 0;
+        } else if (st === 'cave_abyss') {
+          // Thềm đá khô phía Nam cho cửa hang & Trụ Tín Hiệu; biển ngầm sâu phía Bắc
+          if (v > 0.66) { b = 0; e = 0; }
+          else if (v > 0.56) { b = 2; e = 0; }
+          else { b = 1; e = v < 0.38 ? -2 : -1; }
         } else if (st === 'beach') {
           const shoreLine = 0.56 + Math.sin(u * Math.PI * 2.4 + 0.5) * 0.09 + (fbmNoise(u * 6, 2.2, seed) - 0.5) * 0.1;
           if (v > shoreLine + 0.16) { b = 1; e = -2; }
@@ -428,8 +460,37 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       }
     }
 
-    // v2.3.7: Terrace Clamping (2 lượt) cho 5 khu núi phân tầng — đảm bảo không bao giờ nhảy bậc > 1!
-    const STEPPED_MOUNTAIN_STYLES = new Set(['snow', 'mountain', 'frost_foothills', 'charred_canyon', 'volcano']);
+    // v2.4.1: Khóa nền đất khô an toàn quanh mọi Trụ Tín Hiệu, công trình mặt đất & cửa hang (0 bao giờ chìm nước/vực)
+    const dryPads = [];
+    (zone.structures || []).forEach(stObj => {
+      if (stObj && typeof stObj.x === 'number' && typeof stObj.y === 'number') dryPads.push({ x: stObj.x, y: stObj.y, r: 200 });
+    });
+    (zone.portals || []).forEach(ptObj => {
+      if (ptObj && typeof ptObj.x === 'number' && typeof ptObj.y === 'number') dryPads.push({ x: ptObj.x, y: ptObj.y, r: 210 });
+    });
+    if (dryPads.length) {
+      const dryBiome = zone.isOcean ? 2 : 0;
+      for (let gy = 0; gy < rows; gy++) {
+        const wyPx = (gy + 0.5) * cellH;
+        for (let gx = 0; gx < cols; gx++) {
+          const wxPx = (gx + 0.5) * cellW;
+          for (let pi = 0; pi < dryPads.length; pi++) {
+            const pd = dryPads[pi];
+            const d = Math.hypot(wxPx - pd.x, wyPx - pd.y);
+            if (d <= pd.r) {
+              biomeGrid[gy * cols + gx] = dryBiome;
+              elevGrid[gy * cols + gx] = 0;
+              break;
+            } else if (zone.isOcean && d <= pd.r + 58 && biomeGrid[gy * cols + gx] === 1) {
+              elevGrid[gy * cols + gx] = -1;
+            }
+          }
+        }
+      }
+    }
+
+    // v2.3.7: Terrace Clamping (2 lượt) cho các khu núi phân tầng — đảm bảo không bao giờ nhảy bậc > 1!
+    const STEPPED_MOUNTAIN_STYLES = new Set(['snow', 'mountain', 'frost_foothills', 'charred_canyon', 'volcano', 'red_canyon']);
     const isSteppedMtnZone = STEPPED_MOUNTAIN_STYLES.has(zone.terrainStyle);
     if (isSteppedMtnZone) {
       for (let pass = 0; pass < 2; pass++) {
@@ -518,14 +579,14 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
     }
     const lilyPads = [], waterGlints = [];
 
-    const floorKey = zone.terrainStyle === 'beach' ? 'sand'
+    const floorKey = (zone.terrainStyle === 'beach' || zone.terrainStyle === 'coral_coast' || zone.terrainStyle === 'desert') ? 'sand'
       : zone.terrainStyle === 'snow' ? 'snow'
-      : zone.terrainStyle === 'canyon' ? 'sand'
+      : (zone.terrainStyle === 'canyon' || zone.terrainStyle === 'red_canyon') ? 'sand'
       : (zone.terrainStyle === 'volcano' || zone.terrainStyle === 'ruins' || zone.terrainStyle === 'mountain' || zone.isCave) ? 'stone'
-      : (zone.terrainStyle === 'swamp' || zone.terrainStyle === 'valley') ? 'forest'
+      : (zone.terrainStyle === 'swamp' || zone.terrainStyle === 'valley' || zone.terrainStyle === 'river') ? 'forest'
       : 'meadow';
     const fb = FLOOR_BLOCKS[floorKey];
-    const wb = zone.terrainStyle === 'beach' || zone.terrainStyle === 'archipelago' || zone.terrainStyle === 'ocean' ? WATER_BLOCKS.sand
+    const wb = (zone.terrainStyle === 'beach' || zone.terrainStyle === 'coral_coast' || zone.terrainStyle === 'archipelago' || zone.terrainStyle === 'ocean' || zone.terrainStyle === 'abyssal_ocean' || zone.terrainStyle === 'desert') ? WATER_BLOCKS.sand
       : zone.terrainStyle === 'snow' ? WATER_BLOCKS.snow
       : (zone.terrainStyle === 'swamp' || zone.isCave) ? WATER_BLOCKS.swamp
       : WATER_BLOCKS.grass;
@@ -533,7 +594,11 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
     // Subtle biome color glaze so Snow/Volcano/Ruins/Swamp stay distinct while keeping hand-drawn pixel art crisp!
     const glaze = zone.terrainStyle === 'volcano' ? 'rgba(130,38,24,0.38)'
       : zone.terrainStyle === 'ruins' ? 'rgba(42,68,96,0.34)'
+      : zone.terrainStyle === 'red_canyon' ? 'rgba(168,62,28,0.28)'
       : zone.terrainStyle === 'canyon' ? 'rgba(182,88,36,0.22)'
+      : zone.terrainStyle === 'desert' ? 'rgba(224,182,92,0.18)'
+      : zone.terrainStyle === 'cave_crystal' ? 'rgba(42,24,84,0.38)'
+      : zone.terrainStyle === 'cave_abyss' ? 'rgba(10,56,78,0.36)'
       : zone.terrainStyle === 'swamp' ? 'rgba(28,74,52,0.24)'
       : zone.isCave ? 'rgba(18,16,22,0.42)'
       : zone.isOcean ? 'rgba(12,68,108,0.22)'
@@ -792,9 +857,9 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
     const decoPool = zone.isCave ? ['stalagmite', 'quartz_cluster']
       : zone.terrainStyle === 'snow' ? ['quartz_cluster']
       : zone.terrainStyle === 'volcano' ? ['geo_vent', 'dino_bones']
-      : (zone.terrainStyle === 'canyon' || zone.terrainStyle === 'beach') ? ['dino_bones', 'wildflowers']
+      : (zone.terrainStyle === 'canyon' || zone.terrainStyle === 'red_canyon' || zone.terrainStyle === 'desert' || zone.terrainStyle === 'beach' || zone.terrainStyle === 'coral_coast') ? ['dino_bones', 'wildflowers']
       : zone.terrainStyle === 'swamp' ? ['shroom_stump', 'reeds']
-      : (zone.terrainStyle === 'camp' || zone.terrainStyle === 'valley' || zone.terrainStyle === 'lake') ? ['wildflowers', 'shroom_stump', 'reeds']
+      : (zone.terrainStyle === 'camp' || zone.terrainStyle === 'valley' || zone.terrainStyle === 'lake' || zone.terrainStyle === 'river') ? ['wildflowers', 'shroom_stump', 'reeds']
       : zone.terrainStyle === 'ruins' ? ['quartz_cluster', 'geo_vent']
       : ['wildflowers'];
     const decoTarget = zone.isOcean ? 10 : Math.min(54, Math.max(28, Math.round(zone.width / 120)));
@@ -2247,9 +2312,9 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
     (zone.portals || []).forEach(pt => {
       if (Math.abs(pt.x - camX) > vw * 0.7 || Math.abs(pt.y - camY) > vh * 0.7) return;
       if (pt.cave) {
-        const rockCol = zone.id === 'snow_peaks' ? '#6c8aa3' : zone.id === 'volcano_ash' ? '#4a2e28' : zone.id === 'steel_ruins' ? '#3d4c63' : zone.id === 'swamp' ? '#3c5442' : zone.id === 'tropical_islands' ? '#5e6b73' : '#575c63';
-        const topCol = zone.id === 'snow_peaks' ? '#dceeff' : zone.id === 'volcano_ash' ? '#ff6a26' : zone.id === 'steel_ruins' ? '#2ae8ff' : zone.id === 'swamp' ? '#6ea84f' : '#4fa357';
-        const flameCol = zone.id === 'snow_peaks' ? '#7ef2ff' : zone.id === 'volcano_ash' ? '#ff8e2b' : zone.id === 'steel_ruins' ? '#2ae8ff' : '#ffd24d';
+        const rockCol = zone.id === 'snow_peaks' ? '#6c8aa3' : zone.id === 'volcano_ash' ? '#4a2e28' : zone.id === 'red_canyon' ? '#8c3f23' : zone.id === 'abyssal_ocean' ? '#1c4d66' : zone.id === 'steel_ruins' ? '#3d4c63' : zone.id === 'swamp' ? '#3c5442' : zone.id === 'tropical_islands' ? '#5e6b73' : '#575c63';
+        const topCol = zone.id === 'snow_peaks' ? '#dceeff' : zone.id === 'volcano_ash' ? '#ff6a26' : zone.id === 'red_canyon' ? '#e68352' : zone.id === 'abyssal_ocean' ? '#38bdf8' : zone.id === 'steel_ruins' ? '#2ae8ff' : zone.id === 'swamp' ? '#6ea84f' : '#4fa357';
+        const flameCol = zone.id === 'snow_peaks' ? '#7ef2ff' : zone.id === 'volcano_ash' ? '#ff8e2b' : zone.id === 'red_canyon' ? '#c084fc' : zone.id === 'abyssal_ocean' ? '#38ffd5' : zone.id === 'steel_ruins' ? '#2ae8ff' : '#ffd24d';
         drawShadow(ctx, pt.x, pt.y + 8, 76, 22, 0.36);
         // Solid mountain flanks
         px(ctx, pt.x - 68, pt.y - 68, 136, 76, rockCol);
@@ -2324,14 +2389,26 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       }
     }
 
+    const v213Env = window.KNG.ArkVisualV213;
     if (!state.diving) {
       const propsArr = state.props;
       if (propsArr && propsArr.length) {
+        // v2.4.1: Vẽ lớp đạo cụ mặt đất (rong rêu, tảo biển) trước nhân vật/thú với viewport culling
+        if (v213Env && v213Env.isGroundProp && v213Env.drawEnvProp) {
+          for (let i = 0; i < propsArr.length; i++) {
+            const pr = propsArr[i];
+            if (!pr || !v213Env.isGroundProp(pr.kind)) continue;
+            if (Math.abs(pr.x - camX) > cullX || Math.abs(pr.y - camY) > cullY) continue;
+            v213Env.drawEnvProp(ctx, pr, t, zone, state, plRef);
+          }
+        }
         for (let i = 0; i < propsArr.length; i++) {
           const pr = propsArr[i];
           if (!pr) continue;
+          if (v213Env && v213Env.isGroundProp && v213Env.isGroundProp(pr.kind)) continue;
           const isDepleted = pr.hp <= 0 && !pr.falling;
-          if ((isDepleted && !pr.regrowAt) || Math.abs(pr.x - camX) > cullX || Math.abs(pr.y - camY) > cullY) continue;
+          const extraCullY = pr.kind === 'towering_peak' ? 280 : 0;
+          if ((isDepleted && !pr.regrowAt) || Math.abs(pr.x - camX) > cullX + (pr.kind === 'towering_peak' ? 120 : 0) || Math.abs(pr.y - camY) > cullY + extraCullY) continue;
           pushDraw(isDepleted ? pr.y - 6 : pr.y, 2, pr);
         }
       }
@@ -2479,6 +2556,26 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       } else if (_kind === 2) {
         const pr = _ref;
         const isDepleted = pr.hp <= 0 && !pr.falling;
+        if (window.KNG.ArkVisualV213 && window.KNG.ArkVisualV213.hasEnvProp && window.KNG.ArkVisualV213.hasEnvProp(pr.kind)) {
+          if (!isDepleted) {
+            if (pr.falling) {
+              ctx.save();
+              const fp = Math.min(1, pr.falling.t / (pr.falling.dur || 0.25));
+              ctx.globalAlpha = Math.max(0, 1 - fp * 0.85);
+              ctx.translate(pr.x, pr.y);
+              ctx.rotate((pr.falling.dir || 1) * fp * 1.45);
+              ctx.translate(-pr.x, -pr.y);
+            }
+            window.KNG.ArkVisualV213.drawEnvProp(ctx, pr, t, zone, state, plRef);
+            if (pr.falling) ctx.restore();
+            if (!pr.border && pr.hp < pr.maxHp) {
+              ctx.fillStyle = '#000'; ctx.fillRect(pr.x - 18, pr.y - 54, 36, 5);
+              ctx.fillStyle = '#5be068'; ctx.fillRect(pr.x - 17, pr.y - 53, 34 * (pr.hp / pr.maxHp), 3);
+            }
+            continue;
+          }
+          continue;
+        }
         const isTallTree = _treeKindSet.has(pr.kind);
         const isBush = _bushKindSet.has(pr.kind);
         const mType = _mineralTypeMap[pr.kind];
@@ -3912,6 +4009,11 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
     if (z.isSky) return '#7ef2ff';
     if (z.terrainStyle === 'snow') return '#cbe8ff';
     if (z.terrainStyle === 'volcano') return '#ff5e3a';
+    if (z.terrainStyle === 'desert') return '#e8c26b';
+    if (z.terrainStyle === 'red_canyon') return '#d96b38';
+    if (z.terrainStyle === 'river') return '#34c48b';
+    if (z.terrainStyle === 'coral_coast') return '#32d4d9';
+    if (z.terrainStyle === 'abyssal_ocean') return '#1a6fa8';
     if (z.terrainStyle === 'ruins') return '#8ea0b8';
     if (z.isOcean || z.terrainStyle === 'beach' || z.terrainStyle === 'archipelago') return '#29a3d9';
     return '#5be068';

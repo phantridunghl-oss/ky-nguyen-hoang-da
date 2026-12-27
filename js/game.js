@@ -3342,8 +3342,8 @@
   const HARD_STRUCTS = new Set(['tent', 'forge', 'smelter', 'alchemy_table', 'workbench', 'vault', 'incubator', 'enhancer', 'crystal_mine', 'sky_observatory', 'bio_hatchery', 'cryo_depot', 'mecha_foundry', 'beacon_tower', 'waypoint', 'abandoned_lab', 'broken_antenna']);
   const TREE_BULLDOZER_IDS = new Set(['trex', 'spinosaurus', 'allosaurus', 'mammoth', 'woolly_rhino', 'triceratops', 'stego', 'ankylosaurus', 'quetzal', 'fire_drake', 'ice_wyvern', 'aether_trike', 'mecha_stego', 'mecha_spino', 'aether_rex']);
   const ROCK_BREAKER_IDS = new Set(['ankylosaurus', 'woolly_rhino', 'mammoth', 'triceratops', 'pachy', 'mecha_stego', 'mecha_spino', 'aether_rex']);
-  const DESTRUCT_TREES = new Set(['pine', 'oak', 'autumn', 'sakura', 'willow', 'bamboo', 'palm', 'big_green', 'big_snow', 'dead_tree', 'moss_log', 'bush', 'tall_grass', 'glow_shroom']);
-  const DESTRUCT_ROCKS = new Set(['rock', 'vine_rock']); // precious ores/crystals/obsidian stay protected!
+  const DESTRUCT_TREES = new Set(['pine', 'oak', 'autumn', 'sakura', 'willow', 'bamboo', 'palm', 'big_green', 'big_snow', 'dead_tree', 'moss_log', 'fallen_log', 'desert_cactus', 'snow_pine', 'canopy_ancient', 'charred_tree', 'mangrove_tree', 'bush', 'tall_grass', 'fern_cluster', 'glow_shroom']);
+  const DESTRUCT_ROCKS = new Set(['rock', 'vine_rock', 'jagged_rock']); // precious ores/crystals/obsidian stay protected!
   const CHARGE_BREAKER_IDS = new Set(['carno', 'elk', 'pachy', 'triceratops', 'woolly_rhino', 'aether_trike']);
 
   function tryDestroyEnvProps(actor, spec, opts) {
@@ -3464,10 +3464,23 @@
     let onSoft = false;
     if (!state.diving) {
       for (const pr of (state.props || [])) {
-        if (pr.hp <= 0 || pr.kind === 'tall_grass' || pr.kind === 'bush' || pr.kind === 'loose_stone') continue;
+        if (pr.hp <= 0 || pr.kind === 'tall_grass' || pr.kind === 'bush' || pr.kind === 'loose_stone' || pr.kind === 'moss_patch' || pr.kind === 'fern_cluster' || pr.kind === 'seaweed_kelp' || pr.kind === 'fossil_ammonite' || pr.kind === 'fossil_spine') continue;
+        if (pr.kind === 'fallen_log') {
+          if (Math.abs(x - pr.x) < 42 + r * 0.4 && Math.abs(y - pr.y) < 14 + r * 0.4) {
+            if (!isClimb) return { hit: true, soft: true };
+            onSoft = true;
+          }
+          continue;
+        }
+        if (pr.kind === 'towering_peak') {
+          if (Math.hypot(x - pr.x, (y - pr.y) * 1.4) < 56 + r * 0.5) {
+            return { hit: true, soft: false };
+          }
+          continue;
+        }
         const prR = window.KNG.getNodeCollisionRadius
           ? window.KNG.getNodeCollisionRadius(pr, z.id)
-          : (['rock','alloy','ruin_scrap','metal_node','crystal_node','obsidian_node','sulfur','vine_rock','moss_log','glow_shroom'].includes(pr.kind) ? 20 : 18);
+          : (['rock','alloy','ruin_scrap','metal_node','crystal_node','obsidian_node','sulfur','vine_rock','moss_log','glow_shroom','jagged_rock','obsidian_spire','crystal_cluster','fossil_skull','fossil_ribcage','fossil_jaw_claw'].includes(pr.kind) ? 22 : 18);
         if (prR <= 0) continue;
         if (Math.hypot(x - pr.x, y - pr.y) < prR + r * 0.55) {
           if (!isClimb) return { hit: true, soft: true };
@@ -4422,9 +4435,9 @@
     const w = getWeapon();
     const isAxe = w && (w.id === 'stone_axe' || w.id === 'iron_axe');
     const isPick = w && (w.id === 'stone_pick' || w.id === 'iron_pick');
-    const ORGANIC_NODES = new Set(['pine','oak','autumn','sakura','willow','bamboo','palm','big_green','big_snow','dead_tree','moss_log','bush','tall_grass','glow_shroom']);
-    const BUSH_NODES = new Set(['bush','tall_grass','glow_shroom']);
-    const MINERAL_NODES = new Set(['rock','vine_rock','metal_node','crystal_node','obsidian_node','sulfur','ruin_scrap','alloy']);
+    const ORGANIC_NODES = new Set(['pine','oak','autumn','sakura','willow','bamboo','palm','big_green','big_snow','dead_tree','moss_log','fallen_log','desert_cactus','snow_pine','canopy_ancient','charred_tree','mangrove_tree','bush','tall_grass','fern_cluster','glow_shroom']);
+    const BUSH_NODES = new Set(['bush','tall_grass','fern_cluster','glow_shroom']);
+    const MINERAL_NODES = new Set(['rock','vine_rock','jagged_rock','metal_node','crystal_node','crystal_cluster','obsidian_node','obsidian_spire','sulfur','ruin_scrap','alloy']);
 
     for (const pr of state.props) {
       if (pr.hp <= 0 || pr.border) continue;
@@ -8861,8 +8874,8 @@
     } else if (type === 'guide') {
       title.textContent = '❓ Cẩm Nang Sinh Tồn & Hướng Dẫn';
       body.innerHTML = `<div class="guide-grid">
-        <div class="guide-card"><h4>🌍 Thế Giới 23 Khu, ${(window.KNG.CREATURES ? window.KNG.CREATURES.length + Object.keys(window.KNG.BOSSES || {}).length : 67)} Loài &amp; Quản Lý Thế Giới</h4>
-          • <b>23 Khu vực:</b> 17 khu mặt đất (gồm 4 khu giao thoa sinh thái: Đồng Cỏ Ven Biển, Bìa Rừng Sương Sớm, Sườn Núi Sương Giá, Hẻm Núi Tro Cháy) và 6 hang động.<br>
+        <div class="guide-card"><h4>🌍 Thế Giới 30 Khu, ${(window.KNG.CREATURES ? window.KNG.CREATURES.length + Object.keys(window.KNG.BOSSES || {}).length : 67)} Loài &amp; Quản Lý Thế Giới</h4>
+          • <b>30 Khu vực:</b> 22 khu mặt đất (gồm 5 đại khu mới: Bờ Biển San Hô, Thung Lũng Sông Cổ, Đại Dương Sâu Thẳm, Biển Cát Sa Mạc, Hẻm Núi Đá Đỏ + 4 khu giao thoa) và 8 hang động.<br>
           • <b>Bản Đồ Thế Giới Tương Tác:</b> Chạm trực tiếp vào <b>Minimap</b> (ĐT/PC) hoặc nhấn <b>M</b> (PC) để xem 4 hướng giáp ranh, tài nguyên &amp; dịch chuyển nhanh.<br>
           • <b>Thuộc Tính Thế Giới &amp; Chọn Tướng:</b> Tùy chỉnh hệ số EXP, Thu hoạch, Thuần hóa, Ấp/Trưởng thành, Sát thương, Trần cấp quái (150–500), Đói/Thể lực và các công tắc sinh tồn (Giữ đồ khi chết, Thời tiết khắc nghiệt, Sự kiện Thế Giới, Hồi sinh tức thì). Người chơi mới vào thế giới được chọn <b>1 trong 4 Tướng</b> khởi đầu.<br>
           • <b>Sao lưu &amp; Quản trị:</b> Xuất/nhập file <code>.json</code> tại màn hình Chọn Thế Giới. Lệnh chat chủ phòng: <code>/admin</code>, <code>/op &lt;tên&gt;</code>, <code>/deop &lt;tên&gt;</code>, <code>/admins</code>, <code>/respawn 0|5|10</code>, <code>/help</code>.</div>
@@ -9317,8 +9330,11 @@
           forest_glade: 'Bìa rừng', coastal_meadow: 'Đồng cỏ ven biển', lake: 'Hồ nước ngọt',
           swamp: 'Đầm lầy', canyon: 'Thảo nguyên đá đỏ', charred_canyon: 'Hẻm núi tro cháy',
           mountain: 'Núi đá', frost_foothills: 'Sườn núi sương giá', beach: 'Bờ biển',
+          coral_coast: 'Bờ biển san hô', river: 'Thung lũng sông cổ', abyssal_ocean: 'Đại dương sâu thẳm',
+          desert: 'Biển cát sa mạc', red_canyon: 'Hẻm núi đá đỏ',
           archipelago: 'Quần đảo nhiệt đới', ocean: 'Biển sâu', snow: 'Núi tuyết',
-          volcano: 'Núi lửa', ruins: 'Tàn tích thép', sky: 'Đảo bay', cave: 'Hang động'
+          volcano: 'Núi lửa', ruins: 'Tàn tích thép', sky: 'Đảo bay',
+          cave: 'Hang động', cave_crystal: 'Hang tinh thể ngầm', cave_abyss: 'Hang biển ngầm'
         };
         const terrainVi = TERRAIN_STYLE_VI[z.terrainStyle] || 'Đất liền';
         infoPane.innerHTML = `
@@ -10261,7 +10277,7 @@
           </div>
           <div class="form-row" style="margin-top:8px"><button class="pixel-btn green" id="ss">💾 Lưu Ngay</button><button class="pixel-btn cyan" id="se">📤 Xuất .json</button><label class="pixel-btn">📥 Nhập .json <input id="si" type="file" accept=".json,application/json,text/plain" style="display:none"></label><button class="pixel-btn gold" id="btn-hud-editor">🎛️ Chỉnh HUD</button></div>`;
       } else {
-        tabHtml = `<div class="card" style="margin-bottom:6px"><div class="card-title">🌍 1. Thế Giới 23 Khu, Bản Đồ Tương Tác &amp; Quản Lý</div><div class="card-sub">Thế giới gồm <b>23 khu vực</b> (17 khu mặt đất gồm 4 khu giao thoa sinh thái + 6 hang động) và <b>${(window.KNG.CREATURES ? window.KNG.CREATURES.length + Object.keys(window.KNG.BOSSES || {}).length : 67)} loài sinh vật</b> kèm <b>5 Siêu Boss</b>. Chạm trực tiếp vào <b>Minimap</b> (ĐT/PC) hoặc nhấn <b>M</b> (PC) để mở Bản Đồ Thế Giới Tương Tác. Trong màn hình Quản Lý Thế Giới, bạn có thể tùy chỉnh đầy đủ thuộc tính hoạt động (EXP, Thu hoạch, Thuần hóa, Ấp/Lớn, Sát thương, Trần cấp quái 150–500, Đói/Thể lực, Giữ đồ khi chết, Thời tiết, Sự kiện Thế Giới, Hồi sinh tức thì) và chọn <b>1 trong 4 Tướng</b> khởi đầu.</div></div>
+        tabHtml = `<div class="card" style="margin-bottom:6px"><div class="card-title">🌍 1. Thế Giới 30 Khu, Bản Đồ Tương Tác &amp; Quản Lý</div><div class="card-sub">Thế giới gồm <b>30 khu vực</b> (22 khu mặt đất + 8 hang động) và <b>${(window.KNG.CREATURES ? window.KNG.CREATURES.length + Object.keys(window.KNG.BOSSES || {}).length : 67)} loài sinh vật</b> kèm <b>5 Siêu Boss</b>. Chạm trực tiếp vào <b>Minimap</b> (ĐT/PC) hoặc nhấn <b>M</b> (PC) để mở Bản Đồ Thế Giới Tương Tác. Trong màn hình Quản Lý Thế Giới, bạn có thể tùy chỉnh đầy đủ thuộc tính hoạt động (EXP, Thu hoạch, Thuần hóa, Ấp/Lớn, Sát thương, Trần cấp quái 150–500, Đói/Thể lực, Giữ đồ khi chết, Thời tiết, Sự kiện Thế Giới, Hồi sinh tức thì) và chọn <b>1 trong 4 Tướng</b> khởi đầu.</div></div>
           <div class="card" style="margin-bottom:6px"><div class="card-title">🛡️ 2. Giáp Rời 5 Mảnh &amp; Thao Tác Gọn Trên Điện Thoại</div><div class="card-sub">Chế tạo và mặc đủ <b>5 mảnh giáp rời</b> (Nón, Áo, Quần, Găng Tay, Giày) để cộng dồn đầy đủ chỉ số và nhận thưởng <b>+15% tổng giáp &amp; kháng nhiệt</b> khi đủ bộ 5/5. Trong Túi Đồ, Rương và Chế Tạo, bấm nút <b>✕</b> góc trên phải bảng chi tiết vật phẩm (hoặc chạm lại chính ô đang chọn) để thu gọn nhanh.</div></div>
           <div class="card" style="margin-bottom:6px"><div class="card-title">🦖 3. Thuần Hóa, Bola Tụ Lực &amp; Nuôi Thú Non</div><div class="card-sub">• <b>Thuốc Gây Mê</b> mở sớm ngay từ nhánh Ống Thổi Mê; <b>Kibble Thường</b> mở từ Lv.20, <b>Yên Bay</b> từ Lv.34.<br>• <b>Bola &amp; Lưới Trói:</b> Cầm trên tay và nhấn giữ nút Đánh để tụ lực ném xa <b>260px → 560px</b> (Boss miễn nhiễm).<br>• <b>Con Non &amp; Độ Gắn Kết:</b> Nhận nuôi con non mồ côi miễn phí hoặc cho ăn khi cha/mẹ còn sống. Thú non lớn trong <b>3 / 5 / 8 phút</b> theo cỡ với <b>2 / 3 / 4 đợt chăm sóc</b> để đạt <b>100% Độ Gắn Kết (Imprint)</b>.<br>• Bấm nút <b>📣</b> trên HUD để mở thanh Còi Chỉ Huy đàn thú.</div></div>
           <div class="card" style="margin-bottom:6px"><div class="card-title">🔥 4. Chiến Đấu, 6 Loại DoT, Đội Hình 20 Thú &amp; 5 Siêu Boss</div><div class="card-sub">Cháy, Độc, Xuất huyết, Tê cóng, Axit phá giáp, Điện giật. Khi ngừng nhận sát thương đủ <b>6 giây</b> nhân vật và thú sẽ tự hồi máu. Triển khai tối đa <b>20 thú</b> cùng ra trận với kỹ năng đặc biệt theo loài &amp; hiệu ứng bầy đàn/đội hình giáp trụ. Khi ấp trứng tại <b>Lò Ấp Sinh Học</b> có thể bơm <b>🧬 Tinh Chất Đột Biến</b> để cộng dồn đột biến chỉ số.</div></div>
@@ -10410,7 +10426,7 @@
           </select>
           <button class="pixel-btn cyan" id="gm-dive-tp">🤿 Đáy Biển Sâu</button>
         </div>
-        <h4 style="margin:8px 0 4px">Dịch Chuyển Tức Thời (23 Khu: Doanh Trại + 16 Khu Mặt Đất + 6 Hang)</h4>
+        <h4 style="margin:8px 0 4px">Dịch Chuyển Tức Thời (30 Khu: Doanh Trại + 21 Khu Mặt Đất + 8 Hang)</h4>
         <div class="form-row">${Object.values(window.KNG.ZONES).map(z => `<button class="pixel-btn" data-tp="${z.id}">${z.isCave?'🕳 ':''}${z.name}</button>`).join('')}</div>`;
       }
       body.innerHTML = tabs + content;

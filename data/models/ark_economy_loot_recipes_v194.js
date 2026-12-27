@@ -251,12 +251,15 @@
     tree: true, wood: true, log: true,
     pine: true, oak: true, autumn: true, sakura: true, willow: true,
     bamboo: true, palm: true, big_green: true, big_snow: true,
-    dead_tree: true, moss_log: true
+    dead_tree: true, moss_log: true,
+    fallen_log: true, desert_cactus: true, snow_pine: true,
+    canopy_ancient: true, charred_tree: true, mangrove_tree: true
   };
 
   var BUSH_PROP_KINDS_V205 = {
     bush: true, tall_grass: true, glow_shroom: true,
-    berry: true, plant: true, fiber: true, shrub: true
+    berry: true, plant: true, fiber: true, shrub: true,
+    fern_cluster: true
   };
 
   /**
@@ -284,10 +287,10 @@
     if (TREE_PROP_KINDS_V205[k]) return 'tree';
     if (BUSH_PROP_KINDS_V205[k]) return 'bush';
     if (k === 'ore' || k === 'metal' || k === 'metal_node' || k === 'iron_node' || k === 'iron_ore') return 'iron';
-    if (k === 'stone' || k === 'boulder' || k === 'rock_node' || k === 'vine_rock') return 'rock';
-    if (k === 'crystal_node' || k === 'gem') return 'crystal';
+    if (k === 'stone' || k === 'boulder' || k === 'rock_node' || k === 'vine_rock' || k === 'jagged_rock') return 'rock';
+    if (k === 'crystal_node' || k === 'gem' || k === 'crystal_cluster') return 'crystal';
     if (k === 'sulfur_node') return 'sulfur';
-    if (k === 'obsidian_node') return 'obsidian';
+    if (k === 'obsidian_node' || k === 'obsidian_spire') return 'obsidian';
     if (k === 'aether_node' || k === 'element' || k === 'aether_crystal') return 'aether';
     if (k === 'lava_node' || k === 'volcanic') return 'lava';
     if (k === 'ice_node' || k === 'glacier') return 'ice';

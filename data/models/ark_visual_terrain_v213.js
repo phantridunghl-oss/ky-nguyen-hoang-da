@@ -885,6 +885,454 @@
     installAll();
   }
 
+  // ==========================================================================
+  // 8. ĐẠO CỤ MÔI TRƯỜNG 2.5D HD PIXEL ART (v2.4.1 — OFFSCREEN CANVAS CACHE)
+  //    0% ctx.shadowBlur • imageSmoothingEnabled = false • Y-sort & culling
+  // ==========================================================================
+  const _envPropCache = new Map();
+  const GROUND_PROPS = new Set(['moss_patch', 'seaweed_kelp']);
+  const ENV_PROP_KINDS = new Set([
+    'fossil_skull', 'fossil_ribcage', 'fossil_spine', 'fossil_ammonite', 'fossil_jaw_claw',
+    'fallen_log', 'moss_patch', 'fern_cluster', 'seaweed_kelp', 'desert_cactus',
+    'snow_pine', 'canopy_ancient', 'charred_tree', 'mangrove_tree',
+    'jagged_rock', 'obsidian_spire', 'crystal_cluster', 'towering_peak'
+  ]);
+  const TALL_ENV_PROPS = new Set(['towering_peak', 'canopy_ancient', 'snow_pine', 'charred_tree', 'mangrove_tree', 'obsidian_spire', 'desert_cactus']);
+
+  function pxRect(ctx, x, y, w, h, col) {
+    ctx.fillStyle = col;
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  }
+  function pxPoly(ctx, pts, col) {
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(Math.round(pts[0][0]), Math.round(pts[0][1]));
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(Math.round(pts[i][0]), Math.round(pts[i][1]));
+    ctx.closePath();
+    ctx.fill();
+  }
+  function pxOval(ctx, cx, cy, rx, ry, col) {
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.ellipse(Math.round(cx), Math.round(cy), rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function resolvePeakVariant(zone) {
+    if (!zone) return 'alpine';
+    const st = zone.terrainStyle || '';
+    if (st === 'snow' || st === 'frost_foothills') return 'snow';
+    if (st === 'volcano' || st === 'charred_canyon') return 'volcano';
+    if (st === 'red_canyon' || st === 'canyon' || st === 'desert') return 'canyon';
+    return 'alpine';
+  }
+
+  function bakeEnvProp(kind, variant) {
+    const key = variant ? `${kind}|${variant}` : kind;
+    if (_envPropCache.has(key)) return _envPropCache.get(key);
+
+    let entry = null;
+    if (kind === 'fossil_skull') {
+      const cv = makeCanvas(108, 74); if (!cv) return null;
+      const cx = cv.getContext('2d'); crisp(cx);
+      pxOval(cx, 54, 58, 42, 11, 'rgba(8,12,18,0.34)');
+      // Nửa chìm cát/đá
+      pxOval(cx, 54, 52, 44, 14, '#7d6e58');
+      // Khung xương sọ khủng long khổng lồ nằm nghiêng
+      pxPoly(cx, [[14, 50], [22, 22], [44, 12], [68, 16], [92, 32], [96, 46], [76, 54], [46, 56], [22, 54]], '#18130f');
+      pxPoly(cx, [[18, 48], [25, 25], [45, 16], [67, 19], [89, 34], [91, 44], [74, 50], [46, 52]], '#cfc2a8');
+      pxPoly(cx, [[25, 25], [45, 16], [67, 19], [64, 30], [38, 30]], '#ede4cf');
+      // Hốc mắt & hốc mũi sâu
+      pxPoly(cx, [[38, 28], [52, 24], [55, 36], [42, 39]], '#261e18');
+      pxPoly(cx, [[60, 28], [69, 27], [71, 37], [61, 38]], '#261e18');
+      pxOval(cx, 82, 35, 4, 3, '#261e18');
+      // Hàng răng sắc
+      for (let i = 0; i < 6; i++) {
+        const tx = 58 + i * 6;
+        pxPoly(cx, [[tx, 46], [tx + 3, 46], [tx + 2, 55]], '#f5efe1');
+      }
+      // Sừng gãy sau gáy
+      pxPoly(cx, [[24, 24], [10, 12], [20, 18], [32, 19]], '#d8ccb2');
+      pxPoly(cx, [[36, 17], [28, 6], [39, 14]], '#ede4cf');
+      entry = { cv, w: 108, h: 74, ax: 54, ay: 60 };
+    } else if (kind === 'fossil_ribcage') {
+      const cv = makeCanvas(124, 82); if (!cv) return null;
+      const cx = cv.getContext('2d'); crisp(cx);
+      pxOval(cx, 62, 66, 52, 11, 'rgba(8,12,18,0.34)');
+      // Cột sống giữa nối các xương sườn
+      pxRect(cx, 16, 56, 92, 9, '#18130f');
+      pxRect(cx, 18, 58, 88, 5, '#cfc2a8');
+      pxRect(cx, 18, 58, 88, 2, '#ede4cf');
+      // 6 cặp xương sườn cổ đại uốn vòm cao
+      for (let i = 0; i < 6; i++) {
+        const bx = 26 + i * 14;
+        const h = 44 - Math.abs(i - 2.5) * 6;
+        pxPoly(cx, [[bx - 3, 60], [bx - 12, 60 - h * 0.55], [bx - 2, 60 - h], [bx + 5, 60 - h + 4], [bx - 4, 60 - h * 0.52], [bx + 4, 60]], '#1c1612');
+        pxPoly(cx, [[bx - 1, 59], [bx - 9, 60 - h * 0.55], [bx - 1, 60 - h + 2], [bx + 3, 60 - h + 5], [bx - 5, 60 - h * 0.52], [bx + 3, 59]], '#dfd3ba');
+        pxRect(cx, bx - 2, 60 - h + 3, 3, Math.max(4, h * 0.45), '#f5efe1');
+      }
+      entry = { cv, w: 124, h: 82, ax: 62, ay: 68 };
+    } else if (kind === 'fossil_spine') {
+      const cv = makeCanvas(112, 44); if (!cv) return null;
+      const cx = cv.getContext('2d'); crisp(cx);
+      pxOval(cx, 56, 30, 48, 8, 'rgba(8,12,18,0.28)');
+      // Chuỗi đốt sống uốn lượn nửa chìm đất
+      for (let i = 0; i < 8; i++) {
+        const sx = 14 + i * 12;
+        const sy = 22 + Math.round(Math.sin(i * 0.85) * 5);
+        pxRect(cx, sx - 5, sy - 6, 10, 11, '#1c1612');
+        pxRect(cx, sx - 4, sy - 5, 8, 8, '#cfc2a8');
+        pxRect(cx, sx - 3, sy - 5, 6, 3, '#f2ead9');
+        pxRect(cx, sx - 1, sy - 10, 3, 5, '#dfd3ba');
+      }
+      entry = { cv, w: 112, h: 44, ax: 56, ay: 30 };
+    } else if (kind === 'fossil_ammonite') {
+      const cv = makeCanvas(68, 54); if (!cv) return null;
+      const cx = cv.getContext('2d'); crisp(cx);
+      pxOval(cx, 34, 38, 26, 9, 'rgba(8,12,18,0.26)');
+      // Vỏ xoắn ốc Ammonite cổ đại
+      pxOval(cx, 34, 28, 21, 16, '#1c1917');
+      pxOval(cx, 34, 27, 19, 14, '#c7b89c');
+      pxOval(cx, 32, 25, 13, 10, '#e5d9c3');
+      pxOval(cx, 34, 27, 9, 7, '#a89678');
+      pxOval(cx, 36, 26, 5, 4, '#dfd3ba');
+      pxOval(cx, 36, 26, 2, 2, '#695d4a');
+      // Gân vỏ xoắn
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 9) * Math.PI * 2;
+        pxRect(cx, 34 + Math.cos(a) * 12, 27 + Math.sin(a) * 9, 2, 3, '#807059');
+      }
+      entry = { cv, w: 68, h: 54, ax: 34, ay: 38 };
+    } else if (kind === 'fossil_jaw_claw') {
+      const cv = makeCanvas(92, 86); if (!cv) return null;
+      const cx = cv.getContext('2d'); crisp(cx);
+      pxOval(cx, 46, 70, 34, 10, 'rgba(8,12,18,0.34)');
+      // Tảng đá nền
+      pxPoly(cx, [[12, 70], [22, 46], [56, 44], [78, 56], [82, 70]], '#1e2028');
+      pxPoly(cx, [[16, 68], [25, 49], [54, 47], [75, 58], [78, 68]], '#5b616e');
+      pxPoly(cx, [[25, 49], [54, 47], [50, 56], [26, 58]], '#858d9e');
+      // Xương hàm khổng lồ cắm xiên
+      pxPoly(cx, [[18, 56], [28, 18], [40, 12], [48, 22], [38, 60]], '#1a1410');
+      pxPoly(cx, [[21, 54], [30, 21], [39, 16], [44, 23], [36, 57]], '#d9ccb2');
+      pxRect(cx, 30, 20, 4, 26, '#f5efe1');
+      // 3 móng vuốt khổng lồ vươn lên
+      const claws = [[52, 54, 62, 16], [62, 56, 76, 24], [44, 58, 52, 26]];
+      claws.forEach(([x0, y0, x1, y1]) => {
+        pxPoly(cx, [[x0 - 5, y0], [x1, y1], [x0 + 6, y0 + 2]], '#181412');
+        pxPoly(cx, [[x0 - 3, y0 - 1], [x1, y1 + 3], [x0 + 3, y0]], '#e8dec8');
+      });
+      entry = { cv, w: 92, h: 86, ax: 46, ay: 72 };
+    } else if (kind === 'fallen_log') {
+      const cv = makeCanvas(116, 54); if (!cv) return null;
+      const cx = cv.getContext('2d'); crisp(cx);
+      pxOval(cx, 58, 38, 48, 10, 'rgba(8,12,18,0.34)');
+      // Thân cây đổ ngang 2.5D
+      pxRect(cx, 12, 18, 92, 22, '#1a120a');
+      pxRect(cx, 14, 20, 88, 18, '#6b4226');
+      pxRect(cx, 14, 20, 88, 6, '#94613b');
+      pxRect(cx, 14, 33, 88, 5, '#422715');
+      // Vết nứt vỏ
+      pxRect(cx, 24, 27, 24, 2, '#3a2011');
+      pxRect(cx, 58, 25, 28, 2, '#3a2011');
+      pxRect(cx, 38, 31, 20, 2, '#3a2011');
+      // Mặt cắt vân gỗ bên phải & gãy răng cưa bên trái
+      pxOval(cx, 102, 29, 7, 9, '#d6b78d');
+      pxOval(cx, 102, 29, 4, 6, '#9a6b42');
+      pxOval(cx, 102, 29, 2, 2, '#59361a');
+      pxPoly(cx, [[12, 18], [5, 24], [12, 28], [6, 35], [12, 40]], '#8c5a34');
+      // Mảng rêu xanh dày phủ trên thân cây
+      pxRect(cx, 22, 16, 26, 6, '#2e7d32');
+      pxRect(cx, 25, 14, 18, 4, '#66bb6a');
+      pxRect(cx, 62, 17, 24, 5, '#2e7d32');
+      pxRect(cx, 66, 15, 14, 4, '#81c784');
+      // Nấm nhỏ mọc cạnh rêu
+      pxRect(cx, 40, 14, 2, 4, '#e7dec3'); pxRect(cx, 38, 12, 6, 3, '#ef4444');
+      pxRect(cx, 74, 14, 2, 3, '#e7dec3'); pxRect(cx, 72, 12, 6, 2, '#fbbf24');
+      entry = { cv, w: 116, h: 54, ax: 58, ay: 38 };
+    } else if (kind === 'moss_patch') {
+      const cv = makeCanvas(72, 44); if (!cv) return null;
+      const cx = cv.getContext('2d'); crisp(cx);
+      pxOval(cx, 30, 24, 22, 12, 'rgba(34, 87, 44, 0.72)');
+      pxOval(cx, 46, 21, 16, 9, 'rgba(46, 125, 50, 0.72)');
+      pxOval(cx, 28, 21, 13, 6, 'rgba(102, 187, 106, 0.65)');
+      pxOval(cx, 45, 19, 8, 4, 'rgba(134, 239, 172, 0.55)');
+      pxRect(cx, 20, 25, 3, 2, '#bef264');
+      pxRect(cx, 39, 24, 4, 2, '#4ade80');
+      pxRect(cx, 50, 18, 2, 2, '#bbf7d0');
+      entry = { cv, w: 72, h: 44, ax: 36, ay: 22 };
+    } else if (kind === 'fern_cluster') {
+      const cv = makeCanvas(56, 46); if (!cv) return null;
+      const cx = cv.getContext('2d'); crisp(cx);
+      pxOval(cx, 28, 36, 16, 6, 'rgba(8,12,18,0.28)');
+      const leaves = [
+        [[28, 35], [6, 22], [18, 18]],
+        [[28, 35], [14, 8], [26, 14]],
+        [[28, 35], [28, 4], [36, 14]],
+        [[28, 35], [44, 10], [42, 22]],
+        [[28, 35], [52, 24], [38, 28]]
+      ];
+      leaves.forEach((pts, idx) => {
+        pxPoly(cx, pts, idx % 2 === 0 ? '#1b5e20' : '#2e7d32');
+        pxPoly(cx, [pts[0], [Math.round((pts[0][0] + pts[1][0]) * 0.55), Math.round((pts[0][1] + pts[1][1]) * 0.55)], pts[2]], '#66bb6a');
+      });
+      pxRect(cx, 25, 31, 6, 4, '#a3e635');
+      entry = { cv, w: 56, h: 46, ax: 28, ay: 36 };
+    } else if (kind === 'seaweed_kelp') {
+      const cv = makeCanvas(60, 56); if (!cv) return null;
+      const cx = cv.getContext('2d'); crisp(cx);
+      pxOval(cx, 30, 44, 22, 8, 'rgba(6, 36, 48, 0.45)');
+      // Rạn san hô hồng & cam
+      pxPoly(cx, [[12, 42], [10, 26], [16, 28], [18, 18], [24, 26], [26, 42]], '#e11d48');
+      pxPoly(cx, [[14, 40], [13, 28], [18, 22], [22, 28], [22, 40]], '#fb7185');
+      pxOval(cx, 44, 38, 9, 6, '#f97316');
+      pxOval(cx, 43, 35, 6, 4, '#fdba74');
+      // Rong biển xanh ngọc uốn lượn
+      pxRect(cx, 27, 14, 4, 30, '#0f766e');
+      pxRect(cx, 25, 18, 4, 6, '#14b8a6');
+      pxRect(cx, 31, 24, 4, 6, '#2dd4bf');
+      pxRect(cx, 34, 16, 4, 28, '#115e59');
+      pxRect(cx, 36, 12, 3, 12, '#5eead4');
+      entry = { cv, w: 60, h: 56, ax: 30, ay: 44 };
+    } else if (kind === 'desert_cactus') {
+      const cv = makeCanvas(52, 86); if (!cv) return null;
+      const cx = cv.getContext('2d'); crisp(cx);
+      pxOval(cx, 26, 74, 15, 6, 'rgba(8,12,18,0.32)');
+      // Thân chính xương rồng cột
+      pxRect(cx, 20, 12, 12, 64, '#0f2912');
+      pxRect(cx, 22, 14, 8, 60, '#2e7d32');
+      pxRect(cx, 23, 14, 3, 60, '#66bb6a');
+      // Nhánh trái
+      pxRect(cx, 8, 28, 12, 9, '#0f2912'); pxRect(cx, 8, 20, 8, 16, '#0f2912');
+      pxRect(cx, 10, 30, 10, 5, '#2e7d32'); pxRect(cx, 10, 22, 5, 12, '#4caf50');
+      // Nhánh phải
+      pxRect(cx, 32, 34, 12, 9, '#0f2912'); pxRect(cx, 36, 22, 8, 18, '#0f2912');
+      pxRect(cx, 32, 36, 10, 5, '#2e7d32'); pxRect(cx, 38, 24, 4, 15, '#66bb6a');
+      // Nụ hoa vàng/hồng trên đỉnh
+      pxRect(cx, 23, 9, 6, 4, '#f43f5e');
+      pxRect(cx, 25, 8, 2, 3, '#fde047');
+      entry = { cv, w: 52, h: 86, ax: 26, ay: 74 };
+    } else if (kind === 'snow_pine') {
+      const cv = makeCanvas(96, 134); if (!cv) return null;
+      const cx = cv.getContext('2d'); crisp(cx);
+      pxOval(cx, 48, 118, 28, 10, 'rgba(8,12,18,0.34)');
+      pxRect(cx, 41, 86, 14, 34, '#24140b'); pxRect(cx, 43, 88, 10, 30, '#5c3a21');
+      const tiers = [[48, 86, 38, 28], [48, 66, 32, 26], [48, 46, 26, 24], [48, 28, 18, 20]];
+      tiers.forEach(([tx, ty, hw, h]) => {
+        pxPoly(cx, [[tx - hw - 2, ty + 2], [tx, ty - h - 2], [tx + hw + 2, ty + 2]], '#0d1b24');
+        pxPoly(cx, [[tx - hw, ty], [tx, ty - h], [tx + hw, ty]], '#1b4332');
+        pxPoly(cx, [[tx - hw, ty], [tx, ty - h], [tx, ty]], '#2d6a4f');
+        // Tuyết phủ dày trên tán
+        pxPoly(cx, [[tx - hw + 4, ty - Math.round(h * 0.35)], [tx, ty - h], [tx + hw - 4, ty - Math.round(h * 0.35)], [tx + hw - 10, ty - Math.round(h * 0.2)], [tx, ty - Math.round(h * 0.38)], [tx - hw + 10, ty - Math.round(h * 0.2)]], '#dbeafe');
+        pxPoly(cx, [[tx - hw + 8, ty - Math.round(h * 0.48)], [tx, ty - h], [tx + 2, ty - Math.round(h * 0.48)]], '#f8fafc');
+      });
+      entry = { cv, w: 96, h: 134, ax: 48, ay: 118 };
+    } else if (kind === 'canopy_ancient') {
+      const cv = makeCanvas(132, 148); if (!cv) return null;
+      const cx = cv.getContext('2d'); crisp(cx);
+      pxOval(cx, 66, 130, 40, 12, 'rgba(8,12,18,0.38)');
+      // Rễ bạnh đồ sộ & thân cổ thụ
+      pxPoly(cx, [[42, 132], [54, 72], [78, 72], [90, 132]], '#1e120a');
+      pxPoly(cx, [[46, 130], [56, 74], [76, 74], [86, 130]], '#5e3c23');
+      pxRect(cx, 56, 76, 8, 52, '#855834');
+      pxRect(cx, 50, 96, 8, 12, '#3d7d38'); // Rêu bám thân
+      // Tán cổ thụ 3 lớp rộng
+      pxOval(cx, 66, 56, 54, 34, '#0f2912');
+      pxOval(cx, 44, 58, 30, 22, '#1b5e20');
+      pxOval(cx, 88, 58, 30, 22, '#1b5e20');
+      pxOval(cx, 66, 48, 46, 28, '#2e7d32');
+      pxOval(cx, 54, 38, 28, 18, '#4caf50');
+      pxOval(cx, 78, 42, 24, 15, '#388e3c');
+      pxOval(cx, 58, 30, 18, 10, '#81c784');
+      entry = { cv, w: 132, h: 148, ax: 66, ay: 130 };
+    } else if (kind === 'charred_tree') {
+      const cv = makeCanvas(82, 114); if (!cv) return null;
+      const cx = cv.getContext('2d'); crisp(cx);
+      pxOval(cx, 41, 100, 22, 8, 'rgba(8,12,18,0.34)');
+      // Thân cây cháy đen trơ cành
+      pxPoly(cx, [[32, 102], [36, 36], [46, 36], [52, 102]], '#0c0a09');
+      pxPoly(cx, [[35, 100], [38, 38], [44, 38], [49, 100]], '#292524');
+      pxRect(cx, 38, 48, 2, 34, '#ea580c'); // Khe than hồng
+      pxRect(cx, 42, 68, 2, 14, '#fb923c');
+      // Cành khô trơ vươn lên
+      pxPoly(cx, [[38, 48], [16, 22], [22, 20], [40, 40]], '#1c1917');
+      pxPoly(cx, [[44, 52], [66, 26], [62, 22], [42, 44]], '#1c1917');
+      pxPoly(cx, [[40, 38], [32, 10], [37, 10], [43, 36]], '#292524');
+      pxPoly(cx, [[43, 36], [52, 14], [55, 16], [46, 38]], '#292524');
+      entry = { cv, w: 82, h: 114, ax: 41, ay: 100 };
+    } else if (kind === 'mangrove_tree') {
+      const cv = makeCanvas(108, 124); if (!cv) return null;
+      const cx = cv.getContext('2d'); crisp(cx);
+      pxOval(cx, 54, 108, 34, 10, 'rgba(8,12,18,0.32)');
+      // Rễ chùm đan xen đặc trưng vùng đầm lầy/sông
+      const roots = [[54, 72, 28, 108], [54, 72, 40, 110], [54, 72, 54, 112], [54, 72, 68, 110], [54, 72, 80, 108]];
+      roots.forEach(([x0, y0, x1, y1]) => {
+        pxPoly(cx, [[x0 - 4, y0], [x1 - 4, y1], [x1 + 4, y1], [x0 + 4, y0]], '#26170d');
+        pxPoly(cx, [[x0 - 2, y0], [x1 - 2, y1], [x1 + 2, y1], [x0 + 2, y0]], '#634128');
+      });
+      pxRect(cx, 48, 48, 12, 32, '#4e331e');
+      // Tán đước xanh thẫm & dây leo rủ
+      pxOval(cx, 54, 40, 42, 24, '#0f2918');
+      pxOval(cx, 42, 38, 26, 18, '#1e5c33');
+      pxOval(cx, 66, 38, 26, 18, '#1e5c33');
+      pxOval(cx, 54, 30, 32, 16, '#388e50');
+      pxOval(cx, 48, 24, 18, 9, '#66bb6a');
+      pxRect(cx, 24, 46, 2, 24, '#4caf50');
+      pxRect(cx, 82, 44, 2, 26, '#4caf50');
+      entry = { cv, w: 108, h: 124, ax: 54, ay: 108 };
+    } else if (kind === 'jagged_rock') {
+      const cv = makeCanvas(76, 78); if (!cv) return null;
+      const cx = cv.getContext('2d'); crisp(cx);
+      pxOval(cx, 38, 64, 30, 10, 'rgba(8,12,18,0.34)');
+      // Mũi đá lởm chởm sắc cạnh 3 khối
+      pxPoly(cx, [[10, 64], [18, 26], [30, 44], [38, 8], [52, 30], [64, 24], [68, 64]], '#181c24');
+      pxPoly(cx, [[14, 62], [20, 30], [31, 46], [38, 14], [38, 62]], '#8a94a6');
+      pxPoly(cx, [[38, 14], [50, 32], [62, 28], [64, 62], [38, 62]], '#525b6b');
+      pxPoly(cx, [[20, 30], [28, 42], [22, 62]], '#b4becc');
+      pxPoly(cx, [[38, 14], [43, 30], [38, 46]], '#cbd5e1');
+      entry = { cv, w: 76, h: 78, ax: 38, ay: 64 };
+    } else if (kind === 'obsidian_spire') {
+      const cv = makeCanvas(72, 94); if (!cv) return null;
+      const cx = cv.getContext('2d'); crisp(cx);
+      pxOval(cx, 36, 78, 28, 10, 'rgba(8,12,18,0.38)');
+      // Cột Hắc Diện Thạch đen tím + khe dung nham rực cam
+      pxPoly(cx, [[12, 78], [20, 34], [36, 6], [52, 32], [60, 78]], '#090710');
+      pxPoly(cx, [[16, 76], [23, 36], [36, 10], [36, 76]], '#2e2447');
+      pxPoly(cx, [[36, 10], [49, 34], [56, 76], [36, 76]], '#181226');
+      pxPoly(cx, [[24, 38], [36, 10], [31, 46]], '#6d589c');
+      // Khe dung nham sáng sắc nét (0% shadowBlur)
+      pxRect(cx, 35, 34, 3, 28, '#ea580c');
+      pxRect(cx, 36, 40, 1, 18, '#fef08a');
+      pxRect(cx, 25, 56, 10, 2, '#f97316');
+      entry = { cv, w: 72, h: 94, ax: 36, ay: 78 };
+    } else if (kind === 'crystal_cluster') {
+      const cv = makeCanvas(72, 82); if (!cv) return null;
+      const cx = cv.getContext('2d'); crisp(cx);
+      pxOval(cx, 36, 68, 28, 9, 'rgba(8,12,18,0.32)');
+      // Cụm pha lê xanh lam / tím 3 mũi sắc nhọn
+      const isPurple = variant === 'purple';
+      const cHi = isPurple ? '#f0abfc' : '#bae6fd';
+      const cMid = isPurple ? '#a855f7' : '#38bdf8';
+      const cLo = isPurple ? '#581c87' : '#0369a1';
+      // Mũi trái
+      pxPoly(cx, [[10, 68], [16, 30], [28, 42], [26, 68]], '#0b0f1a');
+      pxPoly(cx, [[13, 66], [17, 34], [25, 44], [24, 66]], cMid);
+      pxPoly(cx, [[13, 66], [17, 34], [19, 66]], cHi);
+      // Mũi phải
+      pxPoly(cx, [[44, 68], [52, 26], [62, 38], [60, 68]], '#0b0f1a');
+      pxPoly(cx, [[46, 66], [52, 30], [59, 40], [57, 66]], cLo);
+      pxPoly(cx, [[46, 66], [52, 30], [52, 66]], cMid);
+      // Mũi trung tâm cao
+      pxPoly(cx, [[24, 68], [30, 18], [38, 6], [46, 20], [48, 68]], '#0b0f1a');
+      pxPoly(cx, [[27, 66], [32, 22], [38, 10], [38, 66]], cHi);
+      pxPoly(cx, [[38, 10], [44, 22], [46, 66], [38, 66]], cMid);
+      pxRect(cx, 35, 16, 2, 24, '#ffffff');
+      entry = { cv, w: 72, h: 82, ax: 36, ay: 68 };
+    } else if (kind === 'towering_peak') {
+      const cv = makeCanvas(210, 240); if (!cv) return null;
+      const cx = cv.getContext('2d'); crisp(cx);
+      const v = variant || 'alpine';
+      const P = v === 'snow'
+        ? { lo: '#364b61', mid: '#5d7a96', hi: '#8ca9c4', cap: '#eef6fc', capLo: '#b8d7eb' }
+        : v === 'volcano'
+        ? { lo: '#241715', mid: '#472c27', hi: '#6e453b', cap: '#ea580c', capLo: '#9a3412' }
+        : v === 'canyon'
+        ? { lo: '#4f2414', mid: '#8c3f23', hi: '#c96b42', cap: '#e69767', capLo: '#a84f2b' }
+        : { lo: '#2d3748', mid: '#4a5568', hi: '#718096', cap: '#cbd5e0', capLo: '#8fa1b5' };
+
+      // Đổ bóng chân núi sâu rộng
+      pxOval(cx, 105, 208, 92, 24, 'rgba(8,12,18,0.42)');
+      // Khối núi chính cao chót vót 2.5D dựng đứng
+      pxPoly(cx, [[12, 208], [46, 128], [76, 82], [104, 18], [134, 78], [164, 126], [198, 208]], '#0f131a');
+      // Sườn sáng (trái) & Sườn tối (phải)
+      pxPoly(cx, [[18, 204], [50, 130], [79, 86], [104, 24], [108, 204]], P.hi);
+      pxPoly(cx, [[104, 24], [131, 82], [160, 128], [192, 204], [108, 204]], P.lo);
+      // Các gờ vách đá tầng bậc sắc nét
+      pxPoly(cx, [[48, 162], [74, 118], [94, 128], [84, 204]], P.mid);
+      pxPoly(cx, [[118, 132], [146, 120], [168, 168], [134, 204]], P.mid);
+      pxPoly(cx, [[32, 204], [48, 162], [68, 174], [60, 204]], P.lo);
+      // Chóp núi / tuyết phủ / miệng núi lửa
+      if (v === 'volcano') {
+        pxOval(cx, 104, 30, 18, 7, '#1a0a06');
+        pxOval(cx, 104, 30, 13, 5, '#ea580c');
+        pxOval(cx, 104, 29, 7, 3, '#fef08a');
+        // Dòng dung nham chảy xuống sườn núi
+        pxPoly(cx, [[100, 34], [92, 86], [96, 120], [102, 84], [106, 34]], P.cap);
+        pxPoly(cx, [[108, 34], [122, 92], [118, 128], [112, 88]], P.capLo);
+      } else {
+        pxPoly(cx, [[79, 86], [104, 24], [126, 72], [114, 64], [104, 78], [94, 66]], P.cap);
+        pxPoly(cx, [[104, 24], [126, 72], [114, 64], [104, 78]], P.capLo);
+      }
+      entry = { cv, w: 210, h: 240, ax: 105, ay: 206 };
+    }
+
+    if (entry) _envPropCache.set(key, entry);
+    return entry;
+  }
+
+  function hasEnvProp(kind) {
+    return ENV_PROP_KINDS.has(kind);
+  }
+
+  function isGroundProp(kind) {
+    return GROUND_PROPS.has(kind);
+  }
+
+  function drawEnvProp(ctx, pr, t, zone, state, plRef) {
+    if (!ctx || !pr || !ENV_PROP_KINDS.has(pr.kind)) return false;
+    const variant = pr.kind === 'towering_peak'
+      ? resolvePeakVariant(zone)
+      : (pr.kind === 'crystal_cluster' && ((pr.seed || 0) > 0.5 || (zone && zone.id === 'cave_crystal' && (Math.round(pr.x) % 2 === 0)))) ? 'purple' : null;
+    const spr = bakeEnvProp(pr.kind, variant);
+    if (!spr) return false;
+
+    const time = t || 0;
+    const occ = TALL_ENV_PROPS.has(pr.kind) && plRef && !(state && state.flying) &&
+      plRef.y < pr.y && plRef.y > pr.y - (pr.kind === 'towering_peak' ? 190 : 110) &&
+      Math.abs(plRef.x - pr.x) < (pr.kind === 'towering_peak' ? 88 : 48);
+
+    const shakeX = pr.shakeT > 0 ? Math.sin(time * 58) * 5 * Math.min(1, pr.shakeT * 4) : 0;
+    const sway = (pr.kind === 'fern_cluster' || pr.kind === 'seaweed_kelp')
+      ? Math.sin(time * (pr.kind === 'seaweed_kelp' ? 2.4 : 1.8) + pr.x * 0.04) * 0.06
+      : 0;
+
+    ctx.save();
+    crisp(ctx);
+    if (occ) ctx.globalAlpha = 0.48;
+    const dx = Math.round(pr.x + shakeX - spr.ax);
+    const dy = Math.round(pr.y - spr.ay);
+    if (sway !== 0) {
+      ctx.translate(Math.round(pr.x + shakeX), Math.round(pr.y));
+      ctx.transform(1, 0, sway, 1, 0, 0);
+      ctx.drawImage(spr.cv, -spr.ax, -spr.ay);
+    } else {
+      ctx.drawImage(spr.cv, dx, dy);
+    }
+
+    // Chi tiết động siêu nhẹ cho núi cao chót vót (mây trôi / khói đỏ) & tinh thể phát sáng (0% shadowBlur)
+    if (pr.kind === 'towering_peak') {
+      const pv = resolvePeakVariant(zone);
+      if (pv === 'volcano') {
+        const rise = Math.round((time * 18) % 28);
+        ctx.fillStyle = 'rgba(234, 88, 12, 0.55)';
+        ctx.fillRect(Math.round(pr.x + Math.sin(time * 2.5 + pr.x) * 8) - 8, Math.round(pr.y - 196 - rise), 14, 7);
+        ctx.fillStyle = 'rgba(71, 85, 105, 0.58)';
+        ctx.fillRect(Math.round(pr.x + Math.cos(time * 1.9 + pr.x) * 12) - 12, Math.round(pr.y - 210 - rise), 22, 8);
+      } else {
+        const drift = Math.sin(time * 0.8 + pr.x * 0.01) * 18;
+        ctx.fillStyle = 'rgba(248, 250, 252, 0.68)';
+        ctx.fillRect(Math.round(pr.x - 42 + drift), Math.round(pr.y - 182), 34, 9);
+        ctx.fillRect(Math.round(pr.x + 12 - drift * 0.6), Math.round(pr.y - 166), 28, 8);
+      }
+    } else if (pr.kind === 'crystal_cluster' && Math.sin(time * 3.5 + pr.x) > 0.25) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(Math.round(pr.x - 2), Math.round(pr.y - 54), 3, 3);
+      ctx.fillRect(Math.round(pr.x + 14), Math.round(pr.y - 34), 2, 2);
+    }
+
+    ctx.restore();
+    return true;
+  }
+
   KNG.ArkVisualV213 = {
     version: VERSION,
     _installed: true,
@@ -894,6 +1342,9 @@
     bakeBossAltarBase,
     drawStructure,
     drawSealGate,
-    updateLowHpVignette
+    updateLowHpVignette,
+    hasEnvProp,
+    isGroundProp,
+    drawEnvProp
   };
 })(typeof window !== 'undefined' ? window : globalThis);

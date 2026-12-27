@@ -307,6 +307,13 @@
     volcano_ash:     { cell: 168, minDist: 120, fillProb: 0.62, ecoProb: 0.20 },
     steel_ruins:     { cell: 172, minDist: 122, fillProb: 0.64, ecoProb: 0.24 },
     sky_islands:     { cell: 166, minDist: 116, fillProb: 0.62, ecoProb: 0.26 },
+    coral_coast:     { cell: 174, minDist: 122, fillProb: 0.56, ecoProb: 0.28 },
+    great_river:     { cell: 162, minDist: 114, fillProb: 0.72, ecoProb: 0.36 },
+    abyssal_ocean:   { cell: 215, minDist: 155, fillProb: 0.44, ecoProb: 0.16 },
+    sun_desert:      { cell: 184, minDist: 132, fillProb: 0.48, ecoProb: 0.20 },
+    red_canyon:      { cell: 166, minDist: 118, fillProb: 0.62, ecoProb: 0.24 },
+    cave_crystal:    { cell: 150, minDist: 106, fillProb: 0.66, ecoProb: 0.34 },
+    cave_abyss:      { cell: 152, minDist: 108, fillProb: 0.60, ecoProb: 0.30 },
     cave:            { cell: 148, minDist: 104, fillProb: 0.66, ecoProb: 0.34 }
   };
 
@@ -485,9 +492,21 @@
       const r = rand();
       return r < (peakBonus ? 0.66 : highBonus ? 0.56 : 0.36) ? 'obsidian_node' : r < (peakBonus ? 0.90 : 0.80) ? 'sulfur' : 'metal_node';
     }
-    if (zone.id === 'snow_peaks' || zone.id === 'cave_ice' || zone.id === 'sky_islands') {
+    if (zone.id === 'snow_peaks' || zone.id === 'cave_ice' || zone.id === 'sky_islands' || zone.id === 'cave_crystal') {
       const r = rand();
-      return r < (peakBonus ? 0.72 : highBonus ? 0.62 : 0.36) ? 'crystal_node' : r < (peakBonus ? 0.92 : 0.82) ? 'metal_node' : 'rock';
+      return r < (peakBonus ? 0.76 : highBonus ? 0.66 : 0.46) ? 'crystal_node' : r < (peakBonus ? 0.94 : 0.85) ? 'metal_node' : 'rock';
+    }
+    if (zone.id === 'red_canyon') {
+      const r = rand();
+      return r < (peakBonus ? 0.50 : 0.38) ? 'metal_node' : r < 0.72 ? 'crystal_node' : r < 0.88 ? 'jagged_rock' : 'rock';
+    }
+    if (zone.id === 'sun_desert') {
+      const r = rand();
+      return r < 0.34 ? 'sulfur' : r < 0.66 ? 'jagged_rock' : r < 0.86 ? 'metal_node' : 'rock';
+    }
+    if (zone.id === 'coral_coast' || zone.id === 'abyssal_ocean' || zone.id === 'cave_abyss') {
+      const r = rand();
+      return r < 0.42 ? 'jagged_rock' : r < 0.76 ? 'rock' : 'crystal_node';
     }
     if (zone.id === 'charred_canyon') {
       const r = rand();
@@ -611,7 +630,13 @@
         } else if (terrain && terrain.isSand && terrain.isSand(x, y) && zone.isOcean) {
           kind = 'palm';
         } else {
-          kind = flora[Math.floor(rand() * flora.length)];
+          const baseF = flora[Math.floor(rand() * flora.length)];
+          if ((zone.id === 'snow_peaks' || zone.id === 'frost_foothills') && rand() < 0.48) kind = 'snow_pine';
+          else if ((zone.id === 'forest' || zone.id === 'great_river' || zone.id === 'fresh_valley') && rand() < 0.24) kind = 'canopy_ancient';
+          else if ((zone.id === 'volcano_ash' || zone.id === 'charred_canyon') && rand() < 0.46) kind = 'charred_tree';
+          else if ((zone.id === 'swamp' || zone.id === 'great_river') && rand() < 0.38) kind = 'mangrove_tree';
+          else if (zone.id === 'sun_desert' && rand() < 0.72) kind = 'desert_cactus';
+          else kind = baseF;
         }
 
         insertPoisson({
@@ -664,6 +689,73 @@
           props.push({ x: x, y: y, kind: bKind, hp: 999999, maxHp: 999999, border: true, seed: rand() * 10 });
         }
       }
+    }
+
+    // 2.5. v2.4.1: Đạo cụ 2.5D đa dạng theo sinh cảnh (Núi cao chót vót, 5 hóa thạch, cây đổ, đá lởm chởm, tinh thể, rong rêu & tảo biển)
+    const addLandmark = (kind, count, opts) => {
+      opts = opts || {};
+      const minSp = opts.minSpacing || 260;
+      const minSpSq = minSp * minSp;
+      let added = 0, tries = 0;
+      const maxTries = count * 22;
+      while (added < count && tries < maxTries) {
+        tries++;
+        const x = Math.round(minX + rand() * Math.max(100, maxX - minX));
+        const y = Math.round(minY + rand() * Math.max(100, maxY - minY));
+        if (ex.isBlocked(x, y)) continue;
+        if (opts.requireShallowWater) {
+          if (!terrain || !terrain.isShallowWater || !terrain.isShallowWater(x, y)) continue;
+        } else if (terrain && ((terrain.isWater && terrain.isWater(x, y)) || (terrain.isSkyVoid && terrain.isSkyVoid(x, y)))) {
+          continue;
+        }
+        if (opts.minElev !== undefined && terrain && terrain.getElev && terrain.getElev(x, y) < opts.minElev) continue;
+        if (!canPlacePoisson(x, y, minSpSq)) continue;
+        insertPoisson({
+          x, y, kind,
+          hp: opts.breakable ? 90 : 999999,
+          maxHp: opts.breakable ? 90 : 999999,
+          border: !opts.breakable,
+          seed: rand()
+        });
+        added++;
+      }
+    };
+
+    const st = zone.terrainStyle || '';
+    const isPeakZone = ['mountain', 'red_canyon', 'snow', 'frost_foothills', 'volcano', 'charred_canyon', 'desert', 'river', 'canyon', 'valley'].includes(st);
+    if (isPeakZone && !zone.isCave && !zone.isSky && zone.id !== 'camp') {
+      const peakCnt = ['mountain', 'red_canyon', 'snow', 'volcano'].includes(st) ? 8 : 5;
+      addLandmark('towering_peak', peakCnt, { minSpacing: 520, minElev: 0, breakable: false });
+    }
+    if (['desert', 'red_canyon', 'canyon', 'volcano', 'swamp', 'beach', 'coral_coast', 'ocean', 'abyssal_ocean'].includes(st) || zone.isCave) {
+      const fossilPool = (st === 'beach' || st === 'coral_coast' || st === 'ocean' || st === 'abyssal_ocean' || st === 'cave_abyss')
+        ? ['fossil_ammonite', 'fossil_spine', 'fossil_ribcage']
+        : (st === 'desert' || st === 'volcano' || st === 'canyon' || st === 'red_canyon')
+        ? ['fossil_skull', 'fossil_ribcage', 'fossil_spine', 'fossil_jaw_claw']
+        : ['fossil_jaw_claw', 'fossil_skull', 'fossil_spine'];
+      const fCount = (st === 'desert' || st === 'red_canyon') ? 10 : zone.isCave ? 4 : 6;
+      for (let fi = 0; fi < fCount; fi++) {
+        addLandmark(fossilPool[fi % fossilPool.length], 1, { minSpacing: 320, breakable: false });
+      }
+    }
+    if (['valley', 'river', 'swamp', 'lake', 'canyon', 'forest_glade'].includes(st) && zone.id !== 'camp') {
+      addLandmark('fallen_log', 7, { minSpacing: 300, breakable: true });
+    }
+    if (['mountain', 'red_canyon', 'canyon', 'snow', 'frost_foothills', 'beach', 'coral_coast', 'abyssal_ocean'].includes(st) || zone.isCave) {
+      addLandmark('jagged_rock', zone.isCave ? 6 : 12, { minSpacing: 220, breakable: true });
+    }
+    if (['volcano', 'charred_canyon'].includes(st)) {
+      addLandmark('obsidian_spire', 9, { minSpacing: 260, breakable: true });
+    }
+    if (['cave_crystal', 'cave_ice', 'cave_mountain', 'snow', 'red_canyon'].includes(st) || zone.id === 'cave_crystal') {
+      addLandmark('crystal_cluster', zone.id === 'cave_crystal' ? 14 : 7, { minSpacing: 190, breakable: true });
+    }
+    if (['valley', 'river', 'swamp', 'lake', 'forest_glade'].includes(st) || zone.isCave) {
+      addLandmark('moss_patch', zone.isCave ? 10 : 18, { minSpacing: 160, breakable: false });
+      addLandmark('fern_cluster', zone.isCave ? 6 : 14, { minSpacing: 150, breakable: true });
+    }
+    if (zone.isOcean || st === 'coral_coast' || st === 'river' || st === 'cave_abyss') {
+      addLandmark('seaweed_kelp', st === 'river' ? 12 : 20, { minSpacing: 140, requireShallowWater: true, breakable: false });
     }
 
     // 3. Thảm hoa dại trang trí (cũng né 100% đường đi, mặt nước & công trình)

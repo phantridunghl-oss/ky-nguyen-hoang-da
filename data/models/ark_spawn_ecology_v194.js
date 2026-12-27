@@ -566,6 +566,167 @@
         mid:    [{ id: 'aether_rex', w: 25 }], // 25%
         rare:   [{ id: 'cerberus', w: 4 }, { id: 'rock_drake', w: 3 }, { id: 'crystal_drake', w: 3 }] // 10%
       }
+    },
+
+    // --- v2.4.1: 7 KHU VỰC MỚI (Z12–Z16 + C7–C8) ---
+    coral_coast: {
+      targetPop: 34,
+      wildLvMin: 15,
+      wildLvMax: 120,
+      tiers: {
+        common: [
+          { id: 'dodo', w: 15 },
+          { id: 'parasaur', w: 14 },
+          { id: 'giant_turtle', w: 14 },
+          { id: 'coelacanth', w: 12 },
+          { id: 'pteranodon', w: 10 }
+        ], // 65%
+        mid: [
+          { id: 'sarco', w: 10 },
+          { id: 'electric_ray', w: 8 },
+          { id: 'megalodon', w: 7 }
+        ], // 25%
+        rare: [
+          { id: 'diplodocus', w: 6 },
+          { id: 'plesiosaur', w: 4 }
+        ] // 10%
+      }
+    },
+
+    great_river: {
+      targetPop: 36,
+      wildLvMin: 20,
+      wildLvMax: 150,
+      tiers: {
+        common: [
+          { id: 'parasaur', w: 14 },
+          { id: 'triceratops', w: 13 },
+          { id: 'coelacanth', w: 13 },
+          { id: 'giant_beaver', w: 13 },
+          { id: 'giant_frog', w: 12 }
+        ], // 65%
+        mid: [
+          { id: 'sarco', w: 11 },
+          { id: 'spinosaurus', w: 9 },
+          { id: 'brontosaurus', w: 5 }
+        ], // 25%
+        rare: [
+          { id: 'therizinosaurus', w: 10 }
+        ] // 10%
+      }
+    },
+
+    abyssal_ocean: {
+      targetPop: 38,
+      wildLvMin: 180,
+      wildLvMax: 340,
+      tiers: {
+        common: [
+          { id: 'coelacanth', w: 16 },
+          { id: 'megalodon', w: 20 },
+          { id: 'electric_ray', w: 15 },
+          { id: 'plesiosaur', w: 14 }
+        ], // 65%
+        mid: [
+          { id: 'tusoteuthis', w: 11 },
+          { id: 'mecha_megalodon', w: 8 },
+          { id: 'sarco', w: 6 }
+        ], // 25%
+        rare: [
+          { id: 'mosasaurus', w: 6 },
+          { id: 'roc', w: 4 }
+        ] // 10%
+      }
+    },
+
+    sun_desert: {
+      targetPop: 36,
+      wildLvMin: 90,
+      wildLvMax: 260,
+      tiers: {
+        common: [
+          { id: 'ankylosaurus', w: 14 },
+          { id: 'doedicurus', w: 14 },
+          { id: 'raptor', w: 13 },
+          { id: 'emperor_scorp', w: 12 },
+          { id: 'terror_bird', w: 12 }
+        ], // 65%
+        mid: [
+          { id: 'carno', w: 15 },
+          { id: 'roc', w: 10 }
+        ], // 25%
+        rare: [
+          { id: 'phoenix', w: 4 },
+          { id: 'cerberus', w: 3 },
+          { id: 'magma_wyvern', w: 3 }
+        ] // 10%
+      }
+    },
+
+    red_canyon: {
+      targetPop: 38,
+      wildLvMin: 120,
+      wildLvMax: 300,
+      tiers: {
+        common: [
+          { id: 'ankylosaurus', w: 14 },
+          { id: 'doedicurus', w: 13 },
+          { id: 'allosaurus', w: 14 },
+          { id: 'argentavis', w: 13 },
+          { id: 'sabertooth', w: 11 }
+        ], // 65%
+        mid: [
+          { id: 'trex', w: 11 },
+          { id: 'brachiosaurus', w: 8 },
+          { id: 'griffin', w: 6 }
+        ], // 25%
+        rare: [
+          { id: 'rock_drake', w: 4 },
+          { id: 'crystal_drake', w: 3 },
+          { id: 'giganotosaurus', w: 3 }
+        ] // 10%
+      }
+    },
+
+    cave_crystal: {
+      targetPop: 14,
+      wildLvMin: 180,
+      wildLvMax: 340,
+      tiers: {
+        common: [
+          { id: 'swamp_spider', w: 25 },
+          { id: 'emperor_scorp', w: 22 },
+          { id: 'dilo', w: 18 }
+        ], // 65%
+        mid: [
+          { id: 'cave_bear', w: 15 },
+          { id: 'rock_drake', w: 10 }
+        ], // 25%
+        rare: [
+          { id: 'crystal_drake', w: 10 }
+        ] // 10%
+      }
+    },
+
+    cave_abyss: {
+      targetPop: 14,
+      wildLvMin: 190,
+      wildLvMax: 360,
+      tiers: {
+        common: [
+          { id: 'coelacanth', w: 22 },
+          { id: 'electric_ray', w: 22 },
+          { id: 'megalodon', w: 21 }
+        ], // 65%
+        mid: [
+          { id: 'plesiosaur', w: 13 },
+          { id: 'sarco', w: 12 }
+        ], // 25%
+        rare: [
+          { id: 'mosasaurus', w: 6 },
+          { id: 'tusoteuthis', w: 4 }
+        ] // 10%
+      }
     }
   };
 

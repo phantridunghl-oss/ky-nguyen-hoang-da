@@ -488,7 +488,7 @@ window.KNG.TUTORIAL_STEPS = [
   { id: 'tut_cook', title: '2. Nấu Thịt tại Lửa Trại', desc: 'Tới Lửa Trại Chính (hoặc đặt Lửa Trại dã chiến) rồi nhấn nút Tương tác để nướng thịt.', rewardExp: 160, rewardItems: { tranq_dart: 10, berry: 8 } },
   { id: 'tut_tame', title: '3. Thuần hóa sinh vật đầu tiên', desc: 'Thuốc Gây Mê mở sớm ở nhánh Ống Thổi Mê — gây mê rồi cho ăn Kibble/Thịt (hoặc nhận nuôi con non).', rewardExp: 260, rewardItems: { hide: 8, wood: 10, capsule: 2 } },
   { id: 'tut_ride', title: '4. Chế tạo Yên & Cưỡi Thú', desc: 'Mở học Yên Da Thô trong Học Thức, gắn yên rồi chạm nút Tương tác để cưỡi thú.', rewardExp: 320, rewardItems: { kibble: 2, spyglass: 1 } },
-  { id: 'tut_chest', title: '5. Khám phá 23 khu & Mở Rương', desc: 'Chạm Minimap (hoặc phím M) mở Bản Đồ Thế Giới Tương Tác và tìm mở 1 Rương Báu.', rewardExp: 500, rewardItems: { alloy: 6, element_crystal: 4, boss_tribute: 1 } }
+  { id: 'tut_chest', title: '5. Khám phá 30 khu & Mở Rương', desc: 'Chạm Minimap (hoặc phím M) mở Bản Đồ Thế Giới Tương Tác và tìm mở 1 Rương Báu.', rewardExp: 500, rewardItems: { alloy: 6, element_crystal: 4, boss_tribute: 1 } }
 ];
 
 // Crafting Bench Recipes mapped to individual techNode IDs (with ARK v1.8.5 craftExp)

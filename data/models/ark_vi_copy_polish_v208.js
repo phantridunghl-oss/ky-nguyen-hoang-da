@@ -44,7 +44,7 @@
     bio_hatchery: 'Nơi duy nhất ấp trứng, bơm Tinh Chất Đột Biến (2%→15%) & nuôi thú non lớn 3/5/8 phút theo cỡ (2/3/4 đợt chăm sóc đạt 100% Độ Gắn Kết).',
     cryo_depot: 'Chứa 15→60 thú; thú trong kho tự hồi máu, nhận 15→150 EXP/phút và giảm tới 40% chi phí chế Nang Đông Lạnh.',
     mecha_foundry: 'Sửa nhanh Thú Cơ Khí 40%→100% máu/thể lực (Hồi 44s→10s), rèn Xung Điện EMP và cộng thụ động +2%/cấp Giáp & Sát thương khi xuất chiến.',
-    beacon_tower: 'Quét 3→12 mục tiêu hiếm (từ Lv.280 xuống Lv.150, hiện khoảng cách) và dịch chuyển 2 chiều giữa 23 khu (Hồi 30s→0s).'
+    beacon_tower: 'Quét 3→12 mục tiêu hiếm (từ Lv.280 xuống Lv.150, hiện khoảng cách) và dịch chuyển 2 chiều giữa 30 khu (Hồi 30s→0s).'
   };
 
   var HUD_TOOLTIPS_VI = {

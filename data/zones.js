@@ -29,7 +29,7 @@ window.KNG.SEAL_GATES = [
 window.KNG.ZONES = {
   camp: {
     id: 'camp', code: 'CAMP', name: 'Doanh Trại Thợ Săn', terrainStyle: 'camp', isCave: false,
-    width: 2800, height: 2800, mapPos: { x: 0.46, y: 0.58 },
+    width: 2800, height: 2800, mapPos: { x: 0.48, y: 0.57 },
     neighbors: { north: 'forest_glade', south: 'coastal_meadow', east: 'fresh_valley', west: 'redwood_steppe' },
     bg: '#4e9144', bgAlt: '#42803a', ditherA: '#5ba14f', ditherB: '#3a7033',
     pathColor: '#c9a36f', waterColor: '#2596be', flora: ['pine', 'sakura', 'autumn', 'willow'],
@@ -43,7 +43,7 @@ window.KNG.ZONES = {
       { type: 'enhancer', x: 740, y: 1060, label: 'Bàn Nâng Cấp Chỉ Số', interact: 'enhance' },
       // Góc Đông Bắc (Khu Kho & Dịch Chuyển)
       { type: 'vault', x: 1720, y: 720, label: 'Rương Tổng', interact: 'vault', campId: 'vault' },
-      { type: 'teleporter', x: 2060, y: 720, label: 'Trạm Dịch Chuyển (23 Khu)', interact: 'teleporter' },
+      { type: 'teleporter', x: 2060, y: 720, label: 'Trạm Dịch Chuyển (30 Khu)', interact: 'teleporter' },
       { type: 'beacon_tower', x: 2060, y: 1060, label: 'Tháp Radar & Dịch Chuyển', interact: 'beacon_tower', campId: 'beacon_tower' },
       // Góc Tây Nam (Khu Chăn Nuôi & Ấp Trứng)
       { type: 'bio_hatchery', x: 780, y: 1760, label: 'Lò Ấp Sinh Học & Trứng', interact: 'bio_hatchery', campId: 'bio_hatchery' },
@@ -60,7 +60,7 @@ window.KNG.ZONES = {
   coastal_meadow: {
     id: 'coastal_meadow', code: 'CM', name: 'Đồng Cỏ Ven Biển', terrainStyle: 'coastal_meadow', isTransition: true, scaleClass: 'corridor', isCave: false,
     width: 2400, height: 1800, targetPop: 22, subBiomes: ['Đồng Cỏ Bắc', 'Dải Cát Vàng', 'Vũng Nước Cạn'],
-    mapPos: { x: 0.46, y: 0.69 },
+    mapPos: { x: 0.48, y: 0.68 },
     neighbors: { north: 'camp', south: 'beach', east: null, west: null },
     bg: '#8cb864', bgAlt: '#c9be7d', ditherA: '#a3cc76', ditherB: '#739e51', pathColor: '#dec88e', waterColor: '#25a8cc',
     flora: ['pine', 'palm', 'bamboo'], recommendedLv: 4, wildLvMin: 4, wildLvMax: 25,
@@ -74,7 +74,7 @@ window.KNG.ZONES = {
   forest_glade: {
     id: 'forest_glade', code: 'FG', name: 'Bìa Rừng Sương Sớm', terrainStyle: 'forest_glade', isTransition: true, scaleClass: 'corridor', isCave: false,
     width: 2400, height: 1800, targetPop: 22, subBiomes: ['Trảng Cỏ Sáng', 'Bìa Rêu Xanh', 'Bụi Quả Dại'],
-    mapPos: { x: 0.46, y: 0.47 },
+    mapPos: { x: 0.48, y: 0.46 },
     neighbors: { north: 'forest', south: 'camp', east: null, west: null },
     bg: '#5ca34e', bgAlt: '#4b8f42', ditherA: '#70b85e', ditherB: '#3e7836', pathColor: '#cca874', waterColor: '#25a5cc',
     flora: ['pine', 'sakura', 'autumn', 'bamboo'], recommendedLv: 3, wildLvMin: 3, wildLvMax: 22,
@@ -88,7 +88,7 @@ window.KNG.ZONES = {
   frost_foothills: {
     id: 'frost_foothills', code: 'FF', name: 'Sườn Núi Sương Giá', terrainStyle: 'frost_foothills', isTransition: true, scaleClass: 'corridor', isCave: false,
     width: 2400, height: 1800, targetPop: 24, subBiomes: ['Sườn Đá Xám', 'Thông Tuyết', 'Hẻm Sương Giá'],
-    mapPos: { x: 0.63, y: 0.22 },
+    mapPos: { x: 0.61, y: 0.21 },
     neighbors: { north: null, south: null, east: 'snow_peaks', west: 'rocky_mountains' },
     bg: '#95adc2', bgAlt: '#7e93a6', ditherA: '#b4c9db', ditherB: '#6a7d8f', pathColor: '#c9d7e3', waterColor: '#2c8bb5',
     flora: ['pine'], elementBias: 'ice', weatherBias: 'blizzard', recommendedLv: 32, wildLvMin: 45, wildLvMax: 95,
@@ -102,7 +102,7 @@ window.KNG.ZONES = {
   charred_canyon: {
     id: 'charred_canyon', code: 'CC', name: 'Hẻm Núi Tro Cháy', terrainStyle: 'charred_canyon', isTransition: true, scaleClass: 'corridor', isCave: false,
     width: 2400, height: 1800, targetPop: 24, subBiomes: ['Đất Đỏ Nam', 'Vách Tro Xám', 'Bãi Lưu Huỳnh'],
-    mapPos: { x: 0.16, y: 0.40 },
+    mapPos: { x: 0.24, y: 0.39 },
     neighbors: { north: 'volcano_ash', south: 'redwood_steppe', east: null, west: null },
     bg: '#7d4d38', bgAlt: '#5e392d', ditherA: '#945d44', ditherB: '#472b24', pathColor: '#a67456', waterColor: '#c95a22',
     flora: ['autumn', 'sulfur'], elementBias: 'fire', weatherBias: 'ash', recommendedLv: 38, wildLvMin: 55, wildLvMax: 110,
@@ -116,7 +116,7 @@ window.KNG.ZONES = {
   forest: {
     id: 'forest', code: 'Z1', name: 'Rừng Rậm Nguyên Sinh', terrainStyle: 'valley', scaleClass: 'grand', isCave: false,
     width: 7000, height: 6800, targetPop: 54, subBiomes: ['Bãi Ven Sông', 'Rừng Thưa', 'Trảng Cỏ', 'Bãi Mỏ Đá'],
-    mapPos: { x: 0.46, y: 0.36 },
+    mapPos: { x: 0.48, y: 0.35 },
     neighbors: { north: 'rocky_mountains', south: 'forest_glade', east: 'swamp', west: null },
     bg: '#4b9442', bgAlt: '#3f8237', ditherA: '#5ba851', ditherB: '#336b2c', pathColor: '#c9a36f', waterColor: '#24a5cc',
     flora: ['pine', 'sakura', 'autumn', 'bamboo'], weatherBias: 'rain', recommendedLv: 1, wildLvMin: 5, wildLvMax: 80,
@@ -131,9 +131,9 @@ window.KNG.ZONES = {
   },
   fresh_valley: {
     id: 'fresh_valley', code: 'Z2', name: 'Thung Lũng Hồ Nước Ngọt', terrainStyle: 'lake', scaleClass: 'corridor', hasFish: true, canDive: true, isCave: false,
-    width: 5600, height: 6400, targetPop: 38, subBiomes: ['Bờ Hồ Nam', 'Thung Lũng Sông', 'Bãi Đá Bắc'],
-    mapPos: { x: 0.80, y: 0.58 },
-    neighbors: { north: 'swamp', south: 'tropical_islands', east: null, west: 'camp' },
+    width: 6000, height: 6400, targetPop: 42, subBiomes: ['Bờ Hồ Nam', 'Thung Lũng Sông', 'Bãi Đá Bắc'],
+    mapPos: { x: 0.74, y: 0.57 },
+    neighbors: { north: 'swamp', south: 'tropical_islands', east: 'great_river', west: 'camp' },
     bg: '#4fa357', bgAlt: '#438f4a', ditherA: '#62b86a', ditherB: '#36783d', pathColor: '#d1b57d', waterColor: '#25b5d9',
     flora: ['willow', 'bamboo', 'sakura', 'pine'], weatherBias: 'rain', recommendedLv: 6, wildLvMin: 5, wildLvMax: 80,
     structures: [
@@ -145,7 +145,7 @@ window.KNG.ZONES = {
   swamp: {
     id: 'swamp', code: 'Z3', name: 'Đầm Lầy Độc Chướng', terrainStyle: 'swamp', scaleClass: 'grand', isCave: false,
     width: 6400, height: 6000, targetPop: 42, subBiomes: ['Đầm Độc', 'Rừng Đước', 'Hố Bùn Cổ'],
-    mapPos: { x: 0.80, y: 0.38 },
+    mapPos: { x: 0.74, y: 0.37 },
     neighbors: { north: 'snow_peaks', south: 'fresh_valley', east: null, west: 'forest' },
     bg: '#3f7d49', bgAlt: '#33693c', ditherA: '#4e9157', ditherB: '#285430', pathColor: '#8d8258', waterColor: '#1f8a8e',
     flora: ['willow', 'bamboo', 'pine'], elementBias: 'poison', weatherBias: 'toxic_fog', recommendedLv: 14, wildLvMin: 60, wildLvMax: 180,
@@ -161,8 +161,8 @@ window.KNG.ZONES = {
   redwood_steppe: {
     id: 'redwood_steppe', code: 'Z4', name: 'Thảo Nguyên Đá Đỏ', terrainStyle: 'canyon', scaleClass: 'grand', isCave: false,
     width: 7200, height: 6600, targetPop: 54, subBiomes: ['Thảo Nguyên Đỏ', 'Hẻm Đá', 'Đấu Trường Cổ'],
-    mapPos: { x: 0.16, y: 0.58 },
-    neighbors: { north: 'charred_canyon', south: 'steel_ruins', east: 'camp', west: null },
+    mapPos: { x: 0.24, y: 0.57 },
+    neighbors: { north: 'charred_canyon', south: 'steel_ruins', east: 'camp', west: 'red_canyon' },
     bg: '#b86c39', bgAlt: '#9e592d', ditherA: '#cf7f46', ditherB: '#854923', pathColor: '#d9a870', waterColor: '#2596b8',
     flora: ['autumn', 'sakura', 'pine'], elementBias: 'fire', recommendedLv: 20, wildLvMin: 60, wildLvMax: 180,
     structures: [
@@ -175,8 +175,8 @@ window.KNG.ZONES = {
   },
   rocky_mountains: {
     id: 'rocky_mountains', code: 'Z5', name: 'Dãy Núi Đá Hiểm Trở', terrainStyle: 'mountain', scaleClass: 'grand', isCave: false,
-    width: 6800, height: 5400, targetPop: 44, subBiomes: ['Đèo Đá Tây', 'Hầm Mỏ Trung Tâm', 'Sườn Đỉnh Đông'],
-    mapPos: { x: 0.46, y: 0.22 },
+    width: 6800, height: 6000, targetPop: 48, subBiomes: ['Đèo Đá Tây', 'Hầm Mỏ Trung Tâm', 'Sườn Đỉnh Đông'],
+    mapPos: { x: 0.48, y: 0.21 },
     neighbors: { north: 'sky_islands', south: 'forest', east: 'frost_foothills', west: 'volcano_ash' },
     bg: '#7d838c', bgAlt: '#6c727a', ditherA: '#9298a1', ditherB: '#595e66', pathColor: '#b5afa2', waterColor: '#2c8db0',
     flora: ['pine', 'autumn'], elementBias: 'lightning', weatherBias: 'storm', recommendedLv: 28, wildLvMin: 60, wildLvMax: 180,
@@ -192,8 +192,8 @@ window.KNG.ZONES = {
   },
   beach: {
     id: 'beach', code: 'Z6', name: 'Bờ Biển Cát Vàng', terrainStyle: 'beach', scaleClass: 'grand', isOcean: true, canDive: true, isCave: false,
-    width: 6800, height: 5000, targetPop: 42, subBiomes: ['Bãi Cát Vàng', 'Rặng Dừa', 'Mũi Đá Biển'],
-    mapPos: { x: 0.46, y: 0.80 },
+    width: 6800, height: 5800, targetPop: 46, subBiomes: ['Bãi Cát Vàng', 'Rặng Dừa', 'Mũi Đá Biển'],
+    mapPos: { x: 0.48, y: 0.79 },
     neighbors: { north: 'coastal_meadow', south: 'deep_ocean', east: 'tropical_islands', west: 'steel_ruins' },
     bg: '#e6cf95', bgAlt: '#d6be82', ditherA: '#f2dea8', ditherB: '#c4ab70', pathColor: '#f5e8c4', waterColor: '#1d9bc2',
     flora: ['palm', 'bamboo'], weatherBias: 'rain', recommendedLv: 10, wildLvMin: 5, wildLvMax: 80,
@@ -207,9 +207,9 @@ window.KNG.ZONES = {
   },
   tropical_islands: {
     id: 'tropical_islands', code: 'Z7', name: 'Quần Đảo Nhiệt Đới', terrainStyle: 'archipelago', scaleClass: 'grand', isOcean: true, canDive: true, isCave: false,
-    width: 6600, height: 5600, targetPop: 44, subBiomes: ['Đảo San Hô', 'Vịnh Lặng', 'Đảo Bão'],
-    mapPos: { x: 0.80, y: 0.80 },
-    neighbors: { north: 'fresh_valley', south: null, east: null, west: 'beach' },
+    width: 6600, height: 6000, targetPop: 46, subBiomes: ['Đảo San Hô', 'Vịnh Lặng', 'Đảo Bão'],
+    mapPos: { x: 0.74, y: 0.79 },
+    neighbors: { north: 'fresh_valley', south: null, east: 'coral_coast', west: 'beach' },
     bg: '#1c8db8', bgAlt: '#177da3', ditherA: '#28a3cf', ditherB: '#136b8c', pathColor: '#ebd498', waterColor: '#126e94',
     flora: ['palm', 'sakura'], elementBias: 'lightning', weatherBias: 'storm', recommendedLv: 22, wildLvMin: 60, wildLvMax: 180,
     structures: [
@@ -225,8 +225,8 @@ window.KNG.ZONES = {
   deep_ocean: {
     id: 'deep_ocean', code: 'Z8', name: 'Vùng Biển Sâu Thẳm', terrainStyle: 'ocean', scaleClass: 'grand', isOcean: true, canDive: true, isCave: false,
     width: 7400, height: 6800, targetPop: 52, subBiomes: ['Thềm San Hô', 'Biển Sâu', 'Vực Thẳm'],
-    mapPos: { x: 0.46, y: 0.93 },
-    neighbors: { north: 'beach', south: null, east: null, west: null },
+    mapPos: { x: 0.48, y: 0.92 },
+    neighbors: { north: 'beach', south: null, east: 'abyssal_ocean', west: null },
     bg: '#10496b', bgAlt: '#0c3a57', ditherA: '#175a82', ditherB: '#082c42', pathColor: '#257091', waterColor: '#09344f',
     flora: ['rock'], elementBias: 'ice', weatherBias: 'storm', recommendedLv: 38, wildLvMin: 180, wildLvMax: 300,
     structures: [
@@ -239,7 +239,7 @@ window.KNG.ZONES = {
   snow_peaks: {
     id: 'snow_peaks', code: 'Z9', name: 'Đỉnh Tuyết Vĩnh Cửu', terrainStyle: 'snow', scaleClass: 'grand', isCave: false,
     width: 6800, height: 6800, targetPop: 50, subBiomes: ['Rừng Thông Tuyết', 'Sườn Đèo Băng', 'Đỉnh Băng Giá'],
-    mapPos: { x: 0.80, y: 0.22 },
+    mapPos: { x: 0.74, y: 0.21 },
     neighbors: { north: null, south: 'swamp', east: null, west: 'frost_foothills' },
     bg: '#bdd9ed', bgAlt: '#a8cbe3', ditherA: '#d9ecf7', ditherB: '#90b6d1', pathColor: '#e8f4fc', waterColor: '#2f82b8',
     flora: ['pine', 'sakura'], elementBias: 'ice', weatherBias: 'blizzard', recommendedLv: 36, wildLvMin: 180, wildLvMax: 300,
@@ -255,8 +255,8 @@ window.KNG.ZONES = {
   volcano_ash: {
     id: 'volcano_ash', code: 'Z10', name: 'Vùng Núi Lửa Tro Tàn', terrainStyle: 'volcano', scaleClass: 'grand', isCave: false,
     width: 6600, height: 6200, targetPop: 44, subBiomes: ['Vành Đai Tro', 'Sông Dung Nham', 'Miệng Núi Lửa'],
-    mapPos: { x: 0.16, y: 0.22 },
-    neighbors: { north: null, south: 'charred_canyon', east: 'rocky_mountains', west: null },
+    mapPos: { x: 0.24, y: 0.21 },
+    neighbors: { north: null, south: 'charred_canyon', east: 'rocky_mountains', west: 'sun_desert' },
     bg: '#4d3733', bgAlt: '#3e2b28', ditherA: '#634742', ditherB: '#2e1f1d', pathColor: '#73544b', waterColor: '#e04f16', isLava: true,
     flora: ['sulfur', 'autumn'], elementBias: 'fire', weatherBias: 'ash', recommendedLv: 46, wildLvMin: 180, wildLvMax: 300,
     structures: [
@@ -269,7 +269,7 @@ window.KNG.ZONES = {
   steel_ruins: {
     id: 'steel_ruins', code: 'Z11', name: 'Tàn Tích Kỷ Nguyên Thép', terrainStyle: 'ruins', scaleClass: 'grand', isCave: false,
     width: 7600, height: 7000, targetPop: 56, subBiomes: ['Bãi Phế Liệu', 'Vành Đai Lò Phản Ứng', 'Tàn Tích Cổ'],
-    mapPos: { x: 0.16, y: 0.78 },
+    mapPos: { x: 0.24, y: 0.79 },
     neighbors: { north: 'redwood_steppe', south: null, east: 'beach', west: null },
     bg: '#4b5769', bgAlt: '#3f4959', ditherA: '#5f6f85', ditherB: '#323a47', pathColor: '#7a8ba3', waterColor: '#1d6f8a',
     flora: ['alloy', 'autumn'], elementBias: 'lightning', weatherBias: 'storm', recommendedLv: 58, wildLvMin: 180, wildLvMax: 300,
@@ -285,8 +285,8 @@ window.KNG.ZONES = {
   },
   sky_islands: {
     id: 'sky_islands', code: 'SKY', name: 'Quần Đảo Bay Thiên Không', terrainStyle: 'sky', scaleClass: 'grand', isSky: true, isCave: false,
-    width: 6400, height: 5800, targetPop: 42, subBiomes: ['Đảo Mây Đông', 'Đài Thiên Văn', 'Đỉnh Sét Tây'],
-    mapPos: { x: 0.46, y: 0.07 },
+    width: 6400, height: 6000, targetPop: 44, subBiomes: ['Đảo Mây Đông', 'Đài Thiên Văn', 'Đỉnh Sét Tây'],
+    mapPos: { x: 0.48, y: 0.07 },
     neighbors: { north: null, south: 'rocky_mountains', east: null, west: null },
     bg: '#4b8fe2', bgAlt: '#3b7acc', ditherA: '#64a5f2', ditherB: '#2d68bd', pathColor: '#f2e4c4', waterColor: '#8ec8ff',
     flora: ['sakura', 'willow'], elementBias: 'lightning', weatherBias: 'storm', recommendedLv: 50, wildLvMin: 180, wildLvMax: 300,
@@ -298,13 +298,112 @@ window.KNG.ZONES = {
     portals: [],
     creatures: ['pteranodon', 'argentavis', 'quetzal', 'fire_drake', 'ice_wyvern', 'cyber_ptera', 'recon_drone']
   },
-  // 6 Underground Caves
-  cave_moss: { id: 'cave_moss', code: 'C1', name: 'Hang Rêu Cổ', terrainStyle: 'cave', isCave: true, width: 1400, height: 1100, targetPop: 10, mapPos: { x: 0.61, y: 0.36 }, bg: '#332e27', bgAlt: '#29251f', ditherA: '#423c32', ditherB: '#1f1c18', pathColor: '#6b5e4d', waterColor: '#246f80', flora: [], elementBias: 'poison', recommendedLv: 16, wildLvMin: 180, wildLvMax: 300, portals: [{ x: 600, y: 950, target: 'forest', tx: 4960, ty: 2360, label: 'Rời Hang Rêu Cổ' }], creatures: ['swamp_spider', 'compy', 'emperor_scorp'] },
-  cave_poison: { id: 'cave_poison', code: 'C2', name: 'Hang Độc Chướng', terrainStyle: 'cave', isCave: true, width: 1400, height: 1100, targetPop: 10, mapPos: { x: 0.92, y: 0.40 }, bg: '#253328', bgAlt: '#1e2920', ditherA: '#314536', ditherB: '#161f18', pathColor: '#526b54', waterColor: '#3d8f4f', flora: [], elementBias: 'poison', recommendedLv: 28, wildLvMin: 180, wildLvMax: 300, portals: [{ x: 600, y: 950, target: 'swamp', tx: 4650, ty: 4020, label: 'Rời Hang Độc Chướng' }], creatures: ['swamp_spider', 'emperor_scorp', 'giant_frog'] },
-  cave_mountain: { id: 'cave_mountain', code: 'C3', name: 'Hang Khoáng Sản', terrainStyle: 'cave', isCave: true, width: 1400, height: 1100, targetPop: 10, mapPos: { x: 0.34, y: 0.14 }, bg: '#3d3c3a', bgAlt: '#302f2d', ditherA: '#4f4e4b', ditherB: '#242322', pathColor: '#7a756c', waterColor: '#287a94', flora: ['alloy'], recommendedLv: 32, wildLvMin: 180, wildLvMax: 300, portals: [{ x: 560, y: 881, target: 'rocky_mountains', tx: 5100, ty: 3520, label: 'Rời Hang Khoáng Sản' }], creatures: ['cave_bear', 'ankylosaurus', 'emperor_scorp'] },
-  cave_coral: { id: 'cave_coral', code: 'C4', name: 'Hang San Hô', terrainStyle: 'cave', isCave: true, width: 1400, height: 1100, targetPop: 10, mapPos: { x: 0.92, y: 0.82 }, bg: '#1b4759', bgAlt: '#153947', ditherA: '#245d73', ditherB: '#0f2b36', pathColor: '#4fa3b8', waterColor: '#136b8c', flora: [], elementBias: 'ice', recommendedLv: 30, wildLvMin: 180, wildLvMax: 300, portals: [{ x: 600, y: 950, target: 'tropical_islands', tx: 4850, ty: 2220, label: 'Rời Hang San Hô' }], creatures: ['electric_ray', 'megalodon', 'giant_turtle'] },
-  cave_ice: { id: 'cave_ice', code: 'C5', name: 'Hang Băng Tâm', terrainStyle: 'cave', isCave: true, width: 1400, height: 1100, targetPop: 10, mapPos: { x: 0.92, y: 0.16 }, bg: '#233c52', bgAlt: '#1c3142', ditherA: '#2f4f6b', ditherB: '#152533', pathColor: '#6d9ab8', waterColor: '#1a6187', flora: [], elementBias: 'ice', recommendedLv: 40, wildLvMin: 180, wildLvMax: 300, portals: [{ x: 600, y: 950, target: 'snow_peaks', tx: 4880, ty: 2080, label: 'Rời Hang Băng Tâm' }], creatures: ['cave_bear', 'mammoth', 'woolly_rhino'] },
-  cave_core: { id: 'cave_core', code: 'C6', name: 'Hầm Lõi Thép', terrainStyle: 'cave', isCave: true, width: 1400, height: 1100, targetPop: 10, mapPos: { x: 0.06, y: 0.84 }, bg: '#1b2838', bgAlt: '#141e2b', ditherA: '#273a52', ditherB: '#0f1721', pathColor: '#3c536e', waterColor: '#115d78', flora: ['alloy'], elementBias: 'lightning', recommendedLv: 62, wildLvMin: 180, wildLvMax: 300, portals: [{ x: 600, y: 950, target: 'steel_ruins', tx: 5620, ty: 3240, label: 'Rời Hầm Lõi Thép' }], creatures: ['chrono_raptor', 'aether_trike', 'aether_rex', 'mecha_stego'] }
+  // === v2.4.1: 5 ĐẠI KHU MỞ RỘNG (Z12–Z16) ===
+  coral_coast: {
+    id: 'coral_coast', code: 'Z12', name: 'Bờ Biển San Hô', terrainStyle: 'coral_coast', scaleClass: 'grand', isOcean: true, canDive: true, hasFish: true, isCave: false,
+    width: 6200, height: 6000, targetPop: 44, subBiomes: ['Bãi Cát Trắng', 'Rạn San Hô Nông', 'Vịnh Vỏ Sò Cổ'],
+    mapPos: { x: 0.89, y: 0.79 },
+    neighbors: { north: 'great_river', south: 'abyssal_ocean', east: null, west: 'tropical_islands' },
+    bg: '#f0e2be', bgAlt: '#dfcf9f', ditherA: '#faf0d4', ditherB: '#cbb682', pathColor: '#f7efd7', waterColor: '#1fb6cf',
+    flora: ['palm', 'bamboo'], weatherBias: 'rain', recommendedLv: 16, wildLvMin: 15, wildLvMax: 120,
+    desc: 'Bờ biển cát trắng rộng lớn với vũng san hô ngọc lam, rong biển rực rỡ và vỏ sò Ammonite cổ đại.',
+    structures: [
+      { type: 'waypoint', x: 2400, y: 1700, label: 'Trụ Tín Hiệu Bờ San Hô', interact: 'waypoint', wpId: 'wp_coral_coast' }
+    ],
+    portals: [],
+    creatures: ['dodo', 'giant_turtle', 'pteranodon', 'sarco', 'coelacanth', 'megalodon', 'electric_ray', 'parasaur']
+  },
+  great_river: {
+    id: 'great_river', code: 'Z13', name: 'Thung Lũng Sông Cổ', terrainStyle: 'river', scaleClass: 'grand', hasFish: true, canDive: true, isCave: false,
+    width: 6200, height: 6000, targetPop: 46, subBiomes: ['Bãi Bồi Sỏi', 'Dòng Sông Lớn', 'Rừng Đước Cổ'],
+    mapPos: { x: 0.89, y: 0.57 },
+    neighbors: { north: null, south: 'coral_coast', east: null, west: 'fresh_valley' },
+    bg: '#4b9c56', bgAlt: '#3f8749', ditherA: '#5eb568', ditherB: '#316e3a', pathColor: '#d1b57d', waterColor: '#1ea3bf',
+    flora: ['willow', 'bamboo', 'pine'], weatherBias: 'rain', recommendedLv: 18, wildLvMin: 20, wildLvMax: 150,
+    desc: 'Dòng sông cổ rộng lớn uốn lượn cắt ngang rừng rậm và bãi bồi cát sỏi — thiên đường của Spinosaurus & Therizinosaurus.',
+    structures: [
+      { type: 'waypoint', x: 2400, y: 1800, label: 'Trụ Tín Hiệu Sông Cổ', interact: 'waypoint', wpId: 'wp_great_river' }
+    ],
+    portals: [],
+    creatures: ['spinosaurus', 'sarco', 'parasaur', 'triceratops', 'therizinosaurus', 'coelacanth', 'giant_beaver', 'giant_frog', 'brontosaurus']
+  },
+  abyssal_ocean: {
+    id: 'abyssal_ocean', code: 'Z14', name: 'Đại Dương Sâu Thẳm', terrainStyle: 'abyssal_ocean', scaleClass: 'grand', isOcean: true, canDive: true, hasFish: true, isCave: false,
+    width: 6400, height: 6200, targetPop: 48, subBiomes: ['Đảo Đá Nổi', 'Rãnh Vực Sâu', 'Nghĩa Địa Thủy Quái'],
+    mapPos: { x: 0.89, y: 0.92 },
+    neighbors: { north: 'coral_coast', south: null, east: null, west: 'deep_ocean' },
+    bg: '#0d3f5e', bgAlt: '#092e47', ditherA: '#135178', ditherB: '#062033', pathColor: '#257091', waterColor: '#072a42',
+    flora: ['rock'], elementBias: 'ice', weatherBias: 'storm', recommendedLv: 44, wildLvMin: 180, wildLvMax: 340,
+    desc: 'Vùng biển khơi mênh mông với các đảo đá cô độc, rãnh vực thẳm và hóa thạch thủy quái khổng lồ.',
+    structures: [
+      { type: 'waypoint', x: 2600, y: 1900, label: 'Phao Đảo Đá Đại Dương', interact: 'waypoint', wpId: 'wp_abyssal_ocean' }
+    ],
+    portals: [
+      { x: 4300, y: 2100, target: 'cave_abyss', tx: 1100, ty: 1520, label: 'Hang Biển Ngầm', cave: true }
+    ],
+    creatures: ['mosasaurus', 'megalodon', 'plesiosaur', 'tusoteuthis', 'coelacanth', 'electric_ray', 'roc', 'mecha_megalodon']
+  },
+  sun_desert: {
+    id: 'sun_desert', code: 'Z15', name: 'Biển Cát Sa Mạc', terrainStyle: 'desert', scaleClass: 'grand', isCave: false,
+    width: 6400, height: 6000, targetPop: 44, subBiomes: ['Cồn Cát Vàng', 'Ốc Đảo Xanh', 'Nghĩa Địa Hóa Thạch'],
+    mapPos: { x: 0.09, y: 0.21 },
+    neighbors: { north: null, south: 'red_canyon', east: 'volcano_ash', west: null },
+    bg: '#e3be76', bgAlt: '#cfa860', ditherA: '#f2d394', ditherB: '#b8924d', pathColor: '#f5dfa8', waterColor: '#29a8b8',
+    flora: ['palm'], elementBias: 'fire', recommendedLv: 34, wildLvMin: 90, wildLvMax: 260,
+    desc: 'Biển cát mênh mông rải rác xương rồng, ốc đảo hiếm và nghĩa địa hóa thạch cổ — nơi cư ngụ của Roc, Phoenix & Cerberus.',
+    structures: [
+      { type: 'waypoint', x: 3200, y: 2800, label: 'Trụ Tín Hiệu Sa Mạc', interact: 'waypoint', wpId: 'wp_sun_desert' }
+    ],
+    portals: [],
+    creatures: ['ankylosaurus', 'doedicurus', 'carno', 'raptor', 'emperor_scorp', 'terror_bird', 'roc', 'phoenix', 'cerberus', 'magma_wyvern']
+  },
+  red_canyon: {
+    id: 'red_canyon', code: 'Z16', name: 'Hẻm Núi Đá Đỏ', terrainStyle: 'red_canyon', scaleClass: 'grand', isCave: false,
+    width: 6400, height: 6200, targetPop: 48, subBiomes: ['Vách Đá Tầng', 'Đỉnh Rồng Lửa', 'Thung Lũng Tinh Thể'],
+    mapPos: { x: 0.09, y: 0.57 },
+    neighbors: { north: 'sun_desert', south: null, east: 'redwood_steppe', west: null },
+    bg: '#b55c38', bgAlt: '#964a2b', ditherA: '#cc6f47', ditherB: '#783820', pathColor: '#d99e6c', waterColor: '#268fa8',
+    flora: ['autumn', 'pine'], elementBias: 'fire', recommendedLv: 38, wildLvMin: 120, wildLvMax: 300,
+    desc: 'Hẻm núi đá đỏ dựng đứng cao chót vót, giàu kim loại & tinh thể — lãnh địa của Griffin, Rock Drake, Crystal Drake & Giganotosaurus.',
+    structures: [
+      { type: 'waypoint', x: 2800, y: 3100, label: 'Trụ Tín Hiệu Hẻm Đá Đỏ', interact: 'waypoint', wpId: 'wp_red_canyon' }
+    ],
+    portals: [
+      { x: 4200, y: 2200, target: 'cave_crystal', tx: 1100, ty: 1520, label: 'Hang Tinh Thể Ngầm', cave: true }
+    ],
+    creatures: ['griffin', 'rock_drake', 'crystal_drake', 'allosaurus', 'trex', 'brachiosaurus', 'giganotosaurus', 'ankylosaurus', 'doedicurus', 'argentavis']
+  },
+  // 8 Underground Caves (6 legacy + 2 new v2.4.1)
+  cave_moss: { id: 'cave_moss', code: 'C1', name: 'Hang Rêu Cổ', terrainStyle: 'cave', isCave: true, width: 1400, height: 1100, targetPop: 10, mapPos: { x: 0.60, y: 0.35 }, bg: '#332e27', bgAlt: '#29251f', ditherA: '#423c32', ditherB: '#1f1c18', pathColor: '#6b5e4d', waterColor: '#246f80', flora: [], elementBias: 'poison', recommendedLv: 16, wildLvMin: 180, wildLvMax: 300, portals: [{ x: 600, y: 950, target: 'forest', tx: 4960, ty: 2360, label: 'Rời Hang Rêu Cổ' }], creatures: ['swamp_spider', 'compy', 'emperor_scorp'] },
+  cave_poison: { id: 'cave_poison', code: 'C2', name: 'Hang Độc Chướng', terrainStyle: 'cave', isCave: true, width: 1400, height: 1100, targetPop: 10, mapPos: { x: 0.87, y: 0.37 }, bg: '#253328', bgAlt: '#1e2920', ditherA: '#314536', ditherB: '#161f18', pathColor: '#526b54', waterColor: '#3d8f4f', flora: [], elementBias: 'poison', recommendedLv: 28, wildLvMin: 180, wildLvMax: 300, portals: [{ x: 600, y: 950, target: 'swamp', tx: 4650, ty: 4020, label: 'Rời Hang Độc Chướng' }], creatures: ['swamp_spider', 'emperor_scorp', 'giant_frog'] },
+  cave_mountain: { id: 'cave_mountain', code: 'C3', name: 'Hang Khoáng Sản', terrainStyle: 'cave', isCave: true, width: 1400, height: 1100, targetPop: 10, mapPos: { x: 0.36, y: 0.14 }, bg: '#3d3c3a', bgAlt: '#302f2d', ditherA: '#4f4e4b', ditherB: '#242322', pathColor: '#7a756c', waterColor: '#287a94', flora: ['alloy'], recommendedLv: 32, wildLvMin: 180, wildLvMax: 300, portals: [{ x: 560, y: 881, target: 'rocky_mountains', tx: 5100, ty: 3520, label: 'Rời Hang Khoáng Sản' }], creatures: ['cave_bear', 'ankylosaurus', 'emperor_scorp'] },
+  cave_coral: { id: 'cave_coral', code: 'C4', name: 'Hang San Hô', terrainStyle: 'cave', isCave: true, width: 1400, height: 1100, targetPop: 10, mapPos: { x: 0.62, y: 0.75 }, bg: '#1b4759', bgAlt: '#153947', ditherA: '#245d73', ditherB: '#0f2b36', pathColor: '#4fa3b8', waterColor: '#136b8c', flora: [], elementBias: 'ice', recommendedLv: 30, wildLvMin: 180, wildLvMax: 300, portals: [{ x: 600, y: 950, target: 'tropical_islands', tx: 4850, ty: 2220, label: 'Rời Hang San Hô' }], creatures: ['electric_ray', 'megalodon', 'giant_turtle'] },
+  cave_ice: { id: 'cave_ice', code: 'C5', name: 'Hang Băng Tâm', terrainStyle: 'cave', isCave: true, width: 1400, height: 1100, targetPop: 10, mapPos: { x: 0.87, y: 0.15 }, bg: '#233c52', bgAlt: '#1c3142', ditherA: '#2f4f6b', ditherB: '#152533', pathColor: '#6d9ab8', waterColor: '#1a6187', flora: [], elementBias: 'ice', recommendedLv: 40, wildLvMin: 180, wildLvMax: 300, portals: [{ x: 600, y: 950, target: 'snow_peaks', tx: 4880, ty: 2080, label: 'Rời Hang Băng Tâm' }], creatures: ['cave_bear', 'mammoth', 'woolly_rhino'] },
+  cave_core: { id: 'cave_core', code: 'C6', name: 'Hầm Lõi Thép', terrainStyle: 'cave', isCave: true, width: 1400, height: 1100, targetPop: 10, mapPos: { x: 0.10, y: 0.85 }, bg: '#1b2838', bgAlt: '#141e2b', ditherA: '#273a52', ditherB: '#0f1721', pathColor: '#3c536e', waterColor: '#115d78', flora: ['alloy'], elementBias: 'lightning', recommendedLv: 62, wildLvMin: 180, wildLvMax: 300, portals: [{ x: 600, y: 950, target: 'steel_ruins', tx: 5620, ty: 3240, label: 'Rời Hầm Lõi Thép' }], creatures: ['chrono_raptor', 'aether_trike', 'aether_rex', 'mecha_stego'] },
+  cave_crystal: {
+    id: 'cave_crystal', code: 'C7', name: 'Hang Tinh Thể Ngầm', terrainStyle: 'cave_crystal', isCave: true,
+    width: 2200, height: 1800, targetPop: 14, mapPos: { x: 0.06, y: 0.39 },
+    bg: '#23203d', bgAlt: '#1b1830', ditherA: '#322d57', ditherB: '#131124', pathColor: '#564e85', waterColor: '#2a85b8',
+    flora: ['alloy'], elementBias: 'lightning', recommendedLv: 42, wildLvMin: 180, wildLvMax: 340,
+    desc: 'Hang tinh thể khổng lồ nhiều ngách với cụm pha lê xanh tím phát sáng và suối ngầm trong vắt.',
+    structures: [
+      { type: 'waypoint', x: 1100, y: 920, label: 'Trụ Tín Hiệu Hang Tinh Thể', interact: 'waypoint', wpId: 'wp_cave_crystal' }
+    ],
+    portals: [{ x: 1100, y: 1580, target: 'red_canyon', tx: 4200, ty: 2340, label: 'Rời Hang Tinh Thể Ngầm' }],
+    creatures: ['crystal_drake', 'rock_drake', 'swamp_spider', 'emperor_scorp', 'cave_bear', 'dilo']
+  },
+  cave_abyss: {
+    id: 'cave_abyss', code: 'C8', name: 'Hang Biển Ngầm', terrainStyle: 'cave_abyss', isCave: true, canDive: true, hasFish: true,
+    width: 2200, height: 1800, targetPop: 14, mapPos: { x: 0.68, y: 0.92 },
+    bg: '#10354a', bgAlt: '#0c2738', ditherA: '#174863', ditherB: '#081b26', pathColor: '#3a7b94', waterColor: '#0b4f6e',
+    flora: [], elementBias: 'ice', recommendedLv: 46, wildLvMin: 190, wildLvMax: 360,
+    desc: 'Hang đá ven đại dương ngập nước sâu với rong biển phát quang và kho báu thủy quái cổ đại.',
+    structures: [
+      { type: 'waypoint', x: 1100, y: 1320, label: 'Trụ Tín Hiệu Hang Biển Ngầm', interact: 'waypoint', wpId: 'wp_cave_abyss' }
+    ],
+    portals: [{ x: 1100, y: 1580, target: 'abyssal_ocean', tx: 4300, ty: 2240, label: 'Rời Hang Biển Ngầm' }],
+    creatures: ['mosasaurus', 'megalodon', 'plesiosaur', 'sarco', 'coelacanth', 'electric_ray', 'tusoteuthis']
+  }
 };
 
 window.KNG.CHEST_SPAWNS = [
@@ -324,7 +423,15 @@ window.KNG.CHEST_SPAWNS = [
   { zoneId: 'volcano_ash', x: 4400, y: 4400, tier: 'gold', seal: 'seal_hoa', tribute: 1 },
   { zoneId: 'steel_ruins', x: 2250, y: 1920, tier: 'gold', seal: 'seal_hoa', tribute: 2 },
   { zoneId: 'cave_core', x: 700, y: 240, tier: 'gold', seal: 'seal_nham', tribute: 2 },
-  { zoneId: 'sky_islands', x: 3200, y: 1550, tier: 'gold', seal: 'seal_bang', tribute: 2 }
+  { id: 'sky_islands_c', zoneId: 'sky_islands', x: 3200, y: 1550, tier: 'gold', seal: 'seal_bang', tribute: 2 },
+  // v2.4.1 New Zones Chests
+  { zoneId: 'coral_coast', x: 2000, y: 1600, tier: 'silver', seal: 'seal_hai', tribute: 1 },
+  { zoneId: 'great_river', x: 2700, y: 1700, tier: 'silver', seal: 'seal_moc', tribute: 1 },
+  { zoneId: 'abyssal_ocean', x: 2500, y: 1800, tier: 'gold', seal: 'seal_hai', tribute: 2 },
+  { zoneId: 'sun_desert', x: 3600, y: 2600, tier: 'gold', seal: 'seal_hoa', tribute: 1 },
+  { zoneId: 'red_canyon', x: 3100, y: 2900, tier: 'gold', seal: 'seal_nham', tribute: 2 },
+  { zoneId: 'cave_crystal', x: 1100, y: 520, tier: 'gold', seal: 'seal_bang', tribute: 2 },
+  { zoneId: 'cave_abyss', x: 1100, y: 1220, tier: 'gold', seal: 'seal_hai', tribute: 2 }
 ];
 
 window.KNG.GIFTCODES = {
