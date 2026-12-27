@@ -1125,22 +1125,25 @@
 
     const spdPctVal = pet.spdPct || Math.round(100 + ((pet.arkLevelUps && pet.arkLevelUps.spd) || 0) * 1.2);
     const availPts = (pet.pendingPts || 0) + (pet.statPts || 0);
+    const babyMatPct = pet.isBaby ? Math.max(5, Math.min(99, Math.round((pet.maturation || 0) * 100))) : 100;
+    const hpTip = pet.isBaby ? `Máu: ${hpCur}/${hpMax} (Trưởng thành: ${Math.round(pet.adultMaxHp || hpMax)} • ${babyMatPct}%)` : '';
+    const fdTip = pet.isBaby ? `Thức ăn: ${fdCur}/${fdMax} (Trưởng thành: ${Math.round(pet.adultMaxFood || fdMax)} • ${babyMatPct}%)` : '';
     const rows = [
-      ['pet_hp', 'hp', '❤️', 'Sinh Lực', `${hpCur}/${hpMax}`, Math.min(100, Math.round(hpCur / hpMax * 100)), pv('hp')],
-      ['pet_sta', 'sta', '⚡', 'Thể Lực', `${staCur}/${staMax}`, Math.min(100, Math.round(staCur / staMax * 100)), pv('sta')],
-      ['pet_oxy', 'oxy', '🫧', 'Oxy', isAqua ? '∞ Thủy Sinh' : `${oxyCur}/${oxyMax}`, isAqua ? 100 : Math.min(100, Math.round(oxyCur / oxyMax * 100)), ''],
-      ['pet_food', 'food', dIcon, 'Độ No', `${fdCur}/${fdMax}`, Math.min(100, Math.round(fdCur / fdMax * 100)), ''],
-      ['pet_weight', 'weight', '⚖️', 'Cân Nặng', `${curW}/${wMax} kg`, Math.min(100, Math.round(curW / wMax * 100)), pv('weight')],
-      ['pet_atk', 'atk', '⚔️', 'Sát Thương', `${pet.atk || 10} ST`, Math.min(100, Math.round((pet.atk || 10) / 3)), pv('atk')],
-      ['pet_spd', 'spd', '🏃', 'Tốc Chạy', `${spdPctVal}%`, Math.min(100, Math.round((spdPctVal / 190) * 100)), pv('spd')],
-      ['pet_torpor', null, '😴', 'Độ Choáng', `${tpCur}/${tpMax}`, Math.min(100, Math.round(tpCur / tpMax * 100)), '']
+      ['pet_hp', 'hp', '❤️', 'Sinh Lực', `${hpCur}/${hpMax}`, Math.min(100, Math.round(hpCur / hpMax * 100)), pv('hp'), hpTip],
+      ['pet_sta', 'sta', '⚡', 'Thể Lực', `${staCur}/${staMax}`, Math.min(100, Math.round(staCur / staMax * 100)), pv('sta'), ''],
+      ['pet_oxy', 'oxy', '🫧', 'Oxy', isAqua ? '∞ Thủy Sinh' : `${oxyCur}/${oxyMax}`, isAqua ? 100 : Math.min(100, Math.round(oxyCur / oxyMax * 100)), '', ''],
+      ['pet_food', 'food', dIcon, 'Độ No', `${fdCur}/${fdMax}`, Math.min(100, Math.round(fdCur / fdMax * 100)), '', fdTip],
+      ['pet_weight', 'weight', '⚖️', 'Cân Nặng', `${curW}/${wMax} kg`, Math.min(100, Math.round(curW / wMax * 100)), pv('weight'), ''],
+      ['pet_atk', 'atk', '⚔️', 'Sát Thương', `${pet.atk || 10} ST`, Math.min(100, Math.round((pet.atk || 10) / 3)), pv('atk'), ''],
+      ['pet_spd', 'spd', '🏃', 'Tốc Chạy', `${spdPctVal}%`, Math.min(100, Math.round((spdPctVal / 190) * 100)), pv('spd'), ''],
+      ['pet_torpor', null, '😴', 'Độ Choáng', `${tpCur}/${tpMax}`, Math.min(100, Math.round(tpCur / tpMax * 100)), '', '']
     ];
 
     return `<div class="ark-pet-live-stats">
       <div class="ark-pts-head"><span>🧬 Gốc: Lv.${baseLv} (+${domLv} luyện) • 💖 ${imp}%</span><b class="badge gold">${availPts} điểm</b></div>
       <div class="ark-xp-bar"><div class="xfill" data-live-fill="pet_xp" style="width:${expPct}%"></div><span data-live-stat="pet_xp">${expTxt}</span></div>
       <div class="ark-stats-list">
-        ${rows.map(([k, stKey, ic, lb, val, pct, prev]) => `<div class="ark-stat-row has-live-bar">
+        ${rows.map(([k, stKey, ic, lb, val, pct, prev, tip]) => `<div class="ark-stat-row has-live-bar"${tip ? ` title="${escHtml(tip)}"` : ''}>
           <div class="ark-stat-fill ${k.replace('pet_', '')}" data-live-fill="${k}" style="width:${pct}%"></div>
           <span class="st-lbl">${ic} ${lb}</span>
           <span class="st-val-group"><span class="st-val" data-live-stat="${k}">${val}</span>${prev ? `<span class="st-preview">${prev}</span>` : ''}</span>

@@ -85,12 +85,12 @@
     },
 
     updateAICombatTick(dt, creature, findNearestPreyFn, executeAttackHitFn) {
-      if (!creature || creature.hp <= 0 || creature.isUnconscious || creature.isMountedByPlayer) return;
+      if (!creature || creature.hp <= 0 || creature.isUnconscious || creature.sleeping || creature.hackable || creature.isSleeping || creature.isMountedByPlayer) return;
       this.sanitizeCreatureCombatState(creature);
       if (creature.attackCooldown > 0) creature.attackCooldown = Math.max(0, creature.attackCooldown - dt);
 
       let target = creature.combatTarget || creature.target;
-      if (target && (target.hp <= 0 || target.removed || target.isDead || target.dead)) {
+      if (target && (target.hp <= 0 || target.removed || target.isDead || target.dead || target.sleeping || target.hackable)) {
         target = creature.combatTarget = creature.target = null;
       }
 

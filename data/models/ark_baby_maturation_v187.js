@@ -326,27 +326,32 @@
   // ==========================================================================
   function captureAdultBaseline(pet, spec) {
     const sp = getSpec(spec || pet);
+    const curImpMult = 1 + 0.20 * (getImprintPct(pet) / 100);
+    const rawFoodFallback = Math.max(100, Math.round((pet.adultMaxFood || pet.baseMaxFood || (pet.postTameBase && pet.postTameBase.food) || pet.maxFood || 100) / curImpMult));
     if (!pet._arkAdultBase) {
       // Nếu thú mới tạo đang ở dạng trưởng thành gốc, chụp làm baseline 100% (chưa tính imprint hiện tại)
-      const curImpMult = 1 + 0.20 * (getImprintPct(pet) / 100);
-      const rawHp = Math.max(25, Math.round((pet.maxHp || sp.hp || 100) / curImpMult));
+      const rawHp = Math.max(25, Math.round((pet.adultMaxHp || pet.maxHp || sp.hp || 100) / curImpMult));
       const rawAtk = Math.max(4, Math.round((pet.atk || sp.atk || 12) / curImpMult));
       const rawWeight = Math.max(60, Math.round((pet.maxWeight || (140 + (sp.sizeTier || 2) * 140)) / curImpMult));
       const rawSpd = Math.max(50, Math.round((pet.spd || sp.spd || 100) / curImpMult));
       pet._arkAdultBase = {
         maxHp: rawHp,
+        maxFood: rawFoodFallback,
         atk: rawAtk,
         maxWeight: rawWeight,
         spd: rawSpd
       };
+    } else if (!pet._arkAdultBase.maxFood || pet._arkAdultBase.maxFood < 100) {
+      pet._arkAdultBase.maxFood = rawFoodFallback;
     }
     return pet._arkAdultBase;
   }
 
   /**
    * Đồng bộ chỉ số thực tế của thú theo:
-   * - maturation (tuyến tính 25% -> 100%; riêng túi đồ Baby 0-10% chỉ 15% -> 25%)
-   * - imprintPct (tăng tới +20% toàn bộ HP / ATK / Weight / Speed gốc)
+   * - maturation (trần maxHp/maxFood tuyến tính đúng theo % trưởng thành từ 5% -> 100% chuẩn ARK;
+   *   atk/weight tăng mượt 25% -> 100%, riêng túi đồ Baby 0-10% chỉ 15% -> 25%)
+   * - imprintPct (tăng tới +20% toàn bộ HP / Food / ATK / Weight / Speed gốc)
    * - Rider Imprint Buff (+30% ATK khi đúng chủ Imprint cưỡi lúc trưởng thành)
    */
   function syncPetStatsForMaturation(pet, spec, state) {
@@ -363,10 +368,12 @@
       ? 1.0
       : (m < 0.10 ? lerp(0.15, 0.25, m / 0.10) : (0.25 + 0.75 * m));
 
-    const prevMaxHp = Math.max(1, pet.maxHp || 1);
-    const hpRatio = clamp((pet.hp != null ? pet.hp : prevMaxHp) / prevMaxHp, 0, 1);
+    const adultFullHp = Math.max(20, Math.round(base.maxHp * impMult));
+    const adultFullFood = Math.max(100, Math.round(base.maxFood * impMult));
+    const matCapRatio = Math.max(0.05, Math.min(1.0, m));
+    const curCapHp = m >= 1.0 ? adultFullHp : Math.max(10, Math.round(adultFullHp * matCapRatio));
+    const curCapFood = m >= 1.0 ? adultFullFood : Math.max(10, Math.round(adultFullFood * matCapRatio));
 
-    const newMaxHp = Math.max(15, Math.round(base.maxHp * impMult * matStatFactor));
     const baseAtkWithMat = Math.max(2, Math.round(base.atk * impMult * matStatFactor));
     const newMaxWeight = Math.max(18, Math.round(base.maxWeight * impMult * weightFactor));
     const speedFactor = getMaturationSpeedFactor(m);
@@ -376,13 +383,13 @@
     const riderBuff = getRiderImprintBuff(pet, state);
     const finalAtk = riderBuff.active ? Math.round(baseAtkWithMat * riderBuff.atkMult) : baseAtkWithMat;
 
-    pet.maxHp = newMaxHp;
-    // Khi lớn lên, nâng HP hiện tại giữ tỷ lệ mượt (không tự hồi nếu đang bị thương nặng, không tụt dưới 1)
-    if (pet.hp > newMaxHp) {
-      pet.hp = newMaxHp;
-    } else if (newMaxHp > prevMaxHp && pet.hp > 0) {
-      pet.hp = Math.min(newMaxHp, Math.max(1, Math.round(pet.hp + (newMaxHp - prevMaxHp) * Math.max(0.5, hpRatio))));
-    }
+    pet.adultMaxHp = adultFullHp;
+    pet.adultMaxFood = adultFullFood;
+    pet.maxHp = curCapHp;
+    pet.maxFood = curCapFood;
+    // Kẹp cứng theo trần hiện tại (KHÔNG tự bơm đầy khi trần tăng — thú ăn thêm & hồi dần chuẩn ARK)
+    pet.hp = Math.min(pet.hp != null ? pet.hp : curCapHp, curCapHp);
+    pet.food = Math.min(pet.food != null ? pet.food : curCapFood, curCapFood);
 
     pet.atk = finalAtk;
     pet._arkBaseAtkNoRider = baseAtkWithMat;
@@ -743,7 +750,6 @@
         pet.combatStance = 'neutral';
       }
       syncPetStatsForMaturation(pet, sp, state);
-      pet.hp = pet.maxHp;
 
       spawnWorldHearts(state, pet.x, pet.y, 10, '#ffe066');
       spawnWorldFloater(state, pet.x, pet.y - 48, `👑 TRƯỞNG THÀNH 100%!`, '#7cffb2');
@@ -1149,6 +1155,10 @@
         <div class="ark-baby-bar-fill imp" data-live-fill="pet_imprint" style="width:${imp}%"></div>
         <span class="ark-baby-bar-txt" data-live-stat="pet_imprint">💗 Gắn kết Imprint: ${imp}%</span>
       </div>
+      <div class="ark-baby-caps" style="font-size:9.5px;color:#dbeafe;margin:3px 0;line-height:1.35">
+        <div data-live-baby="hp_cap">❤️ Máu: ${Math.round(pet.hp || 0)} / ${Math.round(pet.maxHp || 1)} (Trưởng thành: ${Math.round(pet.adultMaxHp || pet.maxHp || 1)} • ${Math.max(5, matPct)}%)</div>
+        <div data-live-baby="food_cap">🍖 Thức ăn: ${Math.round(pet.food || 0)} / ${Math.round(pet.maxFood || 1)} (Trưởng thành: ${Math.round(pet.adultMaxFood || pet.maxFood || 1)} • ${Math.max(5, matPct)}%)</div>
+      </div>
       <div class="ark-baby-care-row">
         <span class="ark-baby-care-status" data-live-baby="care">${careDesc}</span>
         <button type="button" class="pixel-btn ${req ? 'gold' : 'cyan'}" data-ark-baby-care="${pet.uid}" style="font-size:10px;padding:3px 7px;white-space:nowrap">${btnLabel}</button>
@@ -1176,7 +1186,12 @@
     const tImp = panel.querySelector('[data-live-stat="pet_imprint"]');
     const tStg = panel.querySelector('[data-live-baby="stage"]');
     const tCare = panel.querySelector('[data-live-baby="care"]');
+    const tHpCap = panel.querySelector('[data-live-baby="hp_cap"]');
+    const tFdCap = panel.querySelector('[data-live-baby="food_cap"]');
     const btn = panel.querySelector('[data-ark-baby-care]');
+
+    if (tHpCap) tHpCap.textContent = `❤️ Máu: ${Math.round(pet.hp || 0)} / ${Math.round(pet.maxHp || 1)} (Trưởng thành: ${Math.round(pet.adultMaxHp || pet.maxHp || 1)} • ${Math.max(5, matPct)}%)`;
+    if (tFdCap) tFdCap.textContent = `🍖 Thức ăn: ${Math.round(pet.food || 0)} / ${Math.round(pet.maxFood || 1)} (Trưởng thành: ${Math.round(pet.adultMaxFood || pet.maxFood || 1)} • ${Math.max(5, matPct)}%)`;
 
     if (fMat) fMat.style.width = matPct + '%';
     if (tMat) tMat.textContent = `🍼 Trưởng thành: ${matPct}%`;
@@ -1345,16 +1360,19 @@
       T.allocatePetStat = function patchedAllocatePetStat(pet, stat, amount) {
         const wasBaby = isImmatureBaby(pet);
         const beforeHp = pet ? pet.maxHp : 0;
+        const beforeFood = pet ? pet.maxFood : 0;
         const beforeAtk = pet ? pet.atk : 0;
         const beforeW = pet ? pet.maxWeight : 0;
         const beforeSpd = pet ? pet.spd : 0;
         const spent = origAlloc.apply(this, arguments);
         if (spent > 0 && pet && pet._arkAdultBase) {
           const m = getMaturation(pet);
+          const capRatio = Math.max(0.05, Math.min(1.0, m));
           const f = m >= 1.0 ? 1.0 : (0.25 + 0.75 * m);
           const wf = m >= 1.0 ? 1.0 : (m < 0.10 ? lerp(0.15, 0.25, m / 0.10) : (0.25 + 0.75 * m));
           const impM = 1 + 0.20 * (getImprintPct(pet) / 100);
-          if (stat === 'hp' && pet.maxHp > beforeHp) pet._arkAdultBase.maxHp += Math.round((pet.maxHp - beforeHp) / Math.max(0.15, f * impM));
+          if (stat === 'hp' && pet.maxHp > beforeHp) pet._arkAdultBase.maxHp += Math.round((pet.maxHp - beforeHp) / Math.max(0.05, capRatio * impM));
+          if (stat === 'food' && pet.maxFood > beforeFood) pet._arkAdultBase.maxFood += Math.round((pet.maxFood - beforeFood) / Math.max(0.05, capRatio * impM));
           if (stat === 'atk' && pet.atk > beforeAtk) pet._arkAdultBase.atk += Math.round((pet.atk - beforeAtk) / Math.max(0.15, f * impM));
           if (stat === 'weight' && pet.maxWeight > beforeW) pet._arkAdultBase.maxWeight += Math.round((pet.maxWeight - beforeW) / Math.max(0.15, wf * impM));
           const sf = getMaturationSpeedFactor(m);

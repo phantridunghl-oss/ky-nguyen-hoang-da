@@ -570,6 +570,7 @@
   // ==========================================================================
   function executeSpeciesSkill(state, pet, sp, aim, api, opts) {
     if (!state || !pet || !sp) return false;
+    if (pet.sleeping || pet.hackable || pet.isSleeping) return false;
     const def = SKILL_DEFS[sp.id];
     if (!def) return false;
     opts = opts || {};
@@ -916,6 +917,7 @@
 
   function tryCastMountedSkill(state, pet, sp, aim, api) {
     if (!state || !pet || !sp) return false;
+    if (pet.sleeping || pet.hackable || pet.isSleeping) return false;
     const def = SKILL_DEFS[sp.id];
     if (!def) return false;
     const now = (state && state.time) || 0;
@@ -939,6 +941,7 @@
 
   function tryCastAiSkill(state, pet, sp, target, api) {
     if (!state || !pet || !sp) return false;
+    if (pet.sleeping || pet.hackable || pet.isSleeping) return false;
     const def = SKILL_DEFS[sp.id];
     if (!def) return false;
     const now = (state && state.time) || 0;
@@ -950,7 +953,7 @@
       const injured = allies.some(a => (a.hp / Math.max(1, a.maxHp || 100)) < 0.80);
       if (!injured) return false;
     } else {
-      if (!target || target.dead) return false;
+      if (!target || target.dead || target.sleeping || target.hackable) return false;
       const dist = Math.hypot(target.x - pet.x, target.y - pet.y);
       if (dist > (def.range || 280)) return false;
     }

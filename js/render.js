@@ -3604,13 +3604,14 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
       ctx.fillStyle = '#7cffc4'; ctx.fillText('▼ TẬP KẾT', rp.x, cy - 18);
       ctx.restore();
     }
-    if (state.whistleTarget && state.whistleTarget.ref && !state.whistleTarget.ref.dead && state.whistleTarget.until > state.time) {
+    if (state.whistleTarget && state.whistleTarget.ref && !state.whistleTarget.ref.dead && !state.whistleTarget.ref.sleeping && !state.whistleTarget.ref.hackable && state.whistleTarget.until > state.time) {
       const wt = state.whistleTarget.ref;
       const dur = state.whistleTarget.maxDur || 2.0;
-      const rem = Math.max(0, Math.min(1, (state.whistleTarget.until - state.time) / dur));
+      const leftSec = Math.max(0, state.whistleTarget.until - state.time);
+      const rem = Math.max(0, Math.min(1, leftSec / dur));
       const rad = 26 + Math.sin(t * 14) * 5;
       ctx.save();
-      ctx.globalAlpha = Math.min(1, rem * 1.45);
+      ctx.globalAlpha = state.whistleTarget.locked ? Math.min(1, Math.max(0.18, leftSec / 1.5)) : Math.min(1, rem * 1.45);
       ctx.strokeStyle = '#ff4a4a';
       ctx.lineWidth = 2.6;
       ctx.beginPath(); ctx.arc(wt.x, wt.y - 14, rad, 0, Math.PI * 2); ctx.stroke();

@@ -48,7 +48,7 @@
   let selectedAltarDiff = 'beta', activeShopTab = 'buy', activeShopCat = 'mat', activeSellFilter = 'all', activeGuideTab = 'zones';
   let adminUnlocked = false, currentModal = null, gmTab = 'player';
   let statAllocMult = 1, showResetConfirm = false;
-  const GAME_VERSION = '2.5.2';
+  const GAME_VERSION = '2.5.4';
   window.KNG.getLiveState = () => state;
   const DEFAULT_WORLD_RATES = {
     exp: 1.0, harvest: 1.0, resourceRespawn: 1.0, smeltSpeed: 1.0, craftSpeed: 1.0, lootQuality: 1.0,
@@ -1396,6 +1396,7 @@
   }
 
   function fireCreatureSpecial(caster, spec, element, ang, opts) {
+    if (caster && (caster.sleeping || caster.hackable || caster.isSleeping)) return false;
     opts = opts || {};
     const spSkill = opts.overrideSkill || (window.KNG.getCreatureSpecial && window.KNG.getCreatureSpecial(spec, element));
     if (!spSkill) return false;
@@ -1592,6 +1593,8 @@
           floater(best.x, best.y - 44, `💤 +${tAdd} Gây Mê`, '#86efac');
           if (best.torpor >= (best.maxTorpor || 100) && !best.sleeping) {
             best.sleeping = true; best.torporFleeing = false; best.tameProg = best.tameProg || 0; best.tameEff = best.tameEff || 100;
+            clearSleepCombatState(best);
+            dropTargetsOnEntity(best);
             floater(best.x, best.y - 58, '😴 XỈU!', '#a5f3fc');
           } else {
             syncWildTorporFlee(best, origin);
@@ -1948,6 +1951,8 @@
       }
     }
     const deal = Math.max(8, Math.round(dmg || 24));
+    const prevCorpseHp = Math.max(1, corpse.corpseHp);
+    const hitFrac = Math.min(1, deal / prevCorpseHp);
     corpse.corpseHp = Math.max(0, corpse.corpseHp - deal);
     const w = getWeapon();
     const wId = (w && w.id) || '';
@@ -1982,12 +1987,11 @@
       if (isPick && isMeat) mult = 2;
       else if (isAxeOrBlade && isHidePart) mult = 2;
       else if (pet) mult = 2;
-      const take = Math.min(pool[k], Math.max(1, mult));
+      const take = corpse.corpseHp <= 0 ? pool[k] : Math.min(pool[k], Math.max(mult, Math.ceil(pool[k] * hitFrac)));
       pool[k] -= take;
       if (pool[k] <= 0) delete pool[k];
-      const bonusFromArk = (arkCorpseRes && arkCorpseRes.items && arkCorpseRes.items[k]) ? Math.max(0, Math.min(2, Math.round(arkCorpseRes.items[k] * 0.25))) : 0;
       const wHarvestRate = getWorldRates().harvest;
-      const give = Math.max(1, Math.round((((isPick && isMeat) || (isAxeOrBlade && isHidePart) ? Math.min(take + 1, take * 2) : take) + bonusFromArk) * wHarvestRate));
+      const give = Math.max(1, Math.round(take * wHarvestRate));
       if (pet) {
         if (window.KNG.Taming && window.KNG.Taming.addItemToPet) window.KNG.Taming.addItemToPet(pet, sp, k, give);
         else { pet.inv = pet.inv || {}; pet.inv[k] = (pet.inv[k] || 0) + give; }
@@ -2686,6 +2690,7 @@
   }
 
   function startAttackInput() {
+    if (state.whistleAim || isWhistleRadialOpen() || performance.now() < (state._suppressAttackUntil || 0)) return;
     if (state.equippedSnare && !state.mounted) {
       attackHold = true;
       state.snareCharging = true;
@@ -3311,11 +3316,32 @@
     }
   }
 
+  function clearSleepCombatState(e) {
+    if (!e) return;
+    e.aiTarget = null;
+    e.combatTarget = null;
+    e.target = null;
+    e.provoked = 0;
+    e.lungeT = 0;
+    e.attackT = 0;
+    e.chargeState = null;
+    e.windupT = 0;
+    e.castState = null;
+    e.vx = 0;
+    e.vy = 0;
+    e.moving = false;
+    e.torporFleeing = false;
+  }
+
   function dropTargetsOnEntity(ent) {
     if (!ent) return;
     (state.pets || []).forEach(pet => {
       if (pet.combatTarget === ent) pet.combatTarget = null;
+      if (pet.whistleTarget === ent) pet.whistleTarget = null;
+      if (pet.aiTarget && pet.aiTarget.ref === ent) pet.aiTarget = null;
+      if (pet.target === ent) pet.target = null;
     });
+    if (state.whistleTarget && state.whistleTarget.ref === ent) state.whistleTarget = null;
     if (state.lastHitEntity === ent) state.lastHitEntity = null;
   }
 
@@ -3622,6 +3648,7 @@
 
   // Friendly (player-mount / tamed pet) dash tick: Physics Charge, Predator Pounce, Barrel Roll (0% item drops when trampling)
   function tickFriendlyCharge(owner, zone, dt, opts) {
+    if (!owner || owner.sleeping || owner.hackable || owner.isSleeping) { if (owner) owner.chargeState = null; return; }
     const cs = owner.chargeState;
     if (!cs || !zone) { owner.chargeState = null; return; }
     opts = opts || {};
@@ -4504,6 +4531,7 @@
         // ARK KO-before-kill: tranq shot that triggers KO never accidentally kills the target!
         if (!ent.isBoss && ent.hp <= 0) ent.hp = Math.max(1, Math.round(ent.maxHp * 0.05));
         if (_arkWS && _arkWS.getTorporWakeupSeconds) ent.wakeupSec = _arkWS.getTorporWakeupSeconds(ent);
+        clearSleepCombatState(ent);
         dropTargetsOnEntity(ent);
         floater(ent.x, ent.y - 46, '💤 ĐÃ NGỦ (E: Túi thú)!', '#d48aff');
       } else {
@@ -4520,6 +4548,7 @@
       if (ent.emp >= 100 && !ent.hackable) {
         ent.hackable = true;
         if (!ent.isBoss && ent.hp <= 0) ent.hp = Math.max(1, Math.round(ent.maxHp * 0.05));
+        clearSleepCombatState(ent);
         dropTargetsOnEntity(ent);
         floater(ent.x, ent.y - 46, '⚡ TÊ LIỆT (E: Giải mã)!', '#2ae8ff');
       }
@@ -4723,13 +4752,14 @@
 
   function pickupLooseStone(pr) {
     if (!pr || pr.hp <= 0) return false;
-    const stoneQty = 1 + Math.floor(Math.random() * 3);
-    const gotFlint = Math.random() < 0.35;
+    const stoneQty = 3 + Math.floor(Math.random() * 4);
+    const gotFlint = Math.random() < 0.55;
+    const flintQty = gotFlint ? (1 + Math.floor(Math.random() * 2)) : 0;
     addItem('stone', stoneQty);
-    if (gotFlint) addItem('flint', 1);
+    if (flintQty > 0) addItem('flint', flintQty);
     progressQuest('harvest', 1);
     grantExp(2, { source: 'harvest', skipPet: true });
-    floater(pr.x, pr.y - 20, gotFlint ? `+${stoneQty} Đá +1 Đá lửa` : `+${stoneQty} Đá`, '#dce4f0');
+    floater(pr.x, pr.y - 20, flintQty > 0 ? `+${stoneQty} Đá +${flintQty} Đá lửa` : `+${stoneQty} Đá`, '#dce4f0');
     spawnParticles(pr.x, pr.y - 6, 'dot', 4, '#cbd5e1');
     if (window.KNG.Audio) window.KNG.Audio.play('mine_rock');
     pr.hp = 0;
@@ -5016,6 +5046,7 @@
   }
 
   function performAttack() {
+    if (state.whistleAim || isWhistleRadialOpen() || performance.now() < (state._suppressAttackUntil || 0)) return;
     const p = state.player; if (p.atkCd > 0) return;
     if (state.equippedSnare && !state.mounted) return;
     // Mounted Primary Attack: strictly front cone Bite/Peck/Claw (95°-115°, Secondary = Tail Swipe / Stomp via RMB / Q)
@@ -6496,6 +6527,117 @@
     if (fdRow) fdRow.classList.toggle('is-starving', fdCur <= 0);
   }
 
+  const WHISTLE_RADIAL_SLICES = [
+    { id: 'attack_aim', icon: '🎯', title: 'Đánh Mục Tiêu', desc: 'Chạm thú để hội đồng', color: '#ef4444' },
+    { id: 'rally',      icon: '🚩', title: 'Tập Kết',       desc: 'Cắm cờ trên bản đồ',  color: '#22c55e' },
+    { id: 'follow',     icon: '🐾', title: 'Đi Theo',       desc: 'Toàn đàn bám theo chủ', color: '#14b8a6' },
+    { id: 'stay',       icon: '✋', title: 'Đứng Yên',      desc: 'Cả đàn đứng tại chỗ',  color: '#f59e0b' },
+    { id: 'passive',    icon: '🕊️', title: 'Thụ Động',      desc: 'Ngừng đánh hoàn toàn', color: '#38bdf8' },
+    { id: 'neutral',    icon: '🛡️', title: 'Trung Lập',     desc: 'Phản công bảo vệ chủ', color: '#3b82f6' },
+    { id: 'aggressive', icon: '🔥', title: 'Chủ Động',      desc: 'Tự săn kẻ địch gần',   color: '#f97316' },
+    { id: 'groups',     icon: '⚙️', title: 'Nhóm Còi',      desc: 'Mở bảng quản lý còi',  color: '#94a3b8' }
+  ];
+  let _wrMode = 'click';
+  let _wrActiveIdx = -1;
+  let _wrHoldTimer = null;
+  let _wrKeyHoldTimer = null;
+  let _wrKeyHeldOpen = false;
+  let _wrPointerId = null;
+
+  function openGroupWhistleModal() {
+    openModal('whistle');
+  }
+  function isWhistleRadialOpen() {
+    const ov = document.getElementById('whistle-radial-overlay');
+    return !!(ov && !ov.classList.contains('hidden'));
+  }
+  function setWhistleRadialHighlight(idx) {
+    _wrActiveIdx = idx;
+    const ov = document.getElementById('whistle-radial-overlay');
+    if (!ov) return;
+    ov.querySelectorAll('.wr-slice, .wr-label').forEach(el => {
+      el.classList.toggle('is-active', Number(el.dataset.wrIdx) === idx);
+    });
+    const ic = document.getElementById('wr-center-icon');
+    const tt = document.getElementById('wr-center-title');
+    const ds = document.getElementById('wr-center-desc');
+    const sl = idx >= 0 ? WHISTLE_RADIAL_SLICES[idx] : null;
+    if (ic) ic.textContent = sl ? sl.icon : '📣';
+    if (tt) tt.textContent = sl ? sl.title : 'CÒI ĐÀN THÚ';
+    if (ds) ds.textContent = sl ? sl.desc : 'Chạm để hủy';
+  }
+  function openWhistleRadial(mode) {
+    const ov = document.getElementById('whistle-radial-overlay');
+    if (!ov) { openGroupWhistleModal(); return; }
+    _wrMode = mode === 'hold' ? 'hold' : 'click';
+    setWhistleRadialHighlight(-1);
+    ov.classList.remove('hidden');
+  }
+  function closeWhistleRadial() {
+    const ov = document.getElementById('whistle-radial-overlay');
+    if (ov) ov.classList.add('hidden');
+    _wrActiveIdx = -1;
+    _wrPointerId = null;
+    if (_wrHoldTimer) { clearTimeout(_wrHoldTimer); _wrHoldTimer = null; }
+  }
+  function pickWhistleRadialSliceAt(clientX, clientY) {
+    const wheel = document.getElementById('whistle-radial-wheel');
+    if (!wheel) return -1;
+    const r = wheel.getBoundingClientRect();
+    const dx = clientX - (r.left + r.width / 2);
+    const dy = clientY - (r.top + r.height / 2);
+    const dist = Math.hypot(dx, dy);
+    if (dist <= r.width * 0.17) return -1;
+    let deg = Math.atan2(dy, dx) * 180 / Math.PI;
+    deg = (deg + 112.5 + 360) % 360;
+    return Math.floor(deg / 45) % 8;
+  }
+  function executeWhistleRadialSlice(idx) {
+    const sl = WHISTLE_RADIAL_SLICES[idx];
+    closeWhistleRadial();
+    if (!sl || !state || !state.player) return;
+    const p = state.player;
+    const T = window.KNG.Taming;
+    const petsHere = (state.pets || []).filter(pt => pt.zoneId === state.zoneId && pt.hp > 0);
+    const listening = petsHere.filter(pt => !pt.ignoreWhistles && Math.hypot(pt.x - p.x, pt.y - p.y) <= WHISTLE_HEARING_RANGE);
+    const wave = (col) => state.fx.push({ kind: 'whistle_wave', x: p.x, y: p.y, r: 220, color: col || sl.color, life: 0.45, maxLife: 0.45 });
+    const clearLock = () => {
+      state.whistleTarget = null;
+      listening.forEach(pt => { pt.whistleTarget = null; pt.aiTarget = null; pt.combatTarget = null; });
+    };
+    if (window.KNG.Audio) window.KNG.Audio.play('ui');
+    if (sl.id === 'attack_aim') { startWhistleAim('attack'); return; }
+    if (sl.id === 'rally') { startWhistleAim('rally'); return; }
+    if (sl.id === 'groups') { openGroupWhistleModal(); return; }
+    if (sl.id === 'follow') {
+      clearLock();
+      const n = T ? T.whistleFollowAll(listening, state.zoneId, p.x, p.y) : listening.length;
+      listening.forEach(pt => { pt.moveMode = 'follow'; pt.resting = false; pt.whistleTarget = null; pt.aiTarget = null; pt.combatTarget = null; });
+      wave(sl.color);
+      toast(`🐾 Toàn đàn: Đi Theo! (${n} thú)`, 'good');
+    } else if (sl.id === 'stay') {
+      clearLock();
+      listening.forEach(pt => { pt.moveMode = 'stay'; pt.anchorX = pt.x; pt.anchorY = pt.y; pt.resting = false; pt.rallyMove = false; });
+      wave(sl.color);
+      toast(`✋ Toàn đàn: Đứng Yên! (${listening.length} thú)`, 'info');
+    } else if (sl.id === 'passive') {
+      clearLock();
+      if (T) T.whistleStopPassive(listening, state.zoneId, p.x, p.y);
+      listening.forEach(pt => { pt.combatStance = 'passive'; pt.stance = 'passive'; pt.behavior = 'passive'; pt._v185ManualStance = true; pt.whistleTarget = null; pt.aiTarget = null; pt.combatTarget = null; });
+      wave(sl.color);
+      toast(`🕊️ Toàn đàn: Thụ Động & ngừng đánh! (${listening.length} thú)`, 'info');
+    } else if (sl.id === 'neutral') {
+      listening.forEach(pt => { pt.combatStance = 'neutral'; pt.stance = 'neutral'; pt.behavior = 'neutral'; pt._v185ManualStance = true; pt.resting = false; });
+      wave(sl.color);
+      toast(`🛡️ Toàn đàn: Trung Lập! (${listening.length} thú)`, 'good');
+    } else if (sl.id === 'aggressive') {
+      listening.forEach(pt => { pt.combatStance = 'aggressive'; pt.stance = 'aggressive'; pt.behavior = 'aggressive'; pt._v185ManualStance = true; pt.resting = false; });
+      wave(sl.color);
+      toast(`🔥 Toàn đàn: Chủ Động! (${listening.length} thú)`, 'good');
+    }
+    saveGame(true);
+  }
+
   function startWhistleAim(mode) {
     state.whistleAim = { mode: mode === 'rally' ? 'rally' : 'attack' };
     const ban = document.getElementById('whistle-aim-banner');
@@ -6507,7 +6649,7 @@
     if (txt) {
       txt.textContent = state.whistleAim.mode === 'rally'
         ? '🚩 Chạm vào vị trí hoặc Minimap để cắm Cờ Tập Kết'
-        : '🎯 Chạm vào mục tiêu để ra lệnh Tấn Công';
+        : '🎯 Chạm vào 1 sinh vật trên bản đồ để chỉ định tấn công';
     }
   }
 
@@ -6526,25 +6668,38 @@
     const listeningPets = petsHere.filter(pt => !pt.ignoreWhistles && Math.hypot(pt.x - state.player.x, pt.y - state.player.y) <= WHISTLE_HEARING_RANGE);
     const outOfRange = petsHere.length - listeningPets.length;
     if (mode === 'attack') {
-      let best = null, bestD = 95;
+      let best = null, bestD = 130;
+      let bestSleep = null, bestSleepD = 130;
       (state.entities || []).forEach(e => {
-        if (e.dead) return;
+        if (!e || e.dead) return;
         const d = Math.hypot(e.x - wx, e.y - wy);
-        if (d < bestD) { bestD = d; best = e; }
+        if (d > 130) return;
+        if (e.sleeping || e.hackable) {
+          if (d < bestSleepD) { bestSleepD = d; bestSleep = e; }
+        } else if (d < bestD) {
+          bestD = d; best = e;
+        }
       });
-      if (!best) { toast('Không có mục tiêu trong bán kính 90px!', 'info'); return true; }
-      state.whistleTarget = { ref: best, until: state.time + 2.0, maxDur: 2.0 };
+      if (!best && bestSleep) {
+        toast('💤 Mục tiêu đang ngủ, không thể chỉ định tấn công!', 'info');
+        return true;
+      }
+      if (!best) { toast('Không có mục tiêu trong bán kính 130px!', 'info'); return true; }
+      state.whistleTarget = { ref: best, until: state.time + 25.0, maxDur: 25.0, locked: true };
       state.fx.push({ kind: 'whistle_wave', x: state.player.x, y: state.player.y, r: 240, color: '#ff5252', life: 0.45, maxLife: 0.45 });
       const fighters = listeningPets
-        .filter(pt => (pt.combatStance || 'neutral') !== 'passive')
+        .filter(pt => (pt.combatStance || 'neutral') !== 'passive' && !pt.sleeping && !pt.isSleeping)
         .sort((a, b) => Math.hypot(a.x - best.x, a.y - best.y) - Math.hypot(b.x - best.x, b.y - best.y));
       fighters.forEach((pt, idx) => {
         pt.whistleTarget = best;
         pt.aiTarget = { ref: best, kind: 'wild' };
+        pt.combatTarget = best;
+        pt.resting = false;
         pt.reactionDelay = idx === 0 ? 0 : Math.min(0.24, idx * 0.04);
       });
       toast(`🎯 Ra lệnh ${fighters.length} thú trong tầm nghe tấn công ${best.name}!` + (outOfRange > 0 ? ` (${outOfRange} ở ngoài tầm)` : ''), 'good');
       if (window.KNG.Audio) window.KNG.Audio.play('click');
+      saveGame(true);
       return true;
     }
     // rally mode — 1.8s green ARK chevron, ONLY pets within 750px hearing range respond!
@@ -7701,11 +7856,19 @@
     checkEdgeTransition(zone, p);
     if (attackHold && !state.equippedSnare) performAttack();
 
+    // Clear global whistleTarget lock immediately if target died/slept/expired
+    if (state.whistleTarget) {
+      const wtRef = state.whistleTarget.ref;
+      if (!wtRef || wtRef.dead || wtRef.sleeping || wtRef.hackable || state.whistleTarget.until <= state.time) {
+        state.whistleTarget = null;
+      }
+    }
     // All Tamed Pets currently in this zone: Aggressive/Defensive Chase AI + Leash + Smart Teleport + Follow/Stay/Wander + Breeding!
     const isValidPetEnemy = (ent) => !!(ent && !ent.dead && !ent.sleeping && !ent.hackable && (state.entities || []).includes(ent));
     const petsHere = (state.pets || []).filter(pt => pt.zoneId === state.zoneId);
     petsHere.forEach(pet => {
       if (state.mounted && state.activePet && state.activePet.uid === pet.uid) return;
+      if (pet.sleeping || pet.isSleeping) { clearSleepCombatState(pet); pet.whistleTarget = null; return; }
       const sp = window.KNG.CREATURE_MAP[pet.creatureId] || { sizeTier: 2, habitat: pet.habitat || 'land' };
       const moveMode = pet.moveMode || 'follow';
       const stance = pet.combatStance || 'neutral';
@@ -7723,8 +7886,20 @@
       }
 
       // Clear invalid/KO/dead targets immediately (protect taming effectiveness!)
+      if (pet.whistleTarget && !isValidPetEnemy(pet.whistleTarget)) {
+        pet.whistleTarget = null;
+        pet.aiTarget = null;
+        pet.combatTarget = null;
+      }
+      if (pet.aiTarget && pet.aiTarget.ref && !isValidPetEnemy(pet.aiTarget.ref)) {
+        pet.aiTarget = null;
+        pet.combatTarget = null;
+      }
       if (pet.combatTarget && !isValidPetEnemy(pet.combatTarget)) pet.combatTarget = null;
-      if (stance === 'passive') pet.combatTarget = null;
+      if (stance === 'passive') { pet.combatTarget = null; pet.whistleTarget = null; pet.aiTarget = null; }
+      else if (pet.whistleTarget && isValidPetEnemy(pet.whistleTarget)) {
+        pet.combatTarget = pet.whistleTarget;
+      }
 
       // Safety leash: stop chasing too far from owner/anchor
       if (pet.combatTarget) {
@@ -8087,7 +8262,8 @@
         }
         if (!e.sleeping && !e.hackable) return;
       }
-      if (e.sleeping) {
+      if (e.sleeping || e.isSleeping) {
+        clearSleepCombatState(e);
         if (window.KNG.Taming && window.KNG.Taming.tickSleepingTameInv) {
           window.KNG.Taming.tickSleepingTameInv(e, dt, state, { toast, floater, closeModal, addTamedPet });
         }
@@ -8097,7 +8273,7 @@
         }
         return;
       }
-      if (e.hackable) return;
+      if (e.hackable) { clearSleepCombatState(e); return; }
       // Wild Creature Physics Charge tick
       if (e.chargeState) {
         const cs = e.chargeState; cs.timer -= dt; cs.elapsed = (cs.elapsed || 0) + dt;
@@ -8557,6 +8733,9 @@
     // Tick 0.55s Boss AoE Slam Telegraphs
     for (let i = (state.bossTelegraphs || []).length - 1; i >= 0; i--) {
       const bt = state.bossTelegraphs[i]; bt.timer -= dt;
+      if (bt.attacker && (bt.attacker.dead || bt.attacker.sleeping || bt.attacker.hackable || bt.attacker.isSleeping)) {
+        state.bossTelegraphs.splice(i, 1); continue;
+      }
       if (bt.timer <= 0) {
         state.fx.push({ x: bt.x, y: bt.y, r: bt.r, color: bt.color, lineW: 6, life: 0.3, maxLife: 0.3 });
         state.camShake = Math.max(state.camShake || 0, 0.35);
@@ -8575,6 +8754,9 @@
     // Tick 0.35s Railgun Charge Beams
     for (let i = (state.chargeBeams || []).length - 1; i >= 0; i--) {
       const cb = state.chargeBeams[i]; cb.timer -= dt;
+      if (cb.caster && (cb.caster.dead || cb.caster.sleeping || cb.caster.hackable || cb.caster.isSleeping)) {
+        state.chargeBeams.splice(i, 1); continue;
+      }
       if (cb.timer <= 0) {
         const tx = cb.x + Math.cos(cb.ang) * cb.range, ty = cb.y + Math.sin(cb.ang) * cb.range;
         state.fx.push({ line: true, x: cb.x, y: cb.y, tx, ty, color: cb.color || '#00f7ff', lineW: 11, life: 0.32, maxLife: 0.32 });
@@ -8612,6 +8794,9 @@
     // Tick Expanding Cone Breath Streams (Dragon fire/ice & Acid fans)
     for (let i = (state.breathCones || []).length - 1; i >= 0; i--) {
       const bc = state.breathCones[i];
+      if (bc.caster && (bc.caster.dead || bc.caster.sleeping || bc.caster.hackable || bc.caster.isSleeping)) {
+        state.breathCones.splice(i, 1); continue;
+      }
       bc.timer -= dt; bc.tickCd -= dt;
       if (bc.caster && bc.caster.x !== undefined && !bc.caster.dead) {
         bc.x = bc.caster.x; bc.y = bc.caster.y - 12;
@@ -11245,7 +11430,7 @@
           state.entities.push(ent);
           toast(`🦖 Đã triệu hồi ${ent.name} [Lv.${lv}] trước mặt!`, 'good'); closeModal();
         };
-        body.querySelector('#gm-t-ko').onclick = () => { const e = findNearWild(); if (e) { if (e.mecha) { e.emp = 100; e.hackable = true; } else { e.torpor = e.maxTorpor || 100; e.sleeping = true; if (_arkWS && _arkWS.getTorporWakeupSeconds) e.wakeupSec = _arkWS.getTorporWakeupSeconds(e); } toast(`💤 Đã làm xỉu ${e.name}!`, 'good'); } else toast('Không có quái gần!', 'info'); };
+        body.querySelector('#gm-t-ko').onclick = () => { const e = findNearWild(); if (e) { if (e.mecha) { e.emp = 100; e.hackable = true; } else { e.torpor = e.maxTorpor || 100; e.sleeping = true; if (_arkWS && _arkWS.getTorporWakeupSeconds) e.wakeupSec = _arkWS.getTorporWakeupSeconds(e); } clearSleepCombatState(e); dropTargetsOnEntity(e); toast(`💤 Đã làm xỉu ${e.name}!`, 'good'); } else toast('Không có quái gần!', 'info'); };
         body.querySelector('#gm-t-wake').onclick = () => { const e = findNearWild(); if (e) { e.torpor = 0; e.sleeping = false; e.wakeupSec = 0; e.emp = 0; e.hackable = false; toast(`☀ Đã đánh thức ${e.name}!`, 'info'); } };
         body.querySelector('#gm-t-tame').onclick = () => { const e = findNearWild(); if (e) { e.dead = true; addTamedPet(e.spec, e.lv, e.element, 'GM Thuần Hóa', 1.0, false, { gender: e.gender }); } else toast('Không có quái gần!', 'info'); };
         body.querySelector('#gm-t-pts').onclick = () => { if (state.activePet) { state.activePet.pendingPts = (state.activePet.pendingPts || 0) + 100; toast(`⬆️ ${state.activePet.name} +100 điểm chờ!`, 'good'); saveGame(true); } else toast('Chưa chọn thú cưng!', 'info'); };
@@ -11429,7 +11614,17 @@
       else if (e.code === getBind('grab')) toggleGrab();
       else if (e.code === getBind('ammo')) cycleAmmoMode();
       else if (e.code === getBind('spyglass')) useSpyglass();
-      else if (e.code === 'KeyV') openModal('whistle');
+      else if (e.code === 'KeyV') {
+        if (e.repeat) return;
+        if (isWhistleRadialOpen()) { closeWhistleRadial(); return; }
+        _wrKeyHeldOpen = false;
+        if (_wrKeyHoldTimer) clearTimeout(_wrKeyHoldTimer);
+        _wrKeyHoldTimer = setTimeout(() => {
+          _wrKeyHoldTimer = null;
+          _wrKeyHeldOpen = true;
+          openWhistleRadial('hold');
+        }, 180);
+      }
       else if (e.code === 'Period') startWhistleAim('attack');
       else if (e.code === 'Comma') startWhistleAim('rally');
       else if (e.code === 'KeyH') openModal('guide');
@@ -11450,12 +11645,23 @@
       else if (e.code === 'KeyJ') openModal('quests');
       else if (e.code === getBind('tribe')) openModal('tribe');
       else if (e.code === 'F9') { e.preventDefault(); if (state.isAdmin) openModal('admin'); }
-      else if (e.code === 'Escape') { state.relocatingDummy = false; closeRadialWheel(); state.qAiming = null; closeModal(); }
+      else if (e.code === 'Escape') { state.relocatingDummy = false; closeRadialWheel(); closeWhistleRadial(); cancelWhistleAim(); state.qAiming = null; closeModal(); }
     });
     window.addEventListener('keyup', e => {
       keys[e.code] = false;
       if (e.code === getBind('skillQ')) finishQAim();
       else if (e.code === getBind('interact')) endInteractPress();
+      else if (e.code === 'KeyV') {
+        if (_wrKeyHoldTimer) {
+          clearTimeout(_wrKeyHoldTimer);
+          _wrKeyHoldTimer = null;
+          if (!isWhistleRadialOpen()) openWhistleRadial('click');
+        } else if (_wrKeyHeldOpen && isWhistleRadialOpen()) {
+          _wrKeyHeldOpen = false;
+          if (_wrActiveIdx >= 0) executeWhistleRadialSlice(_wrActiveIdx);
+          else closeWhistleRadial();
+        }
+      }
     });
 
     canvas.addEventListener('mousemove', e => {
@@ -11470,8 +11676,10 @@
       }
     });
     canvas.addEventListener('mousedown', e => {
-      if (currentModal || e.target !== canvas) return;
+      if (currentModal || e.target !== canvas || isWhistleRadialOpen()) return;
       if (state.whistleAim) {
+        e.preventDefault(); e.stopPropagation();
+        state._suppressAttackUntil = performance.now() + 280;
         const wp = screenToWorld(e.clientX, e.clientY);
         if (wp) executeWhistleAim(wp.x, wp.y);
         return;
@@ -11530,7 +11738,7 @@
     let joyTouchId = null, atkTouchId = null, sprintTouchId = null, qTouchId = null, msTouchId = null, eTouchId = null;
 
     canvas.addEventListener('touchstart', e => {
-      if (currentModal || e.target !== canvas) return;
+      if (currentModal || e.target !== canvas || isWhistleRadialOpen()) return;
       const t0 = e.changedTouches && e.changedTouches[0];
       if (!t0) return;
       // Strictly separate mobile HUD touch regions (left joystick & bottom-right action cluster)
@@ -11542,6 +11750,8 @@
       const wx = (t0.clientX - r.left - viewW / 2) / z + state.camX;
       const wy = (t0.clientY - r.top - viewH / 2) / z + state.camY;
       if (state.whistleAim) {
+        e.stopPropagation();
+        state._suppressAttackUntil = performance.now() + 280;
         const wp = screenToWorld(t0.clientX, t0.clientY);
         if (wp) executeWhistleAim(wp.x, wp.y);
         return;
@@ -11612,7 +11822,7 @@
       tapAim.bindCanvas(
         canvas,
         screenToWorld,
-        () => running && !currentModal && !(state.spyglass && state.spyglass.active),
+        () => running && !currentModal && !state.whistleAim && !isWhistleRadialOpen() && performance.now() >= (state._suppressAttackUntil || 0) && !(state.spyglass && state.spyglass.active),
         (wx, wy) => {
           const dx = wx - state.player.x, dy = wy - state.player.y;
           if (dx * dx + dy * dy > 4) {
@@ -11661,11 +11871,84 @@
     document.querySelectorAll('[data-modal]').forEach(btn => bindTapBtn(btn, () => { closeRadialWheel(); openModal(btn.dataset.modal); }));
     bindTapBtn(document.getElementById('btn-open-hero'), () => openModal('stats'));
     bindTapBtn(document.getElementById('btn-gm-hud'), () => { if (state.isAdmin) openModal('admin'); });
-    bindTapBtn(document.getElementById('btn-whistle-mini'), () => {
-      const qb = document.getElementById('quick-whistle-bar');
-      if (qb) qb.classList.toggle('hidden');
-      else openModal('whistle');
-    });
+    const whBtn = document.getElementById('btn-whistle-mini');
+    const wrOverlay = document.getElementById('whistle-radial-overlay');
+    if (whBtn) {
+      let whDownAt = 0;
+      whBtn.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        whDownAt = performance.now();
+        _wrPointerId = e.pointerId;
+        if (_wrHoldTimer) clearTimeout(_wrHoldTimer);
+        _wrHoldTimer = setTimeout(() => {
+          _wrHoldTimer = null;
+          openWhistleRadial('hold');
+        }, 180);
+      });
+      const onWhMove = (e) => {
+        if (!isWhistleRadialOpen() || (_wrPointerId !== null && e.pointerId !== _wrPointerId)) return;
+        e.preventDefault();
+        setWhistleRadialHighlight(pickWhistleRadialSliceAt(e.clientX, e.clientY));
+      };
+      const onWhUp = (e) => {
+        if (_wrPointerId !== null && e.pointerId !== _wrPointerId) return;
+        const heldMs = performance.now() - whDownAt;
+        if (_wrHoldTimer) {
+          clearTimeout(_wrHoldTimer); _wrHoldTimer = null;
+          if (heldMs < 180) {
+            if (isWhistleRadialOpen()) closeWhistleRadial();
+            else openWhistleRadial('click');
+          }
+          _wrPointerId = null;
+          return;
+        }
+        if (isWhistleRadialOpen() && _wrMode === 'hold') {
+          const pick = pickWhistleRadialSliceAt(e.clientX, e.clientY);
+          if (pick >= 0) executeWhistleRadialSlice(pick);
+          else closeWhistleRadial();
+        }
+        _wrPointerId = null;
+      };
+      window.addEventListener('pointermove', onWhMove, { passive: false });
+      window.addEventListener('pointerup', onWhUp);
+      window.addEventListener('pointercancel', () => { if (_wrHoldTimer) { clearTimeout(_wrHoldTimer); _wrHoldTimer = null; } _wrPointerId = null; });
+    }
+    if (wrOverlay) {
+      const stopWr = (e) => { e.preventDefault(); e.stopPropagation(); };
+      wrOverlay.addEventListener('pointermove', (e) => {
+        if (!isWhistleRadialOpen()) return;
+        stopWr(e);
+        setWhistleRadialHighlight(pickWhistleRadialSliceAt(e.clientX, e.clientY));
+      });
+      wrOverlay.addEventListener('pointerdown', (e) => {
+        if (!isWhistleRadialOpen()) return;
+        stopWr(e);
+        const pick = pickWhistleRadialSliceAt(e.clientX, e.clientY);
+        setWhistleRadialHighlight(pick);
+      });
+      wrOverlay.addEventListener('pointerup', (e) => {
+        if (!isWhistleRadialOpen()) return;
+        stopWr(e);
+        const pick = pickWhistleRadialSliceAt(e.clientX, e.clientY);
+        if (pick >= 0) executeWhistleRadialSlice(pick);
+        else closeWhistleRadial();
+      });
+      wrOverlay.addEventListener('touchstart', (e) => { if (isWhistleRadialOpen()) stopWr(e); }, { passive: false });
+      wrOverlay.addEventListener('touchmove', (e) => {
+        if (!isWhistleRadialOpen()) return;
+        stopWr(e);
+        const t = e.touches && e.touches[0];
+        if (t) setWhistleRadialHighlight(pickWhistleRadialSliceAt(t.clientX, t.clientY));
+      }, { passive: false });
+      wrOverlay.addEventListener('touchend', (e) => {
+        if (!isWhistleRadialOpen()) return;
+        stopWr(e);
+        const t = e.changedTouches && e.changedTouches[0];
+        const pick = t ? pickWhistleRadialSliceAt(t.clientX, t.clientY) : -1;
+        if (pick >= 0) executeWhistleRadialSlice(pick);
+        else closeWhistleRadial();
+      }, { passive: false });
+    }
     document.querySelectorAll('#quick-whistle-bar [data-qw]').forEach(btn => {
       bindTapBtn(btn, () => {
         const act = btn.dataset.qw;

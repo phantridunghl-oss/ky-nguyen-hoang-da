@@ -378,177 +378,172 @@
     }
 
     if (kind === 'tree') {
-      // Tay không đấm cây: lấy ít Gỗ + Rơm tỉ lệ theo kích thước cây (ít hơn cầm Rìu/Cuốc)
+      // Tay không đấm cây: tăng sản lượng Gỗ + Rơm tỉ lệ theo kích thước cây (ít hơn cầm Rìu/Cuốc)
       if (isBareHands) {
-        add('wood', Math.max(1, 3.6 * baseScale));
-        add('thatch', Math.max(1, 3.2 * baseScale));
+        add('wood', Math.max(3, 6.5 * baseScale));
+        add('thatch', Math.max(3, 6.0 * baseScale));
         return out;
       }
-      // Đủ gỗ & rơm ngay từ đầu game; Rìu ưu tiên Gỗ, Cuốc ưu tiên Rơm
+      // Đủ gỗ & rơm dồi dào chuẩn ARK; Rìu ưu tiên Gỗ, Cuốc ưu tiên Rơm
       var woodMult = isAxe ? 1.65 : isPick ? 0.72 : (petId === 'mammoth' || petId === 'giant_beaver' || petId === 'brachiosaurus' ? 1.45 : 1.0);
       var thatchMult = isPick ? 1.65 : isAxe ? 0.75 : (petId === 'stego' || petId === 'brontosaurus' ? 1.35 : 1.0);
-      add('wood', Math.max(2, 4.2 * baseScale * woodMult));
-      add('thatch', Math.max(1, 3.0 * baseScale * thatchMult));
+      add('wood', Math.max(5, 10.0 * baseScale * woodMult));
+      add('thatch', Math.max(4, 8.0 * baseScale * thatchMult));
       if (effTier >= 1 || petId === 'giant_beaver' || petId === 'therizinosaurus') {
-        if (Math.random() < rareChance(0.28 + effTier * 0.08)) add('resin', Math.max(1, 0.9 * baseScale));
+        if (Math.random() < rareChance(0.36 + effTier * 0.08)) add('resin', Math.max(1, 1.6 * baseScale));
       }
-      if (effTier >= 2 && (Math.random() < rareChance(0.22) || petId === 'mammoth' || petId === 'brachiosaurus')) {
-        add('ancient_wood', Math.max(1, 0.7 * baseScale));
+      if (effTier >= 2 && (Math.random() < rareChance(0.28) || petId === 'mammoth' || petId === 'brachiosaurus')) {
+        add('ancient_wood', Math.max(1, 1.4 * baseScale));
       }
       return out;
     }
 
     if (kind === 'bush') {
-      // Quả, Sợi, Hạt dồi dào cho đầu game & nấu Kibble/Narcotic (tay không hái bụi bình thường)
+      // Quả, Sợi, Hạt dồi dào chuẩn ARK (tối thiểu 5 trái & 5 sợi/nhát)
       var bushScale = isBareHands ? Math.max(0.85, baseScale * 1.65) : baseScale;
       var fiberMult = (petId === 'therizinosaurus' || petId === 'cave_bear' || isAxe) ? 1.5 : 1.0;
-      add('fiber', Math.max(2, 4.4 * bushScale * fiberMult));
-      add('berry', Math.max(2, 4.0 * bushScale));
-      if (Math.random() < rareChance(0.38)) add('seed', Math.max(1, 1.2 * bushScale));
-      if (effTier >= 1 && Math.random() < rareChance(0.20)) add('thatch', Math.max(1, 1.4 * bushScale));
+      add('fiber', Math.max(5, 10.0 * bushScale * fiberMult));
+      add('berry', Math.max(5, 10.5 * bushScale));
+      if (Math.random() < rareChance(0.55)) add('seed', Math.max(1, 2.2 * bushScale));
+      if (effTier >= 1 && Math.random() < rareChance(0.32)) add('thatch', Math.max(1, 2.4 * bushScale));
       return out;
     }
 
     if (kind === 'rock') {
-      // Đá & Đá lửa đủ dùng; Rìu/Doed ưu tiên Đá, Cuốc ưu tiên Đá lửa & mảnh Sắt
+      // Đá & Đá lửa (~2.3x); Rìu/Doed ưu tiên Đá, Cuốc ưu tiên Đá lửa & mảnh Sắt
       var stoneMult = (isAxe || petId === 'doedicurus') ? 1.65 : isPick ? 0.78 : 1.0;
       var flintMult = isPick ? 1.65 : isAxe ? 0.72 : 1.0;
-      add('stone', Math.max(2, 4.5 * baseScale * stoneMult));
-      add('flint', Math.max(1, 2.8 * baseScale * flintMult));
+      add('stone', Math.max(5, 10.4 * baseScale * stoneMult));
+      add('flint', Math.max(3, 6.4 * baseScale * flintMult));
       if (effTier >= 1 && (isPick || petId === 'ankylosaurus')) {
-        if (Math.random() < rareChance(0.28 + effTier * 0.12)) {
-          add('iron_ore', Math.max(1, 0.85 * baseScale));
+        if (Math.random() < rareChance(0.32 + effTier * 0.12)) {
+          add('iron_ore', Math.max(1, 1.9 * baseScale));
         }
       }
-      if (effTier >= 2 && Math.random() < rareChance(0.20)) {
-        add('limestone', Math.max(1, 0.75 * baseScale));
+      if (effTier >= 2 && Math.random() < rareChance(0.26)) {
+        add('limestone', Math.max(1, 1.7 * baseScale));
       }
       return out;
     }
 
     if (kind === 'iron') {
       if (effTier < NODE_MIN_TIER_FOR_RARE.iron) {
-        // Tay không đập mỏ sắt chỉ văng chút đá vụn
-        add('stone', Math.max(1, 2.0 * sizeMult));
+        add('stone', Math.max(2, 4.6 * sizeMult));
         return out;
       }
       var oreRole = isPick ? 1.55 : (petId === 'ankylosaurus' ? 1.45 : 0.90);
-      // Ở bậc Đá (T1): rớt vừa đủ 1-3 viên để rèn công cụ Sắt đầu tiên, không quá dư
       var t1Cap = effTier === 1 ? 0.65 : 1.0;
-      add('iron_ore', Math.max(1, 3.0 * baseScale * oreRole * t1Cap));
-      add('stone', Math.max(1, 2.2 * baseScale * (isAxe ? 1.3 : 0.75)));
-      if (effTier >= 2 && Math.random() < rareChance(0.25)) {
-        add('flint', Math.max(1, 1.1 * baseScale));
+      add('iron_ore', Math.max(3, 7.2 * baseScale * oreRole * t1Cap));
+      add('stone', Math.max(2, 5.0 * baseScale * (isAxe ? 1.3 : 0.75)));
+      if (effTier >= 2 && Math.random() < rareChance(0.30)) {
+        add('flint', Math.max(1, 2.5 * baseScale));
       }
-      if (effTier >= 3 && Math.random() < rareChance(0.18)) {
-        add('gold_ore', Math.max(1, 0.55 * baseScale));
+      if (effTier >= 3 && Math.random() < rareChance(0.22)) {
+        add('gold_ore', Math.max(1, 1.25 * baseScale));
       }
       return out;
     }
 
     if (kind === 'sulfur') {
       if (effTier < NODE_MIN_TIER_FOR_RARE.sulfur) {
-        add('stone', Math.max(1, 2.2 * sizeMult));
-        add('flint', Math.max(1, 1.2 * sizeMult));
+        add('stone', Math.max(2, 5.0 * sizeMult));
+        add('flint', Math.max(2, 2.7 * sizeMult));
         return out;
       }
       var sulfRole = (isPick || petId === 'ankylosaurus' || petId === 'lava_beetle') ? 1.45 : 0.95;
-      add('sulfur', Math.max(1, 2.6 * baseScale * sulfRole));
-      add('flint', Math.max(1, 1.4 * baseScale));
-      add('stone', Math.max(1, 1.2 * baseScale));
+      add('sulfur', Math.max(3, 6.2 * baseScale * sulfRole));
+      add('flint', Math.max(2, 3.2 * baseScale));
+      add('stone', Math.max(2, 2.8 * baseScale));
       return out;
     }
 
     if (kind === 'crystal') {
       if (effTier < NODE_MIN_TIER_FOR_RARE.crystal) {
-        add('stone', Math.max(1, 2.0 * sizeMult));
-        add('flint', Math.max(1, 1.0 * sizeMult));
+        add('stone', Math.max(2, 4.6 * sizeMult));
+        add('flint', Math.max(1, 2.3 * sizeMult));
         return out;
       }
       var cryRole = (isPick || petId === 'ankylosaurus' || petId === 'aether_trike') ? 1.45 : 0.92;
-      add('crystal', Math.max(1, 2.2 * baseScale * cryRole));
-      add('stone', Math.max(1, 1.1 * baseScale));
-      if (effTier >= 3 && Math.random() < rareChance(0.24)) {
-        add(Math.random() < 0.5 ? 'blue_crystal' : 'red_crystal', Math.max(1, 0.55 * baseScale));
+      add('crystal', Math.max(3, 5.2 * baseScale * cryRole));
+      add('stone', Math.max(2, 2.5 * baseScale));
+      if (effTier >= 3 && Math.random() < rareChance(0.28)) {
+        add(Math.random() < 0.5 ? 'blue_crystal' : 'red_crystal', Math.max(1, 1.3 * baseScale));
       }
-      if (effTier >= 2 && Math.random() < rareChance(0.14)) {
-        add('amber', Math.max(1, Math.round(0.65 * sizeMult)));
+      if (effTier >= 2 && Math.random() < rareChance(0.18)) {
+        add('amber', Math.max(1, Math.round(1.5 * sizeMult)));
       }
       return out;
     }
 
     if (kind === 'obsidian') {
       if (effTier < NODE_MIN_TIER_FOR_RARE.obsidian) {
-        // Không thể đào Hắc Diện Thạch bằng tay không hay cuốc đá
-        add('stone', Math.max(1, 2.4 * sizeMult));
-        add('flint', Math.max(1, 1.2 * sizeMult));
+        add('stone', Math.max(2, 5.4 * sizeMult));
+        add('flint', Math.max(2, 2.7 * sizeMult));
         return out;
       }
       var obsRole = (isPick || petId === 'ankylosaurus' || petId === 'doedicurus') ? 1.45 : 0.88;
       var t2Gate = effTier === 2 ? 0.58 : 1.0;
-      add('obsidian', Math.max(1, 1.9 * baseScale * obsRole * t2Gate));
-      add('stone', Math.max(1, 1.2 * baseScale));
-      if (effTier >= 3 && Math.random() < rareChance(0.20)) {
-        add('iron_ore', Math.max(1, 0.9 * baseScale));
+      add('obsidian', Math.max(2, 4.5 * baseScale * obsRole * t2Gate));
+      add('stone', Math.max(2, 2.8 * baseScale));
+      if (effTier >= 3 && Math.random() < rareChance(0.24)) {
+        add('iron_ore', Math.max(1, 2.1 * baseScale));
       }
       return out;
     }
 
     if (kind === 'lava') {
       if (effTier < NODE_MIN_TIER_FOR_RARE.lava) {
-        add('stone', Math.max(1, 2.0 * sizeMult));
+        add('stone', Math.max(2, 4.6 * sizeMult));
         return out;
       }
-      add('lava_stone', Math.max(1, 2.2 * baseScale * (isPick ? 1.35 : 1.0)));
-      if (Math.random() < rareChance(0.45)) add('sulfur', Math.max(1, 1.1 * baseScale));
-      if (effTier >= 3 && Math.random() < rareChance(0.28)) add('obsidian', Math.max(1, 0.65 * baseScale));
+      add('lava_stone', Math.max(3, 5.2 * baseScale * (isPick ? 1.35 : 1.0)));
+      if (Math.random() < rareChance(0.5)) add('sulfur', Math.max(1, 2.5 * baseScale));
+      if (effTier >= 3 && Math.random() < rareChance(0.32)) add('obsidian', Math.max(1, 1.5 * baseScale));
       return out;
     }
 
     if (kind === 'ice') {
       if (effTier < NODE_MIN_TIER_FOR_RARE.ice) {
-        add('stone', Math.max(1, 2.0 * sizeMult));
+        add('stone', Math.max(2, 4.6 * sizeMult));
         return out;
       }
-      add('ice_crystal', Math.max(1, 2.3 * baseScale * (isPick ? 1.35 : 1.0)));
-      if (effTier >= 3 && Math.random() < rareChance(0.25)) add('blue_crystal', Math.max(1, 0.65 * baseScale));
+      add('ice_crystal', Math.max(3, 5.4 * baseScale * (isPick ? 1.35 : 1.0)));
+      if (effTier >= 3 && Math.random() < rareChance(0.28)) add('blue_crystal', Math.max(1, 1.5 * baseScale));
       return out;
     }
 
     if (kind === 'coral') {
-      add('shell', Math.max(1, 2.2 * baseScale));
-      if (effTier >= 1) add('pearl', Math.max(1, 1.1 * baseScale));
-      if (effTier >= 3 && Math.random() < rareChance(0.22)) add('black_pearl', Math.max(1, 0.45 * baseScale));
+      add('shell', Math.max(3, 5.2 * baseScale));
+      if (effTier >= 1) add('pearl', Math.max(2, 2.5 * baseScale));
+      if (effTier >= 3 && Math.random() < rareChance(0.26)) add('black_pearl', Math.max(1, 1.05 * baseScale));
       return out;
     }
 
     if (kind === 'tech') {
       if (effTier < NODE_MIN_TIER_FOR_RARE.tech) {
-        add('iron_ore', Math.max(1, 1.2 * sizeMult));
+        add('iron_ore', Math.max(2, 2.8 * sizeMult));
         return out;
       }
-      add('tech_scrap', Math.max(1, 2.4 * baseScale));
-      if (Math.random() < rareChance(0.55)) add('alloy', Math.max(1, 0.95 * baseScale));
-      if (effTier >= 3 && Math.random() < rareChance(0.35)) add('chip', Math.max(1, 0.65 * baseScale));
-      if (effTier >= 3 && Math.random() < rareChance(0.25)) add('optic_wire', Math.max(1, 0.55 * baseScale));
+      add('tech_scrap', Math.max(3, 5.6 * baseScale));
+      if (Math.random() < rareChance(0.6)) add('alloy', Math.max(1, 2.2 * baseScale));
+      if (effTier >= 3 && Math.random() < rareChance(0.4)) add('chip', Math.max(1, 1.5 * baseScale));
+      if (effTier >= 3 && Math.random() < rareChance(0.3)) add('optic_wire', Math.max(1, 1.3 * baseScale));
       return out;
     }
 
     if (kind === 'aether') {
       if (effTier < NODE_MIN_TIER_FOR_RARE.aether) {
-        // Bậc Sắt trở xuống chỉ vỡ ra pha lê thô, không thể cày thừa Tinh Thể Nguyên Tố / Lõi Aether sớm
         if (effTier >= 2) {
-          add('crystal', Math.max(1, 1.4 * sizeMult));
+          add('crystal', Math.max(2, 3.2 * sizeMult));
         } else {
-          add('stone', Math.max(1, 2.0 * sizeMult));
+          add('stone', Math.max(2, 4.6 * sizeMult));
         }
         return out;
       }
       var aetherRole = (isPick || petId === 'ankylosaurus' || petId === 'aether_trike') ? 1.4 : 0.95;
-      add('element_crystal', Math.max(1, 1.45 * baseScale * aetherRole));
-      add('crystal', Math.max(1, 1.5 * baseScale));
-      // Lõi Năng Lượng hiếm và có giá trị cao: chỉ rơi ở T4 hoặc Anky/Aether Trike với tỉ lệ hợp lý
-      if (effTier >= 4 && Math.random() < rareChance(0.30)) {
+      add('element_crystal', Math.max(2, 3.3 * baseScale * aetherRole));
+      add('crystal', Math.max(2, 3.4 * baseScale));
+      if (effTier >= 4 && Math.random() < rareChance(0.32)) {
         add('energy_core', sizeMult >= 2.0 ? 2 : 1);
       }
       return out;
@@ -708,11 +703,12 @@
       } else if (itemId === 'energy_core' || itemId === 'black_pearl' || itemId === 'element_crystal') {
         qty = Math.max(1, Math.round(baseQty * Math.min(2.2, 0.75 + tool.tier * 0.28) * (isElite ? 1.35 : 1.0)));
       } else {
-        qty = Math.max(1, Math.round(baseQty * tierMult * 0.58 * roleMult * petMult * lvMult * rankMult * sizeFactor));
+        var tierLootBoost = sizeTier >= 4 ? 3.0 : (sizeTier === 3 ? 2.9 : (sizeTier === 2 ? 2.7 : 2.5));
+        qty = Math.max(1, Math.round(baseQty * tierLootBoost * tierMult * 0.78 * roleMult * petMult * lvMult * rankMult * sizeFactor));
       }
 
-      // Giới hạn trần mỗi lần chặt để giữ cân bằng trọng lượng & tiến độ
-      var cap = isBoss ? 48 : (sizeTier >= 4 ? 32 : sizeTier === 3 ? 22 : sizeTier === 2 ? 14 : 9);
+      // Giới hạn trần mỗi lần chặt để giữ cân bằng trọng lượng & tiến độ (chuẩn ARK v2.5.4)
+      var cap = isBoss ? 110 : (sizeTier >= 4 ? 88 : sizeTier === 3 ? 60 : sizeTier === 2 ? 38 : 24);
       out[itemId] = Math.min(cap, qty);
     }
 
@@ -1441,7 +1437,7 @@
         corpse.isElite = isElite;
         corpse.isBoss = isBoss;
 
-        // Tinh chỉnh lại harvestPool trên xác để khớp chuẩn 64 loài + loại rác cấp thấp
+        // Tinh chỉnh lại harvestPool trên xác để khớp chuẩn 64 loài + sản lượng v2.5.4 (~2.5x-3x)
         if (corpse.harvestPool && typeof corpse.harvestPool === 'object') {
           var tuned = buildCorpseDropsV194(spec, { role: 'pick', tier: 2 }, null, 1.0, {
             lv: lv,

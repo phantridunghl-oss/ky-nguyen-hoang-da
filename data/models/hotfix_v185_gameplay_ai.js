@@ -448,6 +448,29 @@
       const pet = pets[i];
       if (!pet || pet.zoneId !== state.zoneId || pet.hp <= 0) continue;
 
+      // Thú đang ngủ / ngất KO tuyệt đối không tự đánh hay phản công
+      if (pet.sleeping || pet.isSleeping || isTorporOrEmpKO(pet)) {
+        pet.aiTarget = null;
+        pet.combatTarget = null;
+        pet.whistleTarget = null;
+        pet.chargeState = null;
+        pet.windupT = 0;
+        pet.castState = null;
+        pet.lungeT = 0;
+        pet.attackT = 0;
+        pet.vx = 0;
+        pet.vy = 0;
+        continue;
+      }
+      if (pet.whistleTarget && (pet.whistleTarget.dead || pet.whistleTarget.sleeping || pet.whistleTarget.hackable)) {
+        pet.whistleTarget = null;
+        pet.aiTarget = null;
+        pet.combatTarget = null;
+      }
+      if (pet.aiTarget && pet.aiTarget.ref && (pet.aiTarget.ref.dead || pet.aiTarget.ref.sleeping || pet.aiTarget.ref.hackable)) {
+        pet.aiTarget = null;
+        pet.combatTarget = null;
+      }
       // Thú đang được cưỡi luôn tỉnh táo 100%
       if (state.mounted && state.activePet && state.activePet.uid === pet.uid) {
         wakeEntityInstantly(pet, 'mounted');
@@ -579,8 +602,18 @@
       const e = entities[j];
       if (!e || e.dead || e.isDummy || e.immovable) continue;
 
-      // Bảo toàn 100% cơ chế bắn thuốc mê Torpor KO / Hack EMP (không can thiệp)
+      // Bảo toàn 100% cơ chế bắn thuốc mê Torpor KO / Hack EMP & xóa sạch trạng thái tấn công
       if (isTorporOrEmpKO(e)) {
+        e.aiTarget = null;
+        e.combatTarget = null;
+        e.provoked = 0;
+        e.lungeT = 0;
+        e.attackT = 0;
+        e.chargeState = null;
+        e.windupT = 0;
+        e.castState = null;
+        e.vx = 0;
+        e.vy = 0;
         e._v185PrevHp = e.hp;
         continue;
       }
