@@ -70,16 +70,16 @@
       color: '#9eff57', range: 270, minRange: 0, category: 'stealth',
       desc: 'Tàng hình 4s, đòn kế tiếp gây 1.7x Sát Thương kèm Độc nặng.'
     },
-    // DỊCH CHUYỂN TỨC THỜI
+    // LAO LƯỚT TỐC ĐỘ CAO (không dịch chuyển tức thời)
     chrono_raptor: {
-      id: 'chrono_blink', name: 'Bước Nhảy Thời Không', icon: '⏱️', cd: 10, aiCd: 11, staCost: 22,
-      color: '#2ae8ff', range: 280, minRange: 0, category: 'blink',
-      desc: 'Dịch chuyển tới cạnh mục tiêu (≤280px), để lại dư ảnh xanh & chém 1.65x ST.'
+      id: 'chrono_blink', name: 'Lao Lướt Thời Không', icon: '⏱️', cd: 10, aiCd: 11, staCost: 22,
+      color: '#2ae8ff', range: 240, minRange: 0, category: 'dash',
+      desc: 'Lao lướt tốc độ cao (0.30s, ≤240px) để lại dư ảnh xanh & chém 1.65x ST.'
     },
     griffin: {
       id: 'griffin_dive', name: 'Lao Bổ Không Gian', icon: '🦅', cd: 11, aiCd: 12, staCost: 24,
-      color: '#ffe169', range: 300, minRange: 0, category: 'blink',
-      desc: 'Lướt chớp nhoáng 300px tạo sóng xung kích diện rộng.'
+      color: '#ffe169', range: 270, minRange: 0, category: 'dash',
+      desc: 'Lao bổ nhanh (0.34s, ≤270px) tạo sóng xung kích diện rộng khi dừng.'
     },
     // BẮN TIA NĂNG LƯỢNG
     aether_rex: {
@@ -692,51 +692,33 @@
     }
 
     if (id === 'chrono_raptor' || id === 'griffin') {
-      const maxJump = id === 'chrono_raptor' ? 280 : 300;
-      let tx = cx + Math.cos(aim) * maxJump;
-      let ty = cy + Math.sin(aim) * maxJump;
+      const maxDash = id === 'chrono_raptor' ? 240 : 270;
+      const dur = id === 'chrono_raptor' ? 0.30 : 0.34;
+      let dashAng = aim;
+      let totalDist = maxDash;
       if (opts.target && !opts.target.dead) {
         const dx = opts.target.x - cx;
         const dy = opts.target.y - cy;
         const dist = Math.hypot(dx, dy);
         if (dist > 0) {
-          const stepD = Math.min(maxJump, Math.max(0, dist - 34));
-          tx = cx + (dx / dist) * stepD;
-          ty = cy + (dy / dist) * stepD;
+          dashAng = Math.atan2(dy, dx);
+          totalDist = Math.min(maxDash, Math.max(40, dist - 28));
         }
       }
-      const zone = KNG.ZONES && KNG.ZONES[state.zoneId];
-      const safe = (api && api.resolveFreePosition && zone)
-        ? api.resolveFreePosition(zone, tx, ty, { flying: pet.habitat === 'air', radius: 14 })
-        : { x: tx, y: ty };
-
-      if (!Array.isArray(state.afterimages)) state.afterimages = [];
-      for (let i = 0; i < 3; i++) {
-        const f = i / 3;
-        state.afterimages.push({
-          x: cx + (safe.x - cx) * f,
-          y: cy + (safe.y - cy) * f,
-          life: 0.35 - i * 0.06,
-          maxLife: 0.35,
-          color: id === 'chrono_raptor' ? '#2ae8ff' : '#ffe169'
-        });
-      }
-
-      if (opts.isMounted && state.player) {
-        state.player.x = safe.x;
-        state.player.y = safe.y;
-      }
-      pet.x = safe.x;
-      pet.y = safe.y;
-
-      const hitR = id === 'chrono_raptor' ? 95 : 135;
-      const mult = id === 'chrono_raptor' ? 1.65 : 1.7;
-      getEnemiesInRadius(state, safe.x, safe.y, hitR).forEach(e => {
-        if (api && api.damageEntity) {
-          api.damageEntity(e, baseAtk * mult, { attackerId: ownerUid, color: def.color, crit: false });
-        }
-      });
-      fx.push({ kind: 'roar', x: safe.x, y: safe.y, r: hitR, color: def.color, life: 0.4, maxLife: 0.4 });
+      pet._v222Dash = {
+        ang: dashAng,
+        spd: totalDist / dur,
+        rem: dur,
+        dur,
+        isMounted: !!opts.isMounted,
+        hitR: id === 'chrono_raptor' ? 95 : 135,
+        dmg: baseAtk * (id === 'chrono_raptor' ? 1.65 : 1.7),
+        color: def.color,
+        ownerUid,
+        afterAcc: 0,
+        flying: pet.habitat === 'air',
+        canClimb: !!(KNG.canSpeciesClimb && KNG.canSpeciesClimb(sp))
+      };
       if (api && api.toast && opts.isMounted) api.toast(`${def.icon} ${pet.name}: ${def.name}!`, 'good');
       return true;
     }
@@ -1057,7 +1039,52 @@
       const pt = pets[i];
       if (!pt) continue;
       if (pt.v222SkillCd > 0) pt.v222SkillCd = Math.max(0, pt.v222SkillCd - dt);
-      if (pt.zoneId === state.zoneId) tickActorBuffs(pt, dt, api);
+      if (pt.zoneId === state.zoneId) {
+        tickActorBuffs(pt, dt, api);
+        if (pt._v222Dash) {
+          const d = pt._v222Dash;
+          if (pt.dead || pt.hp <= 0 || pt.sleeping || pt.hackable || pt.isSleeping) {
+            pt._v222Dash = null;
+          } else {
+            const stepDt = Math.min(dt, d.rem);
+            d.rem -= stepDt;
+            const curX = (d.isMounted && state.player) ? state.player.x : pt.x;
+            const curY = (d.isMounted && state.player) ? state.player.y : pt.y;
+            const stepDx = Math.cos(d.ang) * d.spd * stepDt;
+            const stepDy = Math.sin(d.ang) * d.spd * stepDt;
+            const desiredMoved = Math.hypot(stepDx, stepDy);
+            const zone = KNG.ZONES && KNG.ZONES[state.zoneId];
+            let nextX = curX + stepDx;
+            let nextY = curY + stepDy;
+            if (zone && api && typeof api.moveWithSlide === 'function') {
+              const mv = api.moveWithSlide(zone, curX, curY, stepDx, stepDy, { flying: d.flying, canClimb: d.canClimb, radius: 14 });
+              nextX = mv.x; nextY = mv.y;
+            }
+            const actualMoved = Math.hypot(nextX - curX, nextY - curY);
+            d.afterAcc += stepDt;
+            if (d.afterAcc >= 0.06) {
+              d.afterAcc = 0;
+              if (!Array.isArray(state.afterimages)) state.afterimages = [];
+              state.afterimages.push({ x: curX, y: curY, life: 0.28, maxLife: 0.28, color: d.color });
+            }
+            pt.x = nextX; pt.y = nextY;
+            if (d.isMounted && state.player) {
+              state.player.x = nextX; state.player.y = nextY;
+            }
+            const blocked = desiredMoved > 1 && actualMoved < desiredMoved * 0.25;
+            if (blocked || d.rem <= 0) {
+              getEnemiesInRadius(state, nextX, nextY, d.hitR).forEach(e => {
+                if (api && api.damageEntity) {
+                  api.damageEntity(e, d.dmg, { attackerId: d.ownerUid, color: d.color, crit: false });
+                }
+              });
+              if (!Array.isArray(state.fx)) state.fx = [];
+              state.fx.push({ kind: 'roar', x: nextX, y: nextY, r: d.hitR, color: d.color, life: 0.4, maxLife: 0.4 });
+              pt._v222Dash = null;
+            }
+          }
+        }
+      }
     }
     const ents = state.entities || [];
     for (let i = 0; i < ents.length; i++) {

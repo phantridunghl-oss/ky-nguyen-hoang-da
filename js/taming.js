@@ -86,9 +86,10 @@ window.KNG = window.KNG || {};
     opts = opts || {};
     const eff = effBonus !== undefined ? effBonus : 1.0;
     const W = window.KNG.ArkWeightStats;
+    const tierScale = ({ 1: 0.85, 2: 1.00, 3: 1.12, 4: 1.22 })[Math.max(1, Math.min(4, spec.sizeTier || 2))] || 1.0;
     const ptb = (W && W.computePostTameBaseARK)
       ? W.computePostTameBaseARK(spec, lv || 1, eff, 0)
-      : { hp: Math.round(spec.hp * (1 + ((lv || 1) - 1) * 0.045)), sta: 140 + (spec.sizeTier || 2) * 30, oxy: 100, food: 100, weight: 140 + (spec.sizeTier || 2) * 140, atk: Math.round(spec.atk * (1 + ((lv || 1) - 1) * 0.045)), spd: spec.spd };
+      : { hp: Math.round(spec.hp * (1 + ((lv || 1) - 1) * 0.045 * tierScale)), sta: 140 + (spec.sizeTier || 2) * 30, oxy: 100, food: 100, weight: 140 + (spec.sizeTier || 2) * 140, atk: Math.round(spec.atk * (1 + ((lv || 1) - 1) * 0.045 * tierScale)), spd: spec.spd };
     const elemMult = element ? 1.25 : 1.0;
     const useV222Mut = !!window.KNG.ArkStatMutationV222;
     const mutMult = (!useV222Mut && opts.mutated) ? 1.08 : 1.0;

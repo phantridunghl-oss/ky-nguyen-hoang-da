@@ -379,8 +379,9 @@
     const lowAtkCurve = L <= 25 ? (0.68 + 0.008 * L) : (L <= 80 ? (0.88 + ((L - 25) / 55) * 0.12) : 1.0);
     const lowHpCurve = L <= 25 ? (0.78 + 0.004 * L) : (L <= 80 ? (0.88 + ((L - 25) / 55) * 0.12) : 1.0);
 
-    const hp = Math.max(30, Math.round(base.hp * (1 + wp.hp * Iw.hp) * elemMult * eliteMult * babyMult * lowHpCurve));
-    const atk = Math.round(base.atk * (1 + wp.atk * Iw.atk) * elemMult * (opts.isElite ? 1.75 : 1.0) * babyMult * lowAtkCurve);
+    const tierLvScale = ({ 1: 0.85, 2: 1.00, 3: 1.12, 4: 1.22 })[Math.max(1, Math.min(4, sp.sizeTier || 2))] || 1.0;
+    const hp = Math.max(30, Math.round(base.hp * (1 + wp.hp * Iw.hp * tierLvScale) * elemMult * eliteMult * babyMult * lowHpCurve));
+    const atk = Math.round(base.atk * (1 + wp.atk * Iw.atk * tierLvScale) * elemMult * (opts.isElite ? 1.75 : 1.0) * babyMult * lowAtkCurve);
     const sta = Math.round(base.sta * (1 + wp.sta * Iw.sta));
     const oxy = base.oxy >= 999 ? 999 : Math.round(base.oxy * (1 + wp.oxy * Iw.oxy));
     const food = Math.round(base.food * (1 + wp.food * Iw.food));
@@ -434,11 +435,13 @@
     const impFrac = Math.max(0, Math.min(100, Number(imprintPct) || 0)) / 100;
     const impMult = 1 + CONFIG.IMPRINT_BONUS_MAX * impFrac;
 
+    const tierLvScale = ({ 1: 0.85, 2: 1.00, 3: 1.12, 4: 1.22 })[Math.max(1, Math.min(4, sp.sizeTier || 2))] || 1.0;
     const calcStat = (k, applyImprint) => {
       const bVal = base[k];
       if (k === 'oxy' && bVal >= 999) return 999;
       if (k === 'spd') return Math.round(bVal); // Tốc độ nền hậu thuần hóa luôn 100% loài
-      const wildVal = bVal * (1 + totalPts[k] * Iw[k]);
+      const tScale = (k === 'hp' || k === 'atk') ? tierLvScale : 1.0;
+      const wildVal = bVal * (1 + totalPts[k] * Iw[k] * tScale);
       const addBonus = bVal * (Ta[k] || 0);
       const postVal = (wildVal + addBonus) * (1 + te * (Tm[k] || 0));
       return Math.max(1, Math.round(postVal * (applyImprint ? impMult : 1.0)));
@@ -685,78 +688,78 @@
   // - Thú bơi:     waterMult 1.56–1.92 (234–288 px/s, sprint *1.25 ~290–315 px/s)
   const BALANCED_SPECIES_TABLE = {
     // --- HỆ CẠN (21 gốc) ---
-    dodo:            { hp: 45,   atk: 4,   spd: 68,  walkMult: 0.46, sprintMult: 0.74 },
-    compy:           { hp: 55,   atk: 9,   spd: 125, walkMult: 0.85, sprintMult: 1.32 },
-    dilo:            { hp: 110,  atk: 14,  spd: 120, walkMult: 0.82, sprintMult: 1.28 },
-    raptor:          { hp: 180,  atk: 22,  spd: 196, walkMult: 1.28, sprintMult: 2.08 },
-    deinonychus:     { hp: 215,  atk: 30,  spd: 202, walkMult: 1.32, sprintMult: 2.14 },
-    sabertooth:      { hp: 265,  atk: 30,  spd: 190, walkMult: 1.25, sprintMult: 2.02 },
-    pachy:           { hp: 175,  atk: 16,  spd: 122, walkMult: 0.84, sprintMult: 1.34 },
-    parasaur:        { hp: 210,  atk: 14,  spd: 142, walkMult: 0.96, sprintMult: 1.54 },
-    stego:           { hp: 640,  atk: 38,  spd: 82,  walkMult: 0.54, sprintMult: 0.96 },
-    triceratops:     { hp: 460,  atk: 36,  spd: 102, walkMult: 0.68, sprintMult: 1.42 },
-    emperor_scorp:   { hp: 290,  atk: 28,  spd: 118, walkMult: 0.80, sprintMult: 1.26 },
-    elk:             { hp: 200,  atk: 16,  spd: 198, walkMult: 1.30, sprintMult: 2.12 },
-    cave_bear:       { hp: 520,  atk: 46,  spd: 132, walkMult: 0.88, sprintMult: 1.56 },
-    woolly_rhino:    { hp: 560,  atk: 44,  spd: 118, walkMult: 0.78, sprintMult: 1.52 },
-    mammoth:         { hp: 940,  atk: 56,  spd: 88,  walkMult: 0.58, sprintMult: 1.06 },
-    lava_beetle:     { hp: 320,  atk: 30,  spd: 92,  walkMult: 0.62, sprintMult: 1.05 },
-    ankylosaurus:    { hp: 720,  atk: 46,  spd: 76,  walkMult: 0.50, sprintMult: 0.92 },
-    allosaurus:      { hp: 660,  atk: 54,  spd: 156, walkMult: 1.04, sprintMult: 1.70 },
-    carno:           { hp: 460,  atk: 40,  spd: 168, walkMult: 1.12, sprintMult: 1.82 },
-    spinosaurus:     { hp: 960,  atk: 66,  spd: 150, walkMult: 0.98, sprintMult: 1.68, waterMult: 1.82 },
-    trex:            { hp: 1320, atk: 84,  spd: 136, walkMult: 0.90, sprintMult: 1.56 },
+    dodo:            { hp: 75,   atk: 5,   spd: 68,  walkMult: 0.45, sprintMult: 0.68 },
+    compy:           { hp: 85,   atk: 10,   spd: 125, walkMult: 0.83, sprintMult: 1.26 },
+    dilo:            { hp: 135,  atk: 14,  spd: 118, walkMult: 0.79, sprintMult: 1.20 },
+    raptor:          { hp: 200,  atk: 22,  spd: 152, walkMult: 1.01, sprintMult: 1.54 },
+    deinonychus:     { hp: 240,  atk: 27,  spd: 158, walkMult: 1.05, sprintMult: 1.60 },
+    sabertooth:      { hp: 430,  atk: 38,  spd: 146, walkMult: 0.97, sprintMult: 1.47 },
+    pachy:           { hp: 180,  atk: 16,  spd: 115, walkMult: 0.77, sprintMult: 1.17 },
+    parasaur:        { hp: 360,  atk: 24,  spd: 122, walkMult: 0.81, sprintMult: 1.23 },
+    stego:           { hp: 670,  atk: 36,  spd: 85,  walkMult: 0.57, sprintMult: 0.87 },
+    triceratops:     { hp: 580,  atk: 38,  spd: 98, walkMult: 0.65, sprintMult: 0.99 },
+    emperor_scorp:   { hp: 450,  atk: 34,  spd: 112, walkMult: 0.75, sprintMult: 1.14 },
+    elk:             { hp: 375,  atk: 26,  spd: 145, walkMult: 0.97, sprintMult: 1.47 },
+    cave_bear:       { hp: 600,  atk: 46,  spd: 118, walkMult: 0.79, sprintMult: 1.20 },
+    woolly_rhino:    { hp: 620,  atk: 44,  spd: 112, walkMult: 0.75, sprintMult: 1.14 },
+    mammoth:         { hp: 1450,  atk: 76,  spd: 86,  walkMult: 0.57, sprintMult: 0.87 },
+    lava_beetle:     { hp: 265,  atk: 24,  spd: 92,  walkMult: 0.61, sprintMult: 0.93 },
+    ankylosaurus:    { hp: 740,  atk: 40,  spd: 82,  walkMult: 0.55, sprintMult: 0.84 },
+    allosaurus:      { hp: 1150,  atk: 72,  spd: 116, walkMult: 0.77, sprintMult: 1.17 },
+    carno:           { hp: 530,  atk: 44,  spd: 125, walkMult: 0.83, sprintMult: 1.26 },
+    spinosaurus:     { hp: 1550,  atk: 86,  spd: 114, walkMult: 0.76, sprintMult: 1.16, waterMult: 1.65 },
+    trex:            { hp: 1850, atk: 102,  spd: 110, walkMult: 0.73, sprintMult: 1.11 },
 
     // --- HỆ NƯỚC (10 gốc) ---
-    coelacanth:      { hp: 40,   atk: 0,   spd: 82,  walkMult: 0.55, sprintMult: 0.80, waterMult: 1.25 },
-    giant_frog:      { hp: 185,  atk: 18,  spd: 132, walkMult: 0.88, sprintMult: 1.44, waterMult: 1.52 },
-    swamp_spider:    { hp: 220,  atk: 25,  spd: 124, walkMult: 0.82, sprintMult: 1.30 },
-    giant_beaver:    { hp: 240,  atk: 20,  spd: 112, walkMult: 0.74, sprintMult: 1.20, waterMult: 1.48 },
-    sarco:           { hp: 480,  atk: 42,  spd: 122, walkMult: 0.68, sprintMult: 1.16, waterMult: 1.80 },
-    giant_turtle:    { hp: 680,  atk: 24,  spd: 66,  walkMult: 0.44, sprintMult: 0.78, waterMult: 1.38 },
-    electric_ray:    { hp: 310,  atk: 34,  spd: 135, walkMult: 0.62, sprintMult: 0.90, waterMult: 1.74 },
-    megalodon:       { hp: 680,  atk: 54,  spd: 152, walkMult: 0.60, sprintMult: 0.88, waterMult: 1.82 },
-    plesiosaur:      { hp: 940,  atk: 62,  spd: 148, walkMult: 0.62, sprintMult: 0.90, waterMult: 1.78 },
-    tusoteuthis:     { hp: 1650, atk: 88,  spd: 134, walkMult: 0.58, sprintMult: 0.85, waterMult: 1.62 },
+    coelacanth:      { hp: 60,   atk: 4,   spd: 82,  walkMult: 0.55, sprintMult: 0.84, waterMult: 1.25 },
+    giant_frog:      { hp: 195,  atk: 18,  spd: 122, walkMult: 0.81, sprintMult: 1.23, waterMult: 1.52 },
+    swamp_spider:    { hp: 230,  atk: 24,  spd: 118, walkMult: 0.79, sprintMult: 1.20 },
+    giant_beaver:    { hp: 235,  atk: 19,  spd: 108, walkMult: 0.72, sprintMult: 1.09, waterMult: 1.48 },
+    sarco:           { hp: 550,  atk: 44,  spd: 115, walkMult: 0.77, sprintMult: 1.17, waterMult: 1.65 },
+    giant_turtle:    { hp: 710,  atk: 28,  spd: 72,  walkMult: 0.48, sprintMult: 0.73, waterMult: 1.38 },
+    electric_ray:    { hp: 440,  atk: 38,  spd: 122, walkMult: 0.81, sprintMult: 1.23, waterMult: 1.65 },
+    megalodon:       { hp: 1200,  atk: 74,  spd: 114, walkMult: 0.76, sprintMult: 1.16, waterMult: 1.65 },
+    plesiosaur:      { hp: 1300,  atk: 74,  spd: 112, walkMult: 0.75, sprintMult: 1.14, waterMult: 1.65 },
+    tusoteuthis:     { hp: 1980, atk: 98,  spd: 112, walkMult: 0.75, sprintMult: 1.14, waterMult: 1.62 },
 
     // --- HỆ BAY (7 gốc) ---
-    terror_bird:     { hp: 205,  atk: 22,  spd: 186, walkMult: 1.24, sprintMult: 1.98, flyMult: 1.40 },
-    pteranodon:      { hp: 200,  atk: 18,  spd: 178, walkMult: 0.86, sprintMult: 1.28, flyMult: 1.86 },
-    argentavis:      { hp: 460,  atk: 32,  spd: 136, walkMult: 0.74, sprintMult: 1.10, flyMult: 1.42 },
-    quetzal:         { hp: 1280, atk: 46,  spd: 112, walkMult: 0.62, sprintMult: 0.92, flyMult: 1.18 },
-    fire_drake:      { hp: 1480, atk: 90,  spd: 172, walkMult: 0.88, sprintMult: 1.32, flyMult: 1.78 },
-    ice_wyvern:      { hp: 1540, atk: 94,  spd: 176, walkMult: 0.88, sprintMult: 1.32, flyMult: 1.80 },
-    recon_drone:     { hp: 360,  atk: 38,  spd: 170, walkMult: 0.96, sprintMult: 1.36, flyMult: 1.68 },
+    terror_bird:     { hp: 215,  atk: 23,  spd: 148, walkMult: 0.99, sprintMult: 1.50, flyMult: 1.40 },
+    pteranodon:      { hp: 380,  atk: 27,  spd: 148, walkMult: 0.99, sprintMult: 1.50, flyMult: 1.55 },
+    argentavis:      { hp: 500,  atk: 36,  spd: 136, walkMult: 0.91, sprintMult: 1.38, flyMult: 1.42 },
+    quetzal:         { hp: 1500, atk: 66,  spd: 114, walkMult: 0.76, sprintMult: 1.16, flyMult: 1.18 },
+    fire_drake:      { hp: 2020, atk: 106,  spd: 148, walkMult: 0.99, sprintMult: 1.50, flyMult: 1.55 },
+    ice_wyvern:      { hp: 2100, atk: 108,  spd: 150, walkMult: 1.00, sprintMult: 1.52, flyMult: 1.55 },
+    recon_drone:     { hp: 280,  atk: 28,  spd: 146, walkMult: 0.97, sprintMult: 1.47, flyMult: 1.55 },
 
     // --- HỆ CƠ KHÍ (7 gốc) ---
-    chrono_raptor:   { hp: 540,  atk: 56,  spd: 208, walkMult: 1.38, sprintMult: 2.24 },
-    aether_trike:    { hp: 1120, atk: 66,  spd: 118, walkMult: 0.78, sprintMult: 1.42 },
-    mecha_stego:     { hp: 1020, atk: 60,  spd: 94,  walkMult: 0.62, sprintMult: 1.12 },
-    cyber_ptera:     { hp: 580,  atk: 54,  spd: 186, walkMult: 0.90, sprintMult: 1.32, flyMult: 1.94 },
-    mecha_megalodon: { hp: 1120, atk: 76,  spd: 152, walkMult: 0.64, sprintMult: 0.92, waterMult: 1.82 },
-    mecha_spino:     { hp: 1380, atk: 86,  spd: 154, walkMult: 1.02, sprintMult: 1.70, waterMult: 1.76 },
-    aether_rex:      { hp: 1850, atk: 108, spd: 144, walkMult: 0.94, sprintMult: 1.66 },
+    chrono_raptor:   { hp: 560,  atk: 50,  spd: 158, walkMult: 1.05, sprintMult: 1.60 },
+    aether_trike:    { hp: 1500, atk: 78,  spd: 102, walkMult: 0.68, sprintMult: 1.03 },
+    mecha_stego:     { hp: 1350, atk: 72,  spd: 88,  walkMult: 0.59, sprintMult: 0.90 },
+    cyber_ptera:     { hp: 590,  atk: 48,  spd: 154, walkMult: 1.03, sprintMult: 1.57, flyMult: 1.55 },
+    mecha_megalodon: { hp: 1520, atk: 86,  spd: 116, walkMult: 0.77, sprintMult: 1.17, waterMult: 1.65 },
+    mecha_spino:     { hp: 1780, atk: 96,  spd: 116, walkMult: 0.77, sprintMult: 1.17, waterMult: 1.65 },
+    aether_rex:      { hp: 2350, atk: 118, spd: 116, walkMult: 0.77, sprintMult: 1.17 },
 
     // --- 14 LOÀI MỞ RỘNG (#51 -> #64) ---
-    brontosaurus:    { hp: 2600, atk: 62,  spd: 74,  walkMult: 0.49, sprintMult: 0.90 },
-    brachiosaurus:   { hp: 3200, atk: 78,  spd: 68,  walkMult: 0.45, sprintMult: 0.84 },
-    diplodocus:      { hp: 1520, atk: 36,  spd: 122, walkMult: 0.80, sprintMult: 1.34 },
-    therizinosaurus: { hp: 1100, atk: 82,  spd: 146, walkMult: 0.96, sprintMult: 1.62 },
-    doedicurus:      { hp: 880,  atk: 38,  spd: 78,  walkMult: 0.52, sprintMult: 1.35 },
-    giganotosaurus:  { hp: 3400, atk: 165, spd: 148, walkMult: 0.96, sprintMult: 1.72 },
-    griffin:         { hp: 1120, atk: 68,  spd: 186, walkMult: 0.90, sprintMult: 1.36, flyMult: 1.92 },
-    phoenix:         { hp: 1380, atk: 78,  spd: 192, walkMult: 0.92, sprintMult: 1.38, flyMult: 1.98 },
-    unicorn:         { hp: 960,  atk: 48,  spd: 206, walkMult: 1.36, sprintMult: 2.22 },
-    kirin:           { hp: 1420, atk: 86,  spd: 212, walkMult: 1.40, sprintMult: 2.28 },
-    roc:             { hp: 2050, atk: 98,  spd: 152, walkMult: 0.82, sprintMult: 1.22, flyMult: 1.52 },
-    cerberus:        { hp: 1680, atk: 96,  spd: 178, walkMult: 1.18, sprintMult: 1.94 },
-    rock_drake:      { hp: 1420, atk: 78,  spd: 196, walkMult: 1.30, sprintMult: 2.15 },
-    mosasaurus:      { hp: 2950, atk: 126, spd: 164, walkMult: 0.56, sprintMult: 0.82, waterMult: 1.96 },
+    brontosaurus:    { hp: 3400, atk: 116,  spd: 74,  walkMult: 0.49, sprintMult: 0.74 },
+    brachiosaurus:   { hp: 4500, atk: 124,  spd: 68,  walkMult: 0.45, sprintMult: 0.68 },
+    diplodocus:      { hp: 1650, atk: 66,  spd: 96, walkMult: 0.64, sprintMult: 0.97 },
+    therizinosaurus: { hp: 1450, atk: 92,  spd: 114, walkMult: 0.76, sprintMult: 1.16 },
+    doedicurus:      { hp: 760,  atk: 36,  spd: 84,  walkMult: 0.56, sprintMult: 0.85 },
+    giganotosaurus:  { hp: 4200, atk: 172, spd: 112, walkMult: 0.75, sprintMult: 1.14 },
+    griffin:         { hp: 1400, atk: 78,  spd: 154, walkMult: 1.03, sprintMult: 1.57, flyMult: 1.55 },
+    phoenix:         { hp: 1680, atk: 88,  spd: 156, walkMult: 1.04, sprintMult: 1.58, flyMult: 1.55 },
+    unicorn:         { hp: 1250,  atk: 68,  spd: 158, walkMult: 1.05, sprintMult: 1.60 },
+    kirin:           { hp: 1720, atk: 94,  spd: 160, walkMult: 1.07, sprintMult: 1.63 },
+    roc:             { hp: 2000, atk: 98,  spd: 146, walkMult: 0.97, sprintMult: 1.47, flyMult: 1.52 },
+    cerberus:        { hp: 2080, atk: 108,  spd: 132, walkMult: 0.88, sprintMult: 1.34 },
+    rock_drake:      { hp: 1950, atk: 96,  spd: 156, walkMult: 1.04, sprintMult: 1.58 },
+    mosasaurus:      { hp: 3100, atk: 136, spd: 116, walkMult: 0.77, sprintMult: 1.17, waterMult: 1.65 },
 
     // --- 3 LOÀI MỚI (#65 -> #67) ---
-    crystal_drake:   { hp: 1520, atk: 84,  spd: 188, walkMult: 1.24, sprintMult: 2.02 },
-    magma_wyvern:    { hp: 1760, atk: 108, spd: 178, walkMult: 0.88, sprintMult: 1.32, flyMult: 1.84 },
-    glacier_wyvern:  { hp: 1920, atk: 96,  spd: 170, walkMult: 0.86, sprintMult: 1.28, flyMult: 1.74 }
+    crystal_drake:   { hp: 2050, atk: 104,  spd: 154, walkMult: 1.03, sprintMult: 1.57 },
+    magma_wyvern:    { hp: 2220, atk: 116, spd: 152, walkMult: 1.01, sprintMult: 1.54, flyMult: 1.55 },
+    glacier_wyvern:  { hp: 2280, atk: 112,  spd: 148, walkMult: 0.99, sprintMult: 1.50, flyMult: 1.55 }
   };
 
   // Nâng sức mạnh 5 Ngũ Đại Siêu Boss tương xứng với hệ cấp độ Player Lv.500 & Thú Lv.749-1049

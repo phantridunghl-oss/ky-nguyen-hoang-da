@@ -49,7 +49,7 @@
   let selectedAltarDiff = 'beta', activeShopTab = 'buy', activeShopCat = 'mat', activeSellFilter = 'all', activeGuideTab = 'zones';
   let adminUnlocked = false, currentModal = null, gmTab = 'player';
   let statAllocMult = 1, showResetConfirm = false;
-  const GAME_VERSION = '2.5.8';
+  const GAME_VERSION = '2.5.9';
   window.KNG.getLiveState = () => state;
   const DEFAULT_WORLD_RATES = {
     exp: 1.0, harvest: 1.0, resourceRespawn: 1.0, smeltSpeed: 1.0, craftSpeed: 1.0, lootQuality: 1.0,
@@ -188,7 +188,7 @@
   }
   function getSkillV222Api() {
     return {
-      damageEntity, applyStatus, floater, toast, logChat, spawnParticles, resolveFreePosition,
+      damageEntity, applyStatus, floater, toast, logChat, spawnParticles, resolveFreePosition, moveWithSlide,
       dropAggroOn: (petRef, playerRef) => {
         (state.entities || []).forEach(e => {
           if (!e || e.dead || !e.aiTarget) return;
@@ -1335,13 +1335,6 @@
       const mx = tx !== undefined ? tx : ((attacker ? attacker.x : 0) + Math.cos(ang) * ((prof.bodyRadius || 20) + 18));
       const my = ty !== undefined ? ty : ((attacker ? attacker.y : 0) + Math.sin(ang) * ((prof.bodyRadius || 20) + 14) - 8);
       spawnComboMoveFX(move, attacker, spec, ang, mx, my, mCol);
-      if (move.lungePx && attacker && attacker.x !== undefined && !(state.mounted && attacker === state.activePet)) {
-        const zL = window.KNG.ZONES[state.zoneId];
-        if (zL) {
-          const mvL = moveWithSlide(zL, attacker.x, attacker.y, Math.cos(ang) * move.lungePx, Math.sin(ang) * move.lungePx * 0.8, { flying: attacker.habitat === 'air', canClimb: window.KNG.canSpeciesClimb && window.KNG.canSpeciesClimb(spec), radius: 14 });
-          attacker.x = mvL.x; attacker.y = mvL.y;
-        }
-      }
       return mStyle;
     }
     const style = prof.attackStyle || (window.KNG.getAttackStyle ? window.KNG.getAttackStyle(spec) : 'bite_crunch');
@@ -2668,7 +2661,9 @@
         targetEnt.dead = true;
         targetEnt.sleeping = false;
         targetEnt.hackable = false;
-        addTamedPet(targetEnt.spec, targetEnt.lv, targetEnt.element, 'Viên Nang Thu Thú 🔮', (targetEnt.tameEff || 100) / 100, false, { gender: targetEnt.gender });
+        const effPct = Math.round(targetEnt.tameEff || 100);
+        const bonusLv = Math.round(targetEnt.lv * 0.5 * (effPct / 100));
+        addTamedPet(targetEnt.spec, targetEnt.lv + Math.min(60, bonusLv), targetEnt.element, `Viên Nang Thu Thú 🔮 (${effPct}% HQ)`, effPct / 100, false, { gender: targetEnt.gender });
         if (currentModal === 'dino_inv' || currentModal === 'bag') closeModal();
       } else {
         floater(targetEnt.x, targetEnt.y - 44, `🔮 +45% Thuần (${Math.round(targetEnt.tameProg)}%)`, '#c084fc');
@@ -4444,7 +4439,9 @@
       const lowAtkCurve = (!spec.isBoss && lv <= 80) ? (lv <= 25 ? (0.68 + 0.008 * lv) : (0.88 + ((lv - 25) / 55) * 0.12)) : 1.0;
       const elemMult = element ? 1.5 : 1.0;
       const eliteMult = isElite ? 2.5 : 1.0;
-      const baseMult = (1 + (lv - 1) * 0.045) * elemMult * eliteMult * (isBaby ? 0.65 : 1.0);
+      const tierLvScaleMap = { 1: 0.85, 2: 1.00, 3: 1.12, 4: 1.22 };
+      const tierLvScale = tierLvScaleMap[Math.max(1, Math.min(4, spec.sizeTier || 2))] || 1.0;
+      const baseMult = (1 + (lv - 1) * 0.045 * tierLvScale) * elemMult * eliteMult * (isBaby ? 0.65 : 1.0);
       const maxHp = Math.max(30, Math.round(spec.hp * baseMult));
       const maxTorpor = (typeof window.KNG.getCreatureMaxTorpor === 'function')
         ? window.KNG.getCreatureMaxTorpor(spec, lv)
@@ -8325,7 +8322,7 @@
           ? _p2.CreatureCombatAIFixer.isWithinEdgeReach(pet, tgt, getBodyRadius(pet, sp), getBodyRadius(tgt, tgt.spec), prof.meleeReach || 48)
           : effD <= (prof.meleeReach || 48) * 0.88;
         if (!pEdgeOk && effD > (prof.meleeReach || 48) * 0.88) {
-          const chaseSpd = pet.isBaby ? Math.max(38, pet.spd * 1.08) : Math.max(120, pet.spd * 1.15);
+          const chaseSpd = pet.isBaby ? Math.max(38, pet.spd * 1.04) : Math.max(85, pet.spd * 1.05);
           const sep = computeSeparation(pet, petsHere, 56);
           const aimAng = steerAroundObstacles(zone, pet.x, pet.y, Math.atan2(dy + sep.y * 42, dx + sep.x * 42), chaseSpd * dt, pOpts);
           const mvP = moveWithSlide(zone, pet.x, pet.y, Math.cos(aimAng) * chaseSpd * dt, Math.sin(aimAng) * chaseSpd * dt, pOpts);
@@ -8425,8 +8422,8 @@
           const decel = d < 60 ? Math.max(0.28, d / 60) : 1.0;
           const fastFollow = state.sprinting || Math.hypot(p.x - pet.x, p.y - pet.y) > 220;
           const matchSpd = pet.isBaby
-            ? (fastFollow ? pet.spd * 1.08 : pet.spd)
-            : (fastFollow ? Math.max(pet.spd * 1.25, 225) : pet.spd);
+            ? (fastFollow ? pet.spd * 1.06 : pet.spd)
+            : (fastFollow ? Math.min(185, pet.spd * 1.12) : pet.spd);
           const petPureAq = isPureAquaticSpecies(sp);
           const fOpts = { flying: pet.habitat === 'air', pureAquatic: petPureAq, canClimb: !!(window.KNG.canSpeciesClimb && window.KNG.canSpeciesClimb(sp)), radius: 12 };
           const aimAng = steerAroundObstacles(zone, pet.x, pet.y, Math.atan2(dy + sep.y * 48, dx + sep.x * 48), matchSpd * decel * dt, fOpts);
@@ -8719,8 +8716,8 @@
             awayAng += diff * 0.55;
           }
           const eOpts = { flying: e.habitat === 'air', pureAquatic: isPureAquaticSpecies(e.spec || e), canClimb: window.KNG.canSpeciesClimb && window.KNG.canSpeciesClimb(e.spec), radius: 14 };
-          const fleeAng = steerAroundObstacles(zone, e.x, e.y, awayAng, sp * 0.96 * dt, eOpts);
-          const mvF = moveWithSlide(zone, e.x, e.y, Math.cos(fleeAng) * sp * 0.96 * dt, Math.sin(fleeAng) * sp * 0.96 * dt, eOpts);
+          const fleeAng = steerAroundObstacles(zone, e.x, e.y, awayAng, sp * 0.85 * dt, eOpts);
+          const mvF = moveWithSlide(zone, e.x, e.y, Math.cos(fleeAng) * sp * 0.85 * dt, Math.sin(fleeAng) * sp * 0.85 * dt, eOpts);
           e.x = mvF.x; e.y = mvF.y;
           e.faceX = Math.cos(fleeAng) >= 0 ? 1 : -1;
           e.moving = true;
@@ -8736,9 +8733,12 @@
       // Flee behavior: Babies, passive_flee when hit, or predator_smart at HP<15%
       if (e.fleeTimer > 0) {
         const a = Math.atan2(e.y - p.y, e.x - p.x);
-        e.faceX = Math.cos(a) >= 0 ? 1 : -1;
-        e.x = Math.max(60, Math.min(zone.width - 60, e.x + Math.cos(a) * sp * 1.35 * dt));
-        e.y = Math.max(60, Math.min(zone.height - 60, e.y + Math.sin(a) * sp * 1.35 * dt));
+        const fOpts = { flying: e.habitat === 'air', pureAquatic: isPureAquaticSpecies(e.spec || e), canClimb: window.KNG.canSpeciesClimb && window.KNG.canSpeciesClimb(e.spec), radius: 14 };
+        const fleeAng = steerAroundObstacles(zone, e.x, e.y, a, sp * 1.08 * dt, fOpts);
+        const mvF = moveWithSlide(zone, e.x, e.y, Math.cos(fleeAng) * sp * 1.08 * dt, Math.sin(fleeAng) * sp * 1.08 * dt, fOpts);
+        e.x = mvF.x; e.y = mvF.y;
+        e.faceX = Math.cos(fleeAng) >= 0 ? 1 : -1;
+        e.moving = true;
         return;
       }
 
@@ -10458,7 +10458,12 @@
       const ent = extra;
       lastTamingTargetRef = ent;
       if (!ent.tameInv) ent.tameInv = {};
-      const foods = (window.KNG.Taming && window.KNG.Taming.getSpeciesTamingFoods) ? window.KNG.Taming.getSpeciesTamingFoods(ent.spec) : [{ id: 'berry', mult: 1.0 }];
+      const foods = ((window.KNG.Taming && window.KNG.Taming.getSpeciesTamingFoods) ? window.KNG.Taming.getSpeciesTamingFoods(ent.spec) : [{ id: 'berry', mult: 1.0 }])
+        .slice().sort((a, b) => (Number(b.mult) || 0) - (Number(a.mult) || 0));
+      const bestFood = foods[0] || { id: 'berry', mult: 1.0 };
+      const bestIt = window.KNG.ITEMS[bestFood.id] || { icon: '🍎', name: bestFood.id };
+      const bestCnt = state.inv[bestFood.id] || 0;
+      const bestFoodBanner = `<div class="card active" style="margin:6px 0;padding:6px 8px;border-color:rgba(250,204,21,0.65);background:rgba(120,53,15,0.22);font-size:11px">⭐ Món thuần nhanh nhất: <span class="kng-mat-chip" data-item-tip="${bestFood.id}">${hdIcon(bestFood.id, bestIt.icon, 16)} <b>${escHtml(bestIt.name)}</b></span> <b style="color:var(--gold)">(×${bestFood.mult} tốc độ)</b> • Đang có: <b>${bestCnt}</b></div>`;
       const wakeSec = _arkWS && _arkWS.getTorporWakeupSeconds ? _arkWS.getTorporWakeupSeconds(ent) : (ent.wakeupSec || 0);
       const wakeFmt = _arkWS && _arkWS.formatTorporTime ? _arkWS.formatTorporTime(wakeSec) : `${wakeSec}s`;
       const tameInvSummary = Object.entries(ent.tameInv).filter(([, q]) => q > 0).map(([id, q]) => {
@@ -10470,7 +10475,8 @@
         ? window.KNG.ArkHudOverhaul.renderTamingLiveBarsHtml(ent)
         : `<p>Tiến độ: <b>${ent.tameProg || 0}%</b> • Torpor: <b>${Math.round(ent.torpor)}/${ent.maxTorpor || 100}</b></p>`;
       body.innerHTML = `${liveBars}
-        <p class="card-sub" style="margin-top:6px">⏱ Tỉnh sau: <b style="color:var(--gold)">${wakeFmt}</b> • Tự động ưu tiên ăn món hệ số cao nhất trong túi thú.</p>
+        ${bestFoodBanner}
+        <p class="card-sub" style="margin-top:4px">⏱ Tỉnh sau: <b style="color:var(--gold)">${wakeFmt}</b> • Tự động ưu tiên ăn món hệ số cao nhất trong túi thú.</p>
         <p class="card-sub">🎒 Túi thức ăn thú: <b>${tameInvSummary || 'Trống'}</b></p>
         <div class="form-row" style="flex-wrap:wrap;gap:4px">
           ${foods.map(f => {

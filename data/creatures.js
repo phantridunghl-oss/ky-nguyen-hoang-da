@@ -37,7 +37,7 @@ window.KNG.CREATURES = [
   {
     id: 'dodo', name: 'Dodo', habitat: 'land', shape: 'bird', diet: 'passive', sizeTier: 1, tier: 'small',
     color: '#8f9ea8', accent: '#ffe169',
-    hp: 45, atk: 2, spd: 78, weight: 55, sta: 100, food: 450, oxy: 150,
+    hp: 75, atk: 5, spd: 68, weight: 55, sta: 100, food: 450, oxy: 150,
     baseTorpor: 35, torporDrain: 4.2, foodDrain: 1.4,
     lvMin: 1, lvMax: 12, requiredLevel: 1, method: 'baby', preferredFood: 'berry', grabbable: true,
     exp: 14, xpReward: 14, drops: { meat: 1, feather: 2 }, icon: '🦤'
@@ -45,7 +45,7 @@ window.KNG.CREATURES = [
   {
     id: 'compy', name: 'Compy', habitat: 'land', shape: 'raptor', diet: 'carn', sizeTier: 1, tier: 'small',
     color: '#64c95b', accent: '#ffe169',
-    hp: 58, atk: 8, spd: 144, weight: 45, sta: 110, food: 420, oxy: 150,
+    hp: 85, atk: 10, spd: 125, weight: 45, sta: 110, food: 420, oxy: 150,
     baseTorpor: 45, torporDrain: 4.5, foodDrain: 1.5,
     lvMin: 1, lvMax: 16, requiredLevel: 1, method: 'baby', preferredFood: 'cooked_meat', grabbable: true,
     exp: 22, xpReward: 22, drops: { meat: 1, hide: 1 }, icon: '🦎'
@@ -53,7 +53,7 @@ window.KNG.CREATURES = [
   {
     id: 'dilo', name: 'Dilophosaurus', habitat: 'land', shape: 'raptor', diet: 'carn', sizeTier: 1, tier: 'small',
     color: '#429e6d', accent: '#ff9436',
-    hp: 95, atk: 12, spd: 134, weight: 85, sta: 120, food: 500, oxy: 150,
+    hp: 135, atk: 14, spd: 118, weight: 85, sta: 120, food: 500, oxy: 150,
     baseTorpor: 75, torporDrain: 3.8, foodDrain: 1.6,
     lvMin: 2, lvMax: 22, requiredLevel: 2, method: 'tranq', preferredFood: 'cooked_meat', grabbable: true,
     exp: 32, xpReward: 32, drops: { meat: 2, venom: 1 }, icon: '🦎'
@@ -61,7 +61,7 @@ window.KNG.CREATURES = [
   {
     id: 'raptor', name: 'Velociraptor', habitat: 'land', shape: 'raptor', diet: 'carn', sizeTier: 1, tier: 'medium',
     color: '#c45a3d', accent: '#ffe18a',
-    hp: 165, atk: 19, spd: 156, weight: 165, sta: 210, food: 950, oxy: 150,
+    hp: 200, atk: 22, spd: 152, weight: 165, sta: 210, food: 950, oxy: 150,
     baseTorpor: 150, torporDrain: 3.0, foodDrain: 2.0,
     lvMin: 4, lvMax: 30, requiredLevel: 5, method: 'tranq', preferredFood: 'prime_meat', grabbable: true,
     exp: 58, xpReward: 58, drops: { meat: 2, hide: 2 }, icon: '🦖'
@@ -69,7 +69,7 @@ window.KNG.CREATURES = [
   {
     id: 'deinonychus', name: 'Deinonychus', habitat: 'land', shape: 'raptor', diet: 'carn', sizeTier: 1, tier: 'medium',
     color: '#3b808f', accent: '#ff7059',
-    hp: 195, atk: 24, spd: 160, weight: 175, sta: 225, food: 1050, oxy: 150,
+    hp: 240, atk: 27, spd: 158, weight: 175, sta: 225, food: 1050, oxy: 150,
     baseTorpor: 175, torporDrain: 3.0, foodDrain: 2.0,
     lvMin: 8, lvMax: 36, requiredLevel: 10, method: 'egg', preferredFood: 'prime_meat', grabbable: true,
     exp: 76, xpReward: 76, drops: { meat: 2, feather: 3 }, icon: '🦖'
@@ -77,7 +77,7 @@ window.KNG.CREATURES = [
   {
     id: 'sabertooth', name: 'Sói Răng Kiếm', habitat: 'land', shape: 'quad', diet: 'carn', sizeTier: 2, tier: 'medium', liveBirth: true,
     color: '#e69b3a', accent: '#fff4d4',
-    hp: 235, atk: 27, spd: 150, weight: 230, sta: 240, food: 1200, oxy: 150,
+    hp: 430, atk: 38, spd: 146, weight: 230, sta: 240, food: 1200, oxy: 150,
     baseTorpor: 215, torporDrain: 2.6, foodDrain: 2.1,
     lvMin: 10, lvMax: 42, requiredLevel: 12, method: 'tranq', preferredFood: 'prime_meat',
     exp: 94, xpReward: 94, drops: { meat: 3, fur: 2, hide: 2 }, icon: '🐺'
@@ -85,7 +85,7 @@ window.KNG.CREATURES = [
   {
     id: 'pachy', name: 'Pachy', habitat: 'land', shape: 'raptor', diet: 'herb', sizeTier: 1, tier: 'small',
     color: '#c48f5a', accent: '#f5dfb8',
-    hp: 150, atk: 14, spd: 120, weight: 160, sta: 165, food: 850, oxy: 150,
+    hp: 180, atk: 16, spd: 115, weight: 160, sta: 165, food: 850, oxy: 150,
     baseTorpor: 120, torporDrain: 3.2, foodDrain: 1.6,
     lvMin: 2, lvMax: 22, requiredLevel: 2, method: 'tranq', preferredFood: 'berry', grabbable: true,
     exp: 42, xpReward: 42, drops: { meat: 2, hide: 1, ancient_horn: 1 }, icon: '🦕'
@@ -93,7 +93,7 @@ window.KNG.CREATURES = [
   {
     id: 'parasaur', name: 'Parasaurolophus', habitat: 'land', shape: 'raptor', diet: 'passive', sizeTier: 2, tier: 'medium',
     color: '#6ba882', accent: '#f0b84d',
-    hp: 185, atk: 11, spd: 128, weight: 320, sta: 240, food: 1200, oxy: 150,
+    hp: 360, atk: 24, spd: 122, weight: 320, sta: 240, food: 1200, oxy: 150,
     baseTorpor: 145, torporDrain: 2.6, foodDrain: 1.8,
     lvMin: 2, lvMax: 24, requiredLevel: 3, method: 'tranq', preferredFood: 'berry',
     exp: 46, xpReward: 46, drops: { meat: 2, hide: 2 }, icon: '🦕'
@@ -101,7 +101,7 @@ window.KNG.CREATURES = [
   {
     id: 'stego', name: 'Stegosaurus', habitat: 'land', shape: 'stego', diet: 'herb', sizeTier: 2, tier: 'medium',
     color: '#6ba346', accent: '#f08a35',
-    hp: 440, atk: 24, spd: 86, weight: 440, sta: 240, food: 2000, oxy: 150,
+    hp: 670, atk: 36, spd: 85, weight: 440, sta: 240, food: 2000, oxy: 150,
     baseTorpor: 340, torporDrain: 1.6, foodDrain: 2.3,
     lvMin: 6, lvMax: 34, requiredLevel: 8, method: 'egg', preferredFood: 'berry', gatherBonus: 'wood_berry',
     exp: 92, xpReward: 92, drops: { meat: 3, hide: 2, ancient_horn: 2 }, icon: '🦕'
@@ -109,7 +109,7 @@ window.KNG.CREATURES = [
   {
     id: 'triceratops', name: 'Triceratops', habitat: 'land', shape: 'trike', diet: 'herb', sizeTier: 2, tier: 'medium',
     color: '#c97e42', accent: '#f7e4b5',
-    hp: 350, atk: 26, spd: 96, weight: 380, sta: 220, food: 1600, oxy: 150,
+    hp: 580, atk: 38, spd: 98, weight: 380, sta: 220, food: 1600, oxy: 150,
     baseTorpor: 270, torporDrain: 1.9, foodDrain: 2.2,
     lvMin: 5, lvMax: 32, requiredLevel: 6, method: 'tranq', preferredFood: 'berry', gatherBonus: 'wood_berry',
     exp: 86, xpReward: 86, drops: { meat: 3, hide: 2, ancient_horn: 2 }, icon: '🦏'
@@ -117,7 +117,7 @@ window.KNG.CREATURES = [
   {
     id: 'emperor_scorp', name: 'Bò Cạp Đế Vương', habitat: 'land', shape: 'crab', diet: 'carn', sizeTier: 2, tier: 'medium',
     color: '#783b26', accent: '#7eff47',
-    hp: 250, atk: 25, spd: 112, weight: 240, sta: 220, food: 1150, oxy: 150,
+    hp: 450, atk: 34, spd: 112, weight: 240, sta: 220, food: 1150, oxy: 150,
     baseTorpor: 210, torporDrain: 2.5, foodDrain: 2.0,
     lvMin: 14, lvMax: 42, requiredLevel: 16, method: 'tranq', preferredFood: 'cooked_meat', grabbable: true,
     exp: 96, xpReward: 96, drops: { chitin: 4, venom: 2 }, icon: '🦂'
@@ -125,7 +125,7 @@ window.KNG.CREATURES = [
   {
     id: 'elk', name: 'Hươu Sừng Tấm', habitat: 'land', shape: 'quad', diet: 'passive', sizeTier: 2, tier: 'medium', liveBirth: true,
     color: '#a87449', accent: '#f5e4c6',
-    hp: 175, atk: 14, spd: 152, weight: 260, sta: 280, food: 1100, oxy: 150,
+    hp: 375, atk: 26, spd: 145, weight: 260, sta: 280, food: 1100, oxy: 150,
     baseTorpor: 140, torporDrain: 2.8, foodDrain: 1.9,
     lvMin: 4, lvMax: 26, requiredLevel: 4, method: 'baby', preferredFood: 'berry',
     exp: 52, xpReward: 52, drops: { meat: 2, hide: 2, fur: 2, ancient_horn: 1 }, icon: '🦌'
@@ -133,7 +133,7 @@ window.KNG.CREATURES = [
   {
     id: 'cave_bear', name: 'Gấu Hang Động', habitat: 'land', shape: 'mammoth', diet: 'carn', sizeTier: 2, tier: 'medium', liveBirth: true,
     color: '#6b4d3b', accent: '#c9a687',
-    hp: 440, atk: 38, spd: 106, weight: 460, sta: 320, food: 1800, oxy: 180,
+    hp: 600, atk: 46, spd: 118, weight: 460, sta: 320, food: 1800, oxy: 180,
     baseTorpor: 360, torporDrain: 2.1, foodDrain: 2.4,
     lvMin: 18, lvMax: 50, requiredLevel: 20, method: 'tranq', preferredFood: 'prime_meat',
     exp: 156, xpReward: 156, drops: { meat: 4, hide: 3, fur: 4, prime_meat: 1 }, icon: '🐻'
@@ -141,7 +141,7 @@ window.KNG.CREATURES = [
   {
     id: 'woolly_rhino', name: 'Tê Giác Lông Mượt', habitat: 'land', shape: 'trike', diet: 'herb', sizeTier: 2, tier: 'medium', liveBirth: true,
     color: '#9c8b7a', accent: '#fff0d1',
-    hp: 490, atk: 36, spd: 100, weight: 560, sta: 260, food: 2100, oxy: 150,
+    hp: 620, atk: 44, spd: 112, weight: 560, sta: 260, food: 2100, oxy: 150,
     baseTorpor: 390, torporDrain: 1.9, foodDrain: 2.4,
     lvMin: 24, lvMax: 54, requiredLevel: 26, method: 'tranq', preferredFood: 'berry',
     exp: 164, xpReward: 164, drops: { meat: 4, hide: 3, fur: 5, ancient_horn: 1 }, icon: '🦏'
@@ -149,7 +149,7 @@ window.KNG.CREATURES = [
   {
     id: 'mammoth', name: 'Voi Ma Mút', habitat: 'land', shape: 'mammoth', diet: 'herb', sizeTier: 3, tier: 'large', liveBirth: true,
     color: '#7a543e', accent: '#fff0d1',
-    hp: 740, atk: 42, spd: 86, weight: 720, sta: 300, food: 2800, oxy: 150,
+    hp: 1450, atk: 76, spd: 86, weight: 720, sta: 300, food: 2800, oxy: 150,
     baseTorpor: 560, torporDrain: 1.4, foodDrain: 2.6,
     lvMin: 26, lvMax: 60, requiredLevel: 28, method: 'tranq', preferredFood: 'berry', gatherBonus: 'wood_berry',
     exp: 215, xpReward: 215, drops: { meat: 5, hide: 3, fur: 5, prime_meat: 1 }, icon: '🦣'
@@ -157,7 +157,7 @@ window.KNG.CREATURES = [
   {
     id: 'lava_beetle', name: 'Bọ Dung Nham', habitat: 'land', shape: 'crab', diet: 'passive', sizeTier: 1, tier: 'small',
     color: '#a82c1d', accent: '#ffd242',
-    hp: 290, atk: 28, spd: 106, weight: 260, sta: 180, food: 1000, oxy: 150,
+    hp: 265, atk: 24, spd: 92, weight: 260, sta: 180, food: 1000, oxy: 150,
     baseTorpor: 240, torporDrain: 2.6, foodDrain: 1.9,
     lvMin: 30, lvMax: 60, requiredLevel: 32, method: 'baby', preferredFood: 'kibble', grabbable: true,
     exp: 155, xpReward: 155, drops: { chitin: 4, sulfur: 2, lava_stone: 2 }, icon: '🪲'
@@ -165,7 +165,7 @@ window.KNG.CREATURES = [
   {
     id: 'ankylosaurus', name: 'Ankylosaurus', habitat: 'land', shape: 'trike', diet: 'herb', sizeTier: 2, tier: 'large',
     color: '#8f7e6b', accent: '#e0c9a4',
-    hp: 540, atk: 34, spd: 86, weight: 520, sta: 220, food: 2200, oxy: 150,
+    hp: 740, atk: 40, spd: 82, weight: 520, sta: 220, food: 2200, oxy: 150,
     baseTorpor: 420, torporDrain: 1.5, foodDrain: 2.3,
     lvMin: 20, lvMax: 54, requiredLevel: 22, method: 'egg', preferredFood: 'kibble', gatherBonus: 'stone_alloy',
     exp: 152, xpReward: 152, drops: { meat: 3, hide: 2, ancient_horn: 2, chitin: 3 }, icon: '🐢'
@@ -173,7 +173,7 @@ window.KNG.CREATURES = [
   {
     id: 'allosaurus', name: 'Allosaurus', habitat: 'land', shape: 'rex', diet: 'carn', sizeTier: 3, tier: 'large',
     color: '#8a3e33', accent: '#ffb84d',
-    hp: 560, atk: 44, spd: 122, weight: 390, sta: 320, food: 2200, oxy: 150,
+    hp: 1150, atk: 72, spd: 116, weight: 390, sta: 320, food: 2200, oxy: 150,
     baseTorpor: 480, torporDrain: 2.2, foodDrain: 2.5,
     lvMin: 24, lvMax: 60, requiredLevel: 28, method: 'egg', preferredFood: 'prime_meat',
     exp: 205, xpReward: 205, drops: { prime_meat: 1, hide: 3, bone: 3 }, icon: '🦖'
@@ -181,7 +181,7 @@ window.KNG.CREATURES = [
   {
     id: 'carno', name: 'Carnotaurus', habitat: 'land', shape: 'rex', diet: 'carn', sizeTier: 2, tier: 'medium',
     color: '#9e472d', accent: '#ffd485',
-    hp: 430, atk: 38, spd: 130, weight: 320, sta: 280, food: 1650, oxy: 150,
+    hp: 530, atk: 44, spd: 125, weight: 320, sta: 280, food: 1650, oxy: 150,
     baseTorpor: 360, torporDrain: 2.3, foodDrain: 2.3,
     lvMin: 20, lvMax: 54, requiredLevel: 24, method: 'tranq', preferredFood: 'prime_meat',
     exp: 168, xpReward: 168, drops: { meat: 4, hide: 3, bone: 2 }, icon: '🦖'
@@ -189,7 +189,7 @@ window.KNG.CREATURES = [
   {
     id: 'spinosaurus', name: 'Spinosaurus', habitat: 'land', shape: 'rex', diet: 'carn', sizeTier: 3, tier: 'apex',
     color: '#2b8a82', accent: '#ff7d38',
-    hp: 820, atk: 54, spd: 124, weight: 480, sta: 380, food: 2700, oxy: 480,
+    hp: 1550, atk: 86, spd: 114, weight: 480, sta: 380, food: 2700, oxy: 480,
     baseTorpor: 760, torporDrain: 2.7, foodDrain: 2.8,
     lvMin: 30, lvMax: 72, requiredLevel: 35, method: 'egg', preferredFood: 'prime_meat',
     exp: 295, xpReward: 295, drops: { prime_meat: 2, bone: 4, oil: 2 }, icon: '🦖'
@@ -197,7 +197,7 @@ window.KNG.CREATURES = [
   {
     id: 'trex', name: 'T-Rex', habitat: 'land', shape: 'rex', diet: 'carn', sizeTier: 3, tier: 'apex',
     color: '#b83b32', accent: '#ffd659',
-    hp: 1050, atk: 62, spd: 118, weight: 540, sta: 400, food: 3000, oxy: 150,
+    hp: 1850, atk: 102, spd: 110, weight: 540, sta: 400, food: 3000, oxy: 150,
     baseTorpor: 960, torporDrain: 1.8, foodDrain: 2.9,
     lvMin: 36, lvMax: 80, requiredLevel: 40, method: 'egg', preferredFood: 'prime_meat',
     exp: 350, xpReward: 350, drops: { prime_meat: 2, hide: 4, bone: 5 }, icon: '🦖'
@@ -207,7 +207,7 @@ window.KNG.CREATURES = [
   {
     id: 'coelacanth', name: 'Cá Coelacanth', habitat: 'water', shape: 'aqua', diet: 'passive', sizeTier: 1, tier: 'small',
     color: '#3b9eb5', accent: '#b8f2ff',
-    hp: 40, atk: 0, spd: 92, weight: 40, sta: 100, food: 350, oxy: 999,
+    hp: 60, atk: 4, spd: 82, weight: 40, sta: 100, food: 350, oxy: 999,
     baseTorpor: 30, torporDrain: 4.5, foodDrain: 1.3,
     lvMin: 1, lvMax: 14, requiredLevel: 1, method: 'baby', preferredFood: 'berry', grabbable: true,
     exp: 14, xpReward: 14, drops: { fish: 2 }, icon: '🐟'
@@ -215,7 +215,7 @@ window.KNG.CREATURES = [
   {
     id: 'giant_frog', name: 'Ếch Khổng Lồ', habitat: 'water', shape: 'crab', diet: 'carn', sizeTier: 1, tier: 'small',
     color: '#45a858', accent: '#ffe17a',
-    hp: 155, atk: 15, spd: 116, weight: 160, sta: 190, food: 750, oxy: 999,
+    hp: 195, atk: 18, spd: 122, weight: 160, sta: 190, food: 750, oxy: 999,
     baseTorpor: 135, torporDrain: 3.4, foodDrain: 1.7,
     lvMin: 4, lvMax: 24, requiredLevel: 5, method: 'baby', preferredFood: 'cooked_meat', grabbable: true,
     exp: 50, xpReward: 50, drops: { meat: 2, venom: 1 }, icon: '🐸'
@@ -223,7 +223,7 @@ window.KNG.CREATURES = [
   {
     id: 'swamp_spider', name: 'Nhện Đầm Lầy', habitat: 'water', shape: 'crab', diet: 'carn', sizeTier: 1, tier: 'small',
     color: '#4f3859', accent: '#9eff42',
-    hp: 195, atk: 22, spd: 118, weight: 170, sta: 175, food: 850, oxy: 220,
+    hp: 230, atk: 24, spd: 118, weight: 170, sta: 175, food: 850, oxy: 220,
     baseTorpor: 160, torporDrain: 3.0, foodDrain: 1.8,
     lvMin: 12, lvMax: 36, requiredLevel: 14, method: 'tranq', preferredFood: 'cooked_meat', grabbable: true,
     exp: 82, xpReward: 82, drops: { chitin: 3, venom: 2 }, icon: '🕷'
@@ -231,7 +231,7 @@ window.KNG.CREATURES = [
   {
     id: 'giant_beaver', name: 'Hải Ly Khổng Lồ', habitat: 'water', shape: 'quad', diet: 'herb', sizeTier: 1, tier: 'small', liveBirth: true,
     color: '#8f613b', accent: '#e0c29b',
-    hp: 175, atk: 16, spd: 106, weight: 340, sta: 180, food: 900, oxy: 360,
+    hp: 235, atk: 19, spd: 108, weight: 340, sta: 180, food: 900, oxy: 360,
     baseTorpor: 165, torporDrain: 3.2, foodDrain: 1.8,
     lvMin: 4, lvMax: 24, requiredLevel: 6, method: 'tranq', preferredFood: 'berry', gatherBonus: 'wood_berry',
     exp: 54, xpReward: 54, drops: { meat: 2, hide: 2, fur: 2 }, icon: '🦫'
@@ -239,7 +239,7 @@ window.KNG.CREATURES = [
   {
     id: 'sarco', name: 'Cá Sấu Chúa', habitat: 'water', shape: 'aqua', diet: 'carn', sizeTier: 2, tier: 'medium',
     color: '#2b704e', accent: '#b8e08d',
-    hp: 410, atk: 36, spd: 126, weight: 330, sta: 320, food: 1500, oxy: 999,
+    hp: 550, atk: 44, spd: 115, weight: 330, sta: 320, food: 1500, oxy: 999,
     baseTorpor: 350, torporDrain: 2.0, foodDrain: 2.2,
     lvMin: 18, lvMax: 48, requiredLevel: 22, method: 'tranq', preferredFood: 'prime_meat',
     exp: 148, xpReward: 148, drops: { meat: 4, hide: 3, prime_meat: 1 }, icon: '🐊'
@@ -247,7 +247,7 @@ window.KNG.CREATURES = [
   {
     id: 'giant_turtle', name: 'Rùa Khổng Lồ', habitat: 'water', shape: 'trike', diet: 'herb', sizeTier: 2, tier: 'medium',
     color: '#3b8a6b', accent: '#c9b37d',
-    hp: 520, atk: 21, spd: 88, weight: 360, sta: 200, food: 1800, oxy: 999,
+    hp: 710, atk: 28, spd: 72, weight: 360, sta: 200, food: 1800, oxy: 999,
     baseTorpor: 310, torporDrain: 1.5, foodDrain: 2.1,
     lvMin: 14, lvMax: 42, requiredLevel: 16, method: 'egg', preferredFood: 'berry',
     exp: 105, xpReward: 105, drops: { meat: 2, hide: 2, shell: 3, ancient_horn: 1 }, icon: '🐢'
@@ -255,7 +255,7 @@ window.KNG.CREATURES = [
   {
     id: 'electric_ray', name: 'Cá Đuối Điện', habitat: 'water', shape: 'aqua', diet: 'carn', sizeTier: 2, tier: 'medium',
     color: '#2875a8', accent: '#ffe545',
-    hp: 270, atk: 30, spd: 134, weight: 220, sta: 260, food: 1200, oxy: 999,
+    hp: 440, atk: 38, spd: 122, weight: 220, sta: 260, food: 1200, oxy: 999,
     baseTorpor: 230, torporDrain: 2.5, foodDrain: 2.0,
     lvMin: 20, lvMax: 50, requiredLevel: 24, method: 'tranq', preferredFood: 'fish',
     exp: 128, xpReward: 128, drops: { fish: 3, pearl: 1, element_crystal: 1 }, icon: '🐟'
@@ -263,7 +263,7 @@ window.KNG.CREATURES = [
   {
     id: 'megalodon', name: 'Cá Mập Megalodon', habitat: 'water', shape: 'aqua', diet: 'carn', sizeTier: 3, tier: 'large',
     color: '#41658a', accent: '#d9ecff',
-    hp: 580, atk: 46, spd: 136, weight: 380, sta: 340, food: 2100, oxy: 999,
+    hp: 1200, atk: 74, spd: 114, weight: 380, sta: 340, food: 2100, oxy: 999,
     baseTorpor: 500, torporDrain: 2.2, foodDrain: 2.5,
     lvMin: 26, lvMax: 64, requiredLevel: 30, method: 'tranq', preferredFood: 'prime_meat',
     exp: 210, xpReward: 210, drops: { fish: 5, prime_meat: 1, pearl: 2, oil: 2 }, icon: '🦈'
@@ -271,7 +271,7 @@ window.KNG.CREATURES = [
   {
     id: 'plesiosaur', name: 'Rắn Biển Plesiosaurus', habitat: 'water', shape: 'aqua', diet: 'carn', sizeTier: 3, tier: 'large',
     color: '#246c9e', accent: '#8ff0ff',
-    hp: 780, atk: 52, spd: 130, weight: 640, sta: 420, food: 2600, oxy: 999,
+    hp: 1300, atk: 74, spd: 112, weight: 640, sta: 420, food: 2600, oxy: 999,
     baseTorpor: 680, torporDrain: 2.1, foodDrain: 2.6,
     lvMin: 32, lvMax: 70, requiredLevel: 36, method: 'egg', preferredFood: 'prime_meat',
     exp: 265, xpReward: 265, drops: { meat: 4, prime_meat: 1, pearl: 2, oil: 2 }, icon: '🦕'
@@ -279,7 +279,7 @@ window.KNG.CREATURES = [
   {
     id: 'tusoteuthis', name: 'Bạch Tuộc Tusoteuthis', habitat: 'water', shape: 'crab', diet: 'carn', sizeTier: 3, tier: 'apex',
     color: '#6b2852', accent: '#ff70c6',
-    hp: 1180, atk: 64, spd: 122, weight: 680, sta: 460, food: 3200, oxy: 999,
+    hp: 1980, atk: 98, spd: 112, weight: 680, sta: 460, food: 3200, oxy: 999,
     baseTorpor: 1050, torporDrain: 2.0, foodDrain: 3.0,
     lvMin: 40, lvMax: 82, requiredLevel: 44, method: 'tranq', preferredFood: 'kibble',
     exp: 390, xpReward: 390, drops: { prime_meat: 1, pearl: 4, oil: 4, venom: 3 }, icon: '🐙'
@@ -289,7 +289,7 @@ window.KNG.CREATURES = [
   {
     id: 'terror_bird', name: 'Chim Khủng Bố', habitat: 'air', shape: 'bird', diet: 'carn', sizeTier: 1, tier: 'small',
     color: '#8f5e3b', accent: '#f7d894',
-    hp: 180, atk: 18, spd: 146, weight: 165, sta: 185, food: 900, oxy: 150,
+    hp: 215, atk: 23, spd: 148, weight: 165, sta: 185, food: 900, oxy: 150,
     baseTorpor: 155, torporDrain: 3.2, foodDrain: 1.8,
     lvMin: 6, lvMax: 30, requiredLevel: 8, method: 'baby', preferredFood: 'cooked_meat', grabbable: true,
     exp: 68, xpReward: 68, drops: { meat: 2, feather: 3 }, icon: '🦤'
@@ -297,7 +297,7 @@ window.KNG.CREATURES = [
   {
     id: 'pteranodon', name: 'Pteranodon', habitat: 'air', shape: 'bird', diet: 'passive', sizeTier: 2, tier: 'medium',
     color: '#d96c45', accent: '#ffe18a',
-    hp: 190, atk: 18, spd: 152, weight: 170, sta: 220, food: 950, oxy: 150,
+    hp: 380, atk: 27, spd: 148, weight: 170, sta: 220, food: 950, oxy: 150,
     baseTorpor: 150, torporDrain: 3.2, foodDrain: 1.9,
     lvMin: 10, lvMax: 38, requiredLevel: 12, method: 'tranq', preferredFood: 'prime_meat',
     exp: 78, xpReward: 78, drops: { meat: 2, feather: 4 }, icon: '🦅'
@@ -305,7 +305,7 @@ window.KNG.CREATURES = [
   {
     id: 'argentavis', name: 'Đại Bàng Argentavis', habitat: 'air', shape: 'bird', diet: 'carn', sizeTier: 2, tier: 'medium',
     color: '#6e5849', accent: '#f5d293',
-    hp: 340, atk: 26, spd: 148, weight: 480, sta: 360, food: 1500, oxy: 150,
+    hp: 500, atk: 36, spd: 136, weight: 480, sta: 360, food: 1500, oxy: 150,
     baseTorpor: 290, torporDrain: 2.2, foodDrain: 2.2,
     lvMin: 18, lvMax: 52, requiredLevel: 22, method: 'tranq', preferredFood: 'prime_meat',
     exp: 142, xpReward: 142, drops: { feather: 5, meat: 3 }, icon: '🦅'
@@ -313,7 +313,7 @@ window.KNG.CREATURES = [
   {
     id: 'quetzal', name: 'Quetzalcoatlus', habitat: 'air', shape: 'bird', diet: 'passive', sizeTier: 3, tier: 'apex',
     color: '#3f739e', accent: '#ffd366',
-    hp: 860, atk: 38, spd: 148, weight: 920, sta: 520, food: 2400, oxy: 150,
+    hp: 1500, atk: 66, spd: 114, weight: 920, sta: 520, food: 2400, oxy: 150,
     baseTorpor: 820, torporDrain: 2.2, foodDrain: 2.5,
     lvMin: 30, lvMax: 72, requiredLevel: 34, method: 'egg', preferredFood: 'kibble',
     exp: 275, xpReward: 275, drops: { prime_meat: 1, feather: 7, bone: 3 }, icon: '🦅'
@@ -321,7 +321,7 @@ window.KNG.CREATURES = [
   {
     id: 'fire_drake', name: 'Rồng Lửa Drake', habitat: 'air', shape: 'bird', diet: 'carn', sizeTier: 3, tier: 'dragon',
     color: '#cf3827', accent: '#ffdf4d',
-    hp: 1120, atk: 68, spd: 164, weight: 620, sta: 520, food: 2800, oxy: 150,
+    hp: 2020, atk: 106, spd: 148, weight: 620, sta: 520, food: 2800, oxy: 150,
     baseTorpor: 1020, torporDrain: 2.4, foodDrain: 2.9,
     lvMin: 36, lvMax: 80, requiredLevel: 40, method: 'egg', preferredFood: 'kibble',
     exp: 420, xpReward: 420, drops: { prime_meat: 2, feather: 6, lava_stone: 3, element_crystal: 2 }, icon: '🐉'
@@ -329,7 +329,7 @@ window.KNG.CREATURES = [
   {
     id: 'ice_wyvern', name: 'Rồng Băng Wyvern', habitat: 'air', shape: 'bird', diet: 'carn', sizeTier: 3, tier: 'dragon',
     color: '#3899cc', accent: '#d6f8ff',
-    hp: 1180, atk: 70, spd: 166, weight: 640, sta: 540, food: 2900, oxy: 150,
+    hp: 2100, atk: 108, spd: 150, weight: 640, sta: 540, food: 2900, oxy: 150,
     baseTorpor: 1080, torporDrain: 2.4, foodDrain: 2.9,
     lvMin: 40, lvMax: 84, requiredLevel: 44, method: 'egg', preferredFood: 'kibble',
     exp: 445, xpReward: 445, drops: { prime_meat: 2, feather: 6, ice_crystal: 3, element_crystal: 2 }, icon: '🐉'
@@ -337,7 +337,7 @@ window.KNG.CREATURES = [
   {
     id: 'recon_drone', name: 'Drone Trinh Sát', habitat: 'air', shape: 'bird', diet: 'mecha', mecha: true, sizeTier: 1, tier: 'mecha',
     color: '#3e5d7a', accent: '#2ae8ff',
-    hp: 320, atk: 34, spd: 172, weight: 190, sta: 340, food: 1200, oxy: 999,
+    hp: 280, atk: 28, spd: 146, weight: 190, sta: 340, food: 1200, oxy: 999,
     torporImmune: true, baseTorpor: 0, torporDrain: 0, baseEmp: 130, empDrain: 2.8, foodDrain: 1.8,
     lvMin: 38, lvMax: 76, requiredLevel: 34, method: 'emp', preferredFood: 'energy_core',
     exp: 225, xpReward: 225, drops: { tech_scrap: 3, chip: 2, alloy: 2 }, icon: '🛸'
@@ -347,7 +347,7 @@ window.KNG.CREATURES = [
   {
     id: 'chrono_raptor', name: 'Chrono-Raptor', habitat: 'land', shape: 'raptor', diet: 'mecha', mecha: true, stealth: true, sizeTier: 2, tier: 'mecha',
     color: '#3e5470', accent: '#c46bff',
-    hp: 460, atk: 48, spd: 164, weight: 270, sta: 360, food: 1600, oxy: 999,
+    hp: 560, atk: 50, spd: 158, weight: 270, sta: 360, food: 1600, oxy: 999,
     torporImmune: true, baseTorpor: 0, torporDrain: 0, baseEmp: 190, empDrain: 2.6, foodDrain: 2.0,
     lvMin: 40, lvMax: 80, requiredLevel: 38, method: 'emp', preferredFood: 'energy_core',
     exp: 285, xpReward: 285, drops: { tech_scrap: 4, chip: 2, alloy: 3, oil: 1 }, icon: '🤖'
@@ -355,7 +355,7 @@ window.KNG.CREATURES = [
   {
     id: 'aether_trike', name: 'Aether-Triceratops', habitat: 'land', shape: 'trike', diet: 'mecha', mecha: true, domeShield: true, sizeTier: 3, tier: 'mecha',
     color: '#46617d', accent: '#2ae8ff',
-    hp: 940, atk: 56, spd: 108, weight: 660, sta: 380, food: 2500, oxy: 999,
+    hp: 1500, atk: 78, spd: 102, weight: 660, sta: 380, food: 2500, oxy: 999,
     torporImmune: true, baseTorpor: 0, torporDrain: 0, baseEmp: 350, empDrain: 1.9, foodDrain: 2.4,
     lvMin: 48, lvMax: 90, requiredLevel: 46, method: 'emp', preferredFood: 'energy_core',
     exp: 405, xpReward: 405, drops: { tech_scrap: 5, chip: 3, alloy: 4, oil: 2, energy_core: 1 }, icon: '🛡️'
@@ -363,7 +363,7 @@ window.KNG.CREATURES = [
   {
     id: 'mecha_stego', name: 'Mecha-Stego', habitat: 'land', shape: 'stego', diet: 'mecha', mecha: true, sizeTier: 3, tier: 'mecha',
     color: '#4e6378', accent: '#ffe14a',
-    hp: 860, atk: 52, spd: 96, weight: 680, sta: 360, food: 2400, oxy: 999,
+    hp: 1350, atk: 72, spd: 88, weight: 680, sta: 360, food: 2400, oxy: 999,
     torporImmune: true, baseTorpor: 0, torporDrain: 0, baseEmp: 320, empDrain: 1.9, foodDrain: 2.3,
     lvMin: 46, lvMax: 86, requiredLevel: 44, method: 'emp', preferredFood: 'energy_core',
     exp: 375, xpReward: 375, drops: { tech_scrap: 5, chip: 3, alloy: 4, oil: 2 }, icon: '🦕'
@@ -371,7 +371,7 @@ window.KNG.CREATURES = [
   {
     id: 'cyber_ptera', name: 'Cyber-Pteranodon', habitat: 'air', shape: 'bird', diet: 'mecha', mecha: true, sizeTier: 2, tier: 'mecha',
     color: '#3c5675', accent: '#5be0ff',
-    hp: 500, atk: 46, spd: 170, weight: 300, sta: 420, food: 1700, oxy: 999,
+    hp: 590, atk: 48, spd: 154, weight: 300, sta: 420, food: 1700, oxy: 999,
     torporImmune: true, baseTorpor: 0, torporDrain: 0, baseEmp: 210, empDrain: 2.5, foodDrain: 2.0,
     lvMin: 44, lvMax: 82, requiredLevel: 42, method: 'emp', preferredFood: 'energy_core',
     exp: 305, xpReward: 305, drops: { tech_scrap: 4, chip: 2, alloy: 3, oil: 1 }, icon: '🦅'
@@ -379,7 +379,7 @@ window.KNG.CREATURES = [
   {
     id: 'mecha_megalodon', name: 'Mecha-Megalodon', habitat: 'water', shape: 'aqua', diet: 'mecha', mecha: true, sizeTier: 3, tier: 'mecha',
     color: '#324d69', accent: '#00f2ff',
-    hp: 920, atk: 64, spd: 148, weight: 560, sta: 440, food: 2600, oxy: 999,
+    hp: 1520, atk: 86, spd: 116, weight: 560, sta: 440, food: 2600, oxy: 999,
     torporImmune: true, baseTorpor: 0, torporDrain: 0, baseEmp: 360, empDrain: 2.2, foodDrain: 2.4,
     lvMin: 48, lvMax: 90, requiredLevel: 46, method: 'emp', preferredFood: 'energy_core',
     exp: 425, xpReward: 425, drops: { tech_scrap: 5, chip: 3, alloy: 5, oil: 2, energy_core: 1 }, icon: '🦈'
@@ -387,7 +387,7 @@ window.KNG.CREATURES = [
   {
     id: 'mecha_spino', name: 'Mecha-Spino', habitat: 'water', shape: 'rex', diet: 'mecha', mecha: true, sizeTier: 3, tier: 'mecha',
     color: '#2b596e', accent: '#ff7ef2',
-    hp: 1150, atk: 72, spd: 132, weight: 640, sta: 480, food: 3000, oxy: 999,
+    hp: 1780, atk: 96, spd: 116, weight: 640, sta: 480, food: 3000, oxy: 999,
     torporImmune: true, baseTorpor: 0, torporDrain: 0, baseEmp: 420, empDrain: 2.3, foodDrain: 2.6,
     lvMin: 52, lvMax: 94, requiredLevel: 50, method: 'emp', preferredFood: 'energy_core',
     exp: 485, xpReward: 485, drops: { tech_scrap: 6, chip: 4, alloy: 5, oil: 2, energy_core: 2 }, icon: '🦖'
@@ -395,7 +395,7 @@ window.KNG.CREATURES = [
   {
     id: 'aether_rex', name: 'Aether-Rex', habitat: 'land', shape: 'rex', diet: 'mecha', mecha: true, laserCannon: true, sizeTier: 3, tier: 'mecha',
     color: '#354966', accent: '#ff52e5',
-    hp: 1380, atk: 82, spd: 126, weight: 740, sta: 520, food: 3400, oxy: 999,
+    hp: 2350, atk: 118, spd: 116, weight: 740, sta: 520, food: 3400, oxy: 999,
     torporImmune: true, baseTorpor: 0, torporDrain: 0, baseEmp: 480, empDrain: 2.0, foodDrain: 2.8,
     lvMin: 56, lvMax: 100, requiredLevel: 54, method: 'emp', preferredFood: 'energy_core',
     exp: 560, xpReward: 560, drops: { tech_scrap: 8, chip: 5, alloy: 6, oil: 3, energy_core: 2 }, icon: '⚡'
