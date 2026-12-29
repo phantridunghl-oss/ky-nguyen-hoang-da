@@ -132,13 +132,13 @@ window.KNG.ITEMS = {
 //   - Tranq Rifle (Longneck Tranq Dart): torpor = 8.5x dmg
 //   - EMP Gun: empDamage calibrated to Mecha baseEmp (130–480)
 window.KNG.WEAPONS = [
-  { id: 'fists', name: 'Tay Không', icon: '✊', era: 'Đồ Đá', mode: 'melee', dmg: 8, damage: 8, torpor: 12, torporDamage: 12, range: 58, cd: 0.34, durability: 0, weight: 0, reqLv: 1, color: '#fff3d6' },
+  { id: 'fists', name: 'Tay Không', icon: '✊', era: 'Đồ Đá', mode: 'melee', dmg: 5, damage: 5, torpor: 16, torporDamage: 16, range: 58, cd: 0.34, durability: 0, weight: 0, reqLv: 1, color: '#fff3d6' },
   { id: 'stone_axe', name: 'Rìu Đá', icon: '🪓', era: 'Đồ Đá', mode: 'melee', dmg: 16, damage: 16, range: 64, cd: 0.36, durability: 65, weight: 2.5, reqLv: 1, toolTier: 1, color: '#cfd6e0', harvest: 'wood' },
   { id: 'stone_pick', name: 'Cuốc Đá', icon: '⛏', era: 'Đồ Đá', mode: 'melee', dmg: 14, damage: 14, range: 64, cd: 0.36, durability: 65, weight: 2.5, reqLv: 1, toolTier: 1, color: '#b5bec9', harvest: 'stone' },
   { id: 'bone_spear', name: 'Giáo Gỗ / Xương', icon: '🦴', era: 'Đồ Đá', mode: 'melee', dmg: 24, damage: 24, range: 76, cd: 0.34, durability: 75, weight: 2.8, reqLv: 2, color: '#f0e8d0' },
-  { id: 'spiked_club', name: 'Chùy Gai', icon: '🏏', era: 'Đồ Đá', mode: 'melee', dmg: 14, damage: 14, torpor: 35, torporDamage: 35, range: 68, cd: 0.44, durability: 60, weight: 2.5, reqLv: 2, color: '#c48f5a' },
+  { id: 'spiked_club', name: 'Chùy Gai', icon: '🏏', era: 'Đồ Đá', mode: 'melee', dmg: 8, damage: 8, torpor: 42, torporDamage: 42, range: 68, cd: 0.44, durability: 60, weight: 2.5, reqLv: 2, color: '#c48f5a' },
   { id: 'bow', name: 'Cung Săn', icon: '🏹', era: 'Đồ Đá', mode: 'ranged', dmg: 22, damage: 22, range: 380, speed: 540, cd: 0.36, durability: 80, weight: 2.5, reqLv: 5, color: '#d9a45c' },
-  { id: 'blowpipe', name: 'Ống Thổi Mê', icon: '🎋', era: 'Đồ Đá', mode: 'tranq', dmg: 8, damage: 8, torpor: 36, torporDamage: 36, range: 340, speed: 500, cd: 0.48, durability: 80, weight: 1.8, reqLv: 1, ammo: 'tranq_dart', color: '#9eff78' },
+  { id: 'blowpipe', name: 'Ống Thổi Mê', icon: '🎋', era: 'Đồ Đá', mode: 'tranq', dmg: 6, damage: 6, torpor: 44, torporDamage: 44, range: 340, speed: 500, cd: 0.48, durability: 80, weight: 1.8, reqLv: 1, ammo: 'tranq_dart', color: '#9eff78' },
   { id: 'iron_axe', name: 'Rìu Sắt', icon: '🪓', era: 'Kim Khí', mode: 'melee', dmg: 34, damage: 34, range: 68, cd: 0.34, durability: 160, weight: 3.5, reqLv: 21, toolTier: 2, color: '#a8d1f0', harvest: 'wood' },
   { id: 'iron_pick', name: 'Cuốc Sắt', icon: '⛏', era: 'Kim Khí', mode: 'melee', dmg: 30, damage: 30, range: 68, cd: 0.34, durability: 160, weight: 3.5, reqLv: 21, toolTier: 2, color: '#98bdd9', harvest: 'stone' },
   { id: 'iron_sword', name: 'Kiếm Thép', icon: '⚔️', era: 'Kim Khí', mode: 'melee', dmg: 44, damage: 44, range: 76, cd: 0.30, durability: 180, weight: 4.0, reqLv: 21, color: '#d9ebff' },

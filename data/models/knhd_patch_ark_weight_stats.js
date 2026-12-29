@@ -380,16 +380,22 @@
   // 5. THÚ XỈU (TORPOR) & ĐỒNG HỒ ĐẾM NGƯỢC THỜI GIAN TỈNH LẠI
   // =========================================================================
   function getTorporDrainRate(creature) {
-    const lv = Number((creature && (creature.lv ?? creature.level)) || 1);
+    const sp = (creature && creature.spec) || (global.KNG && global.KNG.CREATURE_MAP && creature && global.KNG.CREATURE_MAP[creature.creatureId]) || {};
+    const cid = String((sp && sp.id) || (creature && creature.creatureId) || '').toLowerCase();
+    const tier = Math.max(1, Math.min(4, Number(sp.sizeTier) || 2));
+    const baseSleepSec = tier === 1 ? 110 : tier === 2 ? 180 : tier === 3 ? 260 : 320;
+    const fastDrainMult = (cid === 'giganotosaurus' || cid === 'therizinosaurus') ? 1.6 : 1.0;
+    const maxT = Math.max(50, Number(creature && creature.maxTorpor) || 100);
     const mult = (global.KNG && global.KNG.getWorldRates && Number(global.KNG.getWorldRates().torporDrain)) || 1.0;
-    return Math.max(0.3, Math.max(1.2, 1.8 + lv * 0.012) * mult);
+    return Math.max(0.25, (maxT / baseSleepSec) * fastDrainMult * mult);
   }
 
   function getTorporWakeupSeconds(creature) {
     if (!creature) return 0;
     const torp = Math.max(0, Number(creature.torpor) || 0);
     if (torp <= 0) return 0;
-    return Math.max(0, Math.ceil(torp / getTorporDrainRate(creature)));
+    const hold = Math.max(0, Number(creature.narcoticHoldSec) || 0);
+    return Math.max(0, Math.ceil(torp / getTorporDrainRate(creature)) + Math.ceil(hold));
   }
 
   function feedNarcoticToSleeping(creature, itemId) {
@@ -397,23 +403,34 @@
     const id = String(itemId || 'narcotic');
     const items = (global.KNG && global.KNG.ITEMS) || {};
     const it = items[id];
-    const baseFill = id === 'narcotic' ? ((it && Number(it.torporFill)) || 75) : (it && Number(it.torporFill)) || 0;
-    if (baseFill <= 0) return { added: 0, wakeupSec: getTorporWakeupSeconds(creature) };
     const maxT = Math.max(1, Number(creature.maxTorpor) || 100);
+    const baseFill = id === 'narcotic' ? Math.round(80 + maxT * 0.14) : ((it && Number(it.torporFill)) || 0);
+    if (baseFill <= 0) return { added: 0, wakeupSec: getTorporWakeupSeconds(creature) };
     const before = Math.max(0, Number(creature.torpor) || 0);
     const after = Math.min(maxT, before + baseFill);
     creature.torpor = after;
+    if (id === 'narcotic') {
+      creature.narcoticHoldSec = Math.max(Number(creature.narcoticHoldSec) || 0, 4.0);
+    }
     creature.wakeupSec = getTorporWakeupSeconds(creature);
-    return { added: Math.round((after - before) * 10) / 10, wakeupSec: creature.wakeupSec };
+    return { added: Math.round((after - before) * 10) / 10, wakeupSec: creature.wakeupSec, fillAmount: baseFill };
   }
 
   function tickSleepingTorpor(creature, dt) {
     if (!creature) return { woke: false, wakeupSec: 0, torpor: 0 };
-    const step = Math.max(0, Number(dt) || 0);
-    if (creature.torpor > 0) {
-      creature.torpor = Math.max(0, creature.torpor - getTorporDrainRate(creature) * step);
-    } else {
-      creature.torpor = 0;
+    let step = Math.max(0, Number(dt) || 0);
+    if ((Number(creature.narcoticHoldSec) || 0) > 0) {
+      const hold = Number(creature.narcoticHoldSec);
+      const used = Math.min(step, hold);
+      creature.narcoticHoldSec = Math.max(0, hold - used);
+      step -= used;
+    }
+    if (step > 0) {
+      if (creature.torpor > 0) {
+        creature.torpor = Math.max(0, creature.torpor - getTorporDrainRate(creature) * step);
+      } else {
+        creature.torpor = 0;
+      }
     }
     if (creature.torpor <= 0) {
       const wasSleeping = !!creature.sleeping;

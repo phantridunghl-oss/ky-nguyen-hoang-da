@@ -669,11 +669,97 @@ window.KNG = window.KNG || {};
     return false;
   };
 
+  const TAME_METHOD_SETS = {
+    passive: new Set(['dodo', 'elk', 'giant_beaver', 'giant_turtle', 'giant_frog', 'unicorn', 'parasaur', 'coelacanth']),
+    egg_steal: new Set(['fire_drake', 'ice_wyvern', 'crystal_drake', 'magma_wyvern', 'glacier_wyvern', 'deinonychus', 'phoenix']),
+    combat_respect: new Set(['griffin', 'kirin', 'cerberus', 'roc'])
+  };
+
+  T.TAME_METHOD_SETS = TAME_METHOD_SETS;
+  T.getTameMethod = function(spec) {
+    if (!spec) return { id: 'knockout', icon: '💤', label: 'Bắn Xỉu Cho Ăn', hint: 'Bắn gây mê làm xỉu rồi bấm E mở túi cho ăn Kibble / Thịt / Quả' };
+    const id = String(spec.id || spec.creatureId || '').toLowerCase();
+    if (spec.isBoss || id.startsWith('boss_')) {
+      return { id: 'boss', icon: '👹', label: 'Siêu Boss', hint: 'Không thể thuần hóa — hạ để nhận Cổ Vật & công thức Boss' };
+    }
+    if (spec.mecha) {
+      return { id: 'mecha_hack', icon: '⚡', label: 'EMP & Giải Mã', hint: 'Dùng đạn EMP làm tê liệt rồi bấm E giải mã bằng Bộ Giải Mã' };
+    }
+    if (TAME_METHOD_SETS.passive.has(id)) {
+      return { id: 'passive', icon: '🧺', label: 'Cho Ăn Hòa Bình', hint: 'Lại gần bấm E cho ăn hòa bình — không cần bắn xỉu' };
+    }
+    if (TAME_METHOD_SETS.egg_steal.has(id)) {
+      return { id: 'egg_steal', icon: '🥚', label: 'Cướp Trứng Ấp Nở', hint: 'Tìm Ổ Trứng hoang dã để nhặt về ấp tại Lò Ấp (cẩn thận rồng gần đó truy đuổi)' };
+    }
+    if (TAME_METHOD_SETS.combat_respect.has(id)) {
+      return { id: 'combat_respect', icon: '⚔️', label: 'Đánh Khuất Phục', hint: 'Kéo máu xuống ≤30% để khuất phục (25s) rồi lại gần bấm E cho ăn / dùng Viên Nang' };
+    }
+    return { id: 'knockout', icon: '💤', label: 'Bắn Xỉu Cho Ăn', hint: 'Bắn gây mê làm xỉu rồi bấm E mở túi cho ăn Kibble / Thịt / Quả' };
+  };
+
+  T.pickBestOwnedTamingFood = function(spec, state) {
+    const inv = (state && state.inv) || {};
+    const foods = T.getSpeciesTamingFoods(spec).slice().sort((a, b) => (Number(b.mult) || 0) - (Number(a.mult) || 0));
+    for (let i = 0; i < foods.length; i++) {
+      if ((inv[foods[i].id] || 0) > 0) return foods[i];
+    }
+    return null;
+  };
+
   T.interactWild = function(entity, state, api) {
     if (entity.isElite) { api.toast('★ Quái Tinh Anh quá hung dữ — không thể thuần hóa!', 'bad'); return true; }
     const spec = entity.spec;
     const chk = T.canTame(state.player.lv, spec);
     if (!chk.ok) { api.toast(chk.reason, 'bad'); return true; }
+    if (entity.submitting) {
+      const owned = T.pickBestOwnedTamingFood(spec, state);
+      const hasCap = !!(state.inv && state.inv.capsule > 0);
+      if (!owned && !hasCap) {
+        const best = T.getBestTamingFood ? T.getBestTamingFood(spec) : null;
+        const bIt = best && window.KNG.ITEMS[best.id];
+        api.toast(`👑 ${spec.name} đang phục tùng! Cần ${bIt ? bIt.icon + ' ' + bIt.name : 'thức ăn ưa thích'} hoặc Viên Nang Thu Thú!`, 'info');
+        return true;
+      }
+      if (owned) {
+        state.inv[owned.id] -= 1;
+        if (state.inv[owned.id] <= 0) delete state.inv[owned.id];
+        const it = window.KNG.ITEMS[owned.id] || { name: owned.id };
+        const isTop = !!(it.kibbleTier || owned.mult >= 3.0 || owned.id === spec.preferredFood);
+        const gain = isTop ? 100 : 50;
+        entity.tameProg = Math.min(100, (Number(entity.tameProg) || 0) + gain);
+        entity.tameEff = Math.min(100, (Number(entity.tameEff) || 90) + (isTop ? 10 : 0));
+        entity.submitTimer = Math.max(Number(entity.submitTimer) || 0, 10);
+        entity.eatT = 0.65;
+        if (api.floater) api.floater(entity.x, entity.y - 42, `👑 +${gain}% Phục Tùng`, '#fde047');
+        if (entity.tameProg >= 100) {
+          entity.dead = true;
+          entity.submitting = false;
+          const effPct = Math.round(entity.tameEff || 100);
+          const bonusLv = Math.round(entity.lv * 0.5 * (effPct / 100));
+          api.addTamedPet(spec, entity.lv + Math.min(60, bonusLv), entity.element, `Khuất phục ⚔️ (${effPct}% HQ)`, effPct / 100, false, { gender: entity.gender });
+        } else {
+          api.toast(`👑 Đã cho ${spec.name} ăn ${it.name} (${Math.round(entity.tameProg)}/100%)!`, 'good');
+        }
+        return true;
+      }
+      // Fallback: dùng Viên Nang Thu Thú
+      state.inv.capsule -= 1;
+      if (state.inv.capsule <= 0) delete state.inv.capsule;
+      entity.tameProg = Math.min(100, (Number(entity.tameProg) || 0) + 55);
+      entity.tameEff = Math.min(100, (Number(entity.tameEff) || 85) + 15);
+      entity.submitTimer = Math.max(Number(entity.submitTimer) || 0, 10);
+      if (api.floater) api.floater(entity.x, entity.y - 42, `🔮 +55% Phục Tùng`, '#c084fc');
+      if (entity.tameProg >= 100) {
+        entity.dead = true;
+        entity.submitting = false;
+        const effPct = Math.round(entity.tameEff || 100);
+        const bonusLv = Math.round(entity.lv * 0.5 * (effPct / 100));
+        api.addTamedPet(spec, entity.lv + Math.min(60, bonusLv), entity.element, `Khuất phục ⚔️ (${effPct}% HQ)`, effPct / 100, false, { gender: entity.gender });
+      } else {
+        api.toast(`🔮 Viên Nang Thu Thú: ${spec.name} đạt ${Math.round(entity.tameProg)}/100%!`, 'good');
+      }
+      return true;
+    }
     if (entity.isBaby) {
       if (!T.hasLivingBabyParent(entity, state)) {
         entity.dead = true;
@@ -735,8 +821,48 @@ window.KNG = window.KNG || {};
     if (entity.sleeping) { api.openDinoInv(entity); return true; }
     if (entity.hackable && entity.mecha) {
       if ((state.inv.hacker_tool || 0) <= 0) { api.toast('Cần Bộ Giải Mã Thú Cơ Khí để hack!', 'bad'); return true; }
-      state.inv.hacker_tool -= 1; entity.dead = true;
+      state.inv.hacker_tool -= 1;
+      if (state.inv.hacker_tool <= 0) delete state.inv.hacker_tool;
+      entity.dead = true;
       api.addTamedPet(spec, entity.lv, entity.element, 'Giải mã EMP', 1.0, false, { gender: entity.gender }); return true;
+    }
+    const tm = T.getTameMethod(spec);
+    if (tm.id === 'passive' && !(entity.provoked > 0)) {
+      if ((Number(entity.passiveFeedCd) || 0) > 0) {
+        api.toast(`⏳ Chờ ${Math.ceil(entity.passiveFeedCd)}s để cho ${spec.name} ăn tiếp!`, 'info');
+        return true;
+      }
+      const owned = T.pickBestOwnedTamingFood(spec, state);
+      if (!owned) {
+        const best = T.getBestTamingFood ? T.getBestTamingFood(spec) : null;
+        const bIt = best && window.KNG.ITEMS[best.id];
+        api.toast(`🧺 Mang theo ${bIt ? bIt.icon + ' ' + bIt.name : 'thức ăn phù hợp / Kibble'} để cho ${spec.name} ăn hòa bình!`, 'info');
+        return true;
+      }
+      state.inv[owned.id] -= 1;
+      if (state.inv[owned.id] <= 0) delete state.inv[owned.id];
+      const it = window.KNG.ITEMS[owned.id] || { name: owned.id };
+      const tier = Math.max(1, Math.min(4, Number(spec.sizeTier) || 1));
+      const baseP = tier <= 1 ? 26 : tier === 2 ? 20 : 18;
+      const multBonus = it.kibbleTier ? 1.85 : (owned.mult >= 3.0 ? 1.65 : (owned.mult >= 1.5 ? 1.25 : 1.0));
+      const boostBonus = state.tameBoostTimer > 0 ? 2.0 : 1.0;
+      const worldTameRate = Math.max(0.25, (window.KNG.getWorldRates && Number(window.KNG.getWorldRates().tame)) || 1.0);
+      const breedEv = (state.worldEvent && state.worldEvent.type === 'breeding_season' && state.worldEvent.endsAt > (state.time || 0)) ? 1.6 : 1.0;
+      const gain = Math.max(15, Math.min(100, Math.round(baseP * multBonus * boostBonus * worldTameRate * breedEv)));
+      entity.tameProg = Math.min(100, (Number(entity.tameProg) || 0) + gain);
+      if ((owned.effKeep || 0.9) < 0.95) entity.tameEff = Math.max(40, (entity.tameEff || 100) - 5);
+      entity.passiveFeedCd = 6.0;
+      entity.eatT = 0.65;
+      if (api.floater) api.floater(entity.x, entity.y - 36, `❤️ +${gain}% Hòa Bình`, '#ff77bb');
+      if (entity.tameProg >= 100) {
+        entity.dead = true;
+        const effPct = Math.round(entity.tameEff || 100);
+        const bonusLv = Math.round(entity.lv * 0.5 * (effPct / 100));
+        api.addTamedPet(spec, entity.lv + Math.min(60, bonusLv), entity.element, `Hòa bình 🧺 (${effPct}% HQ)`, effPct / 100, false, { gender: entity.gender });
+      } else {
+        api.toast(`🧺 Đã cho ${spec.name} ăn ${it.name} (${Math.round(entity.tameProg)}/100%) — chờ 6s!`, 'good');
+      }
+      return true;
     }
     return false;
   };

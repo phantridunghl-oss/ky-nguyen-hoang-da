@@ -2715,6 +2715,13 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         drawShadow(ctx, eg.x, eg.y + 8, rx + 3, 5);
         ctx.save(); ctx.translate(eg.x, eg.y - 4); ctx.rotate(wob);
         if (isFert) {
+          if (eg.isWildNest) {
+            ctx.fillStyle = 'rgba(138, 98, 48, 0.75)';
+            ctx.beginPath(); ctx.ellipse(0, 7, rx + 9, 6.5, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = `rgba(255, 224, 102, ${(0.55 + 0.25 * Math.sin(t * 4 + eg.x)).toFixed(2)})`;
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.ellipse(0, 7, rx + 11, 8, 0, 0, Math.PI * 2); ctx.stroke();
+          }
           ctx.fillStyle = `rgba(255,130,45,${(0.24 + 0.14 * Math.sin(t * 6 + eg.x)).toFixed(2)})`;
           ctx.beginPath(); ctx.arc(0, 0, rx + 7, 0, Math.PI * 2); ctx.fill();
           if (eg.element && window.KNG.ELEMENTS[eg.element]) {
@@ -2728,6 +2735,15 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
         ctx.fillStyle = eg.color || (isFert ? '#ffe4a8' : '#e6dfd0');
         ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = isFert ? '#ff7b29' : '#0b0d12'; ctx.lineWidth = 2; ctx.stroke();
+        if (eg.isWildNest) {
+          const spN = window.KNG.CREATURE_MAP && window.KNG.CREATURE_MAP[eg.creatureId];
+          const nx = eg.x, ny = eg.y - ry - 18, nLbl = `🥚 Ổ Trứng ${spN ? spN.name : eg.creatureId} Lv.${eg.eggLevel || 1}`;
+          overheadList.push(() => {
+            ctx.font = 'bold 10px Consolas, monospace'; ctx.textAlign = 'center';
+            ctx.fillStyle = '#0b0d12'; ctx.fillText(nLbl, nx + 1, ny + 1);
+            ctx.fillStyle = '#ffe97d'; ctx.fillText(nLbl, nx, ny);
+          });
+        }
         ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(-Math.round(rx * 0.45), -Math.round(ry * 0.5), 3, 4);
         ctx.restore();
         if (Math.hypot(eg.x - state.player.x, eg.y - state.player.y) < 110) {
@@ -2911,7 +2927,20 @@ window.CUSTOM_CREATURE_MODELS = window.CUSTOM_CREATURE_MODELS || {};
           }
           ctx.restore();
         }
-        const stText = (e.snaredTimer > 0 ? `🪢 TRÓI ${Math.ceil(e.snaredTimer)}s ` : '') + (e.trapped > 0 ? '⛩ BỊ BẪY' : e.sleeping ? `💤 Tỉnh: ${wakeFmt}` : e.hackable ? '⚡ EMP (E)' : e.torporFleeing ? '💫 Sắp xỉu!' : e.fleeTimer > 0 ? '🏃 Chạy!' : e.isBaby ? (e.tameProg > 0 ? `🍼 [Non ${Math.round(e.tameProg)}%]` : '🍼 [Non]') : (e.element ? window.KNG.ELEMENTS[e.element].icon : '')) + (dotStr ? ' ' + dotStr : '');
+        if (e.submitting) {
+          ctx.save();
+          const pulse = 1 + Math.sin(t * 5 + (e.seed || 0)) * 0.06;
+          const rg = ctx.createRadialGradient(ex, ey, 6, ex, ey, 36 * sc * pulse);
+          rg.addColorStop(0, 'rgba(253, 224, 71, 0.34)');
+          rg.addColorStop(1, 'rgba(253, 224, 71, 0)');
+          ctx.fillStyle = rg;
+          ctx.beginPath(); ctx.ellipse(ex, ey, 36 * sc * pulse, 18 * sc * pulse, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.ellipse(ex, ey, 26 * sc * pulse, 11 * sc * pulse, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+        }
+        const _tmTag = (!e.sleeping && !e.hackable && !e.submitting && !e.isBaby && !(e.provoked > 0) && (e.tameProg || 0) > 0 && window.KNG.Taming && window.KNG.Taming.getTameMethod && window.KNG.Taming.getTameMethod(e.spec).id === 'passive') ? `🧺 Hòa bình ${Math.round(e.tameProg)}%` : '';
+        const stText = (e.snaredTimer > 0 ? `🪢 TRÓI ${Math.ceil(e.snaredTimer)}s ` : '') + (e.submitting ? `👑 Đang Phục Tùng (${Math.ceil(e.submitTimer || 0)}s • E)` : e.trapped > 0 ? '⛩ BỊ BẪY' : e.sleeping ? `💤 Tỉnh: ${wakeFmt}` : e.hackable ? '⚡ EMP (E)' : e.torporFleeing ? '💫 Sắp xỉu!' : e.fleeTimer > 0 ? '🏃 Chạy!' : _tmTag ? _tmTag : e.isBaby ? (e.tameProg > 0 ? `🍼 [Non ${Math.round(e.tameProg)}%]` : '🍼 [Non]') : (e.element ? window.KNG.ELEMENTS[e.element].icon : '')) + (dotStr ? ' ' + dotStr : '');
         const npX = ex, npY = ey - sz * 0.8 + bob, npLv = e.lv, npName = e.name, npHp = e.hp, npMax = e.maxHp;
         const npOpts = {
           prefix: e.isElite ? '★ TINH ANH' : '',

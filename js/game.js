@@ -49,7 +49,7 @@
   let selectedAltarDiff = 'beta', activeShopTab = 'buy', activeShopCat = 'mat', activeSellFilter = 'all', activeGuideTab = 'zones';
   let adminUnlocked = false, currentModal = null, gmTab = 'player';
   let statAllocMult = 1, showResetConfirm = false;
-  const GAME_VERSION = '2.5.9';
+  const GAME_VERSION = '2.6.0';
   window.KNG.getLiveState = () => state;
   const DEFAULT_WORLD_RATES = {
     exp: 1.0, harvest: 1.0, resourceRespawn: 1.0, smeltSpeed: 1.0, craftSpeed: 1.0, lootQuality: 1.0,
@@ -2637,12 +2637,12 @@
       let targetEnt = null, bestD = 240;
       (state.entities || []).forEach(e => {
         if (!e || e.dead || e.isBoss || e.isDummy) return;
-        if (!e.sleeping && !e.hackable) return;
+        if (!e.sleeping && !e.hackable && !e.submitting) return;
         const d = Math.hypot((e.x || 0) - p.x, (e.y || 0) - p.y);
         if (d <= bestD) { bestD = d; targetEnt = e; }
       });
       if (!targetEnt) {
-        toast('🔮 Hãy làm xỉu (hoặc EMP) 1 sinh vật hoang dã rồi đứng gần để dùng Viên Nang Thu Thú (+45% tiến trình thuần hóa)!', 'info');
+        toast('🔮 Hãy làm xỉu (EMP / khuất phục) 1 sinh vật hoang dã rồi đứng gần để dùng Viên Nang Thu Thú!', 'info');
         return false;
       }
       if (window.KNG.Taming && window.KNG.Taming.canTame) {
@@ -2655,18 +2655,21 @@
       state.fx.push({ kind: 'whistle_wave', x: targetEnt.x, y: targetEnt.y, r: 90, color: '#38bdf8', life: 0.45, maxLife: 0.45 });
       spawnParticles(targetEnt.x, targetEnt.y - 10, 'dot', 12, '#c084fc');
       if (window.KNG.Audio) window.KNG.Audio.play('ui');
-      targetEnt.tameProg = Math.min(100, (Number(targetEnt.tameProg) || 0) + 45);
+      const capGain = targetEnt.submitting ? 50 : 45;
+      targetEnt.tameProg = Math.min(100, (Number(targetEnt.tameProg) || 0) + capGain);
       targetEnt.tameEff = Math.min(100, (Number(targetEnt.tameEff) || 85) + 15);
+      if (targetEnt.submitting) targetEnt.submitTimer = Math.max(Number(targetEnt.submitTimer) || 0, 10);
       if (targetEnt.tameProg >= 100) {
         targetEnt.dead = true;
         targetEnt.sleeping = false;
         targetEnt.hackable = false;
+        targetEnt.submitting = false;
         const effPct = Math.round(targetEnt.tameEff || 100);
         const bonusLv = Math.round(targetEnt.lv * 0.5 * (effPct / 100));
         addTamedPet(targetEnt.spec, targetEnt.lv + Math.min(60, bonusLv), targetEnt.element, `Viên Nang Thu Thú 🔮 (${effPct}% HQ)`, effPct / 100, false, { gender: targetEnt.gender });
         if (currentModal === 'dino_inv' || currentModal === 'bag') closeModal();
       } else {
-        floater(targetEnt.x, targetEnt.y - 44, `🔮 +45% Thuần (${Math.round(targetEnt.tameProg)}%)`, '#c084fc');
+        floater(targetEnt.x, targetEnt.y - 44, `🔮 +${capGain}% Thuần (${Math.round(targetEnt.tameProg)}%)`, '#c084fc');
         toast(`🔮 Viên Nang Thu Thú: ${targetEnt.name} đạt ${Math.round(targetEnt.tameProg)}% (+15% hiệu suất)!`, 'good');
       }
       saveGame(true); updateHUD();
@@ -2689,19 +2692,27 @@
         if (d <= bestD) { bestD = d; targetEnt = e; }
       });
       if (!targetEnt) {
-        toast('💉 Hãy đứng gần sinh vật hoang dã đang ngủ (≤220px) để bơm +45 Torpor!', 'info');
+        toast('💉 Hãy đứng gần sinh vật hoang dã đang ngủ (≤220px) để bơm Thuốc Gây Mê (+80 + 14% Max Torpor & giữ 4s)!', 'info');
         return false;
       }
       state.inv.narcotic -= 1;
       if (state.inv.narcotic <= 0) delete state.inv.narcotic;
       const maxT = Math.max(100, Number(targetEnt.maxTorpor) || 100);
-      targetEnt.torpor = Math.min(maxT, (Number(targetEnt.torpor) || 0) + 45);
-      if (_arkWS && _arkWS.getTorporWakeupSeconds) {
-        targetEnt.wakeupSec = _arkWS.getTorporWakeupSeconds(targetEnt);
+      let added = 0, wakeFmt = '';
+      if (_arkWS && _arkWS.feedNarcoticToSleeping) {
+        const res = _arkWS.feedNarcoticToSleeping(targetEnt, 'narcotic');
+        added = res.added || Math.round(80 + maxT * 0.14);
+        wakeFmt = _arkWS.formatTorporTime ? _arkWS.formatTorporTime(res.wakeupSec) : `${res.wakeupSec}s`;
+      } else {
+        const fill = Math.round(80 + maxT * 0.14);
+        const before = Number(targetEnt.torpor) || 0;
+        targetEnt.torpor = Math.min(maxT, before + fill);
+        targetEnt.narcoticHoldSec = Math.max(Number(targetEnt.narcoticHoldSec) || 0, 4.0);
+        added = Math.round(targetEnt.torpor - before);
       }
-      floater(targetEnt.x, targetEnt.y - 44, '💤 +45 Mê', '#c084fc');
+      floater(targetEnt.x, targetEnt.y - 44, `💤 +${added} Mê (Giữ 4s)`, '#c084fc');
       spawnParticles(targetEnt.x, targetEnt.y - 10, 'dot', 8, '#c084fc');
-      toast(`💉 Đã bơm +45 Torpor cho ${targetEnt.name} (${Math.round(targetEnt.torpor)}/${maxT})!`, 'good');
+      toast(`💉 Đã bơm +${added} Torpor cho ${targetEnt.name} (${Math.round(targetEnt.torpor)}/${maxT}${wakeFmt ? ' • Tỉnh sau ' + wakeFmt : ''})!`, 'good');
       saveGame(true); updateHUD();
       return true;
     }
@@ -4529,6 +4540,37 @@
         }
       }
     }
+    // v2.6.0: Sinh thêm 2-3 Ổ Trứng hoang dã cho loài egg_steal (Drake / Wyvern / Deinonychus / Phoenix)
+    const eggStealIds = (zone.creatures || []).filter(cid => {
+      const spC = window.KNG.CREATURE_MAP && window.KNG.CREATURE_MAP[cid];
+      return spC && window.KNG.Taming && window.KNG.Taming.getTameMethod && window.KNG.Taming.getTameMethod(spC).id === 'egg_steal';
+    });
+    if (eggStealIds.length > 0 && !zone.isCave) {
+      const nestTarget = Math.min(3, Math.max(2, eggStealIds.length));
+      for (let ni = 0; ni < nestTarget; ni++) {
+        const cid = eggStealIds[ni % eggStealIds.length];
+        const spC = window.KNG.CREATURE_MAP[cid];
+        if (!spC) continue;
+        const parent = ents.find(o => o && o.creatureId === cid && !o.isBaby);
+        let nx, ny, nLv, nEl = null, nInh = null;
+        if (parent) {
+          nx = Math.max(sm, Math.min(zone.width - sm, parent.x + (Math.random() - 0.5) * 140));
+          ny = Math.max(sm, Math.min(zone.height - sm, parent.y + (Math.random() - 0.5) * 140));
+          nLv = parent.lv; nEl = parent.element || null; nInh = { hp: parent.maxHp, atk: parent.atk, spd: parent.spd };
+        } else {
+          const pPos = pickEcoPos(spC, 't2', true);
+          if (!pPos) continue;
+          nx = pPos.x; ny = pPos.y;
+          nLv = Math.round(wMin + (wMax - wMin) * (0.4 + Math.random() * 0.45));
+        }
+        eggs.push({
+          zoneId: zone.id, creatureId: cid, isWildNest: true, fertilized: true,
+          eggLevel: nLv, element: nEl, inheritedStats: nInh,
+          x: Math.round(nx), y: Math.round(ny), color: spC.accent || '#ffe4a8',
+          itemId: spC.sizeTier >= 3 ? 'egg_special' : 'egg_med'
+        });
+      }
+    }
     return { ents, eggs };
   }
 
@@ -4868,8 +4910,26 @@
     if (opts.elem === 'acid') applyStatus(ent, 'acid', 1, opts.attackerId);
     if (opts.bleed) applyStatus(ent, 'bleed', 1, opts.attackerId);
 
+    // v2.6.0: Đánh khuất phục (combat_respect: griffin, kirin, cerberus, roc) ở <=30% HP
+    const _tmHit = (window.KNG.Taming && window.KNG.Taming.getTameMethod && ent.spec) ? window.KNG.Taming.getTameMethod(ent.spec) : null;
+    if (_tmHit && _tmHit.id === 'combat_respect' && !ent.isBoss && !ent.isElite && !ent.isBaby &&
+        !ent.sleeping && !ent.hackable && !ent.submitting &&
+        state.time >= (ent._submitCooldownUntil || 0) &&
+        ent.hp <= ent.maxHp * 0.30) {
+      if (ent.hp <= 0 && dmg < ent.maxHp * 0.85) ent.hp = Math.max(1, Math.round(ent.maxHp * 0.12));
+      if (ent.hp > 0) {
+        ent.submitting = true;
+        ent.submitTimer = 25.0;
+        clearSleepCombatState(ent);
+        dropTargetsOnEntity(ent);
+        floater(ent.x, ent.y - 48, '👑 ĐANG PHỤC TÙNG (25s • E: Cho ăn)!', '#fde047');
+        toast(`👑 ${ent.name} đã khuất phục! Đàn thú tự ngừng đánh — lại gần bấm E cho ăn hoặc dùng Viên Nang Thu Thú!`, 'good');
+        return;
+      }
+    }
+
     // Hit-Reaction AI by temperament (skips provoke while torporFleeing >= 75%)
-    if (ent.hp > 0 && !ent.sleeping && !ent.hackable && !ent.torporFleeing) {
+    if (ent.hp > 0 && !ent.sleeping && !ent.hackable && !ent.submitting && !ent.torporFleeing) {
       const temp = ent.temperament || (window.KNG.getTemperament ? window.KNG.getTemperament(ent.spec) : 'predator_smart');
       if (ent.isBaby || temp === 'passive_flee') {
         if (!ent.fleeTimer || ent.fleeTimer <= 0) floater(ent.x, ent.y - 46, '! Hoảng sợ!', '#ffe28a');
@@ -5766,14 +5826,16 @@
       if (ref.habitat === 'air' || ref.spec.habitat === 'air') spdTags.push(`🪽 ${Math.round((spSpd.flyMult || 1) * 100)}%`);
       if (ref.habitat === 'water' || (spSpd.waterMult && spSpd.waterMult > 1.2)) spdTags.push(`🌊 ${Math.round((spSpd.waterMult || 1) * 100)}%`);
       const fleeBadge = (ref.torporFleeing && !ref.sleeping) ? ' • <b style="color:#ffe28a">💫 Đang bỏ chạy</b>' : '';
+      const _tmSpy = (window.KNG.Taming && window.KNG.Taming.getTameMethod) ? window.KNG.Taming.getTameMethod(ref.spec) : { id: 'knockout', icon: '💤', label: 'Bắn Xỉu Cho Ăn', hint: '' };
       html = `<div class="spy-head"><b>${ref.spec.icon || '🦖'} [Lv.${ref.lv}] ${escHtml(ref.name)}</b>${gTag(ref.gender)}<button class="pixel-btn danger" id="spy-close" style="padding:1px 5px">✕</button></div>
         <div class="spy-body">
           <span class="badge ${ref.habitat}">${ref.habitat.toUpperCase()}</span> ${ref.element ? window.KNG.ELEMENTS[ref.element].icon + ' ' + window.KNG.ELEMENTS[ref.element].name : 'Thường'} • ATK: <b>${ref.atk}</b> • SPD: <b>${Math.round(ref.spd || ref.spec.spd || 0)}</b> (${spdTags.join(' ')}) • Cách: <b>${Math.round(tgt.dist / 18)}m</b>${fleeBadge}
           <div class="spy-bar"><i style="width:${hpPct}%;background:#e84545"></i></div>
           HP: ${Math.round(ref.hp)}/${ref.maxHp} • Choáng: ${Math.round(ref.torpor || 0)}/${ref.maxTorpor || 100}
           <div class="spy-bar"><i style="width:${tPct}%;background:${ref.torporFleeing ? '#e879f9' : '#b86bff'}"></i></div>
-          Thuần: <b>Lv.${ref.spec.requiredLevel}</b> (${ref.spec.method}) • Ưa thích: <b>${pref ? pref.icon + ' ' + pref.name : ref.spec.preferredFood}</b><br>
-          ${snareReq.icon} Cỡ trói: <b>${snareReq.label}</b> • 🍽️ Nhanh nhất: <b>${bestFoodIt ? bestFoodIt.icon + ' ' + bestFoodIt.name + ' (' + bestFood.mult + 'x)' : '—'}</b>
+          🎯 Cách thuần hóa: <b>${_tmSpy.icon} ${_tmSpy.label}</b> (Lv.${ref.spec.requiredLevel})<br>
+          <span style="color:#fde68a">${escHtml(_tmSpy.hint)}</span><br>
+          Ưa thích: <b>${pref ? pref.icon + ' ' + pref.name : ref.spec.preferredFood}</b> • ${snareReq.icon} Cỡ trói: <b>${snareReq.label}</b> • 🍽️ Nhanh nhất: <b>${bestFoodIt ? bestFoodIt.icon + ' ' + bestFoodIt.name + ' (' + bestFood.mult + 'x)' : '—'}</b>
         </div>`;
     } else if (tgt.kind === 'pet') {
       const hpPct = Math.round((ref.hp / Math.max(1, ref.maxHp)) * 100);
@@ -6371,9 +6433,13 @@
 
   function findPriorityWildTarget() {
     let best = null, bestD = Infinity;
+    const T = window.KNG.Taming;
     (state.entities || []).forEach(e => {
-      if (e.dead || (!e.sleeping && !e.hackable && !e.isBaby)) return;
+      if (e.dead || e.isBoss) return;
       const ed = getEdgeDistToPlayer(e, e.spec);
+      const isPassiveReady = !e.isElite && !(e.provoked > 0) && !e.sleeping && !e.hackable && !e.isBaby && !e.submitting &&
+        ed <= 120 && T && T.getTameMethod && T.getTameMethod(e.spec).id === 'passive';
+      if (!e.sleeping && !e.hackable && !e.isBaby && !e.submitting && !isPassiveReady) return;
       if (ed <= MAX_INTERACT_DIST && ed < bestD) { bestD = ed; best = e; }
     });
     return best;
@@ -6488,9 +6554,12 @@
     // Priority 3 (-10): KO / Sleeping / EMP / Baby Wild Creatures
     const pWild = findPriorityWildTarget();
     if (pWild) {
-      let ic = pWild.sleeping ? '💤' : (pWild.hackable ? '⚡' : '🍼');
-      let lb = pWild.sleeping ? 'Thuần Hóa' : (pWild.hackable ? 'Giải Mã' : 'Nhận Nuôi');
-      if (pWild.isBaby && !pWild.sleeping && !pWild.hackable) {
+      let ic = pWild.submitting ? '👑' : (pWild.sleeping ? '💤' : (pWild.hackable ? '⚡' : '🍼'));
+      let lb = pWild.submitting ? 'Thu Phục (E)' : (pWild.sleeping ? 'Thuần Hóa' : (pWild.hackable ? 'Giải Mã' : 'Nhận Nuôi'));
+      if (!pWild.sleeping && !pWild.hackable && !pWild.submitting && !pWild.isBaby && window.KNG.Taming && window.KNG.Taming.getTameMethod && window.KNG.Taming.getTameMethod(pWild.spec).id === 'passive') {
+        ic = '🧺';
+        lb = 'Cho ăn thuần (E)';
+      } else if (pWild.isBaby && !pWild.sleeping && !pWild.hackable && !pWild.submitting) {
         const hasParent = !!(window.KNG.Taming && window.KNG.Taming.hasLivingBabyParent && window.KNG.Taming.hasLivingBabyParent(pWild, state));
         ic = hasParent ? '🍖' : '🍼';
         lb = hasParent ? 'Cho Ăn' : 'Nhận Nuôi';
@@ -6569,10 +6638,10 @@
           state.eggs.splice(i, 1);
           let angered = 0;
           (state.entities || []).forEach(e => {
-            if (e.dead || e.sleeping || e.hackable || e.creatureId !== eg.creatureId) return;
-            if (Math.hypot(e.x - eg.x, e.y - eg.y) <= 450) {
-              e.provoked = 25; e.alertT = 2.0; e.aiTarget = { ref: p, kind: 'player' }; angered++;
-              floater(e.x, e.y - 42, '❗ TRỘM TRỨNG!', '#ff4a4a');
+            if (e.dead || e.sleeping || e.hackable || e.submitting || e.creatureId !== eg.creatureId) return;
+            if (Math.hypot(e.x - eg.x, e.y - eg.y) <= 480) {
+              e.provoked = Math.max(e.provoked || 0, 20); e.alertT = 2.0; e.aiTarget = { ref: p, kind: 'player' }; angered++;
+              floater(e.x, e.y - 42, '❗ BẢO VỆ Ổ TRỨNG!', '#ff4a4a');
             }
           });
           if (eg.fertilized === false) {
@@ -6980,7 +7049,7 @@
         if (!e || e.dead) return;
         const d = Math.hypot(e.x - wx, e.y - wy);
         if (d > 130) return;
-        if (e.sleeping || e.hackable) {
+        if (e.sleeping || e.hackable || e.submitting) {
           if (d < bestSleepD) { bestSleepD = d; bestSleep = e; }
         } else if (d < bestD) {
           bestD = d; best = e;
@@ -8184,12 +8253,12 @@
     // Clear global whistleTarget lock immediately if target died/slept/expired
     if (state.whistleTarget) {
       const wtRef = state.whistleTarget.ref;
-      if (!wtRef || wtRef.dead || wtRef.sleeping || wtRef.hackable || state.whistleTarget.until <= state.time) {
+      if (!wtRef || wtRef.dead || wtRef.sleeping || wtRef.hackable || wtRef.submitting || state.whistleTarget.until <= state.time) {
         state.whistleTarget = null;
       }
     }
     // All Tamed Pets currently in this zone: Aggressive/Defensive Chase AI + Leash + Smart Teleport + Follow/Stay/Wander + Breeding!
-    const isValidPetEnemy = (ent) => !!(ent && !ent.dead && !ent.sleeping && !ent.hackable && (state.entities || []).includes(ent));
+    const isValidPetEnemy = (ent) => !!(ent && !ent.dead && !ent.sleeping && !ent.hackable && !ent.submitting && (state.entities || []).includes(ent));
     const petsHere = (state.pets || []).filter(pt => pt.zoneId === state.zoneId);
     petsHere.forEach(pet => {
       if (state.mounted && state.activePet && state.activePet.uid === pet.uid) return;
@@ -8571,11 +8640,26 @@
       if (e.fleeTimer > 0) e.fleeTimer = Math.max(0, e.fleeTimer - dt);
       if (e.trapped > 0) { e.trapped -= dt; return; }
       if (e.stunTimer > 0) { e.stunTimer = Math.max(0, e.stunTimer - dt); return; }
+      if (e.passiveFeedCd > 0) e.passiveFeedCd = Math.max(0, e.passiveFeedCd - dt);
+      if (e.submitting) {
+        clearSleepCombatState(e);
+        e.submitTimer = Math.max(0, (Number(e.submitTimer) || 0) - dt);
+        if (e.submitTimer <= 0) {
+          e.submitting = false;
+          e._submitCooldownUntil = state.time + 15;
+          e.hp = Math.min(e.maxHp, Math.round(e.hp + e.maxHp * 0.15));
+          e.provoked = 16;
+          floater(e.x, e.y - 44, '⚔️ Hết phục tùng! (+15% HP)', '#ff9a36');
+        }
+        return;
+      }
       if (!e.sleeping && !e.hackable && !e.isDummy && e.hp < e.maxHp && (state.time - (e.lastDamagedAt || -99)) >= 3.5) {
         e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.006 * dt);
       }
       if (!e.sleeping && !e.hackable && !e.mecha && !e.isBoss && !e.isDummy && (e.torpor || 0) > 0 && (state.time - (e.lastTorporAt || -99)) >= 6.0) {
-        const decayRate = Math.max(1.5, (e.maxTorpor || 100) * 0.015) * getWorldRates().torporDrain;
+        const decayRate = (_arkWS && _arkWS.getTorporDrainRate)
+          ? _arkWS.getTorporDrainRate(e)
+          : Math.max(1.5, (e.maxTorpor || 100) / 180) * getWorldRates().torporDrain;
         e.torpor = Math.max(0, e.torpor - decayRate * dt);
       }
       if (e.snareImmuneTimer > 0) e.snareImmuneTimer = Math.max(0, e.snareImmuneTimer - dt);
@@ -9817,11 +9901,14 @@
           &nbsp;&nbsp;– <b>Đông Nam:</b> Bàn Chế Tạo Thủ Công, <b>Lò Nung Nguyên Liệu</b> (chạy nền ngay cả khi đi săn!), Bàn Giả Kim &amp; Cối Chày, Xưởng Cơ Khí &amp; Aether.<br>
           • <b>Nâng cấp mượt Lv.1 → Lv.10:</b> Lv.2–3 chỉ cần nguyên liệu cơ bản (Gỗ, Đá, Sợi, Da, Thỏi Sắt); Lv.4–6 thêm Tinh Thể/Dung Nham/Than/Hợp Kim; Lv.7–10 mới cần Hắc Diện Thạch/Chip/Lõi/Cổ Vật Boss.<br>
           • <b>💡 Mẹo v2.5:</b> Chạm trực tiếp vào <b>bất kỳ icon/chip vật liệu nào</b> trong mọi menu để xem tên tiếng Việt, số đang có (Túi &amp; Rương) và nơi kiếm / cách nung chế!</div>`,
-        creatures: `<div class="guide-sec-card"><h4>🦖 ${spTotal} Loài Sinh Vật, Thuần Hóa &amp; Nhân Giống</h4>
-          • <b>3 loài mới nổi bật:</b> <b>Crystal Drake</b> (Rồng Pha Lê nhanh nhẹn), <b>Magma Wyvern</b> (Rồng Lửa Dung Nham), <b>Glacier Wyvern</b> (Rồng Băng Đỉnh Tuyết).<br>
-          • <b>Gây mê &amp; Torpor:</b> Dùng Ống Thổi Mê, Súng Hơi Mê hoặc Súng Điện Từ Gây Mê (nếu bật <i>Thú bỏ chạy khi sắp xỉu</i>, hãy ném <b>Bola/Lưới</b> trước khi bắn!). Khi thú gục, cho ăn Kibble/Thịt Thượng Hạng/Quả để giữ hiệu quả cao.<br>
-          • <b>Thú Cơ Khí (Mecha):</b> Miễn nhiễm thuốc mê! Dùng <b>Súng EMP / Pin EMP</b> làm tê liệt rồi bấm <code>E</code> dùng <b>Bộ Giải Mã</b> để thu phục.<br>
-          • <b>Nuôi Thú Non &amp; Đột Biến:</b> Nhận nuôi con non mồ côi hoặc ấp Trứng Đã Thụ Tinh tại Lò Ấp Sinh Học (có thể bơm Tinh Chất Đột Biến). Chăm sóc theo đợt để đạt <b>100% Độ Gắn Kết (Imprint)</b>.<br>
+        creatures: `<div class="guide-sec-card"><h4>🦖 ${spTotal} Loài Sinh Vật, 5 Phương Thức Thuần Hóa &amp; Nhân Giống</h4>
+          • <b>5 Phương thức thuần hóa đa dạng theo loài:</b><br>
+          &nbsp;&nbsp;1. <b>🧺 Cho Ăn Hòa Bình</b> (Dodo, Hươu, Hải Ly, Rùa, Ếch, Kỳ Lân, Parasaur): Lại gần bấm <code>E</code> cho ăn trực tiếp — không cần bắn xỉu!<br>
+          &nbsp;&nbsp;2. <b>🥚 Cướp Trứng Ấp Nở</b> (Fire/Crystal Drake, Wyvern, Deinonychus, Phoenix): Tìm <b>Ổ Trứng hoang dã</b> nhặt về Lò Ấp Sinh Học (rồng trong bán kính 480px sẽ nổi giận đuổi theo!).<br>
+          &nbsp;&nbsp;3. <b>⚔️ Đánh Khuất Phục</b> (Griffin, Kirin, Cerberus, Roc): Kéo máu xuống <b>≤30%</b> → vào trạng thái <b>👑 Phục Tùng (25s)</b>, đàn thú tự ngừng đánh, lại gần bấm <code>E</code> cho ăn hoặc dùng Viên Nang.<br>
+          &nbsp;&nbsp;4. <b>⚡ EMP &amp; Giải Mã</b> (Toàn bộ Thú Cơ Khí): Dùng đạn EMP làm tê liệt rồi bấm <code>E</code> giải mã bằng Bộ Giải Mã.<br>
+          &nbsp;&nbsp;5. <b>💤 Bắn Xỉu Cho Ăn</b> (Các loài còn lại): Thời gian ngủ chuẩn theo cỡ thú (T1 ~110s, T2 ~180s, T3 ~260s, T4 ~320s). Mỗi bình <b>Thuốc Gây Mê</b> hồi <b>+80 + 14% Max Torpor</b> &amp; tạm dừng tụt Torpor 4s!<br>
+          • <b>Nuôi Thú Non &amp; Đột Biến:</b> Nhận nuôi con non mồ côi hoặc ấp Trứng Đã Thụ Tinh tại Lò Ấp Sinh Học (bơm Tinh Chất Đột Biến), chăm sóc đạt <b>100% Độ Gắn Kết (Imprint)</b>.<br>
           • <b>Hệ thống Yên Cưỡi:</b> Yên Cạn, Yên Nước, Yên Bay, Yên Cổ Dài Siêu Thú, Yên Thần Thú Aether và Yên Quang Tử vạn năng.</div>`,
         bosses: `<div class="guide-sec-card"><h4>👹 5 Siêu Boss &amp; 3 Chế Độ Độ Khó</h4>
           • <b>5 Siêu Boss:</b> Arachne (Đầm Lầy), Wendigo (Đỉnh Tuyết), Ignis Rex (Núi Lửa), Leviathan (Đại Dương Sâu), Chronos Prime (Phế Tích Thép). Cần gom <b>6 Ấn Cổ Đại</b> (Mộc, Độc, Nham, Hải, Băng, Hỏa) &amp; <b>Cổ Vật Triệu Hồi Boss</b>.<br>
@@ -10954,6 +11041,7 @@
           const spdExtra = spSpd
             ? ` (Đi ${Math.round((spSpd.walkMult || 1) * 100)}%/Chạy ${Math.round((spSpd.sprintMult || 1) * 100)}%${c.habitat === 'air' ? ' • Bay ' + Math.round((spSpd.flyMult || 1) * 100) + '%' : ''}${c.habitat === 'water' || (spSpd.waterMult && spSpd.waterMult > 1.2) ? ' • Bơi ' + Math.round((spSpd.waterMult || 1) * 100) + '%' : ''})`
             : '';
+          const _tmB = (window.KNG.Taming && window.KNG.Taming.getTameMethod) ? window.KNG.Taming.getTameMethod(c) : { icon: '💤', label: 'Bắn Xỉu Cho Ăn', hint: '' };
           return `<div class="card ${unlocked?(isBoss?'active':''):'locked'}">
             <div style="display:flex;gap:8px;align-items:center">
               ${unlocked ? `<canvas class="bestiary-portrait" data-bp="${c.id}" width="42" height="42"></canvas>` : `<div class="bestiary-sil">${c.icon||'❓'}</div>`}
@@ -10963,7 +11051,7 @@
               </div>
             </div>
             ${unlocked
-              ? `<div style="font-size:9.5px;color:#dbe6f5">HP ${c.hp} • ATK ${c.atk} • SPD ${c.spd}${spdExtra}<br>Bắt: <b>${isBoss?'Siêu Boss':c.method||'—'}</b> • Ăn: ${prefIt?prefIt.icon+prefIt.name:'—'}<br>Chiêu: ${sk?sk.icon+' '+sk.name:'Cận chiến'}<br>Gặp:${b.seen} Hạ:${b.killed} Thuần:${b.tamed}</div>`
+              ? `<div style="font-size:9.5px;color:#dbe6f5">HP ${c.hp} • ATK ${c.atk} • SPD ${c.spd}${spdExtra}<br>🎯 Cách thuần hóa: <b>${isBoss?'👹 Siêu Boss':`${_tmB.icon} ${_tmB.label}`}</b><br><span style="color:#fde68a">${isBoss?'Hạ để nhận Cổ Vật & công thức Boss':escHtml(_tmB.hint)}</span><br>Ăn: ${prefIt?prefIt.icon+prefIt.name:'—'} • Chiêu: ${sk?sk.icon+' '+sk.name:'Cận chiến'}<br>Gặp:${b.seen} Hạ:${b.killed} Thuần:${b.tamed}</div>`
               : `<div class="card-sub">📍 Gợi ý: ${zoneHints[c.id] || 'Thế giới hoang dã'}</div>`}
           </div>`;
         }).join('') + `</div>`;

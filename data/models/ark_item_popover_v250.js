@@ -101,7 +101,7 @@
 
     // --- THUẦN HÓA, THUỐC & ĐẠN ---
     heal_potion: { desc: 'Hồi ngay +180 HP, +20 STA & +12 Độ No.', src: 'Pha tại Bàn Giả Kim (5 Quả + 2 Sợi + 1 Nhựa) hoặc mua ở Cửa Hàng Vàng.' },
-    narcotic: { desc: 'Dùng trực tiếp khi đứng gần thú hoang đang ngủ (≤220px) để bơm +45 Torpor (hoặc +80 Torpor trong Túi Thuần Hóa).', src: 'Pha tại Bàn Giả Kim (5 Quả + 1 Nhựa, hoặc 2 Nanh Độc + 6 Quả) hoặc mua ở Cửa Hàng Vàng.' },
+    narcotic: { desc: 'Dùng trực tiếp khi đứng gần thú hoang đang ngủ (≤220px) hoặc trong Túi Thuần Hóa: hồi +80 + 14% Max Torpor & tạm dừng tụt Torpor trong 4 giây.', src: 'Pha tại Bàn Giả Kim (18 Quả + 3 Nhựa, hoặc 2 Nanh Độc + 12 Quả) hoặc mua ở Cửa Hàng Vàng.' },
     tranq_dart: { desc: 'Đạn gây mê cho Ống Thổi Mê, Súng Hơi & Súng Điện Từ.', src: 'Pha tại Bàn Giả Kim (2 Gỗ + 2 Sợi + 3 Quả) hoặc mua ở Cửa Hàng.' },
     ammo: { desc: 'Đạn hỏa lực cho Súng Lục, Trường, Shotgun, Sniper, Phóng Lựu.', src: 'Chế tại Xưởng Aether (Thỏi Sắt + Lưu Huỳnh + Than Củi) hoặc mua ở Cửa Hàng.' },
     acid_flask: { desc: 'Đạn bình axit ăn mòn giáp cho Súng Axit.', src: 'Pha tại Bàn Giả Kim (1 Tuyến Axit + 1 Pha Lê + 3 Quả) hoặc mua ở Cửa Hàng.' },
