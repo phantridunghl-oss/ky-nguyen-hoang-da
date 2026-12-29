@@ -3193,3 +3193,89 @@ body.v194-dragging #knhd-hotbar.hotbar-10 {
     flex-shrink: 0;
   }
 }
+
+/* ==========================================================================
+ * v2.5.8: Single-Player Pause Banner + Portrait Top HUD Anti-Overlap
+ * ========================================================================== */
+#btn-pause-single.is-paused {
+  border-color: #4ade80 !important;
+  background: rgba(20, 83, 45, 0.9) !important;
+  color: #dcfce7 !important;
+}
+#single-pause-banner {
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 48;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 8px;
+  background: rgba(10, 22, 36, 0.94);
+  border: 1.5px solid #38bdf8;
+  color: #e0f2fe;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+#single-pause-banner.hidden { display: none !important; }
+#single-pause-banner .pixel-btn { padding: 3px 9px; font-size: 10.5px; }
+
+@media (orientation: portrait), (max-width: 600px) {
+  #hud-top-center {
+    top: 4px !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    width: calc(100vw - 12px) !important;
+    max-width: calc(100vw - 12px) !important;
+    z-index: 7 !important;
+    gap: 2px !important;
+  }
+  #hud-top-center .zone-banner {
+    font-size: 9.5px !important;
+    padding: 2px 7px !important;
+    max-width: 96vw !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  #hud-top-center .event-pill {
+    font-size: 9px !important;
+    padding: 1px 8px !important;
+    max-width: 94vw !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  #hud-top-left {
+    top: 52px !important;
+    left: 6px !important;
+    width: 170px !important;
+    max-width: 49vw !important;
+    transform: none !important;
+  }
+  #hud-top-right {
+    top: 52px !important;
+    right: 6px !important;
+    transform: none !important;
+    flex-direction: column !important;
+    align-items: flex-end !important;
+    gap: 4px !important;
+  }
+}
+@media (orientation: portrait) and (max-width: 430px) {
+  .minimap-frame { width: 82px !important; height: 82px !important; }
+  #hud-top-right .hud-icon-btn {
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+    min-height: 32px !important;
+    font-size: 15px !important;
+  }
+  .hero-card { padding: 4px !important; gap: 5px !important; }
+  .avatar-frame { width: 42px !important; height: 42px !important; }
+  .gold-hud-pill { font-size: 10px !important; padding: 2px 6px !important; }
+}

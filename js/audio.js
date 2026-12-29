@@ -295,6 +295,9 @@ window.KNG = window.KNG || {};
           } catch (_) {}
           break;
         }
+        case 'click':
+          tone('triangle', 740, 480, 0.032, 0.08);
+          break;
         case 'ui':
           tone('sine', 660, 880, 0.038, 0.07);
           break;
